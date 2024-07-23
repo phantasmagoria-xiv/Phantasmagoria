@@ -1,0 +1,85 @@
+using Dalamud.Game;
+using Dalamud.Hooking;
+using Dalamud.Plugin.Services;
+using Phantasmagoria.Core.Capabilities;
+using Phantasmagoria.Core.Environment;
+
+namespace Phantasmagoria.Interop.Atmosphere;
+
+internal sealed unsafe class EnvironmentStateHook : IDisposable
+{
+    private const CapabilityId Capability = CapabilityId.EnvironmentOverride;
+
+    private delegate nint CopyEnvironmentState(EnvState* destination, EnvState* source);
+
+    private readonly CapabilityRegistry capabilities;
+    private readonly EnvironmentDirector director;
+    private readonly IPluginLog log;
+    private readonly Hook<CopyEnvironmentState>? hook;
+    private bool selfTestPassed;
+    private bool faulted;
+
+    public EnvironmentStateHook(
+        ISigScanner scanner,
+        IGameInteropProvider interop,
+        CapabilityRegistry capabilities,
+        EnvironmentDirector director,
+        IPluginLog log)
+    {
+        this.capabilities = capabilities;
+        this.director = director;
+        this.log = log;
+
+        if (!scanner.TryScanText(Signatures.EnvironmentStateCopy, out var address))
+        {
+            capabilities.Report(Capability, CapabilityState.SignatureMissing);
+            return;
+        }
+
+        hook = interop.HookFromAddress<CopyEnvironmentState>(address, DirectAfterGameCopy);
+        hook.Enable();
+        capabilities.Report(Capability, CapabilityState.AwaitingSelfTest);
+    }
+
+    public void Dispose() => hook?.Dispose();
+
+    private nint DirectAfterGameCopy(EnvState* destination, EnvState* source)
+    {
+        var result = hook!.Original(destination, source);
+        if (faulted)
+        {
+            return result;
+        }
+
+        try
+        {
+            var real = EnvStateSampling.Sample(in *destination);
+            var directed = director.Direct(real);
+            if (directed != real)
+            {
+                EnvStateSampling.Apply(ref *destination, directed);
+            }
+
+            ConfirmSelfTestOnce();
+        }
+        catch (Exception failure)
+        {
+            faulted = true;
+            capabilities.Report(Capability, CapabilityState.Faulted, failure.Message);
+            log.Error(failure, "Environment override disabled after a failure inside the hook");
+        }
+
+        return result;
+    }
+
+    private void ConfirmSelfTestOnce()
+    {
+        if (selfTestPassed)
+        {
+            return;
+        }
+
+        selfTestPassed = true;
+        capabilities.ConfirmSelfTest(Capability);
+    }
+}
