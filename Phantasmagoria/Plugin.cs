@@ -48,7 +48,9 @@ public sealed class Plugin : IDalamudPlugin
             director);
         environmentHook = new EnvironmentStateHook(scanner, interop, capabilities, director, log);
 
-        proofWindow = new ProofWindow(capabilities, director, liveState, panic, crashMarker);
+        proofWindow = new ProofWindow(
+            new SafetySection(capabilities, liveState, panic, crashMarker),
+            new EnvironmentSection(capabilities, director, liveState));
         windows.AddWindow(proofWindow);
         command = new PhantasmCommand(commands, panic, crashMarker, proofWindow.Toggle);
 
