@@ -4,9 +4,11 @@ using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using Phantasmagoria.Commands;
 using Phantasmagoria.Core.Capabilities;
+using Phantasmagoria.Core.Diagnostics;
 using Phantasmagoria.Core.Environment;
 using Phantasmagoria.Core.Safety;
 using Phantasmagoria.Interop.Atmosphere;
+using Phantasmagoria.Interop.Lighting;
 using Phantasmagoria.Safety;
 using Phantasmagoria.Ui;
 
@@ -15,6 +17,7 @@ namespace Phantasmagoria;
 public sealed class Plugin : IDalamudPlugin
 {
     private const string CrashMarkerFileName = "live.marker";
+    private const int TransitionLogCapacity = 30;
 
     private readonly IDalamudPluginInterface pluginInterface;
     private readonly WindowSystem windows = new("Phantasmagoria");
@@ -39,18 +42,24 @@ public sealed class Plugin : IDalamudPlugin
         var director = new EnvironmentDirector();
         var panic = new PanicLatch();
         var crashMarker = new CrashMarker(Path.Combine(pluginInterface.ConfigDirectory.FullName, CrashMarkerFileName));
+        var transitions = new TransitionLog(TransitionLogCapacity, () => DateTimeOffset.UtcNow);
+        var lights = new LightStage(new LightFunctions(scanner, capabilities), capabilities, transitions, log);
 
         liveState = new LiveStateController(
             framework,
+            clientState,
             new PlayContextReader(clientState, condition),
             panic,
             crashMarker,
-            director);
+            director,
+            [lights]);
         environmentHook = new EnvironmentStateHook(scanner, interop, capabilities, director, log);
 
         proofWindow = new ProofWindow(
             new SafetySection(capabilities, liveState, panic, crashMarker),
-            new EnvironmentSection(capabilities, director, liveState));
+            new EnvironmentSection(capabilities, director, liveState),
+            new LightSection(capabilities, lights, clientState),
+            new TeardownLogSection(transitions, liveState));
         windows.AddWindow(proofWindow);
         command = new PhantasmCommand(commands, panic, crashMarker, proofWindow.Toggle);
 
