@@ -9,4 +9,8 @@ internal static class Signatures
     public const string LightSpawn = "F6 41 38 01";
     public const string LightUpdateCulling = "48 89 5C 24 ?? 57 48 83 EC 40 48 8B B9 ?? ?? ?? ??";
     public const string LightUpdateMaterials = "40 53 48 83 EC 20 0F B6 81 ?? ?? ?? ?? 48 8B D9 A8 04 75 45 0C 04 B2 05";
+
+    public const string StaticEffectCreate = "E8 ?? ?? ?? ?? F3 0F 10 35 ?? ?? ?? ?? 48 89 43 08";
+    public const string StaticEffectPlay = "E8 ?? ?? ?? ?? 8B 4B 7C 85 C9";
+    public const string StaticEffectRemove = "40 53 48 83 EC 20 48 8B D9 48 8B 89 ?? ?? ?? ?? 48 85 C9 74 28 33 D2 E8 ?? ?? ?? ?? 48 8B 8B ?? ?? ?? ?? 48 85 C9";
 }
