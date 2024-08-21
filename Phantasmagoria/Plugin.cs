@@ -8,6 +8,7 @@ using Phantasmagoria.Core.Diagnostics;
 using Phantasmagoria.Core.Environment;
 using Phantasmagoria.Core.Safety;
 using Phantasmagoria.Interop.Atmosphere;
+using Phantasmagoria.Interop.Effects;
 using Phantasmagoria.Interop.Lighting;
 using Phantasmagoria.Safety;
 using Phantasmagoria.Ui;
@@ -32,6 +33,7 @@ public sealed class Plugin : IDalamudPlugin
         IFramework framework,
         IClientState clientState,
         ICondition condition,
+        IDataManager data,
         ISigScanner scanner,
         IGameInteropProvider interop,
         IPluginLog log)
@@ -44,6 +46,7 @@ public sealed class Plugin : IDalamudPlugin
         var crashMarker = new CrashMarker(Path.Combine(pluginInterface.ConfigDirectory.FullName, CrashMarkerFileName));
         var transitions = new TransitionLog(TransitionLogCapacity, () => DateTimeOffset.UtcNow);
         var lights = new LightStage(new LightFunctions(scanner, capabilities), capabilities, transitions, log);
+        var effects = new EffectStage(scanner, capabilities, transitions, data, log);
 
         liveState = new LiveStateController(
             framework,
@@ -52,13 +55,14 @@ public sealed class Plugin : IDalamudPlugin
             panic,
             crashMarker,
             director,
-            [lights]);
+            [lights, effects]);
         environmentHook = new EnvironmentStateHook(scanner, interop, capabilities, director, log);
 
         proofWindow = new ProofWindow(
             new SafetySection(capabilities, liveState, panic, crashMarker),
             new EnvironmentSection(capabilities, director, liveState),
             new LightSection(capabilities, lights, clientState),
+            new EffectSection(capabilities, effects, clientState),
             new TeardownLogSection(transitions, liveState));
         windows.AddWindow(proofWindow);
         command = new PhantasmCommand(commands, panic, crashMarker, proofWindow.Toggle);
