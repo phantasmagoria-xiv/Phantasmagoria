@@ -57,13 +57,17 @@ internal sealed unsafe class LightStage(
         log.Information("{Live} lights now live", LiveCount);
     }
 
+    public LightLook RestLookOf(int index) => lights[index].Rest;
+
     public void Restyle(LightLook look)
     {
         for (var index = 0; index < lights.Count; index++)
         {
-            lights[index] = lights[index] with { Rest = look };
+            Restyle(index, look);
         }
     }
+
+    public void Restyle(int index, LightLook look) => lights[index] = lights[index] with { Rest = look };
 
     public void Tend(TimeSpan elapsed)
     {

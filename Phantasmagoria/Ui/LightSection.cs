@@ -11,6 +11,7 @@ namespace Phantasmagoria.Ui;
 internal sealed class LightSection(CapabilityRegistry capabilities, LightStage stage, IClientState clientState) : IProofSection
 {
     private const int MaximumBatch = 24;
+    private const int AllLights = -1;
     private static readonly Vector3 HeadHeight = new(0f, 1.8f, 0f);
     private static readonly string[] ShapeNames = Enum.GetNames<LightShape>();
     private static readonly string[] AnimationNames = Enum.GetNames<LightAnimationKind>();
@@ -20,6 +21,7 @@ internal sealed class LightSection(CapabilityRegistry capabilities, LightStage s
     private float cyclesPerSecond = 2f;
     private float depth = 0.4f;
     private LightLook look = LightLook.WarmCandle;
+    private int editing = AllLights;
     private int count = 1;
     private float spacing = 2f;
 
@@ -29,6 +31,7 @@ internal sealed class LightSection(CapabilityRegistry capabilities, LightStage s
     {
         using (new DisabledUnless(capabilities.IsUsable(CapabilityId.Light) && clientState.LocalPlayer is not null))
         {
+            DrawEditTarget();
             DrawLook();
             DrawAnimation();
             DrawSpawnControls();
@@ -37,9 +40,39 @@ internal sealed class LightSection(CapabilityRegistry capabilities, LightStage s
         ImGui.Text($"Live {stage.LiveCount}, spawned {stage.TotalSpawned}, destroyed {stage.TotalDestroyed}, failed {stage.FailedSpawns}");
     }
 
+    private void DrawEditTarget()
+    {
+        if (editing >= stage.LiveCount)
+        {
+            editing = AllLights;
+        }
+
+        if (!ImGui.BeginCombo("Editing", DescribeTarget(editing)))
+        {
+            return;
+        }
+
+        for (var target = AllLights; target < stage.LiveCount; target++)
+        {
+            if (ImGui.Selectable(DescribeTarget(target), target == editing))
+            {
+                editing = target;
+                if (target != AllLights)
+                {
+                    look = stage.RestLookOf(target);
+                }
+            }
+        }
+
+        ImGui.EndCombo();
+    }
+
+    private static string DescribeTarget(int target) =>
+        target == AllLights ? "All lights, and new ones" : $"Light {target + 1} only";
+
     private void DrawLook()
     {
-        ImGui.Combo("Shape", ref shape, ShapeNames, ShapeNames.Length);
+        ImGui.Combo("Shape for new lights", ref shape, ShapeNames, ShapeNames.Length);
 
         var (color, intensity, range, falloff, cone) = look;
         ImGui.ColorEdit3("Light colour", ref color);
@@ -49,16 +82,25 @@ internal sealed class LightSection(CapabilityRegistry capabilities, LightStage s
         ImGui.DragFloat("Cone angle", ref cone, 0.5f, 1f, 90f);
 
         var edited = new LightLook(color, intensity, range, falloff, cone);
-        if (edited != look)
+        if (edited == look)
         {
-            look = edited;
+            return;
+        }
+
+        look = edited;
+        if (editing == AllLights)
+        {
             stage.Restyle(look);
+        }
+        else
+        {
+            stage.Restyle(editing, look);
         }
     }
 
     private void DrawAnimation()
     {
-        ImGui.Combo("Animation", ref animationKind, AnimationNames, AnimationNames.Length);
+        ImGui.Combo("Animation (all lights)", ref animationKind, AnimationNames, AnimationNames.Length);
         ImGui.SliderFloat("Cycles per second", ref cyclesPerSecond, 0.05f, 6f);
         ImGui.SliderFloat("Depth", ref depth, 0f, 1f);
         ImGui.Text($"Brightness changes are held to {LightAnimator.MaximumBrightnessCyclesPerSecond:0} per second.");
