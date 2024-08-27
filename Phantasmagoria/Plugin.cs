@@ -62,7 +62,7 @@ public sealed class Plugin : IDalamudPlugin
             new SafetySection(capabilities, liveState, panic, crashMarker),
             new EnvironmentSection(capabilities, director, liveState),
             new LightSection(capabilities, lights, clientState),
-            new EffectSection(capabilities, effects, clientState),
+            new EffectSection(capabilities, new EffectCatalogue(data), effects, clientState),
             new TeardownLogSection(transitions, liveState));
         windows.AddWindow(proofWindow);
         command = new PhantasmCommand(commands, panic, crashMarker, proofWindow.Toggle);
