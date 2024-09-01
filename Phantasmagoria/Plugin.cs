@@ -9,6 +9,7 @@ using Phantasmagoria.Core.Environment;
 using Phantasmagoria.Core.Safety;
 using Phantasmagoria.Interop.Atmosphere;
 using Phantasmagoria.Interop.Effects;
+using Phantasmagoria.Interop.Housing;
 using Phantasmagoria.Interop.Lighting;
 using Phantasmagoria.Safety;
 using Phantasmagoria.Ui;
@@ -55,11 +56,13 @@ public sealed class Plugin : IDalamudPlugin
             panic,
             crashMarker,
             director,
-            [lights, effects]);
+            [lights, effects],
+            new StageLocator(clientState));
         environmentHook = new EnvironmentStateHook(scanner, interop, capabilities, director, log);
 
         proofWindow = new ProofWindow(
             new SafetySection(capabilities, liveState, panic, crashMarker),
+            new YardSection(liveState, clientState),
             new EnvironmentSection(capabilities, director, liveState),
             new LightSection(capabilities, lights, clientState),
             new EffectSection(capabilities, new EffectCatalogue(data), effects, clientState),

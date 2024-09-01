@@ -29,7 +29,7 @@ internal sealed class SafetySection(
         }
 
         ImGui.SameLine();
-        ImGui.Text($"Scene weight {liveState.Weight:P0}");
+        ImGui.Text($"Scene weight {liveState.Weight * liveState.YardWeight:P0}");
         ImGui.Text(liveState.SuspendReasons == SuspendReasons.None
             ? "Not suspended"
             : $"Suspended: {liveState.SuspendReasons}");

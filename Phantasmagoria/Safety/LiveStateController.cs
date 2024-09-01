@@ -1,6 +1,8 @@
 using Dalamud.Plugin.Services;
 using Phantasmagoria.Core.Environment;
 using Phantasmagoria.Core.Safety;
+using Phantasmagoria.Core.Stages;
+using Phantasmagoria.Interop.Housing;
 using Phantasmagoria.Interop.Staging;
 
 namespace Phantasmagoria.Safety;
@@ -20,6 +22,7 @@ internal sealed class LiveStateController : IDisposable
     private readonly CrashMarker crashMarker;
     private readonly EnvironmentDirector director;
     private readonly IReadOnlyList<ISceneStage> stages;
+    private readonly StageLocator locator;
     private readonly MasterFade fade = new(FadeDuration);
     private bool markedLive;
 
@@ -30,7 +33,8 @@ internal sealed class LiveStateController : IDisposable
         PanicLatch panic,
         CrashMarker crashMarker,
         EnvironmentDirector director,
-        IReadOnlyList<ISceneStage> stages)
+        IReadOnlyList<ISceneStage> stages,
+        StageLocator locator)
     {
         this.framework = framework;
         this.clientState = clientState;
@@ -39,6 +43,7 @@ internal sealed class LiveStateController : IDisposable
         this.crashMarker = crashMarker;
         this.director = director;
         this.stages = stages;
+        this.locator = locator;
 
         framework.Update += OnFrameworkUpdate;
         clientState.TerritoryChanged += OnTerritoryChanged;
@@ -52,6 +57,12 @@ internal sealed class LiveStateController : IDisposable
     public float Weight => fade.Weight;
 
     public int ZoneChangesSeen { get; private set; }
+
+    public StageLocation Location { get; private set; } = StageLocation.Nowhere;
+
+    public YardAnchor? YardAnchor { get; set; }
+
+    public float YardWeight { get; private set; } = 1f;
 
     private bool AnyObjectsLive => stages.Any(stage => stage.LiveCount > 0);
 
@@ -73,6 +84,9 @@ internal sealed class LiveStateController : IDisposable
             playContext.Read(),
             panic.IsEngaged,
             crashMarker.PreviousSessionEndedWhileLive);
+
+        Location = locator.Locate();
+        YardWeight = MeasureYardWeight();
 
         TendObjects();
         AdvanceEnvironmentFade();
@@ -110,7 +124,17 @@ internal sealed class LiveStateController : IDisposable
             fade.Advance(OverrideRequested && SuspendReasons == SuspendReasons.None, framework.UpdateDelta);
         }
 
-        director.Weight = fade.Weight;
+        director.Weight = fade.Weight * YardWeight;
+    }
+
+    private float MeasureYardWeight()
+    {
+        if (YardAnchor is null)
+        {
+            return 1f;
+        }
+
+        return clientState.LocalPlayer is { } player ? YardAnchor.WeightFor(Location, player.Position) : 0f;
     }
 
     private void OnTerritoryChanged(ushort territory)
