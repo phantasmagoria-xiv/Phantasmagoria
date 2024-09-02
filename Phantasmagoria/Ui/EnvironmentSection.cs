@@ -24,7 +24,9 @@ internal sealed class EnvironmentSection(
         {
             if (ImGui.Button("Copy the real environment"))
             {
-                (fog, ambient) = director.LastReal;
+                var real = director.LastReal;
+                fog = real.Fog;
+                ambient = real.Ambient;
             }
 
             DrawFog();

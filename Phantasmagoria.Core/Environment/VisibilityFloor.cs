@@ -10,9 +10,11 @@ public static class VisibilityFloor
 
     private static readonly Vector3 LuminanceWeights = new(0.2126f, 0.7152f, 0.0722f);
 
-    public static EnvironmentSample Enforce(EnvironmentSample sample) => new(
-        sample.Fog with { Opacity = Math.Min(Finite(sample.Fog.Opacity), MaximumFogOpacity) },
-        sample.Ambient with { Color = LiftToMinimumLuminance(sample.Ambient.Color) });
+    public static EnvironmentSample Enforce(EnvironmentSample sample) => sample with
+    {
+        Fog = sample.Fog with { Opacity = Math.Min(Finite(sample.Fog.Opacity), MaximumFogOpacity) },
+        Ambient = sample.Ambient with { Color = LiftToMinimumLuminance(sample.Ambient.Color) },
+    };
 
     public static float LuminanceOf(Vector3 color) => Vector3.Dot(color, LuminanceWeights);
 

@@ -6,6 +6,7 @@ public sealed class EnvironmentDirector
     private EnvironmentOverride target = EnvironmentOverride.Nothing;
     private float weight;
     private EnvironmentSample lastReal;
+    private float lastRealDayTime;
 
     public EnvironmentOverride Target
     {
@@ -24,6 +25,11 @@ public sealed class EnvironmentDirector
         get { lock (gate) return lastReal; }
     }
 
+    public float LastRealDayTimeSeconds
+    {
+        get { lock (gate) return lastRealDayTime; }
+    }
+
     public EnvironmentSample Direct(EnvironmentSample real)
     {
         lock (gate)
@@ -35,6 +41,25 @@ public sealed class EnvironmentDirector
             }
 
             return VisibilityFloor.Enforce(EnvironmentBlend.Toward(real, target, weight));
+        }
+    }
+
+    public float DirectDayTime(float realSeconds)
+    {
+        lock (gate)
+        {
+            lastRealDayTime = realSeconds;
+            return target.DayTimeSeconds is { } chosen && weight > 0f
+                ? TimeOfDay.Blend(realSeconds, chosen, weight)
+                : realSeconds;
+        }
+    }
+
+    public byte DirectWeather(byte realWeather)
+    {
+        lock (gate)
+        {
+            return EnvironmentBlend.Switch(realWeather, target.WeatherId, weight);
         }
     }
 }

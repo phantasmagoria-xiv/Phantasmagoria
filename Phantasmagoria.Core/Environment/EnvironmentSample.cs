@@ -6,4 +6,4 @@ public readonly record struct FogLook(Vector4 Color, float Distance, float Thick
 
 public readonly record struct AmbientLook(Vector3 Color, float Saturation);
 
-public readonly record struct EnvironmentSample(FogLook Fog, AmbientLook Ambient);
+public readonly record struct EnvironmentSample(FogLook Fog, AmbientLook Ambient, uint SkyTextureId);
