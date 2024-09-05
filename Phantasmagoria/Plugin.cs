@@ -26,6 +26,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly ProofWindow proofWindow;
     private readonly LiveStateController liveState;
     private readonly EnvironmentStateHook environmentHook;
+    private readonly TimeAndWeatherHooks timeAndWeatherHooks;
     private readonly PhantasmCommand command;
 
     public Plugin(
@@ -59,11 +60,12 @@ public sealed class Plugin : IDalamudPlugin
             [lights, effects],
             new StageLocator(clientState));
         environmentHook = new EnvironmentStateHook(scanner, interop, capabilities, director, log);
+        timeAndWeatherHooks = new TimeAndWeatherHooks(scanner, interop, capabilities, director, log);
 
         proofWindow = new ProofWindow(
             new SafetySection(capabilities, liveState, panic, crashMarker),
             new YardSection(liveState, clientState),
-            new EnvironmentSection(capabilities, director, liveState),
+            new EnvironmentSection(capabilities, director, liveState, timeAndWeatherHooks, new SkyCatalogue(data), new WeatherCatalogue(data)),
             new LightSection(capabilities, lights, clientState),
             new EffectSection(capabilities, new EffectCatalogue(data), effects, clientState),
             new TeardownLogSection(transitions, liveState));
@@ -83,5 +85,6 @@ public sealed class Plugin : IDalamudPlugin
         windows.RemoveAllWindows();
         liveState.Dispose();
         environmentHook.Dispose();
+        timeAndWeatherHooks.Dispose();
     }
 }
