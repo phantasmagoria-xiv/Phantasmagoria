@@ -37,7 +37,10 @@ internal sealed class EnvironmentSection(
         {
             if (ImGui.Button("Copy the real environment"))
             {
-                (fog, ambient, sky) = director.LastReal;
+                var real = director.LastReal;
+                fog = real.Fog;
+                ambient = real.Ambient;
+                sky = real.SkyTextureId;
                 hour = director.LastRealDayTimeSeconds / SecondsPerHour;
             }
 

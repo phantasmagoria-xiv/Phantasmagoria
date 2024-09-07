@@ -5,7 +5,13 @@ public sealed record EnvironmentOverride(
     AmbientLook? Ambient = null,
     uint? SkyTextureId = null,
     float? DayTimeSeconds = null,
-    byte? WeatherId = null)
+    byte? WeatherId = null,
+    SunLook? Sun = null,
+    StarLook? Stars = null,
+    CloudLook? Clouds = null,
+    RainLook? Rain = null,
+    ParticleLook? Particles = null,
+    WindLook? Wind = null)
 {
     public static readonly EnvironmentOverride Nothing = new();
 
