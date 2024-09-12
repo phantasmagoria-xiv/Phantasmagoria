@@ -4,6 +4,7 @@ using Phantasmagoria.Core.Capabilities;
 using Phantasmagoria.Core.Environment;
 using Phantasmagoria.Interop.Atmosphere;
 using Phantasmagoria.Safety;
+using Phantasmagoria.Storage;
 
 namespace Phantasmagoria.Ui;
 
@@ -13,21 +14,33 @@ internal sealed class EnvironmentSection(
     LiveStateController liveState,
     TimeAndWeatherHooks timeAndWeather,
     SkyCatalogue skies,
-    WeatherCatalogue weathers) : IProofSection
+    WeatherCatalogue weathers,
+    LookStore lookStore) : IProofSection
 {
     private const float SecondsPerHour = 3600f;
+    private const int LookNameLength = 48;
 
     private bool overrideFog;
     private bool overrideAmbient;
     private bool overrideSky;
+    private bool overrideSun;
+    private bool overrideStars;
+    private bool overrideClouds;
+    private bool overrideRain;
+    private bool overrideParticles;
+    private bool overrideWind;
     private bool overrideTime;
     private bool overrideWeather;
-    private bool onlyThisZonesWeather = true;
-    private FogLook fog = new(new Vector4(0.6f, 0.1f, 0.1f, 1f), Distance: 30f, Thickness: 1f, Opacity: 0.5f);
-    private AmbientLook ambient = new(new Vector3(0.3f, 0.2f, 0.5f), Saturation: 1f);
-    private uint sky;
-    private float hour = 0f;
+
+    private EnvironmentSample draft = new(
+        new FogLook(new Vector4(0.6f, 0.1f, 0.1f, 1f), Distance: 30f, Thickness: 1f, Opacity: 0.5f),
+        new AmbientLook(new Vector3(0.3f, 0.2f, 0.5f), Saturation: 1f),
+        SkyTextureId: 0);
+
+    private float hour;
     private WeatherEntry? weather;
+    private string lookName = string.Empty;
+    private SavedLook? chosenLook;
 
     public string Title => "Environment";
 
@@ -35,18 +48,16 @@ internal sealed class EnvironmentSection(
     {
         using (new DisabledUnless(capabilities.IsUsable(CapabilityId.EnvironmentOverride)))
         {
-            if (ImGui.Button("Copy the real environment"))
-            {
-                var real = director.LastReal;
-                fog = real.Fog;
-                ambient = real.Ambient;
-                sky = real.SkyTextureId;
-                hour = director.LastRealDayTimeSeconds / SecondsPerHour;
-            }
-
+            DrawLooks();
             DrawFog();
             DrawAmbient();
             DrawSky();
+            DrawSun();
+            DrawStars();
+            DrawClouds();
+            DrawRain();
+            DrawParticles();
+            DrawWind();
         }
 
         using (new DisabledUnless(capabilities.IsUsable(CapabilityId.TimeAndWeather)))
@@ -56,51 +67,252 @@ internal sealed class EnvironmentSection(
         }
 
         director.Target = new EnvironmentOverride(
-            overrideFog ? fog : null,
-            overrideAmbient ? ambient : null,
-            overrideSky ? sky : null,
+            overrideFog ? draft.Fog : null,
+            overrideAmbient ? draft.Ambient : null,
+            overrideSky ? draft.SkyTextureId : null,
             overrideTime ? hour * SecondsPerHour : null,
-            overrideWeather ? weather?.Id : null);
+            overrideWeather ? weather?.Id : null,
+            overrideSun ? draft.Sun : null,
+            overrideStars ? draft.Stars : null,
+            overrideClouds ? draft.Clouds : null,
+            overrideRain ? draft.Rain : null,
+            overrideParticles ? draft.Particles : null,
+            overrideWind ? draft.Wind : null);
         liveState.OverrideRequested = !director.Target.IsEmpty;
     }
+
+    private void DrawLooks()
+    {
+        if (ImGui.Button("Copy the real environment"))
+        {
+            draft = director.LastReal;
+            hour = director.LastRealDayTimeSeconds / SecondsPerHour;
+        }
+
+        ImGui.SameLine();
+        if (ImGui.Button("Override everything"))
+        {
+            OverrideEveryLookChannel(true);
+        }
+
+        ImGui.SameLine();
+        if (ImGui.Button("Override nothing"))
+        {
+            OverrideEveryLookChannel(false);
+            overrideTime = overrideWeather = false;
+        }
+
+        ImGui.InputTextWithHint("Look name", "e.g. Blizzard", ref lookName, LookNameLength);
+        ImGui.SameLine();
+        if (ImGui.Button("Save as look") && lookName.Trim().Length > 0)
+        {
+            lookStore.Library.Save(lookName, draft);
+            lookStore.Persist();
+        }
+
+        if (ImGui.BeginCombo("Saved looks", chosenLook?.Name ?? $"{lookStore.Library.Looks.Count} saved"))
+        {
+            foreach (var look in lookStore.Library.Looks)
+            {
+                if (ImGui.Selectable(look.Name, look == chosenLook))
+                {
+                    chosenLook = look;
+                }
+            }
+
+            ImGui.EndCombo();
+        }
+
+        using (new DisabledUnless(chosenLook is not null))
+        {
+            if (ImGui.Button("Wear look") && chosenLook is not null)
+            {
+                draft = chosenLook.Look;
+                lookName = chosenLook.Name;
+                OverrideEveryLookChannel(true);
+            }
+
+            ImGui.SameLine();
+            if (ImGui.Button("Delete look") && chosenLook is not null)
+            {
+                lookStore.Library.Remove(chosenLook.Name);
+                lookStore.Persist();
+                chosenLook = null;
+            }
+        }
+    }
+
+    private void OverrideEveryLookChannel(bool on) =>
+        overrideFog = overrideAmbient = overrideSky = overrideSun = overrideStars =
+            overrideClouds = overrideRain = overrideParticles = overrideWind = on;
 
     private void DrawFog()
     {
         ImGui.Checkbox("Override fog", ref overrideFog);
-        var (color, distance, thickness, opacity) = fog;
+        if (!ImGui.TreeNode("Fog"))
+        {
+            return;
+        }
+
+        var (color, distance, thickness, opacity) = draft.Fog;
         ImGui.ColorEdit4("Fog colour", ref color);
         ImGui.DragFloat("Fog distance", ref distance, 0.5f);
         ImGui.DragFloat("Fog thickness", ref thickness, 0.05f);
         ImGui.DragFloat("Fog opacity", ref opacity, 0.01f);
-        fog = new FogLook(color, distance, thickness, opacity);
+        draft = draft with { Fog = new FogLook(color, distance, thickness, opacity) };
+        ImGui.TreePop();
     }
 
     private void DrawAmbient()
     {
         ImGui.Checkbox("Override ambient light", ref overrideAmbient);
-        var (color, saturation) = ambient;
+        if (!ImGui.TreeNode("Ambient light"))
+        {
+            return;
+        }
+
+        var (color, saturation) = draft.Ambient;
         ImGui.ColorEdit3("Ambient colour", ref color);
         ImGui.DragFloat("Ambient saturation", ref saturation, 0.01f);
-        ambient = new AmbientLook(color, saturation);
+        draft = draft with { Ambient = new AmbientLook(color, saturation) };
+        ImGui.TreePop();
     }
 
     private void DrawSky()
     {
         ImGui.Checkbox("Override sky", ref overrideSky);
-        if (!ImGui.BeginCombo("Sky", $"Sky {sky}  ({skies.SkyIds.Count} available)"))
+        if (!ImGui.BeginCombo("Sky", $"Sky {draft.SkyTextureId}  ({skies.SkyIds.Count} available)"))
         {
             return;
         }
 
         foreach (var candidate in skies.SkyIds)
         {
-            if (ImGui.Selectable($"Sky {candidate}", candidate == sky))
+            if (ImGui.Selectable($"Sky {candidate}", candidate == draft.SkyTextureId))
             {
-                sky = candidate;
+                draft = draft with { SkyTextureId = candidate };
             }
         }
 
         ImGui.EndCombo();
+    }
+
+    private void DrawSun()
+    {
+        ImGui.Checkbox("Override sun and moon light", ref overrideSun);
+        if (!ImGui.TreeNode("Sun and moon light"))
+        {
+            return;
+        }
+
+        var (sunlight, moonlight) = draft.Sun;
+        ImGui.ColorEdit3("Sunlight", ref sunlight, ImGuiColorEditFlags.HDR | ImGuiColorEditFlags.Float);
+        ImGui.ColorEdit3("Moonlight", ref moonlight, ImGuiColorEditFlags.HDR | ImGuiColorEditFlags.Float);
+        draft = draft with { Sun = new SunLook(sunlight, moonlight) };
+        ImGui.TreePop();
+    }
+
+    private void DrawStars()
+    {
+        ImGui.Checkbox("Override stars and moon", ref overrideStars);
+        if (!ImGui.TreeNode("Stars and moon"))
+        {
+            return;
+        }
+
+        var stars = draft.Stars;
+        var (constellations, constellationCount, starCount, galaxy, starIntensity, moonColor, moonBrightness) = stars;
+        ImGui.DragFloat("Star intensity", ref starIntensity, 0.01f);
+        ImGui.DragFloat("Star count", ref starCount, 0.01f);
+        ImGui.DragFloat("Constellation intensity", ref constellations, 0.01f);
+        ImGui.DragFloat("Constellation count", ref constellationCount, 0.01f);
+        ImGui.DragFloat("Galaxy intensity", ref galaxy, 0.01f);
+        ImGui.ColorEdit4("Moon colour", ref moonColor);
+        ImGui.DragFloat("Moon brightness", ref moonBrightness, 0.01f);
+        draft = draft with
+        {
+            Stars = new StarLook(constellations, constellationCount, starCount, galaxy, starIntensity, moonColor, moonBrightness),
+        };
+        ImGui.TreePop();
+    }
+
+    private void DrawClouds()
+    {
+        ImGui.Checkbox("Override clouds", ref overrideClouds);
+        if (!ImGui.TreeNode("Clouds"))
+        {
+            return;
+        }
+
+        var (primary, secondary, shadowStop, height, texture, sideTexture) = draft.Clouds;
+        ImGui.ColorEdit3("Cloud colour", ref primary);
+        ImGui.ColorEdit3("Cloud shade colour", ref secondary);
+        ImGui.DragFloat("Cloud shadow", ref shadowStop, 0.01f);
+        ImGui.DragFloat("Cloud height", ref height, 0.01f);
+        DragId("Cloud texture", ref texture);
+        DragId("Horizon cloud texture", ref sideTexture);
+        draft = draft with { Clouds = new CloudLook(primary, secondary, shadowStop, height, texture, sideTexture) };
+        ImGui.TreePop();
+    }
+
+    private void DrawRain()
+    {
+        ImGui.Checkbox("Override rain", ref overrideRain);
+        if (!ImGui.TreeNode("Rain"))
+        {
+            return;
+        }
+
+        var (raindrops, intensity, weight, scatter, size, color) = draft.Rain;
+        ImGui.DragFloat("Raindrops", ref raindrops, 0.01f);
+        ImGui.DragFloat("Rain intensity", ref intensity, 0.01f);
+        ImGui.DragFloat("Rain weight", ref weight, 0.01f);
+        ImGui.DragFloat("Rain scatter", ref scatter, 0.01f);
+        ImGui.DragFloat("Rain size", ref size, 0.01f);
+        ImGui.ColorEdit4("Rain colour", ref color);
+        draft = draft with { Rain = new RainLook(raindrops, intensity, weight, scatter, size, color) };
+        ImGui.TreePop();
+    }
+
+    private void DrawParticles()
+    {
+        ImGui.Checkbox("Override particles (snow, dust, petals)", ref overrideParticles);
+        if (!ImGui.TreeNode("Particles"))
+        {
+            return;
+        }
+
+        var (intensity, weight, spread, speed, size, color, glow, spin, texture) = draft.Particles;
+        DragId("Particle texture", ref texture);
+        ImGui.DragFloat("Particle intensity", ref intensity, 0.01f);
+        ImGui.DragFloat("Particle weight", ref weight, 0.01f);
+        ImGui.DragFloat("Particle spread", ref spread, 0.01f);
+        ImGui.DragFloat("Particle speed", ref speed, 0.01f);
+        ImGui.DragFloat("Particle size", ref size, 0.01f);
+        ImGui.ColorEdit4("Particle colour", ref color);
+        ImGui.DragFloat("Particle glow", ref glow, 0.01f);
+        ImGui.DragFloat("Particle spin", ref spin, 0.01f);
+        draft = draft with
+        {
+            Particles = new ParticleLook(intensity, weight, spread, speed, size, color, glow, spin, texture),
+        };
+        ImGui.TreePop();
+    }
+
+    private void DrawWind()
+    {
+        ImGui.Checkbox("Override wind", ref overrideWind);
+        if (!ImGui.TreeNode("Wind"))
+        {
+            return;
+        }
+
+        var (direction, angle, speed) = draft.Wind;
+        ImGui.DragFloat("Wind direction", ref direction, 1f);
+        ImGui.DragFloat("Wind angle", ref angle, 1f);
+        ImGui.DragFloat("Wind speed", ref speed, 0.01f);
+        draft = draft with { Wind = new WindLook(direction, angle, speed) };
+        ImGui.TreePop();
     }
 
     private void DrawTime()
@@ -112,13 +324,10 @@ internal sealed class EnvironmentSection(
 
     private void DrawWeather()
     {
-        ImGui.Checkbox("Override weather", ref overrideWeather);
-        ImGui.Checkbox("Only this zone's weather", ref onlyThisZonesWeather);
-
-        var choices = onlyThisZonesWeather ? weathers.InThisZone() : weathers.Everywhere;
-        if (ImGui.BeginCombo("Weather", weather is null ? "Choose…" : $"{weather.Name} ({weather.Id})"))
+        ImGui.Checkbox("Override with one of this zone's weathers", ref overrideWeather);
+        if (ImGui.BeginCombo("Zone weather", weather is null ? "Choose…" : $"{weather.Name} ({weather.Id})"))
         {
-            foreach (var candidate in choices)
+            foreach (var candidate in weathers.InThisZone())
             {
                 if (ImGui.Selectable($"{candidate.Name} ({candidate.Id})##{candidate.Id}", candidate == weather))
                 {
@@ -129,6 +338,15 @@ internal sealed class EnvironmentSection(
             ImGui.EndCombo();
         }
 
-        ImGui.Text($"Real weather id {timeAndWeather.RealWeather}; this zone offers {weathers.InThisZone().Count}");
+        ImGui.Text($"Real weather id {timeAndWeather.RealWeather}");
+    }
+
+    private static void DragId(string label, ref uint id)
+    {
+        var value = (int)id;
+        if (ImGui.DragInt(label, ref value, 0.1f, 0, int.MaxValue))
+        {
+            id = (uint)Math.Max(value, 0);
+        }
     }
 }

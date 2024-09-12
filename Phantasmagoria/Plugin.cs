@@ -12,6 +12,7 @@ using Phantasmagoria.Interop.Effects;
 using Phantasmagoria.Interop.Housing;
 using Phantasmagoria.Interop.Lighting;
 using Phantasmagoria.Safety;
+using Phantasmagoria.Storage;
 using Phantasmagoria.Ui;
 
 namespace Phantasmagoria;
@@ -19,6 +20,7 @@ namespace Phantasmagoria;
 public sealed class Plugin : IDalamudPlugin
 {
     private const string CrashMarkerFileName = "live.marker";
+    private const string LookLibraryFileName = "looks.json";
     private const int TransitionLogCapacity = 30;
 
     private readonly IDalamudPluginInterface pluginInterface;
@@ -65,7 +67,14 @@ public sealed class Plugin : IDalamudPlugin
         proofWindow = new ProofWindow(
             new SafetySection(capabilities, liveState, panic, crashMarker),
             new YardSection(liveState, clientState),
-            new EnvironmentSection(capabilities, director, liveState, timeAndWeatherHooks, new SkyCatalogue(data), new WeatherCatalogue(data)),
+            new EnvironmentSection(
+                capabilities,
+                director,
+                liveState,
+                timeAndWeatherHooks,
+                new SkyCatalogue(data),
+                new WeatherCatalogue(data),
+                new LookStore(Path.Combine(pluginInterface.ConfigDirectory.FullName, LookLibraryFileName), log)),
             new LightSection(capabilities, lights, clientState),
             new EffectSection(capabilities, new EffectCatalogue(data), effects, clientState),
             new TeardownLogSection(transitions, liveState));
