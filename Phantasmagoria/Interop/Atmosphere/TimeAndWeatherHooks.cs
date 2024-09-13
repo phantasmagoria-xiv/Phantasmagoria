@@ -13,6 +13,7 @@ namespace Phantasmagoria.Interop.Atmosphere;
 internal sealed unsafe class TimeAndWeatherHooks : IDisposable
 {
     private const CapabilityId Capability = CapabilityId.TimeAndWeather;
+    private const byte NoWeather = 0;
 
     private delegate void UpdateEnvironmentTime(nint context);
 
@@ -67,6 +68,7 @@ internal sealed unsafe class TimeAndWeatherHooks : IDisposable
     {
         timeHook?.Dispose();
         environmentHook?.Dispose();
+        RestoreRealWeather();
     }
 
     private void DirectTimeAfterGameUpdate(nint context)
@@ -105,14 +107,35 @@ internal sealed unsafe class TimeAndWeatherHooks : IDisposable
     {
         var real = RealWeather;
         var directed = director.DirectWeather(real);
-        var isDirected = directed != real;
+        var isDirected = directed != real && ZoneOffers(environment, directed);
 
-        if (isDirected || weatherWasDirected)
+        if (isDirected)
         {
             environment->ActiveWeather = directed;
         }
+        else if (weatherWasDirected || WasLeftBlank(environment, real))
+        {
+            environment->ActiveWeather = real;
+        }
 
         weatherWasDirected = isDirected;
+    }
+
+    private static bool WasLeftBlank(EnvManager* environment, byte real) =>
+        environment->ActiveWeather == NoWeather && ZoneOffers(environment, real);
+
+    private static bool ZoneOffers(EnvManager* environment, byte weather) =>
+        weather != NoWeather
+        && environment->EnvScene != null
+        && environment->EnvScene->WeatherIds.Contains(weather);
+
+    private void RestoreRealWeather()
+    {
+        var environment = EnvManager.Instance();
+        if (weatherWasDirected && environment != null)
+        {
+            environment->ActiveWeather = RealWeather;
+        }
     }
 
     private void Guarded(Action directing)
