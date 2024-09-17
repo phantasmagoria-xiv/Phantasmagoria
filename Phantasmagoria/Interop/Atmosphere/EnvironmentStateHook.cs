@@ -1,6 +1,7 @@
 using Dalamud.Game;
 using Dalamud.Hooking;
 using Dalamud.Plugin.Services;
+using FFXIVClientStructs.FFXIV.Client.Graphics.Environment;
 using Phantasmagoria.Core.Capabilities;
 using Phantasmagoria.Core.Environment;
 
@@ -9,6 +10,7 @@ namespace Phantasmagoria.Interop.Atmosphere;
 internal sealed unsafe class EnvironmentStateHook : IDisposable
 {
     private const CapabilityId Capability = CapabilityId.EnvironmentOverride;
+    private const int RenderedStateOffset = 0x58;
 
     private delegate nint CopyEnvironmentState(EnvState* destination, EnvState* source);
 
@@ -41,24 +43,30 @@ internal sealed unsafe class EnvironmentStateHook : IDisposable
         capabilities.Report(Capability, CapabilityState.AwaitingSelfTest);
     }
 
+    public EnvironmentProbe Probe { get; } = new();
+
     public void Dispose() => hook?.Dispose();
 
     private nint DirectAfterGameCopy(EnvState* destination, EnvState* source)
     {
         var result = hook!.Original(destination, source);
-        if (faulted)
+        Probe.CountRoute(destination, source);
+        if (faulted || !IsTheStateTheGameRenders(destination))
         {
             return result;
         }
 
         try
         {
+            Probe.ObserveReal(destination);
             var real = EnvStateSampling.Sample(in *destination);
             var directed = director.Direct(real);
             if (directed != real)
             {
                 EnvStateSampling.Apply(ref *destination, directed);
             }
+
+            Probe.PokeAndObserveDirected(destination);
 
             ConfirmSelfTestOnce();
         }
@@ -70,6 +78,12 @@ internal sealed unsafe class EnvironmentStateHook : IDisposable
         }
 
         return result;
+    }
+
+    private static bool IsTheStateTheGameRenders(EnvState* destination)
+    {
+        var manager = (nint)EnvManager.Instance();
+        return manager != 0 && (nint)destination == manager + RenderedStateOffset;
     }
 
     private void ConfirmSelfTestOnce()
