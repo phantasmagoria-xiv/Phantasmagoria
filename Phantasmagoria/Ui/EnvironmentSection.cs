@@ -279,8 +279,8 @@ internal sealed class EnvironmentSection(
 
         var stars = draft.Stars;
         var (constellations, constellationCount, starCount, galaxy, starIntensity, moonColor, moonBrightness) = stars;
+        ImGui.DragFloat("Star count (main control, about 5 at night)", ref starCount, 0.05f);
         ImGui.DragFloat("Star intensity", ref starIntensity, 0.01f);
-        ImGui.DragFloat("Star count", ref starCount, 0.01f);
         ImGui.DragFloat("Constellation intensity", ref constellations, 0.01f);
         ImGui.DragFloat("Constellation count", ref constellationCount, 0.01f);
         ImGui.DragFloat("Galaxy intensity", ref galaxy, 0.01f);
@@ -365,9 +365,9 @@ internal sealed class EnvironmentSection(
         }
 
         var (direction, angle, speed) = draft.Wind;
-        ImGui.DragFloat("Wind direction", ref direction, 1f);
-        ImGui.DragFloat("Wind angle", ref angle, 1f);
-        ImGui.DragFloat("Wind speed", ref speed, 0.01f);
+        ImGui.SliderFloat("Wind direction (radians)", ref direction, -MathF.PI, MathF.PI);
+        ImGui.DragFloat("Wind angle", ref angle, 0.01f);
+        ImGui.DragFloat("Wind speed", ref speed, 0.1f, 0f, 50f);
         draft = draft with { Wind = new WindLook(direction, angle, speed) };
         ImGui.TreePop();
     }
