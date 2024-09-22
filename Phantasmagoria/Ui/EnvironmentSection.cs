@@ -2,6 +2,7 @@ using System.Numerics;
 using ImGuiNET;
 using Phantasmagoria.Core.Capabilities;
 using Phantasmagoria.Core.Environment;
+using Phantasmagoria.Diagnostics;
 using Phantasmagoria.Interop.Atmosphere;
 using Phantasmagoria.Safety;
 using Phantasmagoria.Storage;
@@ -15,6 +16,7 @@ internal sealed class EnvironmentSection(
     TimeAndWeatherHooks timeAndWeather,
     SkyCatalogue skies,
     WeatherCatalogue weathers,
+    RemoteDirection remote,
     LookStore lookStore) : IProofSection
 {
     private const float SecondsPerHour = 3600f;
@@ -41,11 +43,18 @@ internal sealed class EnvironmentSection(
     private WeatherEntry? weather;
     private string lookName = string.Empty;
     private SavedLook? chosenLook;
+    private StarterLook chosenStarter = StarterLooks.All[0];
 
     public string Title => "Environment";
 
     public void Draw()
     {
+        if (remote.Held is not null)
+        {
+            ImGui.Text("Held elsewhere");
+            return;
+        }
+
         using (new DisabledUnless(capabilities.IsUsable(CapabilityId.EnvironmentOverride)))
         {
             DrawLooks();
@@ -102,6 +111,8 @@ internal sealed class EnvironmentSection(
             overrideTime = overrideWeather = false;
         }
 
+        DrawStarterLooks();
+
         ImGui.InputTextWithHint("Look name", "e.g. Blizzard", ref lookName, LookNameLength);
         ImGui.SameLine();
         if (ImGui.Button("Save as look") && lookName.Trim().Length > 0)
@@ -140,6 +151,52 @@ internal sealed class EnvironmentSection(
                 chosenLook = null;
             }
         }
+    }
+
+    private void DrawStarterLooks()
+    {
+        if (ImGui.BeginCombo("Starter looks", chosenStarter.Name))
+        {
+            foreach (var starter in StarterLooks.All)
+            {
+                if (ImGui.Selectable(starter.Name, starter == chosenStarter))
+                {
+                    chosenStarter = starter;
+                }
+            }
+
+            ImGui.EndCombo();
+        }
+
+        ImGui.SameLine();
+        if (ImGui.Button("Wear starter"))
+        {
+            Wear(chosenStarter.Channels);
+        }
+    }
+
+    private void Wear(EnvironmentOverride channels)
+    {
+        draft = new EnvironmentSample(
+            channels.Fog ?? draft.Fog,
+            channels.Ambient ?? draft.Ambient,
+            channels.SkyTextureId ?? draft.SkyTextureId,
+            channels.Sun ?? draft.Sun,
+            channels.Stars ?? draft.Stars,
+            channels.Clouds ?? draft.Clouds,
+            channels.Rain ?? draft.Rain,
+            channels.Particles ?? draft.Particles,
+            channels.Wind ?? draft.Wind);
+
+        overrideFog = channels.Fog is not null;
+        overrideAmbient = channels.Ambient is not null;
+        overrideSky = channels.SkyTextureId is not null;
+        overrideSun = channels.Sun is not null;
+        overrideStars = channels.Stars is not null;
+        overrideClouds = channels.Clouds is not null;
+        overrideRain = channels.Rain is not null;
+        overrideParticles = channels.Particles is not null;
+        overrideWind = channels.Wind is not null;
     }
 
     private void OverrideEveryLookChannel(bool on) =>

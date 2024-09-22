@@ -5,6 +5,7 @@ using Dalamud.Plugin.Services;
 using Phantasmagoria.Commands;
 using Phantasmagoria.Core.Capabilities;
 using Phantasmagoria.Core.Diagnostics;
+using Phantasmagoria.Diagnostics;
 using Phantasmagoria.Core.Environment;
 using Phantasmagoria.Core.Safety;
 using Phantasmagoria.Interop.Atmosphere;
@@ -64,6 +65,9 @@ public sealed class Plugin : IDalamudPlugin
         environmentHook = new EnvironmentStateHook(scanner, interop, capabilities, director, log);
         timeAndWeatherHooks = new TimeAndWeatherHooks(scanner, interop, capabilities, director, log);
 
+        var weathers = new WeatherCatalogue(data);
+        var remote = new RemoteDirection();
+
         proofWindow = new ProofWindow(
             new SafetySection(capabilities, liveState, panic, crashMarker),
             new YardSection(liveState, clientState),
@@ -73,7 +77,8 @@ public sealed class Plugin : IDalamudPlugin
                 liveState,
                 timeAndWeatherHooks,
                 new SkyCatalogue(data),
-                new WeatherCatalogue(data),
+                weathers,
+                remote,
                 new LookStore(Path.Combine(pluginInterface.ConfigDirectory.FullName, LookLibraryFileName), log)),
             new LightSection(capabilities, lights, clientState),
             new EffectSection(capabilities, new EffectCatalogue(data), effects, clientState),
