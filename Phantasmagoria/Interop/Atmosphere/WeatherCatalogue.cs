@@ -8,7 +8,7 @@ internal sealed record WeatherEntry(byte Id, string Name);
 
 internal sealed unsafe class WeatherCatalogue(IDataManager data)
 {
-    private readonly WeatherEntry[] everyWeather = data.GetExcelSheet<Weather>()!
+    private readonly WeatherEntry[] everyWeather = data.GetExcelSheet<Weather>()
         .Where(weather => weather.RowId is > 0 and <= byte.MaxValue)
         .Select(weather => new WeatherEntry((byte)weather.RowId, weather.Name.ExtractText()))
         .Where(weather => weather.Name.Length > 0)
