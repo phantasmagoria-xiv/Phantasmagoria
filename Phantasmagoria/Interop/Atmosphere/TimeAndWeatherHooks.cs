@@ -1,6 +1,5 @@
 // Hook shapes ported from Ktisis (GPL-3.0, https://github.com/ktisis-tools/Ktisis).
 
-using Dalamud.Game;
 using Dalamud.Hooking;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Game;

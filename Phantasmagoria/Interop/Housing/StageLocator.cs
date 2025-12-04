@@ -21,7 +21,7 @@ internal sealed unsafe class StageLocator(IClientState clientState, IPlayerState
             WorldId: playerState.CurrentWorld.RowId,
             TerritoryType: clientState.TerritoryType,
             IsInsideHouse: housing->IsInside(),
-            IsInWard: housing->OutdoorTerritory != null,
+            IsInWard: housing->IsOutside(),
             Ward: housing->GetCurrentWard(),
             Plot: housing->GetCurrentPlot(),
             Room: housing->GetCurrentRoom(),
