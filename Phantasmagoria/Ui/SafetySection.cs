@@ -1,4 +1,4 @@
-using ImGuiNET;
+using Dalamud.Bindings.ImGui;
 using Phantasmagoria.Core.Capabilities;
 using Phantasmagoria.Core.Safety;
 using Phantasmagoria.Safety;

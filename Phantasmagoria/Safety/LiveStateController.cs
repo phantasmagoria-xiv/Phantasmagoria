@@ -23,6 +23,7 @@ internal sealed class LiveStateController : IDisposable
     private readonly EnvironmentDirector director;
     private readonly IReadOnlyList<ISceneStage> stages;
     private readonly StageLocator locator;
+    private readonly IObjectTable objects;
     private readonly MasterFade fade = new(FadeDuration);
     private bool markedLive;
 
@@ -34,7 +35,8 @@ internal sealed class LiveStateController : IDisposable
         CrashMarker crashMarker,
         EnvironmentDirector director,
         IReadOnlyList<ISceneStage> stages,
-        StageLocator locator)
+        StageLocator locator,
+        IObjectTable objects)
     {
         this.framework = framework;
         this.clientState = clientState;
@@ -44,6 +46,7 @@ internal sealed class LiveStateController : IDisposable
         this.director = director;
         this.stages = stages;
         this.locator = locator;
+        this.objects = objects;
 
         framework.Update += OnFrameworkUpdate;
         clientState.TerritoryChanged += OnTerritoryChanged;
@@ -134,16 +137,16 @@ internal sealed class LiveStateController : IDisposable
             return 1f;
         }
 
-        return clientState.LocalPlayer is { } player ? YardAnchor.WeightFor(Location, player.Position) : 0f;
+        return objects.LocalPlayer is { } player ? YardAnchor.WeightFor(Location, player.Position) : 0f;
     }
 
-    private void OnTerritoryChanged(ushort territory)
+    private void OnTerritoryChanged(uint territory)
     {
         ZoneChangesSeen++;
         DestroyObjects($"territory changed to {territory}");
     }
 
-    private void OnLogout() => DestroyObjects("logout");
+    private void OnLogout(int type, int code) => DestroyObjects("logout");
 
     private void DestroyObjects(string cause)
     {

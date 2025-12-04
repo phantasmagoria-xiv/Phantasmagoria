@@ -1,11 +1,11 @@
-using ImGuiNET;
+using Dalamud.Bindings.ImGui;
 using Dalamud.Plugin.Services;
 using Phantasmagoria.Core.Stages;
 using Phantasmagoria.Safety;
 
 namespace Phantasmagoria.Ui;
 
-internal sealed class YardSection(LiveStateController liveState, IClientState clientState) : IProofSection
+internal sealed class YardSection(LiveStateController liveState, IObjectTable objects) : IProofSection
 {
     private float fullRadius = 12f;
     private float fadeDistance = 6f;
@@ -34,10 +34,10 @@ internal sealed class YardSection(LiveStateController liveState, IClientState cl
         ImGui.SliderFloat("Full-strength radius", ref fullRadius, 2f, 40f);
         ImGui.SliderFloat("Fade distance", ref fadeDistance, 0f, 20f);
 
-        var standingOnAPlot = liveState.Location.Kind == StageKind.Yard && clientState.LocalPlayer is not null;
+        var standingOnAPlot = liveState.Location.Kind == StageKind.Yard && objects.LocalPlayer is not null;
         using (new DisabledUnless(standingOnAPlot))
         {
-            if (ImGui.Button("Anchor the environment to this plot") && clientState.LocalPlayer is { } player)
+            if (ImGui.Button("Anchor the environment to this plot") && objects.LocalPlayer is { } player)
             {
                 liveState.YardAnchor = new YardAnchor(liveState.Location, new ProximityVolume(player.Position, fullRadius, fadeDistance));
             }
@@ -64,7 +64,7 @@ internal sealed class YardSection(LiveStateController liveState, IClientState cl
         }
 
         ImGui.Text($"Anchored to ward {Numbered(anchor.Yard.Ward)}, plot {Numbered(anchor.Yard.Plot)}");
-        if (clientState.LocalPlayer is { } player)
+        if (objects.LocalPlayer is { } player)
         {
             ImGui.Text($"Distance from anchor {anchor.Volume.HorizontalDistanceTo(player.Position):0.0}");
         }

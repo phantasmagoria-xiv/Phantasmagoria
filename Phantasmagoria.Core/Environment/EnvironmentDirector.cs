@@ -2,7 +2,7 @@ namespace Phantasmagoria.Core.Environment;
 
 public sealed class EnvironmentDirector
 {
-    private readonly object gate = new();
+    private readonly Lock gate = new();
     private EnvironmentOverride target = EnvironmentOverride.Nothing;
     private float weight;
     private EnvironmentSample lastReal;
