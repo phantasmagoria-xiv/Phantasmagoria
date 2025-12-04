@@ -4,7 +4,7 @@ using Phantasmagoria.Core.Stages;
 
 namespace Phantasmagoria.Interop.Housing;
 
-internal sealed unsafe class StageLocator(IClientState clientState)
+internal sealed unsafe class StageLocator(IClientState clientState, IPlayerState playerState)
 {
     public StageLocation Locate() => StageClassifier.Classify(Read());
 
@@ -18,7 +18,7 @@ internal sealed unsafe class StageLocator(IClientState clientState)
 
         return new HousingReading(
             IsLoggedIn: true,
-            WorldId: clientState.LocalPlayer?.CurrentWorld.Id ?? 0,
+            WorldId: playerState.CurrentWorld.RowId,
             TerritoryType: clientState.TerritoryType,
             IsInsideHouse: housing->IsInside(),
             IsInWard: housing->OutdoorTerritory != null,

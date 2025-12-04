@@ -1,5 +1,5 @@
 using System.Numerics;
-using ImGuiNET;
+using Dalamud.Bindings.ImGui;
 using Phantasmagoria.Core.Capabilities;
 using Phantasmagoria.Core.Environment;
 using Phantasmagoria.Diagnostics;
@@ -263,8 +263,8 @@ internal sealed class EnvironmentSection(
         }
 
         var (sunlight, moonlight) = draft.Sun;
-        ImGui.ColorEdit3("Sunlight", ref sunlight, ImGuiColorEditFlags.HDR | ImGuiColorEditFlags.Float);
-        ImGui.ColorEdit3("Moonlight", ref moonlight, ImGuiColorEditFlags.HDR | ImGuiColorEditFlags.Float);
+        ImGui.ColorEdit3("Sunlight", ref sunlight, ImGuiColorEditFlags.Hdr | ImGuiColorEditFlags.Float);
+        ImGui.ColorEdit3("Moonlight", ref moonlight, ImGuiColorEditFlags.Hdr | ImGuiColorEditFlags.Float);
         draft = draft with { Sun = new SunLook(sunlight, moonlight) };
         ImGui.TreePop();
     }

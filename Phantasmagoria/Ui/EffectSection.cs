@@ -1,4 +1,4 @@
-using ImGuiNET;
+using Dalamud.Bindings.ImGui;
 using Dalamud.Plugin.Services;
 using Phantasmagoria.Core.Capabilities;
 using Phantasmagoria.Core.Furnishings;
@@ -10,7 +10,7 @@ internal sealed class EffectSection(
     CapabilityRegistry capabilities,
     EffectCatalogue catalogue,
     EffectStage stage,
-    IClientState clientState) : IProofSection
+    IObjectTable objects) : IProofSection
 {
     private const int SearchResultLimit = 12;
     private const int MaximumBatch = 48;
@@ -27,7 +27,7 @@ internal sealed class EffectSection(
 
     public void Draw()
     {
-        using (new DisabledUnless(capabilities.IsUsable(CapabilityId.Effect) && clientState.LocalPlayer is not null))
+        using (new DisabledUnless(capabilities.IsUsable(CapabilityId.Effect) && objects.LocalPlayer is not null))
         {
             DrawCatalogueSearch();
             DrawSpawnControls();
@@ -59,7 +59,7 @@ internal sealed class EffectSection(
 
         using (new DisabledUnless(chosen is not null))
         {
-            if (ImGui.Button("Spawn at my feet##effect") && chosen is not null && clientState.LocalPlayer is { } player)
+            if (ImGui.Button("Spawn at my feet##effect") && chosen is not null && objects.LocalPlayer is { } player)
             {
                 stage.Spawn(chosen.Path, GridFormation.Around(player.Position, count, spacing).Select(placement => placement.Position));
             }

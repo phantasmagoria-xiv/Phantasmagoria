@@ -1,4 +1,3 @@
-using Dalamud.Game;
 using Dalamud.Interface.Windowing;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
@@ -37,7 +36,9 @@ public sealed class Plugin : IDalamudPlugin
         ICommandManager commands,
         IFramework framework,
         IClientState clientState,
+        IPlayerState playerState,
         ICondition condition,
+        IObjectTable objects,
         IDataManager data,
         ISigScanner scanner,
         IGameInteropProvider interop,
@@ -61,7 +62,8 @@ public sealed class Plugin : IDalamudPlugin
             crashMarker,
             director,
             [lights, effects],
-            new StageLocator(clientState));
+            new StageLocator(clientState, playerState),
+            objects);
         environmentHook = new EnvironmentStateHook(scanner, interop, capabilities, director, log);
         timeAndWeatherHooks = new TimeAndWeatherHooks(scanner, interop, capabilities, director, log);
 
@@ -70,7 +72,7 @@ public sealed class Plugin : IDalamudPlugin
 
         proofWindow = new ProofWindow(
             new SafetySection(capabilities, liveState, panic, crashMarker),
-            new YardSection(liveState, clientState),
+            new YardSection(liveState, objects),
             new EnvironmentSection(
                 capabilities,
                 director,
@@ -80,8 +82,8 @@ public sealed class Plugin : IDalamudPlugin
                 weathers,
                 remote,
                 new LookStore(Path.Combine(pluginInterface.ConfigDirectory.FullName, LookLibraryFileName), log)),
-            new LightSection(capabilities, lights, clientState),
-            new EffectSection(capabilities, new EffectCatalogue(data), effects, clientState),
+            new LightSection(capabilities, lights, objects),
+            new EffectSection(capabilities, new EffectCatalogue(data), effects, objects),
             new TeardownLogSection(transitions, liveState));
         windows.AddWindow(proofWindow);
         command = new PhantasmCommand(commands, panic, crashMarker, proofWindow.Toggle);

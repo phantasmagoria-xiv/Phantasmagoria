@@ -1,6 +1,6 @@
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Environment;
-using Lumina.Excel.GeneratedSheets;
+using Lumina.Excel.Sheets;
 
 namespace Phantasmagoria.Interop.Atmosphere;
 
@@ -10,7 +10,7 @@ internal sealed unsafe class WeatherCatalogue(IDataManager data)
 {
     private readonly WeatherEntry[] everyWeather = data.GetExcelSheet<Weather>()!
         .Where(weather => weather.RowId is > 0 and <= byte.MaxValue)
-        .Select(weather => new WeatherEntry((byte)weather.RowId, weather.Name.RawString))
+        .Select(weather => new WeatherEntry((byte)weather.RowId, weather.Name.ExtractText()))
         .Where(weather => weather.Name.Length > 0)
         .ToArray();
 

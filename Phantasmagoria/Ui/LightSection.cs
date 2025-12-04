@@ -1,5 +1,5 @@
 using System.Numerics;
-using ImGuiNET;
+using Dalamud.Bindings.ImGui;
 using Dalamud.Plugin.Services;
 using Phantasmagoria.Core.Capabilities;
 using Phantasmagoria.Core.Furnishings;
@@ -8,7 +8,7 @@ using Phantasmagoria.Interop.Lighting;
 
 namespace Phantasmagoria.Ui;
 
-internal sealed class LightSection(CapabilityRegistry capabilities, LightStage stage, IClientState clientState) : IProofSection
+internal sealed class LightSection(CapabilityRegistry capabilities, LightStage stage, IObjectTable objects) : IProofSection
 {
     private const int MaximumBatch = 24;
     private const int AllLights = -1;
@@ -29,7 +29,7 @@ internal sealed class LightSection(CapabilityRegistry capabilities, LightStage s
 
     public void Draw()
     {
-        using (new DisabledUnless(capabilities.IsUsable(CapabilityId.Light) && clientState.LocalPlayer is not null))
+        using (new DisabledUnless(capabilities.IsUsable(CapabilityId.Light) && objects.LocalPlayer is not null))
         {
             DrawEditTarget();
             DrawLook();
@@ -113,7 +113,7 @@ internal sealed class LightSection(CapabilityRegistry capabilities, LightStage s
         ImGui.SliderInt("Count##light", ref count, 1, MaximumBatch);
         ImGui.SliderFloat("Spacing##light", ref spacing, 0.5f, 6f);
 
-        if (ImGui.Button("Spawn above me##light") && clientState.LocalPlayer is { } player)
+        if (ImGui.Button("Spawn above me##light") && objects.LocalPlayer is { } player)
         {
             var positions = GridFormation.Around(player.Position + HeadHeight, count, spacing).Select(placement => placement.Position);
             stage.Spawn((LightShape)shape, look, positions);
