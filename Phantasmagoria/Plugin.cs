@@ -9,6 +9,7 @@ using Phantasmagoria.Core.Environment;
 using Phantasmagoria.Core.Safety;
 using Phantasmagoria.Interop.Atmosphere;
 using Phantasmagoria.Interop.Effects;
+using Phantasmagoria.Interop.Furnishing;
 using Phantasmagoria.Interop.Housing;
 using Phantasmagoria.Interop.Lighting;
 using Phantasmagoria.Safety;
@@ -29,6 +30,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly LiveStateController liveState;
     private readonly EnvironmentStateHook environmentHook;
     private readonly TimeAndWeatherHooks timeAndWeatherHooks;
+    private readonly CharacterEffectDetacher effectDetacher;
     private readonly PhantasmCommand command;
 
     public Plugin(
@@ -51,8 +53,10 @@ public sealed class Plugin : IDalamudPlugin
         var panic = new PanicLatch();
         var crashMarker = new CrashMarker(Path.Combine(pluginInterface.ConfigDirectory.FullName, CrashMarkerFileName));
         var transitions = new TransitionLog(TransitionLogCapacity, () => DateTimeOffset.UtcNow);
+        var furnishings = new FurnishingStage(new SharedGroupFunctions(scanner, capabilities), capabilities, transitions, log);
         var lights = new LightStage(new LightFunctions(scanner, capabilities), capabilities, transitions, log);
-        var effects = new EffectStage(scanner, capabilities, transitions, data, log);
+        effectDetacher = new CharacterEffectDetacher(scanner, interop, capabilities, log);
+        var effects = new EffectStage(scanner, capabilities, transitions, data, effectDetacher, log);
 
         liveState = new LiveStateController(
             framework,
