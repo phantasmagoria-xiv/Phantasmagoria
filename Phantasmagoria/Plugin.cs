@@ -65,7 +65,7 @@ public sealed class Plugin : IDalamudPlugin
             panic,
             crashMarker,
             director,
-            [lights, effects],
+            [furnishings, lights, effects],
             new StageLocator(clientState, playerState),
             objects);
         environmentHook = new EnvironmentStateHook(scanner, interop, capabilities, director, log);
@@ -86,6 +86,7 @@ public sealed class Plugin : IDalamudPlugin
                 weathers,
                 remote,
                 new LookStore(Path.Combine(pluginInterface.ConfigDirectory.FullName, LookLibraryFileName), log)),
+            new FurnishingSection(capabilities, new FurnishingCatalogue(data), furnishings, objects),
             new LightSection(capabilities, lights, objects),
             new EffectSection(capabilities, new EffectCatalogue(data), effects, objects),
             new TeardownLogSection(transitions, liveState));
@@ -106,5 +107,6 @@ public sealed class Plugin : IDalamudPlugin
         liveState.Dispose();
         environmentHook.Dispose();
         timeAndWeatherHooks.Dispose();
+        effectDetacher.Dispose();
     }
 }
