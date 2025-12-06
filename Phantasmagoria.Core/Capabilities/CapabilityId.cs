@@ -4,6 +4,8 @@ public enum CapabilityId
 {
     EnvironmentOverride,
     TimeAndWeather,
+    Furnishing,
     Light,
     Effect,
+    FreeStandingCharacterEffect,
 }

@@ -24,6 +24,7 @@ internal sealed unsafe class EffectStage : ISceneStage
     private readonly TransitionLog transitions;
     private readonly IDataManager data;
     private readonly IPluginLog log;
+    private readonly CharacterEffectDetacher detacher;
     private readonly delegate* unmanaged<VfxObject*, float, uint, VfxObject*> play;
     private readonly List<PlacedEffect> effects = [];
     private TimeSpan sinceRefresh;
@@ -34,12 +35,14 @@ internal sealed unsafe class EffectStage : ISceneStage
         CapabilityRegistry capabilities,
         TransitionLog transitions,
         IDataManager data,
+        CharacterEffectDetacher detacher,
         IPluginLog log)
     {
         this.capabilities = capabilities;
         this.transitions = transitions;
         this.data = data;
         this.log = log;
+        this.detacher = detacher;
 
         if (!scanner.TryScanText(Signatures.StaticEffectPlay, out var address))
         {
@@ -68,6 +71,7 @@ internal sealed unsafe class EffectStage : ISceneStage
             return;
         }
 
+        detacher.Track(path);
         foreach (var position in positions)
         {
             var effect = new PlacedEffect(path, position);
@@ -135,6 +139,7 @@ internal sealed unsafe class EffectStage : ISceneStage
         }
 
         effects.Clear();
+        detacher.ForgetAll();
         visible = true;
     }
 
