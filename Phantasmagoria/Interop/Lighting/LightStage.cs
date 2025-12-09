@@ -1,8 +1,8 @@
-using System.Numerics;
 using Dalamud.Plugin.Services;
 using Phantasmagoria.Core.Capabilities;
 using Phantasmagoria.Core.Diagnostics;
 using Phantasmagoria.Core.Lights;
+using Phantasmagoria.Core.Scenes;
 using Phantasmagoria.Interop.Staging;
 
 namespace Phantasmagoria.Interop.Lighting;
@@ -13,13 +13,16 @@ internal sealed unsafe class LightStage(
     TransitionLog transitions,
     IPluginLog log) : ISceneStage
 {
-    private sealed record PlacedLight(nint Address, LightLook Rest, int Seed);
+    private sealed record Placed(nint Address, SceneLight Item, int Seed);
 
-    private readonly List<PlacedLight> lights = [];
+    private readonly Dictionary<Guid, Placed> placed = [];
+    private readonly HashSet<Guid> refused = [];
+    private IReadOnlyList<SceneLight>? realised;
+    private LightAnimation animation = LightAnimation.Steady;
     private TimeSpan clock;
     private bool visible = true;
 
-    public int LiveCount => lights.Count;
+    public int LiveCount => placed.Count;
 
     public int TotalSpawned { get; private set; }
 
@@ -27,47 +30,37 @@ internal sealed unsafe class LightStage(
 
     public int FailedSpawns { get; private set; }
 
-    public LightAnimation Animation { get; set; } = LightAnimation.Steady;
-
-    public void Spawn(LightShape shape, LightLook look, IEnumerable<Vector3> positions)
+    public void Reconcile(IReadOnlyList<SceneLight> wanted, LightAnimation wantedAnimation)
     {
-        if (!capabilities.IsUsable(CapabilityId.Light))
+        animation = wantedAnimation;
+        if (ReferenceEquals(wanted, realised) || !capabilities.IsUsable(CapabilityId.Light))
         {
             return;
         }
 
-        foreach (var position in positions)
+        realised = wanted;
+        var wantedById = wanted.ToDictionary(item => item.Id);
+
+        foreach (var (id, existing) in placed.ToArray())
         {
-            var light = functions.Create(shape, position, look);
-            if (light == null)
+            if (!wantedById.TryGetValue(id, out var item) || MustBeRebuilt(existing.Item, item))
             {
-                FailedSpawns++;
-                continue;
+                Destroy(id, existing);
             }
-
-            lights.Add(new PlacedLight((nint)light, look, Seed: TotalSpawned));
-            TotalSpawned++;
+            else
+            {
+                placed[id] = existing with { Item = item };
+            }
         }
 
-        if (lights.Count > 0)
+        foreach (var item in wanted)
         {
-            capabilities.ConfirmSelfTest(CapabilityId.Light);
-        }
-
-        log.Information("{Live} lights now live", LiveCount);
-    }
-
-    public LightLook RestLookOf(int index) => lights[index].Rest;
-
-    public void Restyle(LightLook look)
-    {
-        for (var index = 0; index < lights.Count; index++)
-        {
-            Restyle(index, look);
+            if (!placed.ContainsKey(item.Id) && !refused.Contains(item.Id))
+            {
+                Create(item);
+            }
         }
     }
-
-    public void Restyle(int index, LightLook look) => lights[index] = lights[index] with { Rest = look };
 
     public void Tend(TimeSpan elapsed)
     {
@@ -77,9 +70,9 @@ internal sealed unsafe class LightStage(
             return;
         }
 
-        foreach (var light in lights)
+        foreach (var light in placed.Values)
         {
-            var current = LightAnimator.Evaluate(light.Rest, Animation, clock.TotalSeconds, light.Seed);
+            var current = LightAnimator.Evaluate(light.Item.Look, animation, clock.TotalSeconds, light.Seed);
             LightFunctions.Apply((GameLight*)light.Address, current);
         }
     }
@@ -92,7 +85,7 @@ internal sealed unsafe class LightStage(
         }
 
         visible = shouldBeVisible;
-        foreach (var light in lights)
+        foreach (var light in placed.Values)
         {
             LightFunctions.SetVisible((GameLight*)light.Address, shouldBeVisible);
         }
@@ -101,13 +94,49 @@ internal sealed unsafe class LightStage(
     public void DestroyAll(string cause)
     {
         transitions.Record($"lights — {cause}", LiveCount);
-        foreach (var light in lights)
+        realised = null;
+        refused.Clear();
+        if (placed.Count == 0)
         {
-            LightFunctions.Destroy((GameLight*)light.Address);
-            TotalDestroyed++;
+            return;
         }
 
-        lights.Clear();
+        log.Information("Destroying {Count} lights: {Cause}", placed.Count, cause);
+        foreach (var (id, existing) in placed.ToArray())
+        {
+            Destroy(id, existing);
+        }
+
         visible = true;
+    }
+
+    private static bool MustBeRebuilt(SceneLight existing, SceneLight wanted) =>
+        existing.Shape != wanted.Shape || existing.Position != wanted.Position;
+
+    private void Create(SceneLight item)
+    {
+        var light = functions.Create(item.Shape, item.Position, item.Look);
+        if (light == null)
+        {
+            refused.Add(item.Id);
+            FailedSpawns++;
+            return;
+        }
+
+        if (!visible)
+        {
+            LightFunctions.SetVisible(light, false);
+        }
+
+        placed[item.Id] = new Placed((nint)light, item, Seed: TotalSpawned);
+        TotalSpawned++;
+        capabilities.ConfirmSelfTest(CapabilityId.Light);
+    }
+
+    private void Destroy(Guid id, Placed existing)
+    {
+        LightFunctions.Destroy((GameLight*)existing.Address);
+        placed.Remove(id);
+        TotalDestroyed++;
     }
 }

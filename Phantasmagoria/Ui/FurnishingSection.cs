@@ -2,7 +2,9 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Plugin.Services;
 using Phantasmagoria.Core.Capabilities;
 using Phantasmagoria.Core.Furnishings;
+using Phantasmagoria.Core.Scenes;
 using Phantasmagoria.Interop.Furnishing;
+using Phantasmagoria.Interop.Staging;
 
 namespace Phantasmagoria.Ui;
 
@@ -10,27 +12,35 @@ internal sealed class FurnishingSection(
     CapabilityRegistry capabilities,
     FurnishingCatalogue catalogue,
     FurnishingStage stage,
+    SceneRealiser realiser,
     IObjectTable objects) : IProofSection
 {
     private const int SearchResultLimit = 12;
-    private const int SoakBatchSize = 200;
+    private const int LargestBatch = 200;
 
     private string searchText = "candle";
     private CatalogueEntry? chosen;
     private int count = 1;
     private float spacing = 0.6f;
+    private bool lastAddWasRefused;
 
     public string Title => "Furnishings";
 
     public void Draw()
     {
-        using (new DisabledUnless(capabilities.IsUsable(CapabilityId.Furnishing) && objects.LocalPlayer is not null))
+        var canEdit = capabilities.IsUsable(CapabilityId.Furnishing) && realiser.Stage is not null && objects.LocalPlayer is not null;
+        using (new DisabledUnless(canEdit))
         {
             DrawCatalogueSearch();
-            DrawSpawnControls();
+            DrawPlacementControls();
         }
 
-        ImGui.Text($"Live {stage.LiveCount}, loaded {stage.LoadedCount}");
+        if (lastAddWasRefused)
+        {
+            ImGui.Text($"Not added: a stage holds at most {SceneBudget.Furnishings} furnishings.");
+        }
+
+        ImGui.Text($"In scene {realiser.Editor.Current.Furnishings.Count}, live {stage.LiveCount}, loaded {stage.LoadedCount}");
         ImGui.Text($"Spawned {stage.TotalSpawned}, destroyed {stage.TotalDestroyed}, failed {stage.FailedSpawns}");
     }
 
@@ -46,23 +56,25 @@ internal sealed class FurnishingSection(
         }
     }
 
-    private void DrawSpawnControls()
+    private void DrawPlacementControls()
     {
-        ImGui.SliderInt("Count##furnishing", ref count, 1, SoakBatchSize);
+        ImGui.SliderInt("Count##furnishing", ref count, 1, LargestBatch);
         ImGui.SliderFloat("Spacing##furnishing", ref spacing, 0.2f, 3f);
 
         using (new DisabledUnless(chosen is not null))
         {
-            if (ImGui.Button("Spawn at my feet##furnishing") && chosen is not null && objects.LocalPlayer is { } player)
+            if (ImGui.Button("Add at my feet##furnishing") && chosen is not null && objects.LocalPlayer is { } player)
             {
-                stage.Spawn(chosen.Model, GridFormation.Around(player.Position, count, spacing));
+                var added = GridFormation.Around(player.Position, count, spacing)
+                    .Select(placement => new SceneFurnishing(Guid.NewGuid(), chosen.Model, placement));
+                lastAddWasRefused = !realiser.Editor.Apply(scene => scene with { Furnishings = scene.Furnishings.AddRange(added) });
             }
         }
 
         ImGui.SameLine();
-        if (ImGui.Button("Destroy all##furnishing"))
+        if (ImGui.Button("Remove all##furnishing"))
         {
-            stage.DestroyAll("destroy button");
+            realiser.Editor.Apply(scene => scene with { Furnishings = [] });
         }
     }
 }
