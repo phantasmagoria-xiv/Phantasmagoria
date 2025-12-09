@@ -43,14 +43,18 @@ internal sealed unsafe class LightStage(
 
         foreach (var (id, existing) in placed.ToArray())
         {
-            if (!wantedById.TryGetValue(id, out var item) || MustBeRebuilt(existing.Item, item))
+            if (!wantedById.TryGetValue(id, out var item) || item.Shape != existing.Item.Shape)
             {
                 Destroy(id, existing);
+                continue;
             }
-            else
+
+            if (item.Position != existing.Item.Position)
             {
-                placed[id] = existing with { Item = item };
+                LightFunctions.Move((GameLight*)existing.Address, item.Position);
             }
+
+            placed[id] = existing with { Item = item };
         }
 
         foreach (var item in wanted)
@@ -109,9 +113,6 @@ internal sealed unsafe class LightStage(
 
         visible = true;
     }
-
-    private static bool MustBeRebuilt(SceneLight existing, SceneLight wanted) =>
-        existing.Shape != wanted.Shape || existing.Position != wanted.Position;
 
     private void Create(SceneLight item)
     {

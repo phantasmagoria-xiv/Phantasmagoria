@@ -68,6 +68,8 @@ internal sealed unsafe class LightFunctions
         drawObject->UpdateMaterials();
     }
 
+    public static void Move(GameLight* light, Vector3 position) => light->Transform.Position = position;
+
     public static void SetVisible(GameLight* light, bool visible) => light->DrawObject.IsVisible = visible;
 
     public static void Destroy(GameLight* light)
