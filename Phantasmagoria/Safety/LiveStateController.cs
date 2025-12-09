@@ -67,6 +67,8 @@ internal sealed class LiveStateController : IDisposable
 
     public float YardWeight { get; private set; } = 1f;
 
+    public IReadOnlyList<int> LiveObjectCounts => [.. stages.Select(stage => stage.LiveCount)];
+
     private bool AnyObjectsLive => stages.Any(stage => stage.LiveCount > 0);
 
     public void Dispose()
@@ -147,6 +149,8 @@ internal sealed class LiveStateController : IDisposable
     }
 
     private void OnLogout(int type, int code) => DestroyObjects("logout");
+
+    public void DestroyStagedObjects(string cause) => DestroyObjects(cause);
 
     private void DestroyObjects(string cause)
     {

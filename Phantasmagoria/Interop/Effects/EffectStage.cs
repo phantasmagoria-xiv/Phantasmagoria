@@ -5,6 +5,7 @@ using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using Phantasmagoria.Core.Capabilities;
 using Phantasmagoria.Core.Diagnostics;
+using Phantasmagoria.Core.Scenes;
 using Phantasmagoria.Interop.Staging;
 
 namespace Phantasmagoria.Interop.Effects;
@@ -15,7 +16,7 @@ internal sealed unsafe class EffectStage : ISceneStage
     private const uint PlayWholeEffect = 0xFFFFFFFF;
     private static readonly TimeSpan LoopRefreshInterval = TimeSpan.FromSeconds(15);
 
-    private sealed record PlacedEffect(string Path, Vector3 Position)
+    private sealed record PlacedEffect(Guid Id, string Path, Vector3 Position)
     {
         public nint Address { get; set; }
     }
@@ -27,6 +28,8 @@ internal sealed unsafe class EffectStage : ISceneStage
     private readonly CharacterEffectDetacher detacher;
     private readonly delegate* unmanaged<VfxObject*, float, uint, VfxObject*> play;
     private readonly List<PlacedEffect> effects = [];
+    private readonly HashSet<Guid> refused = [];
+    private IReadOnlyList<SceneEffect>? realised;
     private TimeSpan sinceRefresh;
     private bool visible = true;
 
@@ -64,30 +67,38 @@ internal sealed unsafe class EffectStage : ISceneStage
 
     public bool Exists(string path) => path.EndsWith(".avfx", StringComparison.OrdinalIgnoreCase) && data.FileExists(path);
 
-    public void Spawn(string path, IEnumerable<Vector3> positions)
+    public void Reconcile(IReadOnlyList<SceneEffect> wanted)
     {
-        if (!capabilities.IsUsable(CapabilityId.Effect) || !Exists(path))
+        if (ReferenceEquals(wanted, realised) || !capabilities.IsUsable(CapabilityId.Effect))
         {
             return;
         }
 
-        detacher.Track(path);
-        foreach (var position in positions)
+        realised = wanted;
+        var wantedById = wanted.ToDictionary(item => item.Id);
+
+        foreach (var effect in effects.ToArray())
         {
-            var effect = new PlacedEffect(path, position);
-            if (Start(effect))
+            var unchanged =
+                wantedById.TryGetValue(effect.Id, out var item)
+                && item.Path == effect.Path
+                && item.Position == effect.Position;
+            if (!unchanged)
             {
-                effects.Add(effect);
-                TotalSpawned++;
+                Stop(effect);
+                effects.Remove(effect);
+                TotalDestroyed++;
             }
         }
 
-        if (effects.Count > 0)
+        var alreadyPlaying = effects.Select(effect => effect.Id).ToHashSet();
+        foreach (var item in wanted)
         {
-            capabilities.ConfirmSelfTest(CapabilityId.Effect);
+            if (!alreadyPlaying.Contains(item.Id) && !refused.Contains(item.Id))
+            {
+                Begin(item);
+            }
         }
-
-        log.Information("{Live} effects now live", LiveCount);
     }
 
     public void Tend(TimeSpan elapsed)
@@ -139,8 +150,37 @@ internal sealed unsafe class EffectStage : ISceneStage
         }
 
         effects.Clear();
+        refused.Clear();
+        realised = null;
         detacher.ForgetAll();
         visible = true;
+    }
+
+    private void Begin(SceneEffect item)
+    {
+        var effect = new PlacedEffect(item.Id, item.Path, item.Position);
+        if (!Exists(item.Path))
+        {
+            refused.Add(item.Id);
+            return;
+        }
+
+        detacher.Track(item.Path);
+        if (!visible)
+        {
+            effects.Add(effect);
+            return;
+        }
+
+        if (!Start(effect))
+        {
+            refused.Add(item.Id);
+            return;
+        }
+
+        effects.Add(effect);
+        TotalSpawned++;
+        capabilities.ConfirmSelfTest(CapabilityId.Effect);
     }
 
     private bool Start(PlacedEffect effect)

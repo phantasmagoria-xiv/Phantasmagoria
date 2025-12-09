@@ -7,11 +7,13 @@ using Phantasmagoria.Core.Diagnostics;
 using Phantasmagoria.Diagnostics;
 using Phantasmagoria.Core.Environment;
 using Phantasmagoria.Core.Safety;
+using Phantasmagoria.Core.Scenes;
 using Phantasmagoria.Interop.Atmosphere;
 using Phantasmagoria.Interop.Effects;
 using Phantasmagoria.Interop.Furnishing;
 using Phantasmagoria.Interop.Housing;
 using Phantasmagoria.Interop.Lighting;
+using Phantasmagoria.Interop.Staging;
 using Phantasmagoria.Safety;
 using Phantasmagoria.Storage;
 using Phantasmagoria.Ui;
@@ -22,12 +24,14 @@ public sealed class Plugin : IDalamudPlugin
 {
     private const string CrashMarkerFileName = "live.marker";
     private const string LookLibraryFileName = "looks.json";
+    private const string TableauFolderName = "tableaux";
     private const int TransitionLogCapacity = 30;
 
     private readonly IDalamudPluginInterface pluginInterface;
     private readonly WindowSystem windows = new("Phantasmagoria");
     private readonly ProofWindow proofWindow;
     private readonly LiveStateController liveState;
+    private readonly SceneRealiser realiser;
     private readonly EnvironmentStateHook environmentHook;
     private readonly TimeAndWeatherHooks timeAndWeatherHooks;
     private readonly CharacterEffectDetacher effectDetacher;
@@ -73,22 +77,34 @@ public sealed class Plugin : IDalamudPlugin
 
         var weathers = new WeatherCatalogue(data);
         var remote = new RemoteDirection();
+        realiser = new SceneRealiser(
+            framework,
+            objects,
+            liveState,
+            director,
+            remote,
+            new TableauStore(Path.Combine(pluginInterface.ConfigDirectory.FullName, TableauFolderName), log),
+            new SceneEditor(),
+            furnishings,
+            lights,
+            effects);
 
         proofWindow = new ProofWindow(
             new SafetySection(capabilities, liveState, panic, crashMarker),
-            new YardSection(liveState, objects),
+            new TableauSection(realiser),
+            new YardSection(liveState, realiser, objects),
             new EnvironmentSection(
                 capabilities,
                 director,
-                liveState,
                 timeAndWeatherHooks,
                 new SkyCatalogue(data),
                 weathers,
                 remote,
+                realiser,
                 new LookStore(Path.Combine(pluginInterface.ConfigDirectory.FullName, LookLibraryFileName), log)),
-            new FurnishingSection(capabilities, new FurnishingCatalogue(data), furnishings, objects),
-            new LightSection(capabilities, lights, objects),
-            new EffectSection(capabilities, new EffectCatalogue(data), effects, objects),
+            new FurnishingSection(capabilities, new FurnishingCatalogue(data), furnishings, realiser, objects),
+            new LightSection(capabilities, lights, realiser, objects),
+            new EffectSection(capabilities, new EffectCatalogue(data), effects, realiser, objects),
             new TeardownLogSection(transitions, liveState));
         windows.AddWindow(proofWindow);
         command = new PhantasmCommand(commands, panic, crashMarker, proofWindow.Toggle);
@@ -104,6 +120,7 @@ public sealed class Plugin : IDalamudPlugin
 
         command.Dispose();
         windows.RemoveAllWindows();
+        realiser.Dispose();
         liveState.Dispose();
         environmentHook.Dispose();
         timeAndWeatherHooks.Dispose();
