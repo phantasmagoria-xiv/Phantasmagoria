@@ -48,6 +48,7 @@ public sealed class Plugin : IDalamudPlugin
         IDataManager data,
         ISigScanner scanner,
         IGameInteropProvider interop,
+        IGameGui gameGui,
         IPluginLog log)
     {
         this.pluginInterface = pluginInterface;
@@ -76,6 +77,7 @@ public sealed class Plugin : IDalamudPlugin
         timeAndWeatherHooks = new TimeAndWeatherHooks(scanner, interop, capabilities, director, log);
 
         var weathers = new WeatherCatalogue(data);
+        var furnishingCatalogue = new FurnishingCatalogue(data);
         var remote = new RemoteDirection();
         realiser = new SceneRealiser(
             framework,
@@ -92,6 +94,7 @@ public sealed class Plugin : IDalamudPlugin
         proofWindow = new ProofWindow(
             new SafetySection(capabilities, liveState, panic, crashMarker),
             new TableauSection(realiser),
+            new SceneListSection(realiser, furnishingCatalogue, objects, gameGui),
             new YardSection(liveState, realiser, objects),
             new EnvironmentSection(
                 capabilities,
@@ -102,7 +105,7 @@ public sealed class Plugin : IDalamudPlugin
                 remote,
                 realiser,
                 new LookStore(Path.Combine(pluginInterface.ConfigDirectory.FullName, LookLibraryFileName), log)),
-            new FurnishingSection(capabilities, new FurnishingCatalogue(data), furnishings, realiser, objects),
+            new FurnishingSection(capabilities, furnishingCatalogue, furnishings, realiser, objects),
             new LightSection(capabilities, lights, realiser, objects),
             new EffectSection(capabilities, new EffectCatalogue(data), effects, realiser, objects),
             new TeardownLogSection(transitions, liveState));

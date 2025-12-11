@@ -16,8 +16,10 @@ internal sealed unsafe class EffectStage : ISceneStage
     private const uint PlayWholeEffect = 0xFFFFFFFF;
     private static readonly TimeSpan LoopRefreshInterval = TimeSpan.FromSeconds(15);
 
-    private sealed record PlacedEffect(Guid Id, string Path, Vector3 Position)
+    private sealed record PlacedEffect(Guid Id, string Path)
     {
+        public Vector3 Position { get; set; }
+
         public nint Address { get; set; }
     }
 
@@ -79,15 +81,15 @@ internal sealed unsafe class EffectStage : ISceneStage
 
         foreach (var effect in effects.ToArray())
         {
-            var unchanged =
-                wantedById.TryGetValue(effect.Id, out var item)
-                && item.Path == effect.Path
-                && item.Position == effect.Position;
-            if (!unchanged)
+            if (!wantedById.TryGetValue(effect.Id, out var item) || item.Path != effect.Path)
             {
                 Stop(effect);
                 effects.Remove(effect);
                 TotalDestroyed++;
+            }
+            else if (item.Position != effect.Position)
+            {
+                Move(effect, item.Position);
             }
         }
 
@@ -158,7 +160,7 @@ internal sealed unsafe class EffectStage : ISceneStage
 
     private void Begin(SceneEffect item)
     {
-        var effect = new PlacedEffect(item.Id, item.Path, item.Position);
+        var effect = new PlacedEffect(item.Id, item.Path) { Position = item.Position };
         if (!Exists(item.Path))
         {
             refused.Add(item.Id);
@@ -200,6 +202,16 @@ internal sealed unsafe class EffectStage : ISceneStage
 
         effect.Address = (nint)instance;
         return true;
+    }
+
+    private void Move(PlacedEffect effect, Vector3 position)
+    {
+        effect.Position = position;
+        if (effect.Address != 0)
+        {
+            Stop(effect);
+            Start(effect);
+        }
     }
 
     private static void Stop(PlacedEffect effect)

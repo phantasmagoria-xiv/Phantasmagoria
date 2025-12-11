@@ -23,6 +23,9 @@ internal sealed class FurnishingCatalogue
             .ToArray();
     }
 
+    public string NameOf(FurnishingModel model) =>
+        Array.Find(entries, entry => entry.Model == model)?.Name ?? model.SharedGroupPath;
+
     public IEnumerable<CatalogueEntry> Search(string text, int limit) =>
         entries.Where(entry => entry.Name.Contains(text, StringComparison.OrdinalIgnoreCase)).Take(limit);
 }
