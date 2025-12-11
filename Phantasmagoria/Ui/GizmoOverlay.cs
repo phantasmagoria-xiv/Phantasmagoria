@@ -1,0 +1,89 @@
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Bindings.ImGuizmo;
+using Phantasmagoria.Core.Furnishings;
+using Phantasmagoria.Core.Scenes;
+using Phantasmagoria.Interop.Cameras;
+using Phantasmagoria.Interop.Staging;
+
+namespace Phantasmagoria.Ui;
+
+internal sealed class GizmoOverlay(SceneRealiser realiser, SceneSelection selection)
+{
+    private const ImGuiWindowFlags Chrome =
+        ImGuiWindowFlags.NoDecoration
+        | ImGuiWindowFlags.NoBackground
+        | ImGuiWindowFlags.NoMove
+        | ImGuiWindowFlags.NoSavedSettings
+        | ImGuiWindowFlags.NoFocusOnAppearing
+        | ImGuiWindowFlags.NoBringToFrontOnFocus
+        | ImGuiWindowFlags.NoNav;
+
+    private bool pointerIsOnTheGizmo;
+
+    public void Draw()
+    {
+        if (!selection.GizmoShown
+            || selection.Selected is not { } id
+            || realiser.Editor.Current.PlacementOf(id) is not { } placement
+            || GameCamera.Read() is not { } camera)
+        {
+            pointerIsOnTheGizmo = false;
+            return;
+        }
+
+        var screen = ImGui.GetIO().DisplaySize;
+        ImGui.SetNextWindowPos(Vector2.Zero);
+        ImGui.SetNextWindowSize(screen);
+        var flags = pointerIsOnTheGizmo ? Chrome : Chrome | ImGuiWindowFlags.NoInputs;
+        if (ImGui.Begin("##phantasmagoria-gizmo", flags))
+        {
+            ImGuizmo.BeginFrame();
+            ImGuizmo.SetDrawlist();
+            ImGuizmo.SetRect(0f, 0f, screen.X, screen.Y);
+            ImGuizmo.AllowAxisFlip(false);
+
+            var canTurnAndScale = realiser.Editor.Current.Furnishings.Any(item => item.Id == id);
+            var edited = Manipulate(camera, placement, canTurnAndScale);
+            if (edited is { } moved && moved != placement)
+            {
+                realiser.Editor.Apply(scene => scene.Placed(id, moved), gesture: $"place {id}");
+            }
+
+            pointerIsOnTheGizmo = ImGuizmo.IsOver() || ImGuizmo.IsUsing();
+        }
+
+        ImGui.End();
+    }
+
+    private Placement? Manipulate(CameraMatrices camera, Placement placement, bool canTurnAndScale)
+    {
+        var action = canTurnAndScale ? selection.Action : GizmoAction.Move;
+        var operation = action switch
+        {
+            GizmoAction.Turn => ImGuizmoOperation.Rotate,
+            GizmoAction.Scale => ImGuizmoOperation.Scale,
+            _ => ImGuizmoOperation.Translate,
+        };
+        var mode = selection.AlongWorldAxes && action != GizmoAction.Scale ? ImGuizmoMode.World : ImGuizmoMode.Local;
+
+        var (view, projection) = camera;
+        var matrix =
+            Matrix4x4.CreateScale(placement.Scale)
+            * Matrix4x4.CreateFromQuaternion(placement.Rotation)
+            * Matrix4x4.CreateTranslation(placement.Position);
+
+        var changed = ImGuizmo.Manipulate(ref view.M11, ref projection.M11, operation, mode, ref matrix.M11);
+        if (!changed || !Matrix4x4.Decompose(matrix, out var scale, out var rotation, out var position))
+        {
+            return null;
+        }
+
+        return action switch
+        {
+            GizmoAction.Turn => placement with { Rotation = Quaternion.Normalize(rotation) },
+            GizmoAction.Scale => placement with { Scale = scale },
+            _ => placement with { Position = position },
+        };
+    }
+}

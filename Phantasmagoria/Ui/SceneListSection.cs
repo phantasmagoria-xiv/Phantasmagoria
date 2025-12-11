@@ -10,6 +10,7 @@ namespace Phantasmagoria.Ui;
 
 internal sealed class SceneListSection(
     SceneRealiser realiser,
+    SceneSelection selection,
     FurnishingCatalogue furnishingNames,
     IObjectTable objects,
     IGameGui gameGui) : IProofSection
@@ -21,7 +22,6 @@ internal sealed class SceneListSection(
 
     private sealed record Row(Guid Id, string Label, bool CanTurnAndScale);
 
-    private Guid? selected;
     private bool scaleEvenly = true;
 
     public string Title => "Scene";
@@ -37,13 +37,13 @@ internal sealed class SceneListSection(
         }
 
         var rows = RowsOf(Editor.Current);
-        if (selected is { } gone && !Editor.Current.Contains(gone))
+        if (selection.Selected is { } gone && !Editor.Current.Contains(gone))
         {
-            selected = null;
+            selection.Selected = null;
         }
 
         DrawList(rows);
-        if (selected is { } id && rows.FirstOrDefault(row => row.Id == id) is { } row)
+        if (selection.Selected is { } id && rows.FirstOrDefault(row => row.Id == id) is { } row)
         {
             DrawSelected(row);
             MarkInTheWorld(row);
@@ -72,9 +72,9 @@ internal sealed class SceneListSection(
 
         foreach (var row in rows)
         {
-            if (ImGui.Selectable($"{row.Label}##{row.Id}", row.Id == selected))
+            if (ImGui.Selectable($"{row.Label}##{row.Id}", row.Id == selection.Selected))
             {
-                selected = row.Id;
+                selection.Selected = row.Id;
             }
         }
 
@@ -89,6 +89,7 @@ internal sealed class SceneListSection(
         }
 
         ImGui.Text($"Selected: {row.Label}");
+        DrawGizmoChoice(row);
         var edited = placement with { Position = DrawPosition(placement.Position) };
         if (row.CanTurnAndScale)
         {
@@ -101,6 +102,36 @@ internal sealed class SceneListSection(
         }
 
         DrawActions(row, placement);
+    }
+
+    private void DrawGizmoChoice(Row row)
+    {
+        var shown = selection.GizmoShown;
+        if (ImGui.Checkbox("Gizmo", ref shown))
+        {
+            selection.GizmoShown = shown;
+        }
+
+        if (!row.CanTurnAndScale)
+        {
+            return;
+        }
+
+        foreach (var action in Enum.GetValues<GizmoAction>())
+        {
+            ImGui.SameLine();
+            if (ImGui.RadioButton(action.ToString(), selection.Action == action))
+            {
+                selection.Action = action;
+            }
+        }
+
+        ImGui.SameLine();
+        var world = selection.AlongWorldAxes;
+        if (ImGui.Checkbox("World axes", ref world))
+        {
+            selection.AlongWorldAxes = world;
+        }
     }
 
     private static Vector3 DrawPosition(Vector3 position)
@@ -146,7 +177,7 @@ internal sealed class SceneListSection(
             var copyId = Guid.NewGuid();
             if (Editor.Apply(scene => scene.WithCopyOf(row.Id, copyId, CopyOffset)))
             {
-                selected = copyId;
+                selection.Selected = copyId;
             }
         }
 
