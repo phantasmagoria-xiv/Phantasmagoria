@@ -14,6 +14,7 @@ internal sealed class LightSection(
     CapabilityRegistry capabilities,
     LightStage stage,
     SceneRealiser realiser,
+    SceneSelection selection,
     IObjectTable objects) : IProofSection
 {
     private const int AllLights = -1;
@@ -22,10 +23,10 @@ internal sealed class LightSection(
     private static readonly string[] AnimationNames = Enum.GetNames<LightAnimationKind>();
 
     private int shape = (int)LightShape.Point;
-    private LightAnimation animation = new(LightAnimationKind.Flicker, CyclesPerSecond: 2f, Depth: 0.4f);
-    private LightAnimation publishedAnimation = LightAnimation.Steady;
     private LightLook look = LightLook.WarmCandle;
+    private LightAnimation animation = new(LightAnimationKind.Flicker, CyclesPerSecond: 2f, Depth: 0.4f);
     private int editing = AllLights;
+    private Guid? followedSelection;
     private int count = 1;
     private float spacing = 2f;
     private bool lastAddWasRefused;
@@ -39,6 +40,7 @@ internal sealed class LightSection(
         var canEdit = capabilities.IsUsable(CapabilityId.Light) && realiser.Stage is not null && objects.LocalPlayer is not null;
         using (new DisabledUnless(canEdit))
         {
+            FollowTheSceneSelection();
             DrawEditTarget();
             DrawLook();
             DrawAnimation();
@@ -51,6 +53,21 @@ internal sealed class LightSection(
         }
 
         ImGui.Text($"In scene {Editor.Current.Lights.Count}, live {stage.LiveCount}, spawned {stage.TotalSpawned}, destroyed {stage.TotalDestroyed}, failed {stage.FailedSpawns}");
+    }
+
+    private void FollowTheSceneSelection()
+    {
+        if (selection.Selected == followedSelection)
+        {
+            return;
+        }
+
+        followedSelection = selection.Selected;
+        var index = Editor.Current.Lights.FindIndex(light => light.Id == followedSelection);
+        if (index >= 0)
+        {
+            Edit(index);
+        }
     }
 
     private void DrawEditTarget()
@@ -70,15 +87,24 @@ internal sealed class LightSection(
         {
             if (ImGui.Selectable(DescribeTarget(target), target == editing))
             {
-                editing = target;
-                if (target != AllLights)
-                {
-                    look = lights[target].Look;
-                }
+                Edit(target);
             }
         }
 
         ImGui.EndCombo();
+    }
+
+    private void Edit(int target)
+    {
+        editing = target;
+        if (target == AllLights)
+        {
+            return;
+        }
+
+        var light = Editor.Current.Lights[target];
+        (look, animation) = (light.Look, light.Animation);
+        selection.Selected = followedSelection = light.Id;
     }
 
     private static string DescribeTarget(int target) =>
@@ -96,7 +122,7 @@ internal sealed class LightSection(
         ImGui.DragFloat("Cone angle", ref cone, 0.5f, 1f, 90f);
 
         var edited = new LightLook(color, intensity, range, falloff, cone);
-        if (edited == look)
+        if (edited != look)
         {
             look = edited;
             ApplyToTarget(light => light with { Look = edited }, "light look");
@@ -139,7 +165,7 @@ internal sealed class LightSection(
         if (ImGui.Button("Add above me##light") && objects.LocalPlayer is { } player)
         {
             var added = GridFormation.Around(player.Position + HeadHeight, count, spacing)
-                .Select(placement => new SceneLight(Guid.NewGuid(), (LightShape)shape, look, placement.Position));
+                .Select(placement => new SceneLight(Guid.NewGuid(), (LightShape)shape, look, placement.Position, animation));
             lastAddWasRefused = !Editor.Apply(scene => scene with { Lights = scene.Lights.AddRange(added) });
         }
 

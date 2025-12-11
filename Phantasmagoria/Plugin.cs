@@ -110,7 +110,7 @@ public sealed class Plugin : IDalamudPlugin
                 realiser,
                 new LookStore(Path.Combine(pluginInterface.ConfigDirectory.FullName, LookLibraryFileName), log)),
             new FurnishingSection(capabilities, furnishingCatalogue, furnishings, realiser, objects),
-            new LightSection(capabilities, lights, realiser, objects),
+            new LightSection(capabilities, lights, realiser, selection, objects),
             new EffectSection(capabilities, new EffectCatalogue(data), effects, realiser, objects),
             new TeardownLogSection(transitions, liveState));
         windows.AddWindow(proofWindow);
