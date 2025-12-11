@@ -32,6 +32,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly ProofWindow proofWindow;
     private readonly LiveStateController liveState;
     private readonly SceneRealiser realiser;
+    private readonly GizmoOverlay gizmo;
     private readonly EnvironmentStateHook environmentHook;
     private readonly TimeAndWeatherHooks timeAndWeatherHooks;
     private readonly CharacterEffectDetacher effectDetacher;
@@ -78,6 +79,7 @@ public sealed class Plugin : IDalamudPlugin
 
         var weathers = new WeatherCatalogue(data);
         var furnishingCatalogue = new FurnishingCatalogue(data);
+        var selection = new SceneSelection();
         var remote = new RemoteDirection();
         realiser = new SceneRealiser(
             framework,
@@ -91,10 +93,12 @@ public sealed class Plugin : IDalamudPlugin
             lights,
             effects);
 
+        gizmo = new GizmoOverlay(realiser, selection);
+
         proofWindow = new ProofWindow(
             new SafetySection(capabilities, liveState, panic, crashMarker),
             new TableauSection(realiser),
-            new SceneListSection(realiser, furnishingCatalogue, objects, gameGui),
+            new SceneListSection(realiser, selection, furnishingCatalogue, objects, gameGui),
             new YardSection(liveState, realiser, objects),
             new EnvironmentSection(
                 capabilities,
@@ -113,12 +117,22 @@ public sealed class Plugin : IDalamudPlugin
         command = new PhantasmCommand(commands, panic, crashMarker, proofWindow.Toggle);
 
         pluginInterface.UiBuilder.Draw += windows.Draw;
+        pluginInterface.UiBuilder.Draw += DrawGizmoWhileEditing;
         pluginInterface.UiBuilder.OpenMainUi += proofWindow.Toggle;
+    }
+
+    private void DrawGizmoWhileEditing()
+    {
+        if (proofWindow.IsOpen)
+        {
+            gizmo.Draw();
+        }
     }
 
     public void Dispose()
     {
         pluginInterface.UiBuilder.OpenMainUi -= proofWindow.Toggle;
+        pluginInterface.UiBuilder.Draw -= DrawGizmoWhileEditing;
         pluginInterface.UiBuilder.Draw -= windows.Draw;
 
         command.Dispose();
