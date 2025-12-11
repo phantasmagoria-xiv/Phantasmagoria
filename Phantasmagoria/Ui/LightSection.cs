@@ -98,39 +98,37 @@ internal sealed class LightSection(
         var edited = new LightLook(color, intensity, range, falloff, cone);
         if (edited == look)
         {
-            return;
+            look = edited;
+            ApplyToTarget(light => light with { Look = edited }, "light look");
         }
-
-        look = edited;
-        var target = editing;
-        Editor.Apply(
-            scene => scene with
-            {
-                Lights = [.. scene.Lights.Select((light, index) => target == AllLights || target == index ? light with { Look = edited } : light)],
-            },
-            gesture: $"light look {target}");
     }
 
     private void DrawAnimation()
     {
-        if (Editor.Current.LightAnimation != publishedAnimation)
-        {
-            animation = publishedAnimation = Editor.Current.LightAnimation;
-        }
-
         var kind = (int)animation.Kind;
         var (_, cyclesPerSecond, depth) = animation;
-        ImGui.Combo("Animation (all lights)", ref kind, AnimationNames, AnimationNames.Length);
+        ImGui.Combo(editing == AllLights ? "Animation (all lights)" : "Animation (this light)", ref kind, AnimationNames, AnimationNames.Length);
         ImGui.SliderFloat("Cycles per second", ref cyclesPerSecond, 0.05f, 6f);
         ImGui.SliderFloat("Depth", ref depth, 0f, 1f);
         ImGui.Text($"Brightness changes are held to {LightAnimator.MaximumBrightnessCyclesPerSecond:0} per second.");
 
-        animation = new LightAnimation((LightAnimationKind)kind, cyclesPerSecond, depth);
-        if (animation != publishedAnimation && realiser.Stage is not null)
+        var edited = new LightAnimation((LightAnimationKind)kind, cyclesPerSecond, depth);
+        if (edited != animation)
         {
-            publishedAnimation = animation;
-            Editor.Apply(scene => scene with { LightAnimation = animation }, gesture: "light animation");
+            animation = edited;
+            ApplyToTarget(light => light with { Animation = edited }, "light animation");
         }
+    }
+
+    private void ApplyToTarget(Func<SceneLight, SceneLight> change, string gesture)
+    {
+        var target = editing;
+        Editor.Apply(
+            scene => scene with
+            {
+                Lights = [.. scene.Lights.Select((light, index) => target == AllLights || target == index ? change(light) : light)],
+            },
+            gesture: $"{gesture} {target}");
     }
 
     private void DrawPlacementControls()

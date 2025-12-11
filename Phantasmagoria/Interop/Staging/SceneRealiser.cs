@@ -133,7 +133,7 @@ internal sealed class SceneRealiser : IDisposable
 
         var scene = Editor.Current;
         furnishings.Reconcile(scene.Furnishings);
-        lights.Reconcile(scene.Lights, scene.LightAnimation);
+        lights.Reconcile(scene.Lights);
         effects.Reconcile(scene.Effects);
     }
 

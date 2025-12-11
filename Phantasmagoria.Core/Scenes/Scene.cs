@@ -9,7 +9,12 @@ namespace Phantasmagoria.Core.Scenes;
 
 public sealed record SceneFurnishing(Guid Id, FurnishingModel Model, Placement Placement);
 
-public sealed record SceneLight(Guid Id, LightShape Shape, LightLook Look, Vector3 Position);
+public sealed record SceneLight(
+    Guid Id,
+    LightShape Shape,
+    LightLook Look,
+    Vector3 Position,
+    LightAnimation Animation = default);
 
 public sealed record SceneEffect(Guid Id, string Path, Vector3 Position);
 
@@ -20,8 +25,6 @@ public sealed record Scene
     public EnvironmentOverride Environment { get; init; } = EnvironmentOverride.Nothing;
 
     public ProximityVolume? Reach { get; init; }
-
-    public LightAnimation LightAnimation { get; init; } = LightAnimation.Steady;
 
     public ImmutableList<SceneFurnishing> Furnishings { get; init; } = [];
 

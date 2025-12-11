@@ -18,7 +18,6 @@ internal sealed unsafe class LightStage(
     private readonly Dictionary<Guid, Placed> placed = [];
     private readonly HashSet<Guid> refused = [];
     private IReadOnlyList<SceneLight>? realised;
-    private LightAnimation animation = LightAnimation.Steady;
     private TimeSpan clock;
     private bool visible = true;
 
@@ -30,9 +29,8 @@ internal sealed unsafe class LightStage(
 
     public int FailedSpawns { get; private set; }
 
-    public void Reconcile(IReadOnlyList<SceneLight> wanted, LightAnimation wantedAnimation)
+    public void Reconcile(IReadOnlyList<SceneLight> wanted)
     {
-        animation = wantedAnimation;
         if (ReferenceEquals(wanted, realised) || !capabilities.IsUsable(CapabilityId.Light))
         {
             return;
@@ -76,7 +74,7 @@ internal sealed unsafe class LightStage(
 
         foreach (var light in placed.Values)
         {
-            var current = LightAnimator.Evaluate(light.Item.Look, animation, clock.TotalSeconds, light.Seed);
+            var current = LightAnimator.Evaluate(light.Item.Look, light.Item.Animation, clock.TotalSeconds, light.Seed);
             LightFunctions.Apply((GameLight*)light.Address, current);
         }
     }
