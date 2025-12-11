@@ -53,7 +53,7 @@ internal sealed class SceneListSection(
     private IReadOnlyList<Row> RowsOf(Scene scene) =>
     [
         .. scene.Furnishings.Select(item => new Row(item.Id, furnishingNames.NameOf(item.Model), CanTurnAndScale: true)),
-        .. scene.Lights.Select((item, index) => new Row(item.Id, $"Light {index + 1} ({item.Shape})", CanTurnAndScale: false)),
+        .. scene.Lights.Select((item, index) => new Row(item.Id, $"Light {index + 1} ({item.Shape}, {item.Animation.Kind})", CanTurnAndScale: false)),
         .. scene.Effects.Select(item => new Row(item.Id, $"Effect {Path.GetFileNameWithoutExtension(item.Path)}", CanTurnAndScale: false)),
     ];
 
