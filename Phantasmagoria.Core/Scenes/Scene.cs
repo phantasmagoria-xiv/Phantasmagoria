@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Numerics;
+using System.Text.Json.Serialization;
 using Phantasmagoria.Core.Environment;
 using Phantasmagoria.Core.Furnishings;
 using Phantasmagoria.Core.Lights;
@@ -14,7 +15,12 @@ public sealed record SceneLight(
     LightShape Shape,
     LightLook Look,
     Vector3 Position,
-    LightAnimation Animation = default);
+    LightAnimation Animation = default,
+    Quaternion? Rotation = null)
+{
+    [JsonIgnore]
+    public Quaternion Aim => Rotation ?? LightAim.Down;
+}
 
 public sealed record SceneEffect(Guid Id, string Path, Vector3 Position);
 
