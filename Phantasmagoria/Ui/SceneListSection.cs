@@ -20,7 +20,7 @@ internal sealed class SceneListSection(
     private static readonly Vector3 CopyOffset = new(0.6f, 0f, 0f);
     private static readonly uint MarkerColour = ImGui.GetColorU32(new Vector4(1f, 0.85f, 0.2f, 1f));
 
-    private sealed record Row(Guid Id, string Label, bool CanTurnAndScale);
+    private sealed record Row(Guid Id, string Label, bool CanTurn, bool CanScale);
 
     private bool scaleEvenly = true;
 
@@ -52,9 +52,9 @@ internal sealed class SceneListSection(
 
     private IReadOnlyList<Row> RowsOf(Scene scene) =>
     [
-        .. scene.Furnishings.Select(item => new Row(item.Id, furnishingNames.NameOf(item.Model), CanTurnAndScale: true)),
-        .. scene.Lights.Select((item, index) => new Row(item.Id, $"Light {index + 1} ({item.Shape}, {item.Animation.Kind})", CanTurnAndScale: false)),
-        .. scene.Effects.Select(item => new Row(item.Id, $"Effect {Path.GetFileNameWithoutExtension(item.Path)}", CanTurnAndScale: false)),
+        .. scene.Furnishings.Select(item => new Row(item.Id, furnishingNames.NameOf(item.Model), CanTurn: true, CanScale: true)),
+        .. scene.Lights.Select((item, index) => new Row(item.Id, $"Light {index + 1} ({item.Shape}, {item.Animation.Kind})", CanTurn: true, CanScale: false)),
+        .. scene.Effects.Select(item => new Row(item.Id, $"Effect {Path.GetFileNameWithoutExtension(item.Path)}", CanTurn: false, CanScale: false)),
     ];
 
     private void DrawList(IReadOnlyList<Row> rows)
@@ -91,9 +91,14 @@ internal sealed class SceneListSection(
         ImGui.Text($"Selected: {row.Label}");
         DrawGizmoChoice(row);
         var edited = placement with { Position = DrawPosition(placement.Position) };
-        if (row.CanTurnAndScale)
+        if (row.CanTurn)
         {
-            edited = edited with { Rotation = DrawRotation(placement.Rotation), Scale = DrawScale(placement.Scale) };
+            edited = edited with { Rotation = DrawRotation(placement.Rotation) };
+        }
+
+        if (row.CanScale)
+        {
+            edited = edited with { Scale = DrawScale(placement.Scale) };
         }
 
         if (edited != placement)
@@ -112,12 +117,12 @@ internal sealed class SceneListSection(
             selection.GizmoShown = shown;
         }
 
-        if (!row.CanTurnAndScale)
+        if (!row.CanTurn)
         {
             return;
         }
 
-        foreach (var action in Enum.GetValues<GizmoAction>())
+        foreach (var action in Enum.GetValues<GizmoAction>().Where(action => row.CanScale || action != GizmoAction.Scale))
         {
             ImGui.SameLine();
             if (ImGui.RadioButton(action.ToString(), selection.Action == action))
