@@ -15,6 +15,7 @@ internal sealed class LightSection(
     LightStage stage,
     SceneRealiser realiser,
     SceneSelection selection,
+    PlacementTool placement,
     IObjectTable objects) : IProofSection
 {
     private const int AllLights = -1;
@@ -157,6 +158,14 @@ internal sealed class LightSection(
             gesture: $"{gesture} {target}");
     }
 
+    private void AddAround(Vector3 ground)
+    {
+        var added = GridFormation.Around(ground + HeadHeight, count, spacing)
+            .Select(spot => new SceneLight(Guid.NewGuid(), (LightShape)shape, look, spot.Position, animation))
+            .ToArray();
+        lastAddWasRefused = !Editor.Apply(scene => scene with { Lights = scene.Lights.AddRange(added) });
+    }
+
     private void DrawPlacementControls()
     {
         ImGui.SliderInt("Count##light", ref count, 1, SceneBudget.Lights);
@@ -164,9 +173,20 @@ internal sealed class LightSection(
 
         if (ImGui.Button("Add above me##light") && objects.LocalPlayer is { } player)
         {
-            var added = GridFormation.Around(player.Position + HeadHeight, count, spacing)
-                .Select(placement => new SceneLight(Guid.NewGuid(), (LightShape)shape, look, placement.Position, animation));
-            lastAddWasRefused = !Editor.Apply(scene => scene with { Lights = scene.Lights.AddRange(added) });
+            AddAround(player.Position);
+        }
+
+        ImGui.SameLine();
+        if (placement.IsArmedBy(this))
+        {
+            if (ImGui.Button("Stop placing##light"))
+            {
+                placement.Disarm();
+            }
+        }
+        else if (ImGui.Button("Place by clicking##light"))
+        {
+            placement.Arm(this, "light", AddAround);
         }
 
         ImGui.SameLine();

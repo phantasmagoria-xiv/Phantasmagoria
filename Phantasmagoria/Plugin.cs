@@ -33,6 +33,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly LiveStateController liveState;
     private readonly SceneRealiser realiser;
     private readonly GizmoOverlay gizmo;
+    private readonly PlacementTool placement;
     private readonly EnvironmentStateHook environmentHook;
     private readonly TimeAndWeatherHooks timeAndWeatherHooks;
     private readonly CharacterEffectDetacher effectDetacher;
@@ -50,6 +51,7 @@ public sealed class Plugin : IDalamudPlugin
         ISigScanner scanner,
         IGameInteropProvider interop,
         IGameGui gameGui,
+        ITextureProvider textures,
         IPluginLog log)
     {
         this.pluginInterface = pluginInterface;
@@ -59,7 +61,8 @@ public sealed class Plugin : IDalamudPlugin
         var panic = new PanicLatch();
         var crashMarker = new CrashMarker(Path.Combine(pluginInterface.ConfigDirectory.FullName, CrashMarkerFileName));
         var transitions = new TransitionLog(TransitionLogCapacity, () => DateTimeOffset.UtcNow);
-        var furnishings = new FurnishingStage(new SharedGroupFunctions(scanner, capabilities), capabilities, transitions, log);
+        var furnishingCatalogue = new FurnishingCatalogue(data);
+        var furnishings = new FurnishingStage(new SharedGroupFunctions(scanner, capabilities), furnishingCatalogue, capabilities, transitions, log);
         var lights = new LightStage(new LightFunctions(scanner, capabilities), capabilities, transitions, log);
         effectDetacher = new CharacterEffectDetacher(scanner, interop, capabilities, log);
         var effects = new EffectStage(scanner, capabilities, transitions, data, effectDetacher, log);
@@ -78,7 +81,6 @@ public sealed class Plugin : IDalamudPlugin
         timeAndWeatherHooks = new TimeAndWeatherHooks(scanner, interop, capabilities, director, log);
 
         var weathers = new WeatherCatalogue(data);
-        var furnishingCatalogue = new FurnishingCatalogue(data);
         var selection = new SceneSelection();
         var remote = new RemoteDirection();
         realiser = new SceneRealiser(
@@ -94,6 +96,7 @@ public sealed class Plugin : IDalamudPlugin
             effects);
 
         gizmo = new GizmoOverlay(realiser, selection);
+        placement = new PlacementTool(gameGui);
 
         proofWindow = new ProofWindow(
             new SafetySection(capabilities, liveState, panic, crashMarker),
@@ -109,9 +112,9 @@ public sealed class Plugin : IDalamudPlugin
                 remote,
                 realiser,
                 new LookStore(Path.Combine(pluginInterface.ConfigDirectory.FullName, LookLibraryFileName), log)),
-            new FurnishingSection(capabilities, furnishingCatalogue, furnishings, realiser, objects),
-            new LightSection(capabilities, lights, realiser, selection, objects),
-            new EffectSection(capabilities, new EffectCatalogue(data), effects, realiser, objects),
+            new FurnishingSection(capabilities, furnishingCatalogue, furnishings, realiser, selection, placement, textures, objects),
+            new LightSection(capabilities, lights, realiser, selection, placement, objects),
+            new EffectSection(capabilities, new EffectCatalogue(data), effects, realiser, selection, placement, objects),
             new TeardownLogSection(transitions, liveState));
         windows.AddWindow(proofWindow);
         command = new PhantasmCommand(commands, panic, crashMarker, proofWindow.Toggle);
@@ -126,6 +129,11 @@ public sealed class Plugin : IDalamudPlugin
         if (proofWindow.IsOpen)
         {
             gizmo.Draw();
+            placement.Draw();
+        }
+        else
+        {
+            placement.Disarm();
         }
     }
 
