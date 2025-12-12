@@ -24,15 +24,18 @@ public static class SceneEdits
             return furnishing.Placement;
         }
 
-        var position = scene.Lights.Find(item => item.Id == id)?.Position
-            ?? scene.Effects.Find(item => item.Id == id)?.Position;
-        return position is { } found ? Placement.At(found) : null;
+        if (scene.Lights.Find(item => item.Id == id) is { } light)
+        {
+            return Placement.At(light.Position) with { Rotation = light.Aim };
+        }
+
+        return scene.Effects.Find(item => item.Id == id) is { } effect ? Placement.At(effect.Position) : null;
     }
 
     public static Scene Placed(this Scene scene, Guid id, Placement placement) => scene with
     {
         Furnishings = scene.Furnishings.ConvertAll(item => item.Id == id ? item with { Placement = placement } : item),
-        Lights = scene.Lights.ConvertAll(item => item.Id == id ? item with { Position = placement.Position } : item),
+        Lights = scene.Lights.ConvertAll(item => item.Id == id ? item with { Position = placement.Position, Rotation = placement.Rotation } : item),
         Effects = scene.Effects.ConvertAll(item => item.Id == id ? item with { Position = placement.Position } : item),
     };
 

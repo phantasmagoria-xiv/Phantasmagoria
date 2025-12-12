@@ -29,7 +29,7 @@ internal sealed unsafe class LightFunctions
         capabilities.Report(CapabilityId.Light, CapabilityState.AwaitingSelfTest);
     }
 
-    public GameLight* Create(LightShape shape, Vector3 position, LightLook look)
+    public GameLight* Create(LightShape shape, Vector3 position, Quaternion aim, LightLook look)
     {
         var light = create(ToGameType(shape), null, null);
         if (light == null || light->Render == null)
@@ -38,7 +38,7 @@ internal sealed unsafe class LightFunctions
         }
 
         light->Transform.Position = position;
-        light->Transform.Rotation = PointingDown;
+        light->Transform.Rotation = aim;
 
         var render = light->Render;
         render->Type = ToGameType(shape);
@@ -68,7 +68,11 @@ internal sealed unsafe class LightFunctions
         drawObject->UpdateMaterials();
     }
 
-    public static void Move(GameLight* light, Vector3 position) => light->Transform.Position = position;
+    public static void Move(GameLight* light, Vector3 position, Quaternion aim)
+    {
+        light->Transform.Position = position;
+        light->Transform.Rotation = aim;
+    }
 
     public static void SetVisible(GameLight* light, bool visible) => light->DrawObject.IsVisible = visible;
 
@@ -77,8 +81,6 @@ internal sealed unsafe class LightFunctions
         light->VirtualTable->CleanupRender(light);
         light->VirtualTable->Destructor(light, 1);
     }
-
-    private static Quaternion PointingDown => Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathF.PI / 2f);
 
     private static GameLightType ToGameType(LightShape shape) => shape switch
     {

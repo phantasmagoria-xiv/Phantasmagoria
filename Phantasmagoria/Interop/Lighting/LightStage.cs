@@ -47,9 +47,9 @@ internal sealed unsafe class LightStage(
                 continue;
             }
 
-            if (item.Position != existing.Item.Position)
+            if (item.Position != existing.Item.Position || item.Aim != existing.Item.Aim)
             {
-                LightFunctions.Move((GameLight*)existing.Address, item.Position);
+                LightFunctions.Move((GameLight*)existing.Address, item.Position, item.Aim);
             }
 
             placed[id] = existing with { Item = item };
@@ -114,7 +114,7 @@ internal sealed unsafe class LightStage(
 
     private void Create(SceneLight item)
     {
-        var light = functions.Create(item.Shape, item.Position, item.Look);
+        var light = functions.Create(item.Shape, item.Position, item.Aim, item.Look);
         if (light == null)
         {
             refused.Add(item.Id);

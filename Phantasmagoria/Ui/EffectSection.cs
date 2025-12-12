@@ -1,3 +1,4 @@
+using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Plugin.Services;
 using Phantasmagoria.Core.Capabilities;
@@ -13,6 +14,8 @@ internal sealed class EffectSection(
     EffectCatalogue catalogue,
     EffectStage stage,
     SceneRealiser realiser,
+    SceneSelection selection,
+    PlacementTool placement,
     IObjectTable objects) : IProofSection
 {
     private const int SearchResultLimit = 12;
@@ -54,6 +57,22 @@ internal sealed class EffectSection(
         ImGui.Text(chosen is null ? "Nothing selected" : $"Selected: {chosen.Path}");
     }
 
+    private void AddAround(Vector3 centre)
+    {
+        if (chosen is null)
+        {
+            return;
+        }
+
+        var added = GridFormation.Around(centre, count, spacing)
+            .Select(spot => new SceneEffect(Guid.NewGuid(), chosen.Path, spot.Position))
+            .ToArray();
+        if (realiser.Editor.Apply(scene => scene with { Effects = scene.Effects.AddRange(added) }))
+        {
+            selection.Selected = added[^1].Id;
+        }
+    }
+
     private void DrawSpawnControls()
     {
         ImGui.SliderInt("Count##effect", ref count, 1, SceneBudget.Effects);
@@ -61,11 +80,22 @@ internal sealed class EffectSection(
 
         using (new DisabledUnless(chosen is not null))
         {
-            if (ImGui.Button("Add at my feet##effect") && chosen is not null && objects.LocalPlayer is { } player)
+            if (ImGui.Button("Add at my feet##effect") && objects.LocalPlayer is { } player)
             {
-                var added = GridFormation.Around(player.Position, count, spacing)
-                    .Select(placement => new SceneEffect(Guid.NewGuid(), chosen.Path, placement.Position));
-                realiser.Editor.Apply(scene => scene with { Effects = scene.Effects.AddRange(added) });
+                AddAround(player.Position);
+            }
+
+            ImGui.SameLine();
+            if (placement.IsArmedBy(this))
+            {
+                if (ImGui.Button("Stop placing##effect"))
+                {
+                    placement.Disarm();
+                }
+            }
+            else if (ImGui.Button("Place by clicking##effect"))
+            {
+                placement.Arm(this, chosen?.Name ?? "effect", AddAround);
             }
         }
 

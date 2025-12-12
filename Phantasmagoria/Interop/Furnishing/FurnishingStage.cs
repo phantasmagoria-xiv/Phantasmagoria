@@ -11,6 +11,7 @@ namespace Phantasmagoria.Interop.Furnishing;
 
 internal sealed unsafe class FurnishingStage(
     SharedGroupFunctions functions,
+    FurnishingCatalogue catalogue,
     CapabilityRegistry capabilities,
     TransitionLog transitions,
     IPluginLog log) : ISceneStage
@@ -31,6 +32,8 @@ internal sealed unsafe class FurnishingStage(
     public int TotalDestroyed { get; private set; }
 
     public int FailedSpawns { get; private set; }
+
+    public int KeptOutByTheAllowlist { get; private set; }
 
     public void Reconcile(IReadOnlyList<SceneFurnishing> wanted)
     {
@@ -121,6 +124,13 @@ internal sealed unsafe class FurnishingStage(
 
     private void Create(SceneFurnishing item)
     {
+        if (!catalogue.Allows(item.Model))
+        {
+            refused.Add(item.Id);
+            KeptOutByTheAllowlist++;
+            return;
+        }
+
         var instance = functions.Create(item.Model.SharedGroupPath, ToLayoutTransform(item.Placement));
         if (instance == null)
         {

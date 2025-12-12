@@ -43,8 +43,7 @@ internal sealed class GizmoOverlay(SceneRealiser realiser, SceneSelection select
             ImGuizmo.SetRect(0f, 0f, screen.X, screen.Y);
             ImGuizmo.AllowAxisFlip(false);
 
-            var canTurnAndScale = realiser.Editor.Current.Furnishings.Any(item => item.Id == id);
-            var edited = Manipulate(camera, placement, canTurnAndScale);
+            var edited = Manipulate(camera, placement, ActionAllowedFor(id));
             if (edited is { } moved && moved != placement)
             {
                 realiser.Editor.Apply(scene => scene.Placed(id, moved), gesture: $"place {id}");
@@ -56,9 +55,22 @@ internal sealed class GizmoOverlay(SceneRealiser realiser, SceneSelection select
         ImGui.End();
     }
 
-    private Placement? Manipulate(CameraMatrices camera, Placement placement, bool canTurnAndScale)
+    private GizmoAction ActionAllowedFor(Guid id)
     {
-        var action = canTurnAndScale ? selection.Action : GizmoAction.Move;
+        var scene = realiser.Editor.Current;
+        var isFurnishing = scene.Furnishings.Any(item => item.Id == id);
+        var isLight = scene.Lights.Any(item => item.Id == id);
+
+        return selection.Action switch
+        {
+            GizmoAction.Turn when isFurnishing || isLight => GizmoAction.Turn,
+            GizmoAction.Scale when isFurnishing => GizmoAction.Scale,
+            _ => GizmoAction.Move,
+        };
+    }
+
+    private Placement? Manipulate(CameraMatrices camera, Placement placement, GizmoAction action)
+    {
         var operation = action switch
         {
             GizmoAction.Turn => ImGuizmoOperation.Rotate,
