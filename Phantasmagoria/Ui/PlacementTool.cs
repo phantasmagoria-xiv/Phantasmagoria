@@ -1,10 +1,11 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Plugin.Services;
 
 namespace Phantasmagoria.Ui;
 
-internal sealed class PlacementTool(IGameGui gameGui)
+internal sealed partial class PlacementTool(IGameGui gameGui)
 {
     private const float MarkerRadius = 12f;
     private const float FurthestDragThatIsStillAClick = 6f;
@@ -14,6 +15,7 @@ internal sealed class PlacementTool(IGameGui gameGui)
     private string label = string.Empty;
     private Action<Vector3>? place;
     private Vector2? pressedAt;
+    private bool buttonWasDown;
 
     public bool IsArmedBy(object candidate) => ReferenceEquals(owner, candidate);
 
@@ -39,6 +41,10 @@ internal sealed class PlacementTool(IGameGui gameGui)
         }
 
         var pointer = ImGui.GetMousePos();
+        var buttonIsDown = LeftButtonIsDown();
+        var (justPressed, justReleased) = (buttonIsDown && !buttonWasDown, !buttonIsDown && buttonWasDown);
+        buttonWasDown = buttonIsDown;
+
         if (ImGui.GetIO().WantCaptureMouse)
         {
             pressedAt = null;
@@ -51,12 +57,12 @@ internal sealed class PlacementTool(IGameGui gameGui)
         }
 
         Mark(target, pointer);
-        if (ImGui.IsMouseClicked(ImGuiMouseButton.Left))
+        if (justPressed)
         {
             pressedAt = pointer;
         }
 
-        if (ImGui.IsMouseReleased(ImGuiMouseButton.Left) && pressedAt is { } pressed)
+        if (justReleased && pressedAt is { } pressed)
         {
             pressedAt = null;
             if (Vector2.Distance(pressed, pointer) <= FurthestDragThatIsStillAClick)
@@ -65,6 +71,15 @@ internal sealed class PlacementTool(IGameGui gameGui)
             }
         }
     }
+
+    // Dalamud only passes mouse buttons to ImGui while a plugin window is under the pointer, so world clicks are read from the system.
+    private static bool LeftButtonIsDown() => (GetAsyncKeyState(LeftMouseButton) & HeldBit) != 0;
+
+    private const int LeftMouseButton = 0x01;
+    private const int HeldBit = 0x8000;
+
+    [LibraryImport("user32.dll")]
+    private static partial short GetAsyncKeyState(int virtualKey);
 
     private void Mark(Vector3 target, Vector2 pointer)
     {
