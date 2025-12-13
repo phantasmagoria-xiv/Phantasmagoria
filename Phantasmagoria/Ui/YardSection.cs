@@ -1,11 +1,12 @@
-using ImGuiNET;
+using Dalamud.Bindings.ImGui;
 using Dalamud.Plugin.Services;
 using Phantasmagoria.Core.Stages;
+using Phantasmagoria.Interop.Staging;
 using Phantasmagoria.Safety;
 
 namespace Phantasmagoria.Ui;
 
-internal sealed class YardSection(LiveStateController liveState, IClientState clientState) : IProofSection
+internal sealed class YardSection(LiveStateController liveState, SceneRealiser realiser, IObjectTable objects) : IProofSection
 {
     private float fullRadius = 12f;
     private float fadeDistance = 6f;
@@ -31,27 +32,38 @@ internal sealed class YardSection(LiveStateController liveState, IClientState cl
 
     private void DrawAnchorControls()
     {
+        var editor = realiser.Editor;
+        if (editor.Current.Reach is { } saved)
+        {
+            (fullRadius, fadeDistance) = (saved.FullRadius, saved.FadeDistance);
+        }
+
         ImGui.SliderFloat("Full-strength radius", ref fullRadius, 2f, 40f);
         ImGui.SliderFloat("Fade distance", ref fadeDistance, 0f, 20f);
 
-        var standingOnAPlot = liveState.Location.Kind == StageKind.Yard && clientState.LocalPlayer is not null;
-        using (new DisabledUnless(standingOnAPlot))
+        var standingOnTheStagesPlot =
+            liveState.Location.Kind == StageKind.Yard
+            && realiser.Stage is { Location.Kind: StageKind.Yard }
+            && objects.LocalPlayer is not null;
+        using (new DisabledUnless(standingOnTheStagesPlot))
         {
-            if (ImGui.Button("Anchor the environment to this plot") && clientState.LocalPlayer is { } player)
+            if (ImGui.Button("Anchor the environment here") && objects.LocalPlayer is { } player)
             {
-                liveState.YardAnchor = new YardAnchor(liveState.Location, new ProximityVolume(player.Position, fullRadius, fadeDistance));
+                var here = new ProximityVolume(player.Position, fullRadius, fadeDistance);
+                editor.Apply(scene => scene with { Reach = here });
             }
         }
 
         ImGui.SameLine();
         if (ImGui.Button("Remove anchor"))
         {
-            liveState.YardAnchor = null;
+            editor.Apply(scene => scene with { Reach = null });
         }
 
-        if (liveState.YardAnchor is { } anchor)
+        if (editor.Current.Reach is { } reach && (reach.FullRadius != fullRadius || reach.FadeDistance != fadeDistance))
         {
-            liveState.YardAnchor = anchor with { Volume = anchor.Volume with { FullRadius = fullRadius, FadeDistance = fadeDistance } };
+            var resized = reach with { FullRadius = fullRadius, FadeDistance = fadeDistance };
+            editor.Apply(scene => scene with { Reach = resized }, gesture: "reach");
         }
     }
 
@@ -59,12 +71,12 @@ internal sealed class YardSection(LiveStateController liveState, IClientState cl
     {
         if (liveState.YardAnchor is not { } anchor)
         {
-            ImGui.Text("No anchor: environment overrides apply everywhere.");
+            ImGui.Text("No anchor: on a yard, the environment applies across the whole ward.");
             return;
         }
 
         ImGui.Text($"Anchored to ward {Numbered(anchor.Yard.Ward)}, plot {Numbered(anchor.Yard.Plot)}");
-        if (clientState.LocalPlayer is { } player)
+        if (objects.LocalPlayer is { } player)
         {
             ImGui.Text($"Distance from anchor {anchor.Volume.HorizontalDistanceTo(player.Position):0.0}");
         }

@@ -1,4 +1,4 @@
-// Layout ported from Ktisis (GPL-3.0, https://github.com/ktisis-tools/Ktisis).
+// Layout ported from Brio (GPL-3.0, https://github.com/Etheirys/Brio).
 
 using System.Numerics;
 using System.Runtime.InteropServices;
@@ -7,7 +7,7 @@ using GraphicsTransform = FFXIVClientStructs.FFXIV.Client.Graphics.Transform;
 
 namespace Phantasmagoria.Interop.Lighting;
 
-[StructLayout(LayoutKind.Explicit, Size = 0xA0)]
+[StructLayout(LayoutKind.Explicit, Size = 0xB0)]
 internal unsafe struct GameLight
 {
     [FieldOffset(0x00)] public LightVirtualTable* VirtualTable;
@@ -23,7 +23,7 @@ internal unsafe struct LightVirtualTable
     [FieldOffset(0x08)] public delegate* unmanaged<GameLight*, void> CleanupRender;
 }
 
-[StructLayout(LayoutKind.Explicit, Size = 0xA0)]
+[StructLayout(LayoutKind.Explicit, Size = 0x160)]
 internal unsafe struct LightRenderObject
 {
     [FieldOffset(0x18)] public LightFlags Flags;

@@ -1,10 +1,10 @@
 using System.Numerics;
-using ImGuiNET;
+using Dalamud.Bindings.ImGui;
 using Phantasmagoria.Core.Capabilities;
 using Phantasmagoria.Core.Environment;
 using Phantasmagoria.Diagnostics;
 using Phantasmagoria.Interop.Atmosphere;
-using Phantasmagoria.Safety;
+using Phantasmagoria.Interop.Staging;
 using Phantasmagoria.Storage;
 
 namespace Phantasmagoria.Ui;
@@ -12,11 +12,11 @@ namespace Phantasmagoria.Ui;
 internal sealed class EnvironmentSection(
     CapabilityRegistry capabilities,
     EnvironmentDirector director,
-    LiveStateController liveState,
     TimeAndWeatherHooks timeAndWeather,
     SkyCatalogue skies,
     WeatherCatalogue weathers,
     RemoteDirection remote,
+    SceneRealiser realiser,
     LookStore lookStore) : IProofSection
 {
     private const float SecondsPerHour = 3600f;
@@ -39,7 +39,8 @@ internal sealed class EnvironmentSection(
         new AmbientLook(new Vector3(0.3f, 0.2f, 0.5f), Saturation: 1f),
         SkyTextureId: 0);
 
-    private float hour;
+    private float dayTimeSeconds;
+    private EnvironmentOverride published = EnvironmentOverride.Nothing;
     private WeatherEntry? weather;
     private string lookName = string.Empty;
     private SavedLook? chosenLook;
@@ -53,6 +54,17 @@ internal sealed class EnvironmentSection(
         {
             ImGui.Text("Held elsewhere");
             return;
+        }
+
+        if (realiser.Stage is null)
+        {
+            ImGui.Text("No stage here. Scenes exist only inside a house or on its yard.");
+            return;
+        }
+
+        if (realiser.Editor.Current.Environment != published)
+        {
+            Adopt(realiser.Editor.Current.Environment);
         }
 
         using (new DisabledUnless(capabilities.IsUsable(CapabilityId.EnvironmentOverride)))
@@ -75,19 +87,40 @@ internal sealed class EnvironmentSection(
             DrawWeather();
         }
 
-        director.Target = new EnvironmentOverride(
+        Publish(new EnvironmentOverride(
             overrideFog ? draft.Fog : null,
             overrideAmbient ? draft.Ambient : null,
             overrideSky ? draft.SkyTextureId : null,
-            overrideTime ? hour * SecondsPerHour : null,
+            overrideTime ? dayTimeSeconds : null,
             overrideWeather ? weather?.Id : null,
             overrideSun ? draft.Sun : null,
             overrideStars ? draft.Stars : null,
             overrideClouds ? draft.Clouds : null,
             overrideRain ? draft.Rain : null,
             overrideParticles ? draft.Particles : null,
-            overrideWind ? draft.Wind : null);
-        liveState.OverrideRequested = !director.Target.IsEmpty;
+            overrideWind ? draft.Wind : null));
+    }
+
+    private void Publish(EnvironmentOverride edited)
+    {
+        if (edited == published)
+        {
+            return;
+        }
+
+        published = edited;
+        realiser.Editor.Apply(scene => scene with { Environment = edited }, gesture: "environment");
+    }
+
+    private void Adopt(EnvironmentOverride saved)
+    {
+        published = saved;
+        Wear(saved);
+
+        overrideTime = saved.DayTimeSeconds is not null;
+        dayTimeSeconds = saved.DayTimeSeconds ?? dayTimeSeconds;
+        overrideWeather = saved.WeatherId is not null;
+        weather = weathers.Everywhere.FirstOrDefault(entry => entry.Id == saved.WeatherId) ?? weather;
     }
 
     private void DrawLooks()
@@ -95,7 +128,7 @@ internal sealed class EnvironmentSection(
         if (ImGui.Button("Copy the real environment"))
         {
             draft = director.LastReal;
-            hour = director.LastRealDayTimeSeconds / SecondsPerHour;
+            dayTimeSeconds = director.LastRealDayTimeSeconds;
         }
 
         ImGui.SameLine();
@@ -263,8 +296,8 @@ internal sealed class EnvironmentSection(
         }
 
         var (sunlight, moonlight) = draft.Sun;
-        ImGui.ColorEdit3("Sunlight", ref sunlight, ImGuiColorEditFlags.HDR | ImGuiColorEditFlags.Float);
-        ImGui.ColorEdit3("Moonlight", ref moonlight, ImGuiColorEditFlags.HDR | ImGuiColorEditFlags.Float);
+        ImGui.ColorEdit3("Sunlight", ref sunlight, ImGuiColorEditFlags.Hdr | ImGuiColorEditFlags.Float);
+        ImGui.ColorEdit3("Moonlight", ref moonlight, ImGuiColorEditFlags.Hdr | ImGuiColorEditFlags.Float);
         draft = draft with { Sun = new SunLook(sunlight, moonlight) };
         ImGui.TreePop();
     }
@@ -375,7 +408,12 @@ internal sealed class EnvironmentSection(
     private void DrawTime()
     {
         ImGui.Checkbox("Override time of day", ref overrideTime);
-        ImGui.SliderFloat("Hour", ref hour, 0f, 24f, "%.2f");
+        var hour = dayTimeSeconds / SecondsPerHour;
+        if (ImGui.SliderFloat("Hour", ref hour, 0f, 24f, "%.2f"))
+        {
+            dayTimeSeconds = hour * SecondsPerHour;
+        }
+
         ImGui.Text($"Real time of day {director.LastRealDayTimeSeconds / SecondsPerHour:0.00} h");
     }
 

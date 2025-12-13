@@ -1,24 +1,25 @@
-// Call sequence ported from VFXEditor (MIT, https://github.com/0ceal0t/Dalamud-VFXEditor).
+// Call sequence ported from Brio (GPL-3.0, https://github.com/Etheirys/Brio).
 
 using System.Numerics;
-using System.Text;
-using Dalamud.Game;
 using Dalamud.Plugin.Services;
+using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using Phantasmagoria.Core.Capabilities;
 using Phantasmagoria.Core.Diagnostics;
+using Phantasmagoria.Core.Scenes;
 using Phantasmagoria.Interop.Staging;
 
 namespace Phantasmagoria.Interop.Effects;
 
 internal sealed unsafe class EffectStage : ISceneStage
 {
-    private const byte NeedsUpdateFlag = 0x02;
+    private const byte HiddenUntilPlayedFlag = 0x08;
     private const uint PlayWholeEffect = 0xFFFFFFFF;
-    private static readonly byte[] EffectPool = Encoding.UTF8.GetBytes("Client.System.Scheduler.Instance.VfxObject\0");
     private static readonly TimeSpan LoopRefreshInterval = TimeSpan.FromSeconds(15);
 
-    private sealed record PlacedEffect(string Path, Vector3 Position)
+    private sealed record PlacedEffect(Guid Id, string Path)
     {
+        public Vector3 Position { get; set; }
+
         public nint Address { get; set; }
     }
 
@@ -26,33 +27,35 @@ internal sealed unsafe class EffectStage : ISceneStage
     private readonly TransitionLog transitions;
     private readonly IDataManager data;
     private readonly IPluginLog log;
-    private readonly delegate* unmanaged<byte*, byte*, GameEffect*> create;
-    private readonly delegate* unmanaged<GameEffect*, float, uint, nint> play;
-    private static delegate* unmanaged<GameEffect*, nint> remove;
+    private readonly CharacterEffectDetacher detacher;
+    private readonly delegate* unmanaged<VfxObject*, float, uint, VfxObject*> play;
     private readonly List<PlacedEffect> effects = [];
+    private readonly HashSet<Guid> refused = [];
+    private IReadOnlyList<SceneEffect>? realised;
     private TimeSpan sinceRefresh;
     private bool visible = true;
 
-    public EffectStage(ISigScanner scanner, CapabilityRegistry capabilities, TransitionLog transitions, IDataManager data, IPluginLog log)
+    public EffectStage(
+        ISigScanner scanner,
+        CapabilityRegistry capabilities,
+        TransitionLog transitions,
+        IDataManager data,
+        CharacterEffectDetacher detacher,
+        IPluginLog log)
     {
         this.capabilities = capabilities;
         this.transitions = transitions;
         this.data = data;
         this.log = log;
+        this.detacher = detacher;
 
-        var resolved =
-            scanner.TryScanText(Signatures.StaticEffectCreate, out var createAddress)
-            & scanner.TryScanText(Signatures.StaticEffectPlay, out var playAddress)
-            & scanner.TryScanText(Signatures.StaticEffectRemove, out var removeAddress);
-        if (!resolved)
+        if (!scanner.TryScanText(Signatures.StaticEffectPlay, out var address))
         {
             capabilities.Report(CapabilityId.Effect, CapabilityState.SignatureMissing);
             return;
         }
 
-        create = (delegate* unmanaged<byte*, byte*, GameEffect*>)createAddress;
-        play = (delegate* unmanaged<GameEffect*, float, uint, nint>)playAddress;
-        remove = (delegate* unmanaged<GameEffect*, nint>)removeAddress;
+        play = (delegate* unmanaged<VfxObject*, float, uint, VfxObject*>)address;
         capabilities.Report(CapabilityId.Effect, CapabilityState.AwaitingSelfTest);
     }
 
@@ -66,29 +69,38 @@ internal sealed unsafe class EffectStage : ISceneStage
 
     public bool Exists(string path) => path.EndsWith(".avfx", StringComparison.OrdinalIgnoreCase) && data.FileExists(path);
 
-    public void Spawn(string path, IEnumerable<Vector3> positions)
+    public void Reconcile(IReadOnlyList<SceneEffect> wanted)
     {
-        if (!capabilities.IsUsable(CapabilityId.Effect) || !Exists(path))
+        if (ReferenceEquals(wanted, realised) || !capabilities.IsUsable(CapabilityId.Effect))
         {
             return;
         }
 
-        foreach (var position in positions)
+        realised = wanted;
+        var wantedById = wanted.ToDictionary(item => item.Id);
+
+        foreach (var effect in effects.ToArray())
         {
-            var effect = new PlacedEffect(path, position);
-            if (Start(effect))
+            if (!wantedById.TryGetValue(effect.Id, out var item) || item.Path != effect.Path)
             {
-                effects.Add(effect);
-                TotalSpawned++;
+                Stop(effect);
+                effects.Remove(effect);
+                TotalDestroyed++;
+            }
+            else if (item.Position != effect.Position)
+            {
+                Move(effect, item.Position);
             }
         }
 
-        if (effects.Count > 0)
+        var alreadyPlaying = effects.Select(effect => effect.Id).ToHashSet();
+        foreach (var item in wanted)
         {
-            capabilities.ConfirmSelfTest(CapabilityId.Effect);
+            if (!alreadyPlaying.Contains(item.Id) && !refused.Contains(item.Id))
+            {
+                Begin(item);
+            }
         }
-
-        log.Information("{Live} effects now live", LiveCount);
     }
 
     public void Tend(TimeSpan elapsed)
@@ -140,31 +152,66 @@ internal sealed unsafe class EffectStage : ISceneStage
         }
 
         effects.Clear();
+        refused.Clear();
+        realised = null;
+        detacher.ForgetAll();
         visible = true;
+    }
+
+    private void Begin(SceneEffect item)
+    {
+        var effect = new PlacedEffect(item.Id, item.Path) { Position = item.Position };
+        if (!Exists(item.Path))
+        {
+            refused.Add(item.Id);
+            return;
+        }
+
+        detacher.Track(item.Path);
+        if (!visible)
+        {
+            effects.Add(effect);
+            return;
+        }
+
+        if (!Start(effect))
+        {
+            refused.Add(item.Id);
+            return;
+        }
+
+        effects.Add(effect);
+        TotalSpawned++;
+        capabilities.ConfirmSelfTest(CapabilityId.Effect);
     }
 
     private bool Start(PlacedEffect effect)
     {
-        GameEffect* instance;
-        fixed (byte* path = Encoding.UTF8.GetBytes(effect.Path + '\0'))
-        fixed (byte* pool = EffectPool)
-        {
-            instance = create(path, pool);
-        }
-
+        var instance = VfxObject.Create(effect.Path, string.Empty);
         if (instance == null)
         {
             return false;
         }
 
-        play(instance, 0f, PlayWholeEffect);
+        instance->SomeFlags &= unchecked((byte)~HiddenUntilPlayedFlag);
+        instance->Update(0f);
         instance->Position = effect.Position;
         instance->Rotation = Quaternion.Identity;
         instance->Scale = Vector3.One;
-        instance->Flags |= NeedsUpdateFlag;
+        play(instance, 0f, PlayWholeEffect);
 
         effect.Address = (nint)instance;
         return true;
+    }
+
+    private void Move(PlacedEffect effect, Vector3 position)
+    {
+        effect.Position = position;
+        if (effect.Address != 0)
+        {
+            Stop(effect);
+            Start(effect);
+        }
     }
 
     private static void Stop(PlacedEffect effect)
@@ -174,7 +221,9 @@ internal sealed unsafe class EffectStage : ISceneStage
             return;
         }
 
-        remove((GameEffect*)effect.Address);
+        var instance = (VfxObject*)effect.Address;
+        instance->CleanupRender();
+        instance->Dtor(1);
         effect.Address = 0;
     }
 }

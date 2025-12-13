@@ -10,7 +10,7 @@ internal sealed unsafe class EnvironmentProbe
 {
     private static readonly int StateSize = sizeof(EnvState);
 
-    private readonly object gate = new();
+    private readonly Lock gate = new();
     private readonly Dictionary<(nint Destination, nint Source), long> routes = [];
     private readonly byte[] real = new byte[StateSize];
     private readonly byte[] directed = new byte[StateSize];

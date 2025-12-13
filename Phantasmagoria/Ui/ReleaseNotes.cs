@@ -1,0 +1,37 @@
+namespace Phantasmagoria.Ui;
+
+internal enum NoteKind
+{
+    Entry,
+    Highlight,
+    Important,
+}
+
+internal sealed record Note(string Text, NoteKind Kind = NoteKind.Entry, int Level = 0);
+
+internal sealed record Release(string Version, Note[] Notes);
+
+internal static class ReleaseNotes
+{
+    // Newest first, and only what someone using the plugin would notice.
+    public static readonly Release[] All =
+    [
+        new("0.2",
+        [
+            Highlight("Added click to place: pick a furnishing, light or effect and click where it goes."),
+            Highlight("Added a gizmo to move, turn and size whatever is selected."),
+            Entry("Added a scene list with undo, duplicate and delete."),
+            Entry("Lights can now be aimed, and each light keeps its own animation."),
+            Entry("What you build is now saved for each house."),
+            Entry("Added these release notes. They open once after an update."),
+        ]),
+    ];
+
+    public static string Latest => All[0].Version;
+
+    private static Note Entry(string text, int level = 0) => new(text, NoteKind.Entry, level);
+
+    private static Note Highlight(string text, int level = 0) => new(text, NoteKind.Highlight, level);
+
+    private static Note Important(string text, int level = 0) => new(text, NoteKind.Important, level);
+}

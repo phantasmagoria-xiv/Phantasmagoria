@@ -1,4 +1,3 @@
-using Dalamud.Game;
 using Dalamud.Interface.Windowing;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
@@ -8,10 +7,13 @@ using Phantasmagoria.Core.Diagnostics;
 using Phantasmagoria.Diagnostics;
 using Phantasmagoria.Core.Environment;
 using Phantasmagoria.Core.Safety;
+using Phantasmagoria.Core.Scenes;
 using Phantasmagoria.Interop.Atmosphere;
 using Phantasmagoria.Interop.Effects;
+using Phantasmagoria.Interop.Furnishing;
 using Phantasmagoria.Interop.Housing;
 using Phantasmagoria.Interop.Lighting;
+using Phantasmagoria.Interop.Staging;
 using Phantasmagoria.Safety;
 using Phantasmagoria.Storage;
 using Phantasmagoria.Ui;
@@ -21,15 +23,21 @@ namespace Phantasmagoria;
 public sealed class Plugin : IDalamudPlugin
 {
     private const string CrashMarkerFileName = "live.marker";
+    private const string ReleaseNotesSeenFileName = "release-notes.txt";
     private const string LookLibraryFileName = "looks.json";
+    private const string TableauFolderName = "tableaux";
     private const int TransitionLogCapacity = 30;
 
     private readonly IDalamudPluginInterface pluginInterface;
     private readonly WindowSystem windows = new("Phantasmagoria");
     private readonly ProofWindow proofWindow;
     private readonly LiveStateController liveState;
+    private readonly SceneRealiser realiser;
+    private readonly GizmoOverlay gizmo;
+    private readonly PlacementTool placement;
     private readonly EnvironmentStateHook environmentHook;
     private readonly TimeAndWeatherHooks timeAndWeatherHooks;
+    private readonly CharacterEffectDetacher effectDetacher;
     private readonly PhantasmCommand command;
 
     public Plugin(
@@ -37,10 +45,14 @@ public sealed class Plugin : IDalamudPlugin
         ICommandManager commands,
         IFramework framework,
         IClientState clientState,
+        IPlayerState playerState,
         ICondition condition,
+        IObjectTable objects,
         IDataManager data,
         ISigScanner scanner,
         IGameInteropProvider interop,
+        IGameGui gameGui,
+        ITextureProvider textures,
         IPluginLog log)
     {
         this.pluginInterface = pluginInterface;
@@ -50,8 +62,11 @@ public sealed class Plugin : IDalamudPlugin
         var panic = new PanicLatch();
         var crashMarker = new CrashMarker(Path.Combine(pluginInterface.ConfigDirectory.FullName, CrashMarkerFileName));
         var transitions = new TransitionLog(TransitionLogCapacity, () => DateTimeOffset.UtcNow);
+        var furnishingCatalogue = new FurnishingCatalogue(data);
+        var furnishings = new FurnishingStage(new SharedGroupFunctions(scanner, capabilities), furnishingCatalogue, capabilities, transitions, log);
         var lights = new LightStage(new LightFunctions(scanner, capabilities), capabilities, transitions, log);
-        var effects = new EffectStage(scanner, capabilities, transitions, data, log);
+        effectDetacher = new CharacterEffectDetacher(scanner, interop, capabilities, log);
+        var effects = new EffectStage(scanner, capabilities, transitions, data, effectDetacher, log);
 
         liveState = new LiveStateController(
             framework,
@@ -60,45 +75,82 @@ public sealed class Plugin : IDalamudPlugin
             panic,
             crashMarker,
             director,
-            [lights, effects],
-            new StageLocator(clientState));
+            [furnishings, lights, effects],
+            new StageLocator(clientState, playerState),
+            objects);
         environmentHook = new EnvironmentStateHook(scanner, interop, capabilities, director, log);
         timeAndWeatherHooks = new TimeAndWeatherHooks(scanner, interop, capabilities, director, log);
 
         var weathers = new WeatherCatalogue(data);
+        var selection = new SceneSelection();
         var remote = new RemoteDirection();
+        realiser = new SceneRealiser(
+            framework,
+            objects,
+            liveState,
+            director,
+            remote,
+            new TableauStore(Path.Combine(pluginInterface.ConfigDirectory.FullName, TableauFolderName), log),
+            new SceneEditor(),
+            furnishings,
+            lights,
+            effects);
+
+        gizmo = new GizmoOverlay(realiser, selection);
+        placement = new PlacementTool(gameGui);
 
         proofWindow = new ProofWindow(
             new SafetySection(capabilities, liveState, panic, crashMarker),
-            new YardSection(liveState, clientState),
+            new TableauSection(realiser),
+            new SceneListSection(realiser, selection, furnishingCatalogue, objects, gameGui),
+            new YardSection(liveState, realiser, objects),
             new EnvironmentSection(
                 capabilities,
                 director,
-                liveState,
                 timeAndWeatherHooks,
                 new SkyCatalogue(data),
                 weathers,
                 remote,
+                realiser,
                 new LookStore(Path.Combine(pluginInterface.ConfigDirectory.FullName, LookLibraryFileName), log)),
-            new LightSection(capabilities, lights, clientState),
-            new EffectSection(capabilities, new EffectCatalogue(data), effects, clientState),
+            new FurnishingSection(capabilities, furnishingCatalogue, furnishings, realiser, selection, placement, textures, objects),
+            new LightSection(capabilities, lights, realiser, selection, placement, objects),
+            new EffectSection(capabilities, new EffectCatalogue(data), effects, realiser, selection, placement, objects),
             new TeardownLogSection(transitions, liveState));
         windows.AddWindow(proofWindow);
         command = new PhantasmCommand(commands, panic, crashMarker, proofWindow.Toggle);
 
+        windows.AddWindow(new ReleaseNotesWindow(Path.Combine(pluginInterface.ConfigDirectory.FullName, ReleaseNotesSeenFileName), log));
         pluginInterface.UiBuilder.Draw += windows.Draw;
+        pluginInterface.UiBuilder.Draw += DrawGizmoWhileEditing;
         pluginInterface.UiBuilder.OpenMainUi += proofWindow.Toggle;
+    }
+
+    private void DrawGizmoWhileEditing()
+    {
+        if (proofWindow.IsOpen)
+        {
+            gizmo.Draw();
+            placement.Draw();
+        }
+        else
+        {
+            placement.Disarm();
+        }
     }
 
     public void Dispose()
     {
         pluginInterface.UiBuilder.OpenMainUi -= proofWindow.Toggle;
+        pluginInterface.UiBuilder.Draw -= DrawGizmoWhileEditing;
         pluginInterface.UiBuilder.Draw -= windows.Draw;
 
         command.Dispose();
         windows.RemoveAllWindows();
+        realiser.Dispose();
         liveState.Dispose();
         environmentHook.Dispose();
         timeAndWeatherHooks.Dispose();
+        effectDetacher.Dispose();
     }
 }

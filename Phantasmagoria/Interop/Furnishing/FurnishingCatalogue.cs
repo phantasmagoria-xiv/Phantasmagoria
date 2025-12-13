@@ -1,0 +1,74 @@
+using Dalamud.Plugin.Services;
+using Lumina.Excel.Sheets;
+using Phantasmagoria.Core.Furnishings;
+
+namespace Phantasmagoria.Interop.Furnishing;
+
+internal sealed record CatalogueEntry(string Name, FurnishingModel Model, uint IconId);
+
+internal sealed class FurnishingCatalogue
+{
+    private readonly CatalogueEntry[] allowed;
+    private readonly CatalogueEntry[] keptOut;
+    private readonly Dictionary<FurnishingModel, CatalogueEntry> allowedByModel;
+
+    public FurnishingCatalogue(IDataManager data)
+    {
+        var crafted = data.GetExcelSheet<Recipe>().Select(recipe => recipe.ItemResult.RowId)
+            .Concat(data.GetExcelSheet<CompanyCraftSequence>().Select(project => project.ResultItem.RowId))
+            .ToHashSet();
+        var awarded = data.GetExcelSheet<Achievement>().Select(achievement => achievement.Item.RowId).ToHashSet();
+        var vended = ItemsSoldByVendors(data);
+
+        var indoor = data.GetExcelSheet<HousingFurniture>()
+            .Select(row => (row.Item.ValueNullable, Model: new FurnishingModel(FurnishingKind.Indoor, row.ModelKey)));
+        var outdoor = data.GetExcelSheet<HousingYardObject>()
+            .Select(row => (row.Item.ValueNullable, Model: new FurnishingModel(FurnishingKind.Outdoor, row.ModelKey)));
+
+        var known = indoor.Concat(outdoor)
+            .Where(furnishing => furnishing.ValueNullable is not null && furnishing.Model.ModelKey > 0)
+            .Select(furnishing => (Item: furnishing.ValueNullable!.Value, furnishing.Model))
+            .Where(furnishing => !furnishing.Item.Name.IsEmpty)
+            .Select(furnishing => (
+                Entry: new CatalogueEntry(furnishing.Item.Name.ExtractText(), furnishing.Model, furnishing.Item.Icon),
+                Provenance: new ItemProvenance(
+                    SoldOnTheMarketBoard: furnishing.Item.ItemSearchCategory.RowId != 0,
+                    Crafted: crafted.Contains(furnishing.Item.RowId),
+                    SoldByAVendor: vended.Contains(furnishing.Item.RowId),
+                    AwardedForAnAchievement: awarded.Contains(furnishing.Item.RowId))))
+            .OrderBy(furnishing => furnishing.Entry.Name, StringComparer.OrdinalIgnoreCase)
+            .ToLookup(furnishing => FurnishingAllowlist.Admits(furnishing.Provenance), furnishing => furnishing.Entry);
+
+        allowed = [.. known[true]];
+        keptOut = [.. known[false]];
+        allowedByModel = allowed.DistinctBy(entry => entry.Model).ToDictionary(entry => entry.Model);
+    }
+
+    public int AllowedCount => allowed.Length;
+
+    public IReadOnlyList<CatalogueEntry> KeptOut => keptOut;
+
+    public bool Allows(FurnishingModel model) => allowedByModel.ContainsKey(model);
+
+    public string NameOf(FurnishingModel model) =>
+        allowedByModel.TryGetValue(model, out var entry) ? entry.Name : model.SharedGroupPath;
+
+    public uint? IconOf(FurnishingModel model) =>
+        allowedByModel.TryGetValue(model, out var entry) ? entry.IconId : null;
+
+    public IEnumerable<CatalogueEntry> Search(string text, int limit) =>
+        allowed.Where(entry => entry.Name.Contains(text, StringComparison.OrdinalIgnoreCase)).Take(limit);
+
+    private static HashSet<uint> ItemsSoldByVendors(IDataManager data)
+    {
+        var forGil = data.GetSubrowExcelSheet<GilShopItem>()
+            .SelectMany(shop => shop)
+            .Select(listing => listing.Item.RowId);
+        var forOtherCurrencies = data.GetExcelSheet<SpecialShop>()
+            .SelectMany(shop => shop.Item)
+            .SelectMany(listing => listing.ReceiveItems)
+            .Select(received => received.Item.RowId);
+
+        return forGil.Concat(forOtherCurrencies).ToHashSet();
+    }
+}
