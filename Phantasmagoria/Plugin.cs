@@ -23,6 +23,7 @@ namespace Phantasmagoria;
 public sealed class Plugin : IDalamudPlugin
 {
     private const string CrashMarkerFileName = "live.marker";
+    private const string ReleaseNotesSeenFileName = "release-notes.txt";
     private const string LookLibraryFileName = "looks.json";
     private const string TableauFolderName = "tableaux";
     private const int TransitionLogCapacity = 30;
@@ -119,6 +120,7 @@ public sealed class Plugin : IDalamudPlugin
         windows.AddWindow(proofWindow);
         command = new PhantasmCommand(commands, panic, crashMarker, proofWindow.Toggle);
 
+        windows.AddWindow(new ReleaseNotesWindow(Path.Combine(pluginInterface.ConfigDirectory.FullName, ReleaseNotesSeenFileName), log));
         pluginInterface.UiBuilder.Draw += windows.Draw;
         pluginInterface.UiBuilder.Draw += DrawGizmoWhileEditing;
         pluginInterface.UiBuilder.OpenMainUi += proofWindow.Toggle;
