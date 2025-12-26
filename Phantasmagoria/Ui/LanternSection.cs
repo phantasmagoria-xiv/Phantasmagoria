@@ -1,0 +1,169 @@
+using Dalamud.Bindings.ImGui;
+using Phantasmagoria.Core.Lantern;
+using Phantasmagoria.Core.Stages;
+using Phantasmagoria.Interop.Staging;
+using Phantasmagoria.Net;
+using Phantasmagoria.Safety;
+
+namespace Phantasmagoria.Ui;
+
+internal sealed class LanternSection(LanternLink link, LiveStateController liveState, SceneRealiser realiser) : IProofSection
+{
+    private const float LargestYardRadius = 30f;
+
+    private string serverAddress = link.Settings.ServerAddress;
+    private string inviteCode = string.Empty;
+    private string venueName = string.Empty;
+    private int troupeIndex;
+
+    public string Title => "Lantern (sharing)";
+
+    public void Draw()
+    {
+        switch (link.State)
+        {
+            case LinkState.Unlinked:
+                DrawUnlinked();
+                break;
+            case LinkState.AwaitingApproval:
+                DrawAwaitingApproval();
+                break;
+            default:
+                DrawLinked();
+                break;
+        }
+
+        if (link.LastProblem is { } problem)
+        {
+            ImGui.TextWrapped($"Problem: {problem}");
+        }
+    }
+
+    private void DrawUnlinked()
+    {
+        if (ImGui.InputText("Lantern address", ref serverAddress, 256))
+        {
+            link.UseServer(serverAddress);
+        }
+
+        if (ImGui.Button("Link this plugin"))
+        {
+            link.BeginLinking();
+        }
+
+        ImGui.TextWrapped("Linking shows a code here. Approve it in Lightbox while signed in; no password is typed into the game.");
+    }
+
+    private void DrawAwaitingApproval()
+    {
+        ImGui.Text(link.CodeToApprove is { } code ? $"Enter this code in Lightbox, under Devices:  {code}" : "Asking Lantern for a code…");
+        if (ImGui.Button("Cancel linking"))
+        {
+            link.Unlink();
+        }
+    }
+
+    private void DrawLinked()
+    {
+        if (link.Me is not { } me)
+        {
+            ImGui.Text("Linked. Reaching Lantern…");
+            DrawRefreshAndUnlink();
+            return;
+        }
+
+        ImGui.Text($"Linked as {me.Account.DisplayName} ({me.Account.Handle})");
+        DrawRefreshAndUnlink();
+        ImGui.Separator();
+        DrawTroupes(me);
+        ImGui.Separator();
+        DrawWhatIsHere();
+        DrawVenueRegistration(me);
+    }
+
+    private void DrawRefreshAndUnlink()
+    {
+        if (ImGui.Button("Refresh##lantern"))
+        {
+            link.Refresh();
+        }
+
+        ImGui.SameLine();
+        if (ImGui.Button("Unlink"))
+        {
+            link.Unlink();
+        }
+    }
+
+    private void DrawTroupes(Me me)
+    {
+        ImGui.Text(me.Troupes.Count == 0 ? "You are in no troupes yet." : "Your troupes:");
+        foreach (var troupe in me.Troupes)
+        {
+            ImGui.BulletText($"{troupe.Name} ({troupe.Role})");
+        }
+
+        ImGui.InputTextWithHint("##troupe-invite", "troupe invite code", ref inviteCode, 32);
+        ImGui.SameLine();
+        using (new DisabledUnless(inviteCode.Trim().Length > 0))
+        {
+            if (ImGui.Button("Join troupe"))
+            {
+                link.RedeemTroupeInvite(inviteCode);
+                inviteCode = string.Empty;
+            }
+        }
+    }
+
+    private void DrawWhatIsHere()
+    {
+        if (link.Here.Count == 0)
+        {
+            ImGui.Text("None of your troupes has a venue here.");
+            return;
+        }
+
+        foreach (var sighting in link.Here)
+        {
+            var where = sighting.IsInsideTheHouse ? "You are inside" : $"In this ward, plot {sighting.House.Plot + 1}:";
+            ImGui.Text($"{where} {sighting.Name}, a venue of {sighting.TroupeName}.");
+        }
+    }
+
+    private void DrawVenueRegistration(Me me)
+    {
+        var hosting = me.Troupes.Where(troupe => troupe.MayRegisterVenues).ToArray();
+        var location = liveState.Location;
+        if (hosting.Length == 0 || location.Kind is not (StageKind.Interior or StageKind.Yard))
+        {
+            return;
+        }
+
+        var house = new HouseAddress((int)location.WorldId, (int)location.TerritoryType, location.Ward, location.Plot);
+        if (link.Here.Any(sighting => sighting.House == house))
+        {
+            return;
+        }
+
+        ImGui.Separator();
+        ImGui.Text($"Register this house (ward {location.Ward + 1}, plot {location.Plot + 1}) as a venue:");
+        troupeIndex = Math.Clamp(troupeIndex, 0, hosting.Length - 1);
+        ImGui.Combo("Troupe", ref troupeIndex, hosting.Select(troupe => troupe.Name).ToArray(), hosting.Length);
+        ImGui.InputTextWithHint("##venue-name", "venue name", ref venueName, 64);
+        ImGui.SameLine();
+        using (new DisabledUnless(venueName.Trim().Length > 0))
+        {
+            if (ImGui.Button("Register venue"))
+            {
+                link.RegisterVenue(hosting[troupeIndex].TroupeId, venueName, house, YardOfTheOpenStage());
+            }
+        }
+    }
+
+    private VenueYard? YardOfTheOpenStage() =>
+        realiser.Stage is { Location.Kind: StageKind.Yard } && realiser.Editor.Current.Reach is { } reach
+            ? new VenueYard(
+                [reach.Centre.X, reach.Centre.Y, reach.Centre.Z],
+                MathF.Min(reach.FullRadius + reach.FadeDistance, LargestYardRadius))
+            : null;
+}
