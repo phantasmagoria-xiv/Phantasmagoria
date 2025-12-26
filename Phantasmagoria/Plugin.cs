@@ -14,6 +14,7 @@ using Phantasmagoria.Interop.Furnishing;
 using Phantasmagoria.Interop.Housing;
 using Phantasmagoria.Interop.Lighting;
 using Phantasmagoria.Interop.Staging;
+using Phantasmagoria.Net;
 using Phantasmagoria.Safety;
 using Phantasmagoria.Storage;
 using Phantasmagoria.Ui;
@@ -26,6 +27,7 @@ public sealed class Plugin : IDalamudPlugin
     private const string ReleaseNotesSeenFileName = "release-notes.txt";
     private const string LookLibraryFileName = "looks.json";
     private const string TableauFolderName = "tableaux";
+    private const string LanternSettingsFileName = "lantern.json";
     private const int TransitionLogCapacity = 30;
 
     private readonly IDalamudPluginInterface pluginInterface;
@@ -35,6 +37,8 @@ public sealed class Plugin : IDalamudPlugin
     private readonly SceneRealiser realiser;
     private readonly GizmoOverlay gizmo;
     private readonly PlacementTool placement;
+    private readonly LanternLink lantern;
+    private readonly IFramework framework;
     private readonly EnvironmentStateHook environmentHook;
     private readonly TimeAndWeatherHooks timeAndWeatherHooks;
     private readonly CharacterEffectDetacher effectDetacher;
@@ -56,6 +60,7 @@ public sealed class Plugin : IDalamudPlugin
         IPluginLog log)
     {
         this.pluginInterface = pluginInterface;
+        this.framework = framework;
 
         var capabilities = new CapabilityRegistry();
         var director = new EnvironmentDirector();
@@ -99,8 +104,14 @@ public sealed class Plugin : IDalamudPlugin
         gizmo = new GizmoOverlay(realiser, selection);
         placement = new PlacementTool(gameGui);
 
+        lantern = new LanternLink(
+            new LanternSettingsStore(Path.Combine(pluginInterface.ConfigDirectory.FullName, LanternSettingsFileName), log),
+            log);
+        framework.Update += TellLanternWhereWeAre;
+
         proofWindow = new ProofWindow(
             new SafetySection(capabilities, liveState, panic, crashMarker),
+            new LanternSection(lantern, liveState, realiser),
             new TableauSection(realiser),
             new SceneListSection(realiser, selection, furnishingCatalogue, objects, gameGui),
             new YardSection(liveState, realiser, objects),
@@ -126,6 +137,8 @@ public sealed class Plugin : IDalamudPlugin
         pluginInterface.UiBuilder.OpenMainUi += proofWindow.Toggle;
     }
 
+    private void TellLanternWhereWeAre(IFramework _) => lantern.Notice(liveState.Location);
+
     private void DrawGizmoWhileEditing()
     {
         if (proofWindow.IsOpen)
@@ -145,6 +158,8 @@ public sealed class Plugin : IDalamudPlugin
         pluginInterface.UiBuilder.Draw -= DrawGizmoWhileEditing;
         pluginInterface.UiBuilder.Draw -= windows.Draw;
 
+        framework.Update -= TellLanternWhereWeAre;
+        lantern.Dispose();
         command.Dispose();
         windows.RemoveAllWindows();
         realiser.Dispose();
