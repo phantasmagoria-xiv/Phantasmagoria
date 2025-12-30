@@ -19,7 +19,15 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
     private string? accessToken;
     private DateTimeOffset accessExpires;
 
-    public string? RefreshSecret { get; set; }
+    public string? RefreshSecret
+    {
+        get;
+        set
+        {
+            field = value;
+            accessToken = null;
+        }
+    }
 
     public Task<LinkStarted> StartLinkAsync(CancellationToken cancellation) =>
         SendAsync<LinkStarted>(HttpMethod.Post, "devices/link", null, authorised: false, cancellation);
@@ -28,6 +36,12 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
     {
         var claim = await SendAsync<Claim>(HttpMethod.Post, "devices/claim", new { deviceSecret }, authorised: false, cancellation);
         return claim.Status == "linked" ? claim.RefreshSecret : null;
+    }
+
+    public async Task ForgetThisDeviceAsync(string refreshSecret, CancellationToken cancellation)
+    {
+        using var response = await http.PostAsJsonAsync("v1/api/devices/unlink", new { refreshSecret }, Wire, cancellation);
+        await ThrowIfRefusedAsync(response, cancellation);
     }
 
     public Task<Me> DescribeMeAsync(CancellationToken cancellation) =>
@@ -44,6 +58,34 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
 
     private async Task<T> SendAsync<T>(HttpMethod method, string path, object? body, bool authorised, CancellationToken cancellation)
     {
+        using var response = await SendWithACurrentTokenAsync(method, path, body, authorised, cancellation);
+        if (authorised && response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            throw new NotLinkedException();
+        }
+
+        await ThrowIfRefusedAsync(response, cancellation);
+        return await response.Content.ReadFromJsonAsync<T>(Wire, cancellation)
+            ?? throw new LanternException("Lantern sent an empty answer.");
+    }
+
+    // A token Lantern no longer accepts, after a restart for instance, is replaced once before the link is given up as lost.
+    private async Task<HttpResponseMessage> SendWithACurrentTokenAsync(HttpMethod method, string path, object? body, bool authorised, CancellationToken cancellation)
+    {
+        var mayHoldAStaleToken = authorised && accessToken is not null;
+        var response = await SendOnceAsync(method, path, body, authorised, cancellation);
+        if (!mayHoldAStaleToken || response.StatusCode != HttpStatusCode.Unauthorized)
+        {
+            return response;
+        }
+
+        response.Dispose();
+        accessToken = null;
+        return await SendOnceAsync(method, path, body, authorised, cancellation);
+    }
+
+    private async Task<HttpResponseMessage> SendOnceAsync(HttpMethod method, string path, object? body, bool authorised, CancellationToken cancellation)
+    {
         using var request = new HttpRequestMessage(method, $"v1/api/{path}");
         if (body is not null)
         {
@@ -55,16 +97,7 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await CurrentAccessTokenAsync(cancellation));
         }
 
-        using var response = await http.SendAsync(request, cancellation);
-        if (authorised && response.StatusCode == HttpStatusCode.Unauthorized)
-        {
-            accessToken = null;
-            throw new NotLinkedException();
-        }
-
-        await ThrowIfRefusedAsync(response, cancellation);
-        return await response.Content.ReadFromJsonAsync<T>(Wire, cancellation)
-            ?? throw new LanternException("Lantern sent an empty answer.");
+        return await http.SendAsync(request, cancellation);
     }
 
     private async Task<string> CurrentAccessTokenAsync(CancellationToken cancellation)
