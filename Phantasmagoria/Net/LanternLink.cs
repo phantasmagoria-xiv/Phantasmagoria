@@ -76,6 +76,17 @@ internal sealed class LanternLink : IDisposable
 
     public void Unlink()
     {
+        if (Settings.RefreshSecret is { } refreshSecret)
+        {
+            var leaving = client;
+            Run(() => leaving.ForgetThisDeviceAsync(refreshSecret, disposal.Token));
+        }
+
+        ForgetTheLink();
+    }
+
+    private void ForgetTheLink()
+    {
         linking?.Cancel();
         client.RefreshSecret = null;
         Remember(Settings with { RefreshSecret = null });
@@ -200,7 +211,7 @@ internal sealed class LanternLink : IDisposable
         }
         catch (NotLinkedException)
         {
-            Unlink();
+            ForgetTheLink();
             LastProblem = "Lantern no longer recognises this plugin. Link it again.";
         }
         catch (Exception failure) when (failure is LanternException or HttpRequestException)
