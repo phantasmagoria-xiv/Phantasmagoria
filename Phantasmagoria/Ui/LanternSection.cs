@@ -51,12 +51,29 @@ internal sealed class LanternSection(LanternLink link, LiveStateController liveS
             link.BeginLinking();
         }
 
-        ImGui.TextWrapped("Linking shows a code here. Approve it in Lightbox while signed in; no password is typed into the game.");
+        ImGui.TextWrapped("Linking opens Lightbox in your browser. Sign in there with Discord and approve the code shown here; no password is typed into the game.");
     }
 
     private void DrawAwaitingApproval()
     {
-        ImGui.Text(link.CodeToApprove is { } code ? $"Enter this code in Lightbox, under Devices:  {code}" : "Asking Lantern for a code…");
+        if (link.CodeToApprove is not { } code)
+        {
+            ImGui.Text("Asking Lantern for a code…");
+        }
+        else
+        {
+            ImGui.TextWrapped($"Lightbox has opened in your browser. Sign in there and approve the code  {code}");
+            using (new DisabledUnless(link.ApprovalPage is not null))
+            {
+                if (ImGui.Button("Open Lightbox again"))
+                {
+                    link.OpenApprovalPage();
+                }
+            }
+
+            ImGui.SameLine();
+        }
+
         if (ImGui.Button("Cancel linking"))
         {
             link.Unlink();

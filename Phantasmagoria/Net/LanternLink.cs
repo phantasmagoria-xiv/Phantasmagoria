@@ -18,15 +18,17 @@ internal sealed class LanternLink : IDisposable
 
     private readonly LanternSettingsStore store;
     private readonly IPluginLog log;
+    private readonly Action<string> openInBrowser;
     private readonly CancellationTokenSource disposal = new();
     private HttpClient http;
     private LanternClient client;
     private CancellationTokenSource? linking;
     private string? reportedKey;
 
-    public LanternLink(LanternSettingsStore store, IPluginLog log)
+    public LanternLink(LanternSettingsStore store, Action<string> openInBrowser, IPluginLog log)
     {
         this.store = store;
+        this.openInBrowser = openInBrowser;
         this.log = log;
         Settings = store.Load();
         (http, client) = ConnectTo(Settings);
@@ -42,6 +44,8 @@ internal sealed class LanternLink : IDisposable
     public LinkState State { get; private set; }
 
     public string? CodeToApprove { get; private set; }
+
+    public string? ApprovalPage { get; private set; }
 
     public Me? Me { get; private set; }
 
@@ -90,8 +94,21 @@ internal sealed class LanternLink : IDisposable
         linking?.Cancel();
         client.RefreshSecret = null;
         Remember(Settings with { RefreshSecret = null });
-        (State, CodeToApprove, Me, Here, reportedKey) = (LinkState.Unlinked, null, null, [], null);
+        (State, CodeToApprove, ApprovalPage, Me, Here, reportedKey) = (LinkState.Unlinked, null, null, null, [], null);
     }
+
+    public void OpenApprovalPage()
+    {
+        if (ApprovalPage is { } page)
+        {
+            openInBrowser(page);
+        }
+    }
+
+    private static string? WebPageOrNothing(string? address) =>
+        Uri.TryCreate(address, UriKind.Absolute, out var page) && (page.Scheme == Uri.UriSchemeHttp || page.Scheme == Uri.UriSchemeHttps)
+            ? page.AbsoluteUri
+            : null;
 
     public void Refresh() => Run(RefreshAsync);
 
@@ -144,6 +161,8 @@ internal sealed class LanternLink : IDisposable
         {
             var started = await client.StartLinkAsync(cancellation);
             CodeToApprove = started.UserCode;
+            ApprovalPage = WebPageOrNothing(started.ApproveAt);
+            OpenApprovalPage();
             var deadline = DateTimeOffset.UtcNow.AddSeconds(started.ExpiresInSeconds);
 
             while (DateTimeOffset.UtcNow < deadline)
@@ -156,7 +175,7 @@ internal sealed class LanternLink : IDisposable
 
                 client.RefreshSecret = refreshSecret;
                 Remember(Settings with { RefreshSecret = refreshSecret });
-                (State, CodeToApprove) = (LinkState.Linked, null);
+                (State, CodeToApprove, ApprovalPage) = (LinkState.Linked, null, null);
                 await RefreshAsync();
                 return;
             }
@@ -167,7 +186,7 @@ internal sealed class LanternLink : IDisposable
         {
             if (State == LinkState.AwaitingApproval)
             {
-                (State, CodeToApprove) = (LinkState.Unlinked, null);
+                (State, CodeToApprove, ApprovalPage) = (LinkState.Unlinked, null, null);
             }
 
             throw;

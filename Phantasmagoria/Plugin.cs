@@ -106,6 +106,7 @@ public sealed class Plugin : IDalamudPlugin
 
         lantern = new LanternLink(
             new LanternSettingsStore(Path.Combine(pluginInterface.ConfigDirectory.FullName, LanternSettingsFileName), log),
+            Dalamud.Utility.Util.OpenLink,
             log);
         framework.Update += TellLanternWhereWeAre;
 
