@@ -1,0 +1,37 @@
+syntax = "proto3";
+
+package phantasmagoria.v1;
+
+enum Capability {
+  CAPABILITY_UNSPECIFIED = 0;
+  CAPABILITY_ENVIRONMENT = 1;
+  CAPABILITY_TIME_WEATHER = 2;
+  CAPABILITY_FURNISHING = 3;
+  CAPABILITY_MODEL = 4;
+  CAPABILITY_LIGHT = 5;
+  CAPABILITY_VFX = 6;
+}
+
+message Envelope {
+  uint64 seq = 1;
+  uint64 ack = 2;
+  oneof body {
+    Hello hello = 10;
+    Welcome welcome = 11;
+  }
+}
+
+message Hello {
+  uint32 protocol_major = 1;
+  uint32 protocol_minor = 2;
+  string plugin_version = 3;
+  string game_version = 4;
+  repeated Capability capabilities = 5;
+}
+
+message Welcome {
+  uint32 protocol_major = 1;
+  uint32 protocol_minor = 2;
+  string server_version = 3;
+  int64 server_time_ms = 4;
+}
