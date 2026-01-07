@@ -38,6 +38,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly GizmoOverlay gizmo;
     private readonly PlacementTool placement;
     private readonly LanternLink lantern;
+    private readonly TableauSharing sharing;
     private readonly IFramework framework;
     private readonly EnvironmentStateHook environmentHook;
     private readonly TimeAndWeatherHooks timeAndWeatherHooks;
@@ -109,10 +110,15 @@ public sealed class Plugin : IDalamudPlugin
             Dalamud.Utility.Util.OpenLink,
             log);
         framework.Update += TellLanternWhereWeAre;
+        sharing = new TableauSharing(
+            framework,
+            lantern,
+            realiser,
+            new SharedCopyStore(Path.Combine(pluginInterface.ConfigDirectory.FullName, TableauFolderName), log));
 
         proofWindow = new ProofWindow(
             new SafetySection(capabilities, liveState, panic, crashMarker),
-            new LanternSection(lantern, liveState, realiser),
+            new LanternSection(lantern, sharing, liveState, realiser),
             new TableauSection(realiser),
             new SceneListSection(realiser, selection, furnishingCatalogue, objects, gameGui),
             new YardSection(liveState, realiser, objects),
@@ -160,6 +166,7 @@ public sealed class Plugin : IDalamudPlugin
         pluginInterface.UiBuilder.Draw -= windows.Draw;
 
         framework.Update -= TellLanternWhereWeAre;
+        sharing.Dispose();
         lantern.Dispose();
         command.Dispose();
         windows.RemoveAllWindows();
