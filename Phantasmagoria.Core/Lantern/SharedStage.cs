@@ -1,0 +1,36 @@
+using Phantasmagoria.Core.Scenes;
+using Phantasmagoria.Core.Stages;
+
+namespace Phantasmagoria.Core.Lantern;
+
+// The stage the player stands on, seen as a room or the yard of one of their troupes' venues.
+public sealed record SharedStage(string StageKey, Guid VenueId, string VenueName, string TroupeName, string StageName, bool MayPublish)
+{
+    private const string Yard = "yard";
+
+    public static SharedStage? Of(ActiveStage? active, IReadOnlyList<VenueSighting> here, Me? me)
+    {
+        if (active is not { } stage || me is null || NameOf(stage.Location) is not { } stageName)
+        {
+            return null;
+        }
+
+        var location = stage.Location;
+        var house = new HouseAddress((int)location.WorldId, (int)location.TerritoryType, location.Ward, location.Plot);
+        var venue = here.FirstOrDefault(sighting => sighting.House == house && (stageName == Yard || sighting.IsInsideTheHouse));
+        if (venue is null)
+        {
+            return null;
+        }
+
+        var mayPublish = me.Troupes.Any(troupe => troupe.TroupeId == venue.TroupeId && troupe.MayRegisterVenues);
+        return new SharedStage(stage.Key, venue.Id, venue.Name, venue.TroupeName, stageName, mayPublish);
+    }
+
+    private static string? NameOf(StageLocation location) => location.Kind switch
+    {
+        StageKind.Yard => Yard,
+        StageKind.Interior when location.Room is >= 0 and <= ushort.MaxValue => $"room{location.Room}",
+        _ => null,
+    };
+}

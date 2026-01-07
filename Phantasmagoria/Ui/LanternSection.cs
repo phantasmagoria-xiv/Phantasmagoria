@@ -7,7 +7,7 @@ using Phantasmagoria.Safety;
 
 namespace Phantasmagoria.Ui;
 
-internal sealed class LanternSection(LanternLink link, LiveStateController liveState, SceneRealiser realiser) : IProofSection
+internal sealed class LanternSection(LanternLink link, TableauSharing sharing, LiveStateController liveState, SceneRealiser realiser) : IProofSection
 {
     private const float LargestYardRadius = 30f;
 
@@ -95,6 +95,7 @@ internal sealed class LanternSection(LanternLink link, LiveStateController liveS
         DrawTroupes(me);
         ImGui.Separator();
         DrawWhatIsHere();
+        DrawSharedStage();
         DrawVenueRegistration(me);
     }
 
@@ -144,6 +145,77 @@ internal sealed class LanternSection(LanternLink link, LiveStateController liveS
         {
             var where = sighting.IsInsideTheHouse ? "You are inside" : $"In this ward, plot {sighting.House.Plot + 1}:";
             ImGui.Text($"{where} {sighting.Name}, a venue of {sighting.TroupeName}.");
+        }
+    }
+
+    private void DrawSharedStage()
+    {
+        if (sharing.Stage is not { } stage)
+        {
+            return;
+        }
+
+        ImGui.Separator();
+        ImGui.TextWrapped(SharingStatus(stage));
+
+        using (new DisabledUnless(!sharing.IsBusy))
+        {
+            DrawSharingActions(stage);
+            if (ImGui.Button("Check again"))
+            {
+                sharing.CheckAgain();
+            }
+        }
+
+        if (sharing.Notice is { } notice)
+        {
+            ImGui.TextWrapped(notice);
+        }
+    }
+
+    private string SharingStatus(SharedStage stage)
+    {
+        var what = stage.StageName == "yard" ? "The yard" : "This room";
+        if (sharing.IsBusy)
+        {
+            return $"{what} of {stage.VenueName}: asking Lantern…";
+        }
+
+        return (sharing.Standing, stage.MayPublish) switch
+        {
+            (Standing.InStep, _) => $"{what} of {stage.VenueName} shows the published version, revision {sharing.LatestOnLantern}.",
+            (Standing.NeverPublished, true) => $"{what} of {stage.VenueName} has not been published. Members see nothing here yet.",
+            (Standing.NeverPublished, false) => $"The hosts of {stage.VenueName} have not published anything for this stage.",
+            (Standing.UnpublishedChanges, true) => $"You have changes here that members of {stage.TroupeName} cannot see yet.",
+            (Standing.UnpublishedChanges, false) => "You have changed this stage for yourself only. The hosts' version returns when they publish again.",
+            (Standing.NewerOnLantern, _) => $"Revision {sharing.LatestOnLantern} was published while you had unpublished changes of your own.",
+            _ => string.Empty,
+        };
+    }
+
+    private void DrawSharingActions(SharedStage stage)
+    {
+        var standing = sharing.Standing;
+        var hasSomethingToPublish = standing != Standing.NeverPublished || !realiser.Editor.Current.IsEmpty;
+        if (stage.MayPublish && standing != Standing.InStep && hasSomethingToPublish)
+        {
+            var label = standing == Standing.NewerOnLantern ? "Publish mine over it" : $"Publish to {stage.TroupeName}";
+            if (ImGui.Button(label))
+            {
+                sharing.Publish();
+            }
+
+            ImGui.SameLine();
+        }
+
+        if (standing is Standing.UnpublishedChanges or Standing.NewerOnLantern)
+        {
+            if (ImGui.Button("Return to the published version"))
+            {
+                sharing.ReturnToThePublishedVersion();
+            }
+
+            ImGui.SameLine();
         }
     }
 

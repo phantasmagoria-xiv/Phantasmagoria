@@ -16,6 +16,10 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
 
     private sealed record Refusal(string? Error);
 
+    private sealed record Published(long Revision);
+
+    private const string RevisionHeader = "x-tableau-revision";
+
     private string? accessToken;
     private DateTimeOffset accessExpires;
 
@@ -56,9 +60,48 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
     public Task<IReadOnlyList<VenueSighting>> LookUpAsync(string hash, CancellationToken cancellation) =>
         SendAsync<IReadOnlyList<VenueSighting>>(HttpMethod.Post, "venues/lookup", new { hash }, authorised: true, cancellation);
 
+    public async Task<TableauAnswer> FetchTableauAsync(Guid venueId, string stage, long? have, CancellationToken cancellation)
+    {
+        var path = $"venues/{venueId}/tableaux/{stage}" + (have is { } revision ? $"?have={revision}" : string.Empty);
+        using var response = await SendWithACurrentTokenAsync(HttpMethod.Get, path, () => null, authorised: true, cancellation);
+        switch (response.StatusCode)
+        {
+            case HttpStatusCode.Unauthorized:
+                throw new NotLinkedException();
+            case HttpStatusCode.NotModified:
+                return TableauAnswer.Unchanged;
+            case HttpStatusCode.NotFound:
+                return TableauAnswer.NothingPublished;
+        }
+
+        await ThrowIfRefusedAsync(response, cancellation);
+        var published = response.Headers.TryGetValues(RevisionHeader, out var values) && long.TryParse(values.FirstOrDefault(), out var number)
+            ? number
+            : throw new LanternException("Lantern sent a tableau without its revision.");
+        return new TableauAnswer(TableauNews.Published, published, await response.Content.ReadAsByteArrayAsync(cancellation));
+    }
+
+    public async Task<long> PublishTableauAsync(Guid venueId, string stage, long basedOn, byte[] document, CancellationToken cancellation)
+    {
+        var path = $"venues/{venueId}/tableaux/{stage}?based_on={basedOn}";
+        using var response = await SendWithACurrentTokenAsync(HttpMethod.Put, path, () => new ByteArrayContent(document), authorised: true, cancellation);
+        switch (response.StatusCode)
+        {
+            case HttpStatusCode.Unauthorized:
+                throw new NotLinkedException();
+            case HttpStatusCode.Conflict:
+                throw new StaleTableauException();
+        }
+
+        await ThrowIfRefusedAsync(response, cancellation);
+        var published = await response.Content.ReadFromJsonAsync<Published>(Wire, cancellation)
+            ?? throw new LanternException("Lantern sent an empty answer.");
+        return published.Revision;
+    }
+
     private async Task<T> SendAsync<T>(HttpMethod method, string path, object? body, bool authorised, CancellationToken cancellation)
     {
-        using var response = await SendWithACurrentTokenAsync(method, path, body, authorised, cancellation);
+        using var response = await SendWithACurrentTokenAsync(method, path, () => body is null ? null : JsonContent.Create(body, options: Wire), authorised, cancellation);
         if (authorised && response.StatusCode == HttpStatusCode.Unauthorized)
         {
             throw new NotLinkedException();
@@ -70,7 +113,7 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
     }
 
     // A token Lantern no longer accepts, after a restart for instance, is replaced once before the link is given up as lost.
-    private async Task<HttpResponseMessage> SendWithACurrentTokenAsync(HttpMethod method, string path, object? body, bool authorised, CancellationToken cancellation)
+    private async Task<HttpResponseMessage> SendWithACurrentTokenAsync(HttpMethod method, string path, Func<HttpContent?> body, bool authorised, CancellationToken cancellation)
     {
         var mayHoldAStaleToken = authorised && accessToken is not null;
         var response = await SendOnceAsync(method, path, body, authorised, cancellation);
@@ -84,13 +127,9 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
         return await SendOnceAsync(method, path, body, authorised, cancellation);
     }
 
-    private async Task<HttpResponseMessage> SendOnceAsync(HttpMethod method, string path, object? body, bool authorised, CancellationToken cancellation)
+    private async Task<HttpResponseMessage> SendOnceAsync(HttpMethod method, string path, Func<HttpContent?> body, bool authorised, CancellationToken cancellation)
     {
-        using var request = new HttpRequestMessage(method, $"v1/api/{path}");
-        if (body is not null)
-        {
-            request.Content = JsonContent.Create(body, options: Wire);
-        }
+        using var request = new HttpRequestMessage(method, $"v1/api/{path}") { Content = body() };
 
         if (authorised)
         {

@@ -22,6 +22,21 @@ public sealed record VenueSighting(string Sighting, string TroupeName, Guid Id, 
     public bool IsInsideTheHouse => Sighting == "inside_the_house";
 }
 
+public enum TableauNews
+{
+    Unchanged,
+    NothingPublished,
+    Published,
+}
+
+public sealed record TableauAnswer(TableauNews News, long Revision, byte[] Document)
+{
+    public static readonly TableauAnswer Unchanged = new(TableauNews.Unchanged, 0, []);
+    public static readonly TableauAnswer NothingPublished = new(TableauNews.NothingPublished, 0, []);
+}
+
+public sealed class StaleTableauException() : Exception("Someone published a newer version of this stage first.");
+
 public sealed class LanternException(string message) : Exception(message);
 
 public sealed class NotLinkedException() : Exception("This plugin is not linked to a Lantern account.");

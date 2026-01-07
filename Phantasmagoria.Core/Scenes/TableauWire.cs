@@ -1,0 +1,389 @@
+using System.Collections.Immutable;
+using System.Numerics;
+using Google.Protobuf;
+using Phantasmagoria.Core.Environment;
+using Phantasmagoria.Core.Furnishings;
+using Phantasmagoria.Core.Lights;
+using Phantasmagoria.Core.Stages;
+using Wire = Phantasmagoria.V1;
+
+namespace Phantasmagoria.Core.Scenes;
+
+// Translates between the scene the plugin edits and the tableau document Lantern stores.
+// Reading is forgiving: anything a tableau holds that this build cannot realise is left out.
+public static class TableauWire
+{
+    private const float BrightestLight = 50f;
+    private const float LongestLightRange = 40f;
+    private const float FastestLightAnimation = 6f;
+    private const float LargestScale = 20f;
+
+    public static byte[] ToBytes(Scene scene) => ToWire(scene).ToByteArray();
+
+    public static Scene? FromBytes(byte[] document)
+    {
+        try
+        {
+            var scene = FromWire(Wire.Tableau.Parser.ParseFrom(document));
+            return SceneBudget.Admits(scene) ? scene : null;
+        }
+        catch (InvalidProtocolBufferException)
+        {
+            return null;
+        }
+    }
+
+    public static Wire.Tableau ToWire(Scene scene)
+    {
+        var tableau = new Wire.Tableau();
+        if (!scene.Environment.IsEmpty)
+        {
+            tableau.Environment = ToWire(scene.Environment);
+        }
+
+        if (scene.Reach is { } reach)
+        {
+            tableau.Reach = new Wire.Reach { Centre = ToWire(reach.Centre), FullRadius = reach.FullRadius, FadeDistance = reach.FadeDistance };
+        }
+
+        tableau.Entities.AddRange(scene.Furnishings.Select(ToWire));
+        tableau.Entities.AddRange(scene.Lights.Select(ToWire));
+        tableau.Entities.AddRange(scene.Effects.Select(ToWire).OfType<Wire.Entity>());
+        return tableau;
+    }
+
+    public static Scene FromWire(Wire.Tableau tableau)
+    {
+        var entities = tableau.Entities.Where(entity => entity.Id.Length == 16 && IsFinite(entity.Transform?.Position)).ToArray();
+
+        return new Scene
+        {
+            Environment = tableau.Environment is { } environment ? FromWire(environment) : EnvironmentOverride.Nothing,
+            Reach = tableau.Reach is { Centre: { } centre } reach && IsFinite(centre)
+                ? new ProximityVolume(FromWire(centre), reach.FullRadius, reach.FadeDistance)
+                : null,
+            Furnishings = entities.Select(FurnishingFrom).OfType<SceneFurnishing>().ToImmutableList(),
+            Lights = entities.Select(LightFrom).OfType<SceneLight>().ToImmutableList(),
+            Effects = entities.Select(EffectFrom).OfType<SceneEffect>().ToImmutableList(),
+        };
+    }
+
+    private static Wire.Entity ToWire(SceneFurnishing furnishing) => new()
+    {
+        Id = ToWire(furnishing.Id),
+        Transform = new Wire.Transform
+        {
+            Position = ToWire(furnishing.Placement.Position),
+            Rotation = ToWire(furnishing.Placement.Rotation),
+            Scale = ToWire(furnishing.Placement.Scale),
+        },
+        Furnishing = new Wire.Furnishing
+        {
+            Kind = furnishing.Model.Kind == FurnishingKind.Outdoor ? Wire.FurnishingKind.Outdoor : Wire.FurnishingKind.Indoor,
+            ModelKey = furnishing.Model.ModelKey,
+        },
+    };
+
+    private static SceneFurnishing? FurnishingFrom(Wire.Entity entity)
+    {
+        if (entity.Furnishing is not { } furnishing
+            || furnishing.Kind is not (Wire.FurnishingKind.Indoor or Wire.FurnishingKind.Outdoor)
+            || furnishing.ModelKey > ushort.MaxValue)
+        {
+            return null;
+        }
+
+        var kind = furnishing.Kind == Wire.FurnishingKind.Outdoor ? FurnishingKind.Outdoor : FurnishingKind.Indoor;
+        var placement = new Placement(
+            FromWire(entity.Transform.Position),
+            RotationFrom(entity.Transform) ?? Quaternion.Identity,
+            entity.Transform.Scale is { } scale && IsFinite(scale)
+                ? Vector3.Clamp(FromWire(scale), new Vector3(-LargestScale), new Vector3(LargestScale))
+                : Vector3.One);
+        return new SceneFurnishing(GuidFrom(entity.Id), new FurnishingModel(kind, (ushort)furnishing.ModelKey), placement);
+    }
+
+    private static Wire.Entity ToWire(SceneLight light)
+    {
+        var transform = new Wire.Transform { Position = ToWire(light.Position) };
+        if (light.Rotation is { } rotation)
+        {
+            transform.Rotation = ToWire(rotation);
+        }
+
+        return new Wire.Entity
+        {
+            Id = ToWire(light.Id),
+            Transform = transform,
+            Light = new Wire.Light
+            {
+                Shape = light.Shape switch
+                {
+                    LightShape.Spot => Wire.LightShape.Spot,
+                    LightShape.Flat => Wire.LightShape.Flat,
+                    _ => Wire.LightShape.Point,
+                },
+                Color = ColourOf(light.Look.Color),
+                Intensity = light.Look.Intensity,
+                Range = light.Look.Range,
+                FalloffFactor = light.Look.FalloffFactor,
+                ConeAngleDegrees = light.Look.ConeAngleDegrees,
+                Animation = light.Animation.Kind switch
+                {
+                    LightAnimationKind.Flicker => Wire.LightAnimationKind.Flicker,
+                    LightAnimationKind.Pulse => Wire.LightAnimationKind.Pulse,
+                    LightAnimationKind.ColourCycle => Wire.LightAnimationKind.ColourCycle,
+                    _ => Wire.LightAnimationKind.Unspecified,
+                },
+                CyclesPerSecond = light.Animation.CyclesPerSecond,
+                AnimationDepth = light.Animation.Depth,
+            },
+        };
+    }
+
+    private static SceneLight? LightFrom(Wire.Entity entity)
+    {
+        if (entity.Light is not { Color: { } color } light
+            || !IsFinite(color)
+            || !float.IsFinite(light.FalloffFactor)
+            || !float.IsFinite(light.ConeAngleDegrees))
+        {
+            return null;
+        }
+
+        LightShape? shape = light.Shape switch
+        {
+            Wire.LightShape.Point => LightShape.Point,
+            Wire.LightShape.Spot => LightShape.Spot,
+            Wire.LightShape.Flat => LightShape.Flat,
+            _ => null,
+        };
+        if (shape is null)
+        {
+            return null;
+        }
+
+        var look = new LightLook(
+            new Vector3(color.R, color.G, color.B),
+            Within(light.Intensity, BrightestLight),
+            Within(light.Range, LongestLightRange),
+            light.FalloffFactor,
+            light.ConeAngleDegrees);
+        var animation = new LightAnimation(
+            light.Animation switch
+            {
+                Wire.LightAnimationKind.Flicker => LightAnimationKind.Flicker,
+                Wire.LightAnimationKind.Pulse => LightAnimationKind.Pulse,
+                Wire.LightAnimationKind.ColourCycle => LightAnimationKind.ColourCycle,
+                _ => LightAnimationKind.Steady,
+            },
+            Within(light.CyclesPerSecond, FastestLightAnimation),
+            Within(light.AnimationDepth, 1f));
+        return new SceneLight(GuidFrom(entity.Id), shape.Value, look, FromWire(entity.Transform.Position), animation, RotationFrom(entity.Transform));
+    }
+
+    private static Wire.Entity? ToWire(SceneEffect effect) =>
+        EffectName.FromPath(effect.Path) is { } named
+            ? new Wire.Entity
+            {
+                Id = ToWire(effect.Id),
+                Transform = new Wire.Transform { Position = ToWire(effect.Position) },
+                Effect = new Wire.Effect
+                {
+                    Source = named.Family == EffectFamily.GroundMarker ? Wire.EffectSource.GroundMarker : Wire.EffectSource.Common,
+                    Name = named.Name,
+                },
+            }
+            : null;
+
+    private static SceneEffect? EffectFrom(Wire.Entity entity)
+    {
+        if (entity.Effect is not { } effect
+            || effect.Source is not (Wire.EffectSource.Common or Wire.EffectSource.GroundMarker)
+            || !EffectName.IsPlain(effect.Name))
+        {
+            return null;
+        }
+
+        var family = effect.Source == Wire.EffectSource.GroundMarker ? EffectFamily.GroundMarker : EffectFamily.Common;
+        return new SceneEffect(GuidFrom(entity.Id), new EffectName(family, effect.Name).Path, FromWire(entity.Transform.Position));
+    }
+
+    private static Wire.Environment ToWire(EnvironmentOverride look)
+    {
+        var environment = new Wire.Environment();
+        if (look.Fog is { } fog)
+        {
+            environment.Fog = new Wire.Fog { Color = ColourOf(fog.Color), Distance = fog.Distance, Thickness = fog.Thickness, Opacity = fog.Opacity };
+        }
+
+        if (look.Ambient is { } ambient)
+        {
+            environment.Ambient = new Wire.Ambient { Color = ColourOf(ambient.Color), Saturation = ambient.Saturation };
+        }
+
+        if (look.SkyTextureId is { } sky)
+        {
+            environment.SkyTextureId = sky;
+        }
+
+        if (look.DayTimeSeconds is { } dayTime)
+        {
+            environment.DayTimeSeconds = dayTime;
+        }
+
+        if (look.WeatherId is { } weather)
+        {
+            environment.WeatherId = weather;
+        }
+
+        if (look.Sun is { } sun)
+        {
+            environment.Sun = new Wire.Sun { Sunlight = ColourOf(sun.SunlightColor), Moonlight = ColourOf(sun.MoonlightColor) };
+        }
+
+        if (look.Stars is { } stars)
+        {
+            environment.Stars = new Wire.Stars
+            {
+                ConstellationIntensity = stars.ConstellationIntensity,
+                ConstellationCount = stars.ConstellationCount,
+                StarCount = stars.StarCount,
+                GalaxyIntensity = stars.GalaxyIntensity,
+                StarIntensity = stars.StarIntensity,
+                MoonColor = ColourOf(stars.MoonColor),
+                MoonBrightness = stars.MoonBrightness,
+            };
+        }
+
+        if (look.Clouds is { } clouds)
+        {
+            environment.Clouds = new Wire.Clouds
+            {
+                PrimaryColor = ColourOf(clouds.PrimaryColor),
+                SecondaryColor = ColourOf(clouds.SecondaryColor),
+                ShadowStop = clouds.ShadowStop,
+                Height = clouds.Height,
+                TextureId = clouds.TextureId,
+                SideTextureId = clouds.SideTextureId,
+            };
+        }
+
+        if (look.Rain is { } rain)
+        {
+            environment.Rain = new Wire.Rain
+            {
+                Raindrops = rain.Raindrops,
+                Intensity = rain.Intensity,
+                Weight = rain.Weight,
+                Scatter = rain.Scatter,
+                Size = rain.Size,
+                Color = ColourOf(rain.Color),
+            };
+        }
+
+        if (look.Particles is { } particles)
+        {
+            environment.Particles = new Wire.Particles
+            {
+                Intensity = particles.Intensity,
+                Weight = particles.Weight,
+                Spread = particles.Spread,
+                Speed = particles.Speed,
+                Size = particles.Size,
+                Color = ColourOf(particles.Color),
+                Glow = particles.Glow,
+                Spin = particles.Spin,
+                TextureId = particles.TextureId,
+            };
+        }
+
+        if (look.Wind is { } wind)
+        {
+            environment.Wind = new Wire.Wind { Direction = wind.Direction, Angle = wind.Angle, Speed = wind.Speed };
+        }
+
+        return environment;
+    }
+
+    private static EnvironmentOverride FromWire(Wire.Environment environment) => new(
+        Fog: environment.Fog is { Color: { } fogColor } fog
+            ? new FogLook(FromWire(fogColor), fog.Distance, fog.Thickness, fog.Opacity)
+            : null,
+        Ambient: environment.Ambient is { Color: { } ambientColor } ambient
+            ? new AmbientLook(OpaqueFrom(ambientColor), ambient.Saturation)
+            : null,
+        SkyTextureId: environment.HasSkyTextureId ? environment.SkyTextureId : null,
+        DayTimeSeconds: environment.HasDayTimeSeconds && environment.DayTimeSeconds is >= 0f and < 86400f ? environment.DayTimeSeconds : null,
+        WeatherId: environment.HasWeatherId && environment.WeatherId <= byte.MaxValue ? (byte)environment.WeatherId : null,
+        Sun: environment.Sun is { Sunlight: { } sunlight, Moonlight: { } moonlight }
+            ? new SunLook(OpaqueFrom(sunlight), OpaqueFrom(moonlight))
+            : null,
+        Stars: environment.Stars is { MoonColor: { } moonColor } stars
+            ? new StarLook(
+                stars.ConstellationIntensity,
+                stars.ConstellationCount,
+                stars.StarCount,
+                stars.GalaxyIntensity,
+                stars.StarIntensity,
+                FromWire(moonColor),
+                stars.MoonBrightness)
+            : null,
+        Clouds: environment.Clouds is { PrimaryColor: { } primary, SecondaryColor: { } secondary } clouds
+            ? new CloudLook(OpaqueFrom(primary), OpaqueFrom(secondary), clouds.ShadowStop, clouds.Height, clouds.TextureId, clouds.SideTextureId)
+            : null,
+        Rain: environment.Rain is { Color: { } rainColor } rain
+            ? new RainLook(rain.Raindrops, rain.Intensity, rain.Weight, rain.Scatter, rain.Size, FromWire(rainColor))
+            : null,
+        Particles: environment.Particles is { Color: { } particleColor } particles
+            ? new ParticleLook(
+                particles.Intensity,
+                particles.Weight,
+                particles.Spread,
+                particles.Speed,
+                particles.Size,
+                FromWire(particleColor),
+                particles.Glow,
+                particles.Spin,
+                particles.TextureId)
+            : null,
+        Wind: environment.Wind is { } wind ? new WindLook(wind.Direction, wind.Angle, wind.Speed) : null);
+
+    private static float Within(float value, float most) => float.IsFinite(value) ? Math.Clamp(value, 0f, most) : 0f;
+
+    private static bool IsFinite(Wire.Vec3? vector) =>
+        vector is not null && float.IsFinite(vector.X) && float.IsFinite(vector.Y) && float.IsFinite(vector.Z);
+
+    private static bool IsFinite(Wire.Color color) =>
+        float.IsFinite(color.R) && float.IsFinite(color.G) && float.IsFinite(color.B) && float.IsFinite(color.A);
+
+    private static Quaternion? RotationFrom(Wire.Transform transform)
+    {
+        if (transform.Rotation is not { } turn)
+        {
+            return null;
+        }
+
+        var rotation = new Quaternion(turn.X, turn.Y, turn.Z, turn.W);
+        var length = rotation.Length();
+        return float.IsFinite(length) && length > 0.001f ? Quaternion.Normalize(rotation) : null;
+    }
+
+    private static ByteString ToWire(Guid id) => ByteString.CopyFrom(id.ToByteArray(bigEndian: true));
+
+    private static Guid GuidFrom(ByteString id) => new(id.Span, bigEndian: true);
+
+    private static Wire.Vec3 ToWire(Vector3 vector) => new() { X = vector.X, Y = vector.Y, Z = vector.Z };
+
+    private static Vector3 FromWire(Wire.Vec3 vector) => new(vector.X, vector.Y, vector.Z);
+
+    private static Wire.Quat ToWire(Quaternion rotation) => new() { X = rotation.X, Y = rotation.Y, Z = rotation.Z, W = rotation.W };
+
+    private static Wire.Color ColourOf(Vector3 color) => new() { R = color.X, G = color.Y, B = color.Z, A = 1f };
+
+    private static Wire.Color ColourOf(Vector4 color) => new() { R = color.X, G = color.Y, B = color.Z, A = color.W };
+
+    private static Vector4 FromWire(Wire.Color color) => new(color.R, color.G, color.B, color.A);
+
+    private static Vector3 OpaqueFrom(Wire.Color color) => new(color.R, color.G, color.B);
+}
