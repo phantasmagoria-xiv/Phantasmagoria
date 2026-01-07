@@ -124,6 +124,12 @@ internal sealed class LanternLink : IDisposable
         await RefreshAsync();
     });
 
+    public void Do(Func<LanternClient, CancellationToken, Task> work)
+    {
+        var asked = client;
+        Run(() => work(asked, disposal.Token));
+    }
+
     // Lantern hears about a place only when the player enters a house or a ward, and nothing when they leave.
     public void Notice(StageLocation location)
     {
@@ -237,6 +243,11 @@ internal sealed class LanternLink : IDisposable
         {
             LastProblem = failure.Message;
             log.Warning("Lantern: {Problem}", failure.Message);
+        }
+        catch (Exception failure)
+        {
+            LastProblem = "Something went wrong talking to Lantern; the plugin log has the details.";
+            log.Error(failure, "Lantern work failed unexpectedly");
         }
     });
 }
