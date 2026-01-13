@@ -16,6 +16,14 @@ internal static class ReleaseNotes
     // Newest first, and only what someone using the plugin would notice.
     public static readonly Release[] All =
     [
+        new("0.3",
+        [
+            Highlight("Added Lantern accounts."),
+            Entry("Link this device by signing in with Discord in your browser. You never type a password into the game.", 1),
+            Highlight("Hosts can now publish a house's scene, and group members get it when they arrive."),
+            Highlight("Edits now reach everyone on the stage as they are made."),
+            Entry("Fixed unlinking and revoking a device not taking effect straight away."),
+        ]),
         new("0.2",
         [
             Highlight("Added click to place: pick a furnishing, light or effect and click where it goes."),
