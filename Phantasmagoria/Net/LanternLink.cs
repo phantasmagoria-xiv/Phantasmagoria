@@ -124,6 +124,10 @@ internal sealed class LanternLink : IDisposable
         await RefreshAsync();
     });
 
+    public Task<string> AccessTokenAsync(CancellationToken cancellation) => client.CurrentAccessTokenAsync(cancellation);
+
+    public void EditLive(bool live) => Remember(Settings with { EditLive = live });
+
     public void Do(Func<LanternClient, CancellationToken, Task> work)
     {
         var asked = client;

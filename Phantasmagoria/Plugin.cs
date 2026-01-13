@@ -39,6 +39,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly PlacementTool placement;
     private readonly LanternLink lantern;
     private readonly TableauSharing sharing;
+    private readonly LiveLink liveLink;
     private readonly IFramework framework;
     private readonly EnvironmentStateHook environmentHook;
     private readonly TimeAndWeatherHooks timeAndWeatherHooks;
@@ -110,9 +111,11 @@ public sealed class Plugin : IDalamudPlugin
             Dalamud.Utility.Util.OpenLink,
             log);
         framework.Update += TellLanternWhereWeAre;
+        liveLink = new LiveLink(lantern, log);
         sharing = new TableauSharing(
             framework,
             lantern,
+            liveLink,
             realiser,
             new SharedCopyStore(Path.Combine(pluginInterface.ConfigDirectory.FullName, TableauFolderName), log));
 
@@ -167,6 +170,7 @@ public sealed class Plugin : IDalamudPlugin
 
         framework.Update -= TellLanternWhereWeAre;
         sharing.Dispose();
+        liveLink.Dispose();
         lantern.Dispose();
         command.Dispose();
         windows.RemoveAllWindows();
