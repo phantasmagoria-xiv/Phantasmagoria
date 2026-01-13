@@ -139,7 +139,7 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
         return await http.SendAsync(request, cancellation);
     }
 
-    private async Task<string> CurrentAccessTokenAsync(CancellationToken cancellation)
+    public async Task<string> CurrentAccessTokenAsync(CancellationToken cancellation)
     {
         if (accessToken is not null && now() < accessExpires - RenewalMargin)
         {

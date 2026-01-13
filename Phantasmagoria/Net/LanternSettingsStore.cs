@@ -3,7 +3,7 @@ using Dalamud.Plugin.Services;
 
 namespace Phantasmagoria.Net;
 
-internal sealed record LanternSettings(string ServerAddress, string? RefreshSecret)
+internal sealed record LanternSettings(string ServerAddress, string? RefreshSecret, bool EditLive = true)
 {
     public static readonly LanternSettings Default = new("http://127.0.0.1:8080", null);
 }
