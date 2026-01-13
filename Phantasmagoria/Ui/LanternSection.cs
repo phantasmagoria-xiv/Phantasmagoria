@@ -157,6 +157,7 @@ internal sealed class LanternSection(LanternLink link, TableauSharing sharing, L
 
         ImGui.Separator();
         ImGui.TextWrapped(SharingStatus(stage));
+        DrawLiveLine(stage);
 
         using (new DisabledUnless(!sharing.IsBusy))
         {
@@ -173,6 +174,22 @@ internal sealed class LanternSection(LanternLink link, TableauSharing sharing, L
         }
     }
 
+    private void DrawLiveLine(SharedStage stage)
+    {
+        if (stage.MayPublish)
+        {
+            var editLive = link.Settings.EditLive;
+            if (ImGui.Checkbox("Edit live: everyone present sees each change as I make it", ref editLive))
+            {
+                link.EditLive(editLive);
+            }
+        }
+
+        ImGui.TextWrapped(sharing.IsLive
+            ? stage.MayPublish ? "Live line open." : "Live line open: the hosts' changes appear as they make them."
+            : "No live line to Lantern right now; changes arrive when it returns.");
+    }
+
     private string SharingStatus(SharedStage stage)
     {
         var what = stage.StageName == "yard" ? "The yard" : "This room";
@@ -183,6 +200,7 @@ internal sealed class LanternSection(LanternLink link, TableauSharing sharing, L
 
         return (sharing.Standing, stage.MayPublish) switch
         {
+            (Standing.InStep, _) when sharing.IsEditingLive => $"{what} of {stage.VenueName} is live: what you change here, everyone present sees.",
             (Standing.InStep, _) => $"{what} of {stage.VenueName} shows the published version, revision {sharing.LatestOnLantern}.",
             (Standing.NeverPublished, true) => $"{what} of {stage.VenueName} has not been published. Members see nothing here yet.",
             (Standing.NeverPublished, false) => $"The hosts of {stage.VenueName} have not published anything for this stage.",
