@@ -24,7 +24,6 @@ namespace Phantasmagoria;
 public sealed class Plugin : IDalamudPlugin
 {
     private const string CrashMarkerFileName = "live.marker";
-    private const string ReleaseNotesSeenFileName = "release-notes.txt";
     private const string LookLibraryFileName = "looks.json";
     private const string TableauFolderName = "tableaux";
     private const string LanternSettingsFileName = "lantern.json";
@@ -39,6 +38,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly PlacementTool placement;
     private readonly LanternLink lantern;
     private readonly TableauSharing sharing;
+    private readonly LiveLink liveLink;
     private readonly IFramework framework;
     private readonly EnvironmentStateHook environmentHook;
     private readonly TimeAndWeatherHooks timeAndWeatherHooks;
@@ -110,9 +110,11 @@ public sealed class Plugin : IDalamudPlugin
             Dalamud.Utility.Util.OpenLink,
             log);
         framework.Update += TellLanternWhereWeAre;
+        liveLink = new LiveLink(lantern, log);
         sharing = new TableauSharing(
             framework,
             lantern,
+            liveLink,
             realiser,
             new SharedCopyStore(Path.Combine(pluginInterface.ConfigDirectory.FullName, TableauFolderName), log));
 
@@ -138,7 +140,6 @@ public sealed class Plugin : IDalamudPlugin
         windows.AddWindow(proofWindow);
         command = new PhantasmCommand(commands, panic, crashMarker, proofWindow.Toggle);
 
-        windows.AddWindow(new ReleaseNotesWindow(Path.Combine(pluginInterface.ConfigDirectory.FullName, ReleaseNotesSeenFileName), log));
         pluginInterface.UiBuilder.Draw += windows.Draw;
         pluginInterface.UiBuilder.Draw += DrawGizmoWhileEditing;
         pluginInterface.UiBuilder.OpenMainUi += proofWindow.Toggle;
@@ -167,6 +168,7 @@ public sealed class Plugin : IDalamudPlugin
 
         framework.Update -= TellLanternWhereWeAre;
         sharing.Dispose();
+        liveLink.Dispose();
         lantern.Dispose();
         command.Dispose();
         windows.RemoveAllWindows();
