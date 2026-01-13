@@ -1,0 +1,91 @@
+syntax = "proto3";
+
+package phantasmagoria.v1;
+
+import "phantasmagoria/v1/scene.proto";
+
+enum Capability {
+  CAPABILITY_UNSPECIFIED = 0;
+  CAPABILITY_ENVIRONMENT = 1;
+  CAPABILITY_TIME_WEATHER = 2;
+  CAPABILITY_FURNISHING = 3;
+  CAPABILITY_MODEL = 4;
+  CAPABILITY_LIGHT = 5;
+  CAPABILITY_VFX = 6;
+}
+
+message Envelope {
+  uint64 seq = 1;
+  uint64 ack = 2;
+  oneof body {
+    Hello hello = 10;
+    Welcome welcome = 11;
+    Attend attend = 12;
+    Leave leave = 13;
+    Edit edit = 14;
+    Snapshot snapshot = 20;
+    Edited edited = 21;
+    Saved saved = 22;
+    Refused refused = 23;
+  }
+}
+
+message Hello {
+  uint32 protocol_major = 1;
+  uint32 protocol_minor = 2;
+  string plugin_version = 3;
+  string game_version = 4;
+  repeated Capability capabilities = 5;
+}
+
+message Welcome {
+  uint32 protocol_major = 1;
+  uint32 protocol_minor = 2;
+  string server_version = 3;
+  int64 server_time_ms = 4;
+}
+
+// Asks to watch one stage of a venue. A connection watches one stage at a time.
+message Attend {
+  string venue_id = 1;
+  string stage = 2;
+}
+
+message Leave {}
+
+message Edit {
+  repeated Op ops = 1;
+}
+
+message Op {
+  oneof kind {
+    Entity put_entity = 1;
+    bytes remove_entity = 2;
+    // Replaces the whole environment. An empty one restores the game's own.
+    Environment set_environment = 3;
+    Reach set_reach = 4;
+    bool clear_reach = 5;
+  }
+}
+
+// The stage as it stands now, sent on attending and whenever it is replaced whole.
+message Snapshot {
+  string venue_id = 1;
+  string stage = 2;
+  int64 revision = 3;
+  Tableau tableau = 4;
+}
+
+// Someone else's edit to the attended stage.
+message Edited {
+  repeated Op ops = 1;
+}
+
+// The attended stage as it stands has been stored under this revision.
+message Saved {
+  int64 revision = 1;
+}
+
+message Refused {
+  string reason = 1;
+}

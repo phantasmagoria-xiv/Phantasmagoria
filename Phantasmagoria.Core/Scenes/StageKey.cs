@@ -11,6 +11,8 @@ public static class StageKey
         _ => null,
     };
 
-    private static string HouseOf(StageLocation location) =>
-        $"world{location.WorldId}-territory{location.TerritoryType}-ward{location.Ward}-plot{location.Plot}";
+    public static string HouseOf(StageLocation location) => $"{WardOf(location)}-plot{location.Plot}";
+
+    public static string WardOf(StageLocation location) =>
+        $"world{location.WorldId}-territory{location.TerritoryType}-ward{location.Ward}";
 }

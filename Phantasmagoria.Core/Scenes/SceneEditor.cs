@@ -74,6 +74,15 @@ public sealed class SceneEditor
         Show(scene);
     }
 
+    // A change made by someone else: shown at once, and never an undo step of this editor's.
+    public void Receive(Scene scene)
+    {
+        if (scene != Current)
+        {
+            Show(scene);
+        }
+    }
+
     private void Remember(Scene scene)
     {
         undoable.AddLast(scene);

@@ -1,0 +1,155 @@
+syntax = "proto3";
+
+package phantasmagoria.v1;
+
+import "phantasmagoria/v1/common.proto";
+
+message Tableau {
+  Environment environment = 1;
+  Reach reach = 2;
+  repeated Entity entities = 3;
+}
+
+// Every group is optional. One that is absent leaves the game's own value alone.
+message Environment {
+  Fog fog = 1;
+  Ambient ambient = 2;
+  optional uint32 sky_texture_id = 3;
+  optional float day_time_seconds = 4;
+  optional uint32 weather_id = 5;
+  Sun sun = 6;
+  Stars stars = 7;
+  Clouds clouds = 8;
+  Rain rain = 9;
+  Particles particles = 10;
+  Wind wind = 11;
+}
+
+message Fog {
+  Color color = 1;
+  float distance = 2;
+  float thickness = 3;
+  float opacity = 4;
+}
+
+message Ambient {
+  Color color = 1;
+  float saturation = 2;
+}
+
+message Sun {
+  Color sunlight = 1;
+  Color moonlight = 2;
+}
+
+message Stars {
+  float constellation_intensity = 1;
+  float constellation_count = 2;
+  float star_count = 3;
+  float galaxy_intensity = 4;
+  float star_intensity = 5;
+  Color moon_color = 6;
+  float moon_brightness = 7;
+}
+
+message Clouds {
+  Color primary_color = 1;
+  Color secondary_color = 2;
+  float shadow_stop = 3;
+  float height = 4;
+  uint32 texture_id = 5;
+  uint32 side_texture_id = 6;
+}
+
+message Rain {
+  float raindrops = 1;
+  float intensity = 2;
+  float weight = 3;
+  float scatter = 4;
+  float size = 5;
+  Color color = 6;
+}
+
+message Particles {
+  float intensity = 1;
+  float weight = 2;
+  float spread = 3;
+  float speed = 4;
+  float size = 5;
+  Color color = 6;
+  float glow = 7;
+  float spin = 8;
+  uint32 texture_id = 9;
+}
+
+message Wind {
+  float direction = 1;
+  float angle = 2;
+  float speed = 3;
+}
+
+// How far from a yard its environment is felt: whole inside full_radius, fading out over fade_distance.
+message Reach {
+  Vec3 centre = 1;
+  float full_radius = 2;
+  float fade_distance = 3;
+}
+
+message Entity {
+  bytes id = 1;
+  Transform transform = 2;
+  oneof kind {
+    Furnishing furnishing = 10;
+    Light light = 11;
+    Effect effect = 12;
+  }
+}
+
+enum FurnishingKind {
+  FURNISHING_KIND_UNSPECIFIED = 0;
+  FURNISHING_KIND_INDOOR = 1;
+  FURNISHING_KIND_OUTDOOR = 2;
+}
+
+message Furnishing {
+  FurnishingKind kind = 1;
+  uint32 model_key = 2;
+}
+
+enum LightShape {
+  LIGHT_SHAPE_UNSPECIFIED = 0;
+  LIGHT_SHAPE_POINT = 1;
+  LIGHT_SHAPE_SPOT = 2;
+  LIGHT_SHAPE_FLAT = 3;
+}
+
+enum LightAnimationKind {
+  LIGHT_ANIMATION_KIND_UNSPECIFIED = 0;
+  LIGHT_ANIMATION_KIND_FLICKER = 1;
+  LIGHT_ANIMATION_KIND_PULSE = 2;
+  LIGHT_ANIMATION_KIND_COLOUR_CYCLE = 3;
+}
+
+message Light {
+  LightShape shape = 1;
+  Color color = 2;
+  float intensity = 3;
+  float range = 4;
+  float falloff_factor = 5;
+  float cone_angle_degrees = 6;
+  LightAnimationKind animation = 7;
+  float cycles_per_second = 8;
+  float animation_depth = 9;
+}
+
+enum EffectSource {
+  EFFECT_SOURCE_UNSPECIFIED = 0;
+  EFFECT_SOURCE_COMMON = 1;
+  EFFECT_SOURCE_GROUND_MARKER = 2;
+}
+
+// An effect is named, never addressed by file path; each client builds the path itself.
+message Effect {
+  EffectSource source = 1;
+  string name = 2;
+}
