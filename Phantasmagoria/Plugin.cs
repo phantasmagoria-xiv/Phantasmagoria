@@ -38,6 +38,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly GizmoOverlay gizmo;
     private readonly PlacementTool placement;
     private readonly LanternLink lantern;
+    private readonly IPlayerState playerState;
     private readonly TableauSharing sharing;
     private readonly LiveLink liveLink;
     private readonly IFramework framework;
@@ -63,6 +64,7 @@ public sealed class Plugin : IDalamudPlugin
     {
         this.pluginInterface = pluginInterface;
         this.framework = framework;
+        this.playerState = playerState;
 
         var capabilities = new CapabilityRegistry();
         var director = new EnvironmentDirector();
@@ -147,7 +149,7 @@ public sealed class Plugin : IDalamudPlugin
         pluginInterface.UiBuilder.OpenMainUi += proofWindow.Toggle;
     }
 
-    private void TellLanternWhereWeAre(IFramework _) => lantern.Notice(liveState.Location);
+    private void TellLanternWhereWeAre(IFramework _) => lantern.Notice(liveState.Location, playerState.ContentId);
 
     private void DrawGizmoWhileEditing()
     {

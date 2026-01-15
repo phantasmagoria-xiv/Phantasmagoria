@@ -87,7 +87,7 @@ internal sealed class LiveLink : IDisposable
             {
                 return;
             }
-            catch (Exception failure) when (failure is WebSocketException or HttpRequestException or LanternException or NotLinkedException or InvalidProtocolBufferException)
+            catch (Exception failure) when (failure is WebSocketException or HttpRequestException or LanternException or NotLinkedException or CharacterNotAddedException or InvalidProtocolBufferException)
             {
                 log.Debug("The live line to Lantern dropped: {Reason}", failure.Message);
             }

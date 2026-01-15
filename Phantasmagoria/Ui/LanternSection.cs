@@ -92,11 +92,38 @@ internal sealed class LanternSection(LanternLink link, TableauSharing sharing, L
         ImGui.Text($"Linked as {me.Account.DisplayName} ({me.Account.Handle})");
         DrawRefreshAndUnlink();
         ImGui.Separator();
+        if (!DrawCharacter())
+        {
+            return;
+        }
+
+        ImGui.Separator();
         DrawTroupes(me);
         ImGui.Separator();
         DrawWhatIsHere();
         DrawSharedStage();
         DrawVenueRegistration(me);
+    }
+
+    private bool DrawCharacter()
+    {
+        switch (link.CharacterIsAdded)
+        {
+            case true:
+                ImGui.Text("This character is added to your account.");
+                return true;
+            case false:
+                ImGui.TextWrapped("This character is not added to your account. Phantasmagoria shares nothing and tells Lantern nothing while you play it.");
+                if (ImGui.Button("Add this character"))
+                {
+                    link.AddThisCharacter();
+                }
+
+                return false;
+            default:
+                ImGui.Text(link.IsPlayingACharacter ? "Asking Lantern about this character…" : "Log in to a character to use Lantern.");
+                return false;
+        }
     }
 
     private void DrawRefreshAndUnlink()
