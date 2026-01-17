@@ -1,5 +1,7 @@
 namespace Phantasmagoria.Core.Lantern;
 
+public sealed record CharacterName(string Name, string World);
+
 public sealed record LinkStarted(string UserCode, string DeviceSecret, int ExpiresInSeconds, string? ApproveAt = null);
 
 public sealed record AccountSummary(Guid Id, string Handle, string DisplayName);

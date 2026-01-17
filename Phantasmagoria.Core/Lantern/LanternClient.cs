@@ -73,9 +73,10 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
         }
     }
 
-    public async Task AddCharacterAsync(string ident, CancellationToken cancellation)
+    public async Task AddCharacterAsync(string ident, CharacterName? named, CancellationToken cancellation)
     {
-        using var response = await SendWithACurrentTokenAsync(HttpMethod.Post, "characters", () => JsonContent.Create(new { ident }, options: Wire), Speaking.ForTheAccount, cancellation);
+        var character = new { ident, name = named?.Name, world = named?.World };
+        using var response = await SendWithACurrentTokenAsync(HttpMethod.Post, "characters", () => JsonContent.Create(character, options: Wire), Speaking.ForTheAccount, cancellation);
         if (response.StatusCode == HttpStatusCode.Unauthorized)
         {
             throw new NotLinkedException();

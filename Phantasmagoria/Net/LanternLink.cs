@@ -19,6 +19,7 @@ internal sealed class LanternLink : IDisposable
     private readonly LanternSettingsStore store;
     private readonly IPluginLog log;
     private readonly Action<string> openInBrowser;
+    private readonly Func<CharacterName?> nameOfThePlayedCharacter;
     private readonly CancellationTokenSource disposal = new();
     private HttpClient http;
     private LanternClient client;
@@ -27,10 +28,11 @@ internal sealed class LanternLink : IDisposable
     private ulong playing;
     private string? character;
 
-    public LanternLink(LanternSettingsStore store, Action<string> openInBrowser, IPluginLog log)
+    public LanternLink(LanternSettingsStore store, Action<string> openInBrowser, Func<CharacterName?> nameOfThePlayedCharacter, IPluginLog log)
     {
         this.store = store;
         this.openInBrowser = openInBrowser;
+        this.nameOfThePlayedCharacter = nameOfThePlayedCharacter;
         this.log = log;
         Settings = store.Load();
         (http, client) = ConnectTo(Settings);
@@ -126,9 +128,10 @@ internal sealed class LanternLink : IDisposable
             return;
         }
 
+        var named = nameOfThePlayedCharacter();
         Run(async () =>
         {
-            await client.AddCharacterAsync(ident, disposal.Token);
+            await client.AddCharacterAsync(ident, named, disposal.Token);
             await CheckTheCharacterAsync();
         });
     }
