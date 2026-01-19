@@ -73,10 +73,9 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
         }
     }
 
-    public async Task AddCharacterAsync(string ident, CharacterName? named, CancellationToken cancellation)
+    public async Task AddCharacterAsync(string ident, string nickname, CancellationToken cancellation)
     {
-        var character = new { ident, name = named?.Name, world = named?.World };
-        using var response = await SendWithACurrentTokenAsync(HttpMethod.Post, "characters", () => JsonContent.Create(character, options: Wire), Speaking.ForTheAccount, cancellation);
+        using var response = await SendWithACurrentTokenAsync(HttpMethod.Post, "characters", () => JsonContent.Create(new { ident, nickname }, options: Wire), Speaking.ForTheAccount, cancellation);
         if (response.StatusCode == HttpStatusCode.Unauthorized)
         {
             throw new NotLinkedException();
@@ -86,8 +85,8 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
         characterToken.Value = null;
     }
 
-    public Task<LinkStarted> StartLinkAsync(CancellationToken cancellation) =>
-        SendAsync<LinkStarted>(HttpMethod.Post, "devices/link", null, Speaking.Unsigned, cancellation);
+    public Task<LinkStarted> StartLinkAsync(string name, CancellationToken cancellation) =>
+        SendAsync<LinkStarted>(HttpMethod.Post, "devices/link", new { name }, Speaking.Unsigned, cancellation);
 
     public async Task<string?> ClaimLinkAsync(string deviceSecret, CancellationToken cancellation)
     {

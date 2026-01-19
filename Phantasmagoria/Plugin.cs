@@ -6,7 +6,6 @@ using Phantasmagoria.Core.Capabilities;
 using Phantasmagoria.Core.Diagnostics;
 using Phantasmagoria.Diagnostics;
 using Phantasmagoria.Core.Environment;
-using Phantasmagoria.Core.Lantern;
 using Phantasmagoria.Core.Safety;
 using Phantasmagoria.Core.Scenes;
 using Phantasmagoria.Interop.Atmosphere;
@@ -112,7 +111,6 @@ public sealed class Plugin : IDalamudPlugin
         lantern = new LanternLink(
             new LanternSettingsStore(Path.Combine(pluginInterface.ConfigDirectory.FullName, LanternSettingsFileName), log),
             Dalamud.Utility.Util.OpenLink,
-            NameOfThePlayedCharacter,
             log);
         framework.Update += TellLanternWhereWeAre;
         liveLink = new LiveLink(lantern, log);
@@ -150,11 +148,6 @@ public sealed class Plugin : IDalamudPlugin
         pluginInterface.UiBuilder.Draw += DrawGizmoWhileEditing;
         pluginInterface.UiBuilder.OpenMainUi += proofWindow.Toggle;
     }
-
-    private CharacterName? NameOfThePlayedCharacter() =>
-        playerState.IsLoaded && playerState.HomeWorld.ValueNullable is { } world
-            ? new CharacterName(playerState.CharacterName, world.Name.ExtractText())
-            : null;
 
     private void TellLanternWhereWeAre(IFramework _) => lantern.Notice(liveState.Location, playerState.ContentId);
 

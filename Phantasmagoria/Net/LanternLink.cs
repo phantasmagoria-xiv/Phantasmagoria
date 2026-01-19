@@ -19,7 +19,6 @@ internal sealed class LanternLink : IDisposable
     private readonly LanternSettingsStore store;
     private readonly IPluginLog log;
     private readonly Action<string> openInBrowser;
-    private readonly Func<CharacterName?> nameOfThePlayedCharacter;
     private readonly CancellationTokenSource disposal = new();
     private HttpClient http;
     private LanternClient client;
@@ -28,11 +27,10 @@ internal sealed class LanternLink : IDisposable
     private ulong playing;
     private string? character;
 
-    public LanternLink(LanternSettingsStore store, Action<string> openInBrowser, Func<CharacterName?> nameOfThePlayedCharacter, IPluginLog log)
+    public LanternLink(LanternSettingsStore store, Action<string> openInBrowser, IPluginLog log)
     {
         this.store = store;
         this.openInBrowser = openInBrowser;
-        this.nameOfThePlayedCharacter = nameOfThePlayedCharacter;
         this.log = log;
         Settings = store.Load();
         (http, client) = ConnectTo(Settings);
@@ -74,7 +72,7 @@ internal sealed class LanternLink : IDisposable
         (http, client) = ConnectTo(Settings);
     }
 
-    public void BeginLinking()
+    public void BeginLinking(string name)
     {
         if (State != LinkState.Unlinked)
         {
@@ -84,7 +82,7 @@ internal sealed class LanternLink : IDisposable
         linking = CancellationTokenSource.CreateLinkedTokenSource(disposal.Token);
         State = LinkState.AwaitingApproval;
         var cancellation = linking.Token;
-        Run(() => LinkAsync(cancellation));
+        Run(() => LinkAsync(name, cancellation));
     }
 
     public void Unlink()
@@ -121,17 +119,16 @@ internal sealed class LanternLink : IDisposable
 
     public void Refresh() => Run(RefreshAsync);
 
-    public void AddThisCharacter()
+    public void AddThisCharacter(string nickname)
     {
         if (character is not { } ident)
         {
             return;
         }
 
-        var named = nameOfThePlayedCharacter();
         Run(async () =>
         {
-            await client.AddCharacterAsync(ident, named, disposal.Token);
+            await client.AddCharacterAsync(ident, nickname, disposal.Token);
             await CheckTheCharacterAsync();
         });
     }
@@ -201,11 +198,11 @@ internal sealed class LanternLink : IDisposable
         return (connection, new LanternClient(connection, () => DateTimeOffset.UtcNow) { RefreshSecret = settings.RefreshSecret, Character = character });
     }
 
-    private async Task LinkAsync(CancellationToken cancellation)
+    private async Task LinkAsync(string name, CancellationToken cancellation)
     {
         try
         {
-            var started = await client.StartLinkAsync(cancellation);
+            var started = await client.StartLinkAsync(name, cancellation);
             CodeToApprove = started.UserCode;
             ApprovalPage = WebPageOrNothing(started.ApproveAt);
             OpenApprovalPage();
