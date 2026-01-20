@@ -28,6 +28,7 @@ public sealed class Plugin : IDalamudPlugin
     private const string LookLibraryFileName = "looks.json";
     private const string TableauFolderName = "tableaux";
     private const string LanternSettingsFileName = "lantern.json";
+    private const string ConsentFileName = "consent.json";
     private const int TransitionLogCapacity = 30;
 
     private readonly IDalamudPluginInterface pluginInterface;
@@ -40,6 +41,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly LanternLink lantern;
     private readonly IPlayerState playerState;
     private readonly TableauSharing sharing;
+    private readonly PlaybillEntry playbillEntry;
     private readonly LiveLink liveLink;
     private readonly IFramework framework;
     private readonly EnvironmentStateHook environmentHook;
@@ -53,6 +55,7 @@ public sealed class Plugin : IDalamudPlugin
         IFramework framework,
         IClientState clientState,
         IPlayerState playerState,
+        IDtrBar dtrBar,
         ICondition condition,
         IObjectTable objects,
         IDataManager data,
@@ -114,12 +117,15 @@ public sealed class Plugin : IDalamudPlugin
             log);
         framework.Update += TellLanternWhereWeAre;
         liveLink = new LiveLink(lantern, log);
+        var consent = new ConsentGate(new ConsentStore(Path.Combine(pluginInterface.ConfigDirectory.FullName, ConsentFileName), log));
+        realiser.Admit = consent.Admit;
         sharing = new TableauSharing(
             framework,
             lantern,
             liveLink,
             realiser,
-            new SharedCopyStore(Path.Combine(pluginInterface.ConfigDirectory.FullName, TableauFolderName), log));
+            new SharedCopyStore(Path.Combine(pluginInterface.ConfigDirectory.FullName, TableauFolderName), log),
+            consent);
 
         proofWindow = new ProofWindow(
             new SafetySection(capabilities, liveState, panic, crashMarker),
@@ -141,7 +147,11 @@ public sealed class Plugin : IDalamudPlugin
             new EffectSection(capabilities, new EffectCatalogue(data), effects, realiser, selection, placement, objects),
             new TeardownLogSection(transitions, liveState));
         windows.AddWindow(proofWindow);
-        command = new PhantasmCommand(commands, panic, crashMarker, proofWindow.Toggle);
+        var playbill = new PlaybillWindow(consent, realiser);
+        windows.AddWindow(playbill);
+        consent.Asked += () => playbill.IsOpen = true;
+        playbillEntry = new PlaybillEntry(dtrBar, framework, consent, playbill.Toggle);
+        command = new PhantasmCommand(commands, panic, crashMarker, proofWindow.Toggle, playbill.Toggle, consent.Leave);
 
         windows.AddWindow(new ReleaseNotesWindow(Path.Combine(pluginInterface.ConfigDirectory.FullName, ReleaseNotesSeenFileName), log));
         pluginInterface.UiBuilder.Draw += windows.Draw;
@@ -171,6 +181,7 @@ public sealed class Plugin : IDalamudPlugin
         pluginInterface.UiBuilder.Draw -= windows.Draw;
 
         framework.Update -= TellLanternWhereWeAre;
+        playbillEntry.Dispose();
         sharing.Dispose();
         liveLink.Dispose();
         lantern.Dispose();

@@ -9,7 +9,7 @@ using Wire = Phantasmagoria.V1;
 
 namespace Phantasmagoria.Net;
 
-// Keeps the stage the player stands on in step with what its venue's hosts show there.
+// Keeps the stage the player stands on in step with what its venue's hosts show there, once the player has joined.
 // While the live line is open, edits travel both ways as they happen. Without it, Lantern is asked once on arrival.
 internal sealed class TableauSharing : IDisposable
 {
@@ -20,6 +20,7 @@ internal sealed class TableauSharing : IDisposable
     private readonly LiveLink live;
     private readonly SceneRealiser realiser;
     private readonly SharedCopyStore copies;
+    private readonly ConsentGate consent;
     private readonly ConcurrentQueue<Action> arrivals = new();
     private readonly Stopwatch sinceLastLiveEdit = Stopwatch.StartNew();
     private SharedCopy? copy;
@@ -31,13 +32,14 @@ internal sealed class TableauSharing : IDisposable
     private int comparedRevision = -1;
     private bool hasLocalChanges;
 
-    public TableauSharing(IFramework framework, LanternLink link, LiveLink live, SceneRealiser realiser, SharedCopyStore copies)
+    public TableauSharing(IFramework framework, LanternLink link, LiveLink live, SceneRealiser realiser, SharedCopyStore copies, ConsentGate consent)
     {
         this.framework = framework;
         this.link = link;
         this.live = live;
         this.realiser = realiser;
         this.copies = copies;
+        this.consent = consent;
         framework.Update += OnFrameworkUpdate;
     }
 
@@ -118,7 +120,9 @@ internal sealed class TableauSharing : IDisposable
             arrival();
         }
 
-        var standingOn = SharedStage.Of(realiser.Stage, link.Here, link.Me);
+        var venueHere = SharedStage.Of(realiser.Stage, link.Here, link.Me);
+        consent.Notice(venueHere);
+        var standingOn = consent.IsJoined ? venueHere : null;
         if (standingOn != Stage)
         {
             Arrive(standingOn);

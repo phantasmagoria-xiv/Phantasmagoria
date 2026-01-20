@@ -63,6 +63,10 @@ internal sealed class SceneRealiser : IDisposable
 
     public SceneEditor Editor { get; }
 
+    public Func<Scene, Scene> Admit { get; set; } = scene => scene;
+
+    public Scene Shown => Admit(Editor.Current);
+
     public ActiveStage? Stage => follower.Active;
 
     public bool HasUnsavedChanges => Editor.Revision != savedRevision;
@@ -101,7 +105,7 @@ internal sealed class SceneRealiser : IDisposable
 
     private void DirectTheEnvironment()
     {
-        var scene = Editor.Current;
+        var scene = Shown;
         liveState.YardAnchor = follower.Active is { Location.Kind: StageKind.Yard } yard && scene.Reach is { } reach
             ? new YardAnchor(yard.Location, reach)
             : null;
@@ -131,7 +135,7 @@ internal sealed class SceneRealiser : IDisposable
             return;
         }
 
-        var scene = Editor.Current;
+        var scene = Shown;
         furnishings.Reconcile(scene.Furnishings);
         lights.Reconcile(scene.Lights);
         effects.Reconcile(scene.Effects);

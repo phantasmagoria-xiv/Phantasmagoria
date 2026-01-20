@@ -4,7 +4,15 @@ using Phantasmagoria.Core.Stages;
 namespace Phantasmagoria.Core.Lantern;
 
 // The stage the player stands on, seen as a room or the yard of one of their troupes' venues.
-public sealed record SharedStage(string StageKey, Guid VenueId, string VenueName, string TroupeName, string StageName, bool MayPublish)
+public sealed record SharedStage(
+    string StageKey,
+    Guid VenueId,
+    string VenueName,
+    string TroupeName,
+    string StageName,
+    bool MayPublish,
+    Guid TroupeId = default,
+    bool IsOwnedByThePlayer = false)
 {
     private const string Yard = "yard";
 
@@ -23,8 +31,16 @@ public sealed record SharedStage(string StageKey, Guid VenueId, string VenueName
             return null;
         }
 
-        var mayPublish = me.Troupes.Any(troupe => troupe.TroupeId == venue.TroupeId && troupe.MayRegisterVenues);
-        return new SharedStage(stage.Key, venue.Id, venue.Name, venue.TroupeName, stageName, mayPublish);
+        var membership = me.Troupes.FirstOrDefault(troupe => troupe.TroupeId == venue.TroupeId);
+        return new SharedStage(
+            stage.Key,
+            venue.Id,
+            venue.Name,
+            venue.TroupeName,
+            stageName,
+            membership is { MayRegisterVenues: true },
+            venue.TroupeId,
+            membership is { Role: "owner" });
     }
 
     private static string? NameOf(StageLocation location) => location.Kind switch

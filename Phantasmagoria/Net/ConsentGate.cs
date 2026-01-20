@@ -1,0 +1,100 @@
+using Phantasmagoria.Core.Consent;
+using Phantasmagoria.Core.Lantern;
+using Phantasmagoria.Core.Scenes;
+using Phantasmagoria.Storage;
+
+namespace Phantasmagoria.Net;
+
+// Nothing a troupe shows reaches the game unless the player joined this visit, and then only the kinds they grant.
+internal sealed class ConsentGate(ConsentStore store)
+{
+    private (Scene Asked, Grants Under, Scene Admitted)? lastAdmission;
+
+    public ConsentBook Book { get; private set; } = store.Load();
+
+    public Visit? Visit { get; private set; }
+
+    public bool IsJoined => Visit is { IsJoined: true };
+
+    public event Action? Asked;
+
+    public void Notice(SharedStage? stage)
+    {
+        var continuing = Core.Consent.Visit.Continuing(Visit, stage, Book);
+        if (ReferenceEquals(continuing, Visit))
+        {
+            return;
+        }
+
+        Visit = continuing;
+        if (continuing is { Attendance: Attendance.Asked })
+        {
+            Asked?.Invoke();
+        }
+    }
+
+    public Scene Admit(Scene scene)
+    {
+        if (Visit is null)
+        {
+            return scene;
+        }
+
+        if (!IsJoined)
+        {
+            return Scene.Empty;
+        }
+
+        if (lastAdmission is { } last && ReferenceEquals(last.Asked, scene) && last.Under == Book.Grants)
+        {
+            return last.Admitted;
+        }
+
+        var admitted = Book.Grants.Admit(scene);
+        lastAdmission = (scene, Book.Grants, admitted);
+        return admitted;
+    }
+
+    public void JoinThisVisit() => Attend(Attendance.Joined);
+
+    public void Leave() => Attend(Attendance.Left);
+
+    public void AlwaysJoin() => Decide(Joining.Always, Attendance.Joined);
+
+    public void NeverJoin() => Decide(Joining.Never, Attendance.Declined);
+
+    public void AskAgain() => Decide(Joining.Ask, Attendance.Asked);
+
+    public void AskEachVisit()
+    {
+        if (Visit is { } visit)
+        {
+            Remember(Book.With(visit.TroupeId, Joining.Ask));
+        }
+    }
+
+    public void Grant(SceneKind kind, bool allowed) => Remember(Book with { Grants = Book.Grants.With(kind, allowed) });
+
+    private void Attend(Attendance attendance)
+    {
+        if (Visit is { } visit)
+        {
+            Visit = visit with { Attendance = attendance };
+        }
+    }
+
+    private void Decide(Joining joining, Attendance attendance)
+    {
+        if (Visit is { } visit)
+        {
+            Remember(Book.With(visit.TroupeId, joining));
+            Attend(attendance);
+        }
+    }
+
+    private void Remember(ConsentBook book)
+    {
+        Book = book;
+        store.Save(book);
+    }
+}
