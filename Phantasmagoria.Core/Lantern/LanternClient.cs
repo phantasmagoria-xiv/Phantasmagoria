@@ -20,8 +20,21 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
 
     private const string RevisionHeader = "x-tableau-revision";
 
-    private string? accessToken;
-    private DateTimeOffset accessExpires;
+    private enum Speaking
+    {
+        Unsigned,
+        ForTheAccount,
+        AsTheCharacter,
+    }
+
+    private sealed class HeldToken
+    {
+        public string? Value;
+        public DateTimeOffset Expires;
+    }
+
+    private readonly HeldToken accountToken = new();
+    private readonly HeldToken characterToken = new();
 
     public string? RefreshSecret
     {
@@ -29,16 +42,55 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
         set
         {
             field = value;
-            accessToken = null;
+            (accountToken.Value, characterToken.Value) = (null, null);
         }
     }
 
-    public Task<LinkStarted> StartLinkAsync(CancellationToken cancellation) =>
-        SendAsync<LinkStarted>(HttpMethod.Post, "devices/link", null, authorised: false, cancellation);
+    // The character being played, as Lantern knows it. Anything about where the player is goes out under this character only.
+    public string? Character
+    {
+        get;
+        set
+        {
+            if (field != value)
+            {
+                field = value;
+                characterToken.Value = null;
+            }
+        }
+    }
+
+    public async Task<bool> IsCharacterAddedAsync(CancellationToken cancellation)
+    {
+        try
+        {
+            await CurrentAccessTokenAsync(cancellation);
+            return true;
+        }
+        catch (CharacterNotAddedException)
+        {
+            return false;
+        }
+    }
+
+    public async Task AddCharacterAsync(string ident, string nickname, CancellationToken cancellation)
+    {
+        using var response = await SendWithACurrentTokenAsync(HttpMethod.Post, "characters", () => JsonContent.Create(new { ident, nickname }, options: Wire), Speaking.ForTheAccount, cancellation);
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            throw new NotLinkedException();
+        }
+
+        await ThrowIfRefusedAsync(response, cancellation);
+        characterToken.Value = null;
+    }
+
+    public Task<LinkStarted> StartLinkAsync(string name, CancellationToken cancellation) =>
+        SendAsync<LinkStarted>(HttpMethod.Post, "devices/link", new { name }, Speaking.Unsigned, cancellation);
 
     public async Task<string?> ClaimLinkAsync(string deviceSecret, CancellationToken cancellation)
     {
-        var claim = await SendAsync<Claim>(HttpMethod.Post, "devices/claim", new { deviceSecret }, authorised: false, cancellation);
+        var claim = await SendAsync<Claim>(HttpMethod.Post, "devices/claim", new { deviceSecret }, Speaking.Unsigned, cancellation);
         return claim.Status == "linked" ? claim.RefreshSecret : null;
     }
 
@@ -49,21 +101,21 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
     }
 
     public Task<Me> DescribeMeAsync(CancellationToken cancellation) =>
-        SendAsync<Me>(HttpMethod.Get, "me", null, authorised: true, cancellation);
+        SendAsync<Me>(HttpMethod.Get, "me", null, Speaking.ForTheAccount, cancellation);
 
     public Task<TroupeMembership> RedeemTroupeInviteAsync(string code, CancellationToken cancellation) =>
-        SendAsync<TroupeMembership>(HttpMethod.Post, "troupe-invites/redeem", new { code }, authorised: true, cancellation);
+        SendAsync<TroupeMembership>(HttpMethod.Post, "troupe-invites/redeem", new { code }, Speaking.ForTheAccount, cancellation);
 
     public Task<Venue> RegisterVenueAsync(Guid troupeId, string name, HouseAddress house, VenueYard? yard, CancellationToken cancellation) =>
-        SendAsync<Venue>(HttpMethod.Post, $"troupes/{troupeId}/venues", new { name, house, yard }, authorised: true, cancellation);
+        SendAsync<Venue>(HttpMethod.Post, $"troupes/{troupeId}/venues", new { name, house, yard }, Speaking.AsTheCharacter, cancellation);
 
     public Task<IReadOnlyList<VenueSighting>> LookUpAsync(string hash, CancellationToken cancellation) =>
-        SendAsync<IReadOnlyList<VenueSighting>>(HttpMethod.Post, "venues/lookup", new { hash }, authorised: true, cancellation);
+        SendAsync<IReadOnlyList<VenueSighting>>(HttpMethod.Post, "venues/lookup", new { hash }, Speaking.AsTheCharacter, cancellation);
 
     public async Task<TableauAnswer> FetchTableauAsync(Guid venueId, string stage, long? have, CancellationToken cancellation)
     {
         var path = $"venues/{venueId}/tableaux/{stage}" + (have is { } revision ? $"?have={revision}" : string.Empty);
-        using var response = await SendWithACurrentTokenAsync(HttpMethod.Get, path, () => null, authorised: true, cancellation);
+        using var response = await SendWithACurrentTokenAsync(HttpMethod.Get, path, () => null, Speaking.AsTheCharacter, cancellation);
         switch (response.StatusCode)
         {
             case HttpStatusCode.Unauthorized:
@@ -84,7 +136,7 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
     public async Task<long> PublishTableauAsync(Guid venueId, string stage, long basedOn, byte[] document, CancellationToken cancellation)
     {
         var path = $"venues/{venueId}/tableaux/{stage}?based_on={basedOn}";
-        using var response = await SendWithACurrentTokenAsync(HttpMethod.Put, path, () => new ByteArrayContent(document), authorised: true, cancellation);
+        using var response = await SendWithACurrentTokenAsync(HttpMethod.Put, path, () => new ByteArrayContent(document), Speaking.AsTheCharacter, cancellation);
         switch (response.StatusCode)
         {
             case HttpStatusCode.Unauthorized:
@@ -99,10 +151,10 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
         return published.Revision;
     }
 
-    private async Task<T> SendAsync<T>(HttpMethod method, string path, object? body, bool authorised, CancellationToken cancellation)
+    private async Task<T> SendAsync<T>(HttpMethod method, string path, object? body, Speaking speaking, CancellationToken cancellation)
     {
-        using var response = await SendWithACurrentTokenAsync(method, path, () => body is null ? null : JsonContent.Create(body, options: Wire), authorised, cancellation);
-        if (authorised && response.StatusCode == HttpStatusCode.Unauthorized)
+        using var response = await SendWithACurrentTokenAsync(method, path, () => body is null ? null : JsonContent.Create(body, options: Wire), speaking, cancellation);
+        if (speaking != Speaking.Unsigned && response.StatusCode == HttpStatusCode.Unauthorized)
         {
             throw new NotLinkedException();
         }
@@ -113,37 +165,46 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
     }
 
     // A token Lantern no longer accepts, after a restart for instance, is replaced once before the link is given up as lost.
-    private async Task<HttpResponseMessage> SendWithACurrentTokenAsync(HttpMethod method, string path, Func<HttpContent?> body, bool authorised, CancellationToken cancellation)
+    private async Task<HttpResponseMessage> SendWithACurrentTokenAsync(HttpMethod method, string path, Func<HttpContent?> body, Speaking speaking, CancellationToken cancellation)
     {
-        var mayHoldAStaleToken = authorised && accessToken is not null;
-        var response = await SendOnceAsync(method, path, body, authorised, cancellation);
+        var mayHoldAStaleToken = HeldFor(speaking)?.Value is not null;
+        var response = await SendOnceAsync(method, path, body, speaking, cancellation);
         if (!mayHoldAStaleToken || response.StatusCode != HttpStatusCode.Unauthorized)
         {
             return response;
         }
 
         response.Dispose();
-        accessToken = null;
-        return await SendOnceAsync(method, path, body, authorised, cancellation);
+        HeldFor(speaking)!.Value = null;
+        return await SendOnceAsync(method, path, body, speaking, cancellation);
     }
 
-    private async Task<HttpResponseMessage> SendOnceAsync(HttpMethod method, string path, Func<HttpContent?> body, bool authorised, CancellationToken cancellation)
+    private async Task<HttpResponseMessage> SendOnceAsync(HttpMethod method, string path, Func<HttpContent?> body, Speaking speaking, CancellationToken cancellation)
     {
         using var request = new HttpRequestMessage(method, $"v1/api/{path}") { Content = body() };
 
-        if (authorised)
+        if (HeldFor(speaking) is { } held)
         {
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await CurrentAccessTokenAsync(cancellation));
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await CurrentTokenAsync(held, cancellation));
         }
 
         return await http.SendAsync(request, cancellation);
     }
 
-    public async Task<string> CurrentAccessTokenAsync(CancellationToken cancellation)
+    public Task<string> CurrentAccessTokenAsync(CancellationToken cancellation) => CurrentTokenAsync(characterToken, cancellation);
+
+    private HeldToken? HeldFor(Speaking speaking) => speaking switch
     {
-        if (accessToken is not null && now() < accessExpires - RenewalMargin)
+        Speaking.ForTheAccount => accountToken,
+        Speaking.AsTheCharacter => characterToken,
+        _ => null,
+    };
+
+    private async Task<string> CurrentTokenAsync(HeldToken held, CancellationToken cancellation)
+    {
+        if (held.Value is not null && now() < held.Expires - RenewalMargin)
         {
-            return accessToken;
+            return held.Value;
         }
 
         if (RefreshSecret is not { } refreshSecret)
@@ -151,17 +212,23 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
             throw new NotLinkedException();
         }
 
-        using var response = await http.PostAsJsonAsync("v1/api/devices/token", new { refreshSecret }, Wire, cancellation);
+        var character = held == characterToken ? Character ?? throw new CharacterNotAddedException() : null;
+        using var response = await http.PostAsJsonAsync("v1/api/devices/token", new { refreshSecret, character }, Wire, cancellation);
         if (response.StatusCode == HttpStatusCode.Unauthorized)
         {
             throw new NotLinkedException();
         }
 
+        if (response.StatusCode == HttpStatusCode.Forbidden && character is not null)
+        {
+            throw new CharacterNotAddedException();
+        }
+
         await ThrowIfRefusedAsync(response, cancellation);
         var granted = await response.Content.ReadFromJsonAsync<AccessGranted>(Wire, cancellation)
             ?? throw new LanternException("Lantern sent an empty answer.");
-        accessExpires = now() + TimeSpan.FromSeconds(granted.ExpiresInSeconds);
-        return accessToken = granted.AccessToken;
+        held.Expires = now() + TimeSpan.FromSeconds(granted.ExpiresInSeconds);
+        return held.Value = granted.AccessToken;
     }
 
     private static async Task ThrowIfRefusedAsync(HttpResponseMessage response, CancellationToken cancellation)

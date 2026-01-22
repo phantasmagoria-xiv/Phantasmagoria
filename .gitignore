@@ -2,3 +2,7 @@
 bin/
 obj/
 *.user
+/dist/*
+!/dist/plugin/
+/dist/plugin/*
+!/dist/plugin/.gitkeep

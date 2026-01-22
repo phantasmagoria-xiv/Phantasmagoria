@@ -39,4 +39,6 @@ public sealed class StaleTableauException() : Exception("Someone published a new
 
 public sealed class LanternException(string message) : Exception(message);
 
+public sealed class CharacterNotAddedException() : Exception("This character has not been added to your Lantern account.");
+
 public sealed class NotLinkedException() : Exception("This plugin is not linked to a Lantern account.");

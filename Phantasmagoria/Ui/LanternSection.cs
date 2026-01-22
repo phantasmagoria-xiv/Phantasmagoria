@@ -10,9 +10,12 @@ namespace Phantasmagoria.Ui;
 internal sealed class LanternSection(LanternLink link, TableauSharing sharing, LiveStateController liveState, SceneRealiser realiser) : IProofSection
 {
     private const float LargestYardRadius = 30f;
+    private const int NameLength = 32;
 
     private string serverAddress = link.Settings.ServerAddress;
     private string inviteCode = string.Empty;
+    private string pluginName = string.Empty;
+    private string characterNickname = string.Empty;
     private string venueName = string.Empty;
     private int troupeIndex;
 
@@ -46,9 +49,10 @@ internal sealed class LanternSection(LanternLink link, TableauSharing sharing, L
             link.UseServer(serverAddress);
         }
 
+        ImGui.InputTextWithHint("Name for this plugin", "Home computer", ref pluginName, NameLength);
         if (ImGui.Button("Link this plugin"))
         {
-            link.BeginLinking();
+            link.BeginLinking(pluginName);
         }
 
         ImGui.TextWrapped("Linking opens Lightbox in your browser. Sign in there with Discord and approve the code shown here; no password is typed into the game.");
@@ -92,11 +96,42 @@ internal sealed class LanternSection(LanternLink link, TableauSharing sharing, L
         ImGui.Text($"Linked as {me.Account.DisplayName} ({me.Account.Handle})");
         DrawRefreshAndUnlink();
         ImGui.Separator();
+        if (!DrawCharacter())
+        {
+            return;
+        }
+
+        ImGui.Separator();
         DrawTroupes(me);
         ImGui.Separator();
         DrawWhatIsHere();
         DrawSharedStage();
         DrawVenueRegistration(me);
+    }
+
+    private bool DrawCharacter()
+    {
+        switch (link.CharacterIsAdded)
+        {
+            case true:
+                ImGui.Text("This character is added to your account.");
+                return true;
+            case false:
+                ImGui.TextWrapped("This character is not added to your account. Phantasmagoria shares nothing and tells Lantern nothing while you play it.");
+                ImGui.InputTextWithHint("Nickname", "Main", ref characterNickname, NameLength);
+                if (ImGui.Button("Add this character"))
+                {
+                    link.AddThisCharacter(characterNickname);
+                    characterNickname = string.Empty;
+                }
+
+                ImGui.TextWrapped("The nickname is how Lightbox lists this character. Lantern is never told its real name.");
+
+                return false;
+            default:
+                ImGui.Text(link.IsPlayingACharacter ? "Asking Lantern about this character…" : "Log in to a character to use Lantern.");
+                return false;
+        }
     }
 
     private void DrawRefreshAndUnlink()
@@ -195,7 +230,7 @@ internal sealed class LanternSection(LanternLink link, TableauSharing sharing, L
         var what = stage.StageName == "yard" ? "The yard" : "This room";
         if (sharing.IsBusy)
         {
-            return $"{what} of {stage.VenueName}: asking Lantern�";
+            return $"{what} of {stage.VenueName}: asking Lantern…";
         }
 
         return (sharing.Standing, stage.MayPublish) switch

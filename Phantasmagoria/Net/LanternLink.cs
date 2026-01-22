@@ -24,6 +24,8 @@ internal sealed class LanternLink : IDisposable
     private LanternClient client;
     private CancellationTokenSource? linking;
     private string? reportedKey;
+    private ulong playing;
+    private string? character;
 
     public LanternLink(LanternSettingsStore store, Action<string> openInBrowser, IPluginLog log)
     {
@@ -51,6 +53,11 @@ internal sealed class LanternLink : IDisposable
 
     public IReadOnlyList<VenueSighting> Here { get; private set; } = [];
 
+    // Null until Lantern has answered. Nothing about this character's whereabouts is sent unless it is true.
+    public bool? CharacterIsAdded { get; private set; }
+
+    public bool IsPlayingACharacter => character is not null;
+
     public string? LastProblem { get; private set; }
 
     public void UseServer(string address)
@@ -65,7 +72,7 @@ internal sealed class LanternLink : IDisposable
         (http, client) = ConnectTo(Settings);
     }
 
-    public void BeginLinking()
+    public void BeginLinking(string name)
     {
         if (State != LinkState.Unlinked)
         {
@@ -75,7 +82,7 @@ internal sealed class LanternLink : IDisposable
         linking = CancellationTokenSource.CreateLinkedTokenSource(disposal.Token);
         State = LinkState.AwaitingApproval;
         var cancellation = linking.Token;
-        Run(() => LinkAsync(cancellation));
+        Run(() => LinkAsync(name, cancellation));
     }
 
     public void Unlink()
@@ -94,7 +101,7 @@ internal sealed class LanternLink : IDisposable
         linking?.Cancel();
         client.RefreshSecret = null;
         Remember(Settings with { RefreshSecret = null });
-        (State, CodeToApprove, ApprovalPage, Me, Here, reportedKey) = (LinkState.Unlinked, null, null, null, [], null);
+        (State, CodeToApprove, ApprovalPage, Me, Here, reportedKey, CharacterIsAdded) = (LinkState.Unlinked, null, null, null, [], null, null);
     }
 
     public void OpenApprovalPage()
@@ -111,6 +118,20 @@ internal sealed class LanternLink : IDisposable
             : null;
 
     public void Refresh() => Run(RefreshAsync);
+
+    public void AddThisCharacter(string nickname)
+    {
+        if (character is not { } ident)
+        {
+            return;
+        }
+
+        Run(async () =>
+        {
+            await client.AddCharacterAsync(ident, nickname, disposal.Token);
+            await CheckTheCharacterAsync();
+        });
+    }
 
     public void RedeemTroupeInvite(string code) => Run(async () =>
     {
@@ -135,10 +156,22 @@ internal sealed class LanternLink : IDisposable
     }
 
     // Lantern hears about a place only when the player enters a house or a ward, and nothing when they leave.
-    public void Notice(StageLocation location)
+    public void Notice(StageLocation location, ulong contentId)
     {
+        if (contentId != playing)
+        {
+            playing = contentId;
+            character = contentId == 0 ? null : CharacterIdent.Of(contentId);
+            client.Character = character;
+            (CharacterIsAdded, Here, reportedKey) = (null, [], null);
+            if (State == LinkState.Linked && character is not null)
+            {
+                Run(CheckTheCharacterAsync);
+            }
+        }
+
         var key = Discovery.KeyFor(location);
-        if (State != LinkState.Linked || key == reportedKey)
+        if (State != LinkState.Linked || CharacterIsAdded != true || key == reportedKey)
         {
             return;
         }
@@ -162,14 +195,14 @@ internal sealed class LanternLink : IDisposable
     private (HttpClient, LanternClient) ConnectTo(LanternSettings settings)
     {
         var connection = new HttpClient { BaseAddress = new Uri(settings.ServerAddress.TrimEnd('/') + "/"), Timeout = RequestTimeout };
-        return (connection, new LanternClient(connection, () => DateTimeOffset.UtcNow) { RefreshSecret = settings.RefreshSecret });
+        return (connection, new LanternClient(connection, () => DateTimeOffset.UtcNow) { RefreshSecret = settings.RefreshSecret, Character = character });
     }
 
-    private async Task LinkAsync(CancellationToken cancellation)
+    private async Task LinkAsync(string name, CancellationToken cancellation)
     {
         try
         {
-            var started = await client.StartLinkAsync(cancellation);
+            var started = await client.StartLinkAsync(name, cancellation);
             CodeToApprove = started.UserCode;
             ApprovalPage = WebPageOrNothing(started.ApproveAt);
             OpenApprovalPage();
@@ -206,9 +239,24 @@ internal sealed class LanternLink : IDisposable
     private async Task RefreshAsync()
     {
         Me = await client.DescribeMeAsync(disposal.Token);
-        if (reportedKey is { } key)
+        await CheckTheCharacterAsync();
+        if (CharacterIsAdded == true && reportedKey is { } key)
         {
             await LookUpAsync(key);
+        }
+    }
+
+    private async Task CheckTheCharacterAsync()
+    {
+        if (character is not { } asked)
+        {
+            return;
+        }
+
+        var added = await client.IsCharacterAddedAsync(disposal.Token);
+        if (asked == character)
+        {
+            CharacterIsAdded = added;
         }
     }
 
@@ -237,6 +285,10 @@ internal sealed class LanternLink : IDisposable
         }
         catch (OperationCanceledException)
         {
+        }
+        catch (CharacterNotAddedException)
+        {
+            (CharacterIsAdded, Here, reportedKey) = (character is null ? null : false, [], null);
         }
         catch (NotLinkedException)
         {
