@@ -10,29 +10,36 @@ public enum Attendance
     Declined,
 }
 
-// One stay at a venue. Moving between its rooms and yard is the same visit; walking away ends it.
-public sealed record Visit(Guid VenueId, Guid TroupeId, string VenueName, string TroupeName, Attendance Attendance)
+// One stay at a venue. A troupe the player always joins is in view from anywhere in its ward;
+// any other is a matter only while the player stands on the plot or inside, and is asked afresh on each return.
+public sealed record Visit(Guid VenueId, Guid TroupeId, string VenueName, string TroupeName, Attendance Attendance, bool IsOnThePremises = true)
 {
     public bool IsJoined => Attendance == Attendance.Joined;
 
-    public static Visit? Continuing(Visit? visit, SharedStage? stage, ConsentBook book)
+    public static Visit? Continuing(Visit? visit, SharedStage? stage, bool isOnThePremises, ConsentBook book)
     {
         if (stage is null)
         {
             return null;
         }
 
-        if (visit is not null && visit.VenueId == stage.VenueId)
+        var underway = visit is not null && visit.VenueId == stage.VenueId ? visit with { IsOnThePremises = isOnThePremises } : null;
+        var joining = book.JoiningOf(stage.TroupeId, stage.IsOwnedByThePlayer);
+        if (joining == Joining.Always)
         {
-            return visit;
+            return underway ?? Arriving(stage, Attendance.Joined, isOnThePremises);
         }
 
-        var attendance = book.JoiningOf(stage.TroupeId, stage.IsOwnedByThePlayer) switch
+        if (!isOnThePremises)
         {
-            Joining.Always => Attendance.Joined,
-            Joining.Never => Attendance.Declined,
-            _ => Attendance.Asked,
-        };
-        return new Visit(stage.VenueId, stage.TroupeId, stage.VenueName, stage.TroupeName, attendance);
+            return null;
+        }
+
+        return joining == Joining.Never
+            ? underway is { Attendance: Attendance.Declined } ? underway : Arriving(stage, Attendance.Declined, true)
+            : underway ?? Arriving(stage, Attendance.Asked, true);
     }
+
+    private static Visit Arriving(SharedStage stage, Attendance attendance, bool isOnThePremises) =>
+        new(stage.VenueId, stage.TroupeId, stage.VenueName, stage.TroupeName, attendance, isOnThePremises);
 }

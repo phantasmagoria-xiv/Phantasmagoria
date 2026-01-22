@@ -34,7 +34,7 @@ internal sealed class PlaybillEntry : IDisposable
     private void Describe(IFramework _)
     {
         var visit = consent.Visit;
-        if (ReferenceEquals(visit, described))
+        if (visit == described)
         {
             return;
         }
@@ -48,10 +48,10 @@ internal sealed class PlaybillEntry : IDisposable
 
         entry.Text = visit.Attendance switch
         {
-            Attendance.Joined => $"Show: {visit.VenueName}",
+            Attendance.Joined => visit.IsOnThePremises ? $"Show: {visit.VenueName}" : $"In view: {visit.VenueName}",
             Attendance.Asked => $"{visit.TroupeName} asks to join",
             _ => $"Show off: {visit.VenueName}",
         };
-        entry.Tooltip = $"{visit.VenueName}, hosted by {visit.TroupeName}. Click for the playbill.";
+        entry.Tooltip = $"{PlaybillWindow.Introduce(visit)}. Click for the playbill.";
     }
 }

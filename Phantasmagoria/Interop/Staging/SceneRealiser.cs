@@ -69,6 +69,8 @@ internal sealed class SceneRealiser : IDisposable
 
     public ActiveStage? Stage => follower.Active;
 
+    public bool IsOnThePremises => follower.Active is { } active && StageKey.For(liveState.Location) == active.Key;
+
     public bool HasUnsavedChanges => Editor.Revision != savedRevision;
 
     public void Dispose()
