@@ -32,6 +32,9 @@ internal sealed class PlaybillWindow : Window
         _ => kind.ToString(),
     };
 
+    public static string Introduce(Visit visit) =>
+        visit.VenueName == visit.TroupeName ? $"{visit.VenueName}, a Phantasmagoria venue" : $"{visit.VenueName}, a venue of {visit.TroupeName}";
+
     public override void Draw()
     {
         switch (consent.Visit)
@@ -46,7 +49,9 @@ internal sealed class PlaybillWindow : Window
                 DrawTheShow(visit);
                 break;
             case { Attendance: Attendance.Left } visit:
-                ImGui.TextWrapped($"You are at {visit.VenueName}, hosted by {visit.TroupeName}, and see the house as it really is.");
+                ImGui.TextWrapped(visit.IsOnThePremises
+                    ? $"You are at {Introduce(visit)}, and see it as it really is."
+                    : $"You left {Introduce(visit)}; nothing of theirs is shown.");
                 if (ImGui.Button("Join"))
                 {
                     consent.JoinThisVisit();
@@ -54,7 +59,7 @@ internal sealed class PlaybillWindow : Window
 
                 break;
             case { } visit:
-                ImGui.TextWrapped($"You chose never to join {visit.TroupeName}, so nothing of theirs is shown here.");
+                ImGui.TextWrapped($"This is {Introduce(visit)}. You chose never to join {visit.TroupeName}, so nothing of theirs is shown.");
                 if (ImGui.Button("Let them ask again"))
                 {
                     consent.AskAgain();
@@ -71,7 +76,7 @@ internal sealed class PlaybillWindow : Window
 
     private void DrawTheQuestion(Visit visit)
     {
-        ImGui.TextWrapped($"{visit.TroupeName} hosts {visit.VenueName} here and would like to change what you see: the furnishings, lights, effects, sky and weather of this house and its yard. Only you are affected, and only while you are here.");
+        ImGui.TextWrapped($"This is {Introduce(visit)}. Its hosts would like to change what you see here: the furnishings, lights, effects, sky and weather of this house and its yard. Only what you see is affected, and only while you are here.");
         if (ImGui.Button("Join this visit"))
         {
             consent.JoinThisVisit();
@@ -97,7 +102,9 @@ internal sealed class PlaybillWindow : Window
 
     private void DrawTheShow(Visit visit)
     {
-        ImGui.TextWrapped($"{visit.VenueName}, hosted by {visit.TroupeName}, is changing what you see.");
+        ImGui.TextWrapped(visit.IsOnThePremises
+            ? $"You are at {Introduce(visit)}. Its hosts are changing what you see."
+            : $"{Introduce(visit)} is in view from here, and its hosts are changing how its yard looks to you.");
         var whole = realiser.Editor.Current;
         var shown = realiser.Shown;
         foreach (var kind in Grants.Kinds.Where(kind => Grants.Uses(shown, kind)))

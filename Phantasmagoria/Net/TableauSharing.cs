@@ -121,7 +121,7 @@ internal sealed class TableauSharing : IDisposable
         }
 
         var venueHere = SharedStage.Of(realiser.Stage, link.Here, link.Me);
-        consent.Notice(venueHere);
+        consent.Notice(venueHere, realiser.IsOnThePremises);
         var standingOn = consent.IsJoined ? venueHere : null;
         if (standingOn != Stage)
         {

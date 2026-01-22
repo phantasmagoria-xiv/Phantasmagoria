@@ -18,16 +18,17 @@ internal sealed class ConsentGate(ConsentStore store)
 
     public event Action? Asked;
 
-    public void Notice(SharedStage? stage)
+    public void Notice(SharedStage? stage, bool isOnThePremises)
     {
-        var continuing = Core.Consent.Visit.Continuing(Visit, stage, Book);
-        if (ReferenceEquals(continuing, Visit))
+        var continuing = Core.Consent.Visit.Continuing(Visit, stage, isOnThePremises, Book);
+        if (continuing == Visit)
         {
             return;
         }
 
+        var isNewlyAsked = continuing is { Attendance: Attendance.Asked } && Visit is not { Attendance: Attendance.Asked };
         Visit = continuing;
-        if (continuing is { Attendance: Attendance.Asked })
+        if (isNewlyAsked)
         {
             Asked?.Invoke();
         }
