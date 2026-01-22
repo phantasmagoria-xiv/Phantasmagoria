@@ -16,6 +16,13 @@ internal static class ReleaseNotes
     // Newest first, and only what someone using the plugin would notice.
     public static readonly Release[] All =
     [
+        new("0.4",
+        [
+            Highlight("You are now asked before joining a venue."),
+            Entry("You choose which kinds of things a venue may show you: lights, furnishings, effects and so on.", 1),
+            Entry("You are asked again each time you arrive at a venue's plot.", 1),
+            Entry("Characters are now added to your account one by one, and shown by a nickname instead of their name."),
+        ]),
         new("0.3",
         [
             Highlight("Added Lantern accounts."),
