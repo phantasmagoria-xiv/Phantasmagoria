@@ -5,7 +5,7 @@ namespace Phantasmagoria.Net;
 
 internal sealed record LanternSettings(string ServerAddress, string? RefreshSecret, bool EditLive = true)
 {
-    public static readonly LanternSettings Default = new("http://127.0.0.1:8080", null);
+    public static readonly LanternSettings Default = new("https://phantasmagoria.kaliya.io", null);
 }
 
 internal sealed class LanternSettingsStore(string path, IPluginLog log)
