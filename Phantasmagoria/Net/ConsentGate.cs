@@ -16,10 +16,13 @@ internal sealed class ConsentGate(ConsentStore store)
 
     public bool IsJoined => Visit is { IsJoined: true };
 
+    private bool StageBelongsToAVenue { get; set; }
+
     public event Action? Asked;
 
     public void Notice(SharedStage? stage, bool isOnThePremises)
     {
+        StageBelongsToAVenue = stage is not null;
         var continuing = Core.Consent.Visit.Continuing(Visit, stage, isOnThePremises, Book);
         if (continuing == Visit)
         {
@@ -36,7 +39,7 @@ internal sealed class ConsentGate(ConsentStore store)
 
     public Scene Admit(Scene scene)
     {
-        if (Visit is null)
+        if (!StageBelongsToAVenue)
         {
             return scene;
         }
