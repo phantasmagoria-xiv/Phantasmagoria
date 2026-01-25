@@ -23,6 +23,8 @@ internal sealed unsafe class LightStage(
 
     public int LiveCount => placed.Count;
 
+    public float Presence { get; set; } = 1f;
+
     public int TotalSpawned { get; private set; }
 
     public int TotalDestroyed { get; private set; }
@@ -75,7 +77,7 @@ internal sealed unsafe class LightStage(
         foreach (var light in placed.Values)
         {
             var current = LightAnimator.Evaluate(light.Item.Look, light.Item.Animation, clock.TotalSeconds, light.Seed);
-            LightFunctions.Apply((GameLight*)light.Address, current);
+            LightFunctions.Apply((GameLight*)light.Address, current with { Intensity = current.Intensity * Presence });
         }
     }
 
