@@ -48,7 +48,7 @@ internal sealed class PlaybillEntry : IDisposable
 
         entry.Text = visit.Attendance switch
         {
-            Attendance.Joined => visit.IsOnThePremises ? $"Show: {visit.VenueName}" : $"In view: {visit.VenueName}",
+            Attendance.Joined => visit.IsOnThePremises ? $"Show: {visit.VenueName}" : $"Nearby: {visit.VenueName}",
             Attendance.Asked => $"{visit.TroupeName} asks to join",
             _ => $"Show off: {visit.VenueName}",
         };

@@ -104,7 +104,7 @@ internal sealed class PlaybillWindow : Window
     {
         ImGui.TextWrapped(visit.IsOnThePremises
             ? $"You are at {Introduce(visit)}. Its hosts are changing what you see."
-            : $"{Introduce(visit)} is in view from here, and its hosts are changing how its yard looks to you.");
+            : $"{Introduce(visit)} is in this ward. Its hosts change how its yard looks to you as you come near.");
         var whole = realiser.Editor.Current;
         var shown = realiser.Shown;
         foreach (var kind in Grants.Kinds.Where(kind => Grants.Uses(shown, kind)))
