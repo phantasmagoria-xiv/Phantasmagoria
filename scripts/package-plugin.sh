@@ -17,8 +17,8 @@ dotnet build "$project/Phantasmagoria.csproj" --configuration Release --nologo -
 mkdir -p "$out"
 cp "$built/latest.zip" "$out/Phantasmagoria.zip"
 
-jq --arg home "$public_url" \
-   --arg link "$public_url/plugin/Phantasmagoria.zip" \
+jq --arg home "${PLUGIN_HOME_URL:-$public_url}" \
+   --arg link "${PLUGIN_DOWNLOAD_URL:-$public_url/plugin/Phantasmagoria.zip}" \
    --argjson now "$(date +%s)" \
    '[{
       Author,
@@ -40,4 +40,3 @@ jq --arg home "$public_url" \
     }]' < "$built/Phantasmagoria.json" > "$out/repo.json"
 
 echo "Packaged $(jq -r '.[0].AssemblyVersion' < "$out/repo.json") into $out"
-echo "Repository address: $public_url/plugin/repo.json"
