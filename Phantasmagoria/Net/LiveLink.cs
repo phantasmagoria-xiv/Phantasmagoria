@@ -83,11 +83,11 @@ internal sealed class LiveLink : IDisposable
             {
                 await TalkAsync(venueId, stage, () => retry = FirstRetry, cancellation);
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
             {
                 return;
             }
-            catch (Exception failure) when (failure is WebSocketException or HttpRequestException or LanternException or NotLinkedException or CharacterNotAddedException or InvalidProtocolBufferException)
+            catch (Exception failure) when (failure is OperationCanceledException or WebSocketException or HttpRequestException or LanternException or NotLinkedException or CharacterNotAddedException or InvalidProtocolBufferException)
             {
                 log.Debug("The live line to Lantern dropped: {Reason}", failure.Message);
             }
