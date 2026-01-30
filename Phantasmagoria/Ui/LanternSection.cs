@@ -221,9 +221,16 @@ internal sealed class LanternSection(LanternLink link, TableauSharing sharing, L
         }
 
         ImGui.TextWrapped(sharing.IsLive
-            ? stage.MayPublish ? "Live line open." : "Live line open: the hosts' changes appear as they make them."
+            ? stage.MayPublish ? $"Live line open.{Watching(sharing.Audience)}" : "Live line open: the hosts' changes appear as they make them."
             : "No live line to Lantern right now; changes arrive when it returns.");
     }
+
+    private static string Watching(int? audience) => audience switch
+    {
+        null => string.Empty,
+        1 => " Only you are here.",
+        var people => $" {people} people are here, you among them.",
+    };
 
     private string SharingStatus(SharedStage stage)
     {

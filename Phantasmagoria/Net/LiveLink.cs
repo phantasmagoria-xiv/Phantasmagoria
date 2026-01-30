@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Net.WebSockets;
 using System.Threading.Channels;
 using Dalamud.Plugin.Services;
@@ -14,6 +15,9 @@ internal sealed class LiveLink : IDisposable
     private const int LargestFrame = 256 * 1024;
     private static readonly TimeSpan FirstRetry = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan LongestRetry = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan BetweenFirstTimeChecks = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan BetweenTimeChecks = TimeSpan.FromSeconds(60);
+    private const int FirstTimeChecks = 4;
 
     private readonly LanternLink link;
     private readonly IPluginLog log;
@@ -31,6 +35,10 @@ internal sealed class LiveLink : IDisposable
     }
 
     public bool IsConnected { get; private set; }
+
+    public ServerClock Clock { get; } = new();
+
+    public long? ServerTimeMs => Clock.ServerTimeMs(LocalMs());
 
     public void Attend(Guid venueId, string stage)
     {
@@ -126,9 +134,28 @@ internal sealed class LiveLink : IDisposable
         using var either = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         var speaking = SpeakAsync(socket, sending.Reader, either.Token);
         var listening = ListenAsync(socket, either.Token);
+        var timing = AskTheTimeAsync(sending.Writer, either.Token);
         var first = await Task.WhenAny(speaking, listening);
         await either.CancelAsync();
+        await timing;
         await first;
+    }
+
+    private static long LocalMs() => (long)Stopwatch.GetElapsedTime(0).TotalMilliseconds;
+
+    private async Task AskTheTimeAsync(ChannelWriter<byte[]> sending, CancellationToken cancellation)
+    {
+        try
+        {
+            for (var asked = 0; ; asked++)
+            {
+                sending.TryWrite(new Wire.Envelope { Clock = new Wire.ClockSync { ClientSentMs = LocalMs() } }.ToByteArray());
+                await Task.Delay(asked < FirstTimeChecks ? BetweenFirstTimeChecks : BetweenTimeChecks, cancellation);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
     }
 
     private static async Task SpeakAsync(ClientWebSocket socket, ChannelReader<byte[]> sending, CancellationToken cancellation)
@@ -162,7 +189,14 @@ internal sealed class LiveLink : IDisposable
             }
             while (!part.EndOfMessage);
 
-            heard.Enqueue(Wire.Envelope.Parser.ParseFrom(buffer, 0, length));
+            var envelope = Wire.Envelope.Parser.ParseFrom(buffer, 0, length);
+            if (envelope.BodyCase == Wire.Envelope.BodyOneofCase.Clock)
+            {
+                Clock.Record(envelope.Clock.ClientSentMs, envelope.Clock.ServerReceivedMs, envelope.Clock.ServerSentMs, LocalMs());
+                continue;
+            }
+
+            heard.Enqueue(envelope);
         }
     }
 

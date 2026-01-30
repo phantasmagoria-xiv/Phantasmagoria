@@ -53,6 +53,12 @@ internal sealed class TableauSharing : IDisposable
 
     public bool IsLive => live.IsConnected && heardFromTheRoom;
 
+    public int? Audience { get; private set; }
+
+    public ServerClock Clock => live.Clock;
+
+    public long? ServerTimeMs => live.ServerTimeMs;
+
     public bool IsEditingLive => IsLive && heldByTheRoom is not null && link.Settings.EditLive && Stage is { MayPublish: true };
 
     public Standing Standing =>
@@ -130,7 +136,7 @@ internal sealed class TableauSharing : IDisposable
 
         if (!live.IsConnected)
         {
-            (heldByTheRoom, heardFromTheRoom) = (null, false);
+            (heldByTheRoom, heardFromTheRoom, Audience) = (null, false, null);
         }
 
         while (live.TryHear(out var envelope))
@@ -163,7 +169,7 @@ internal sealed class TableauSharing : IDisposable
 
         copy = stage is null ? null : copies.Load(stage.StageKey);
         latestOnLantern = stage is not null && copy?.VenueId == stage.VenueId ? copy.Revision : 0;
-        (publishedMeanwhile, heldByTheRoom, heardFromTheRoom, Notice, comparedRevision) = (null, null, false, null, -1);
+        (publishedMeanwhile, heldByTheRoom, heardFromTheRoom, Notice, comparedRevision, Audience) = (null, null, false, null, -1, null);
         if (stage is null)
         {
             live.Leave();
@@ -290,6 +296,10 @@ internal sealed class TableauSharing : IDisposable
                     (copyIsUnsaved, comparedRevision) = (false, -1);
                 }
 
+                break;
+
+            case Wire.Envelope.BodyOneofCase.Audience:
+                Audience = (int)envelope.Audience.People;
                 break;
 
             case Wire.Envelope.BodyOneofCase.Refused:
