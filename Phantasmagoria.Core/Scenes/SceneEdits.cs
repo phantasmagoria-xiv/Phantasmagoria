@@ -59,4 +59,29 @@ public static class SceneEdits
 
         return scene;
     }
+
+    public static Scene WithCopiesAt(this Scene scene, Guid id, IReadOnlyList<(Guid Id, Placement Spot)> copies)
+    {
+        if (scene.Furnishings.Find(item => item.Id == id) is { } furnishing)
+        {
+            return scene with { Furnishings = scene.Furnishings.AddRange(copies.Select(copy => furnishing with { Id = copy.Id, Placement = copy.Spot })) };
+        }
+
+        if (scene.Lights.Find(item => item.Id == id) is { } light)
+        {
+            // A light that was never turned stays unturned, so it keeps following the default aim.
+            Quaternion? AimAt(Placement spot) => spot.Rotation == light.Aim ? light.Rotation : spot.Rotation;
+            return scene with
+            {
+                Lights = scene.Lights.AddRange(copies.Select(copy => light with { Id = copy.Id, Position = copy.Spot.Position, Rotation = AimAt(copy.Spot) })),
+            };
+        }
+
+        if (scene.Effects.Find(item => item.Id == id) is { } effect)
+        {
+            return scene with { Effects = scene.Effects.AddRange(copies.Select(copy => effect with { Id = copy.Id, Position = copy.Spot.Position })) };
+        }
+
+        return scene;
+    }
 }
