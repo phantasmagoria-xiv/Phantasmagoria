@@ -24,11 +24,13 @@ message Envelope {
     Leave leave = 13;
     Edit edit = 14;
     ClockSync clock = 15;
+    SceneKinds grant = 16;
     Snapshot snapshot = 20;
     Edited edited = 21;
     Saved saved = 22;
     Refused refused = 23;
     Audience audience = 24;
+    SceneKinds withheld = 25;
   }
 }
 
@@ -48,9 +50,21 @@ message Welcome {
 }
 
 // Asks to watch one stage of a venue. A connection watches one stage at a time.
+// Without `granted` every kind is sent. Those who may edit a stage are always sent all of it.
 message Attend {
   string venue_id = 1;
   string stage = 2;
+  SceneKinds granted = 3;
+}
+
+// As `grant`, the kinds the sender accepts from now on, answered with the stage again.
+// As `withheld`, the kinds the stage uses that were kept back from the receiver.
+message SceneKinds {
+  bool environment = 1;
+  bool time_weather = 2;
+  bool furnishings = 3;
+  bool lights = 4;
+  bool effects = 5;
 }
 
 message Leave {}
