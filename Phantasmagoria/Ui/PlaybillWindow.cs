@@ -112,18 +112,22 @@ internal sealed class PlaybillWindow : Window
             ImGui.BulletText(Describe(kind, shown));
         }
 
-        if (shown.IsEmpty)
+        if (consent.IsCutOff)
+        {
+            ImGui.BulletText("Nothing: the line to Lantern is down, so you see the real world until it returns.");
+        }
+        else if (shown.IsEmpty)
         {
             ImGui.BulletText("Nothing at the moment.");
         }
 
-        var withheld = consent.Book.Grants.WithheldFrom(whole);
+        var withheld = consent.WithheldFrom(whole);
         if (withheld.Count > 0)
         {
             ImGui.TextWrapped("Withheld by your own choices below:");
             foreach (var kind in withheld)
             {
-                ImGui.BulletText(Describe(kind, whole));
+                ImGui.BulletText(NameOf(kind));
             }
         }
 

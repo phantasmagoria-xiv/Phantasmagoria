@@ -27,6 +27,7 @@ internal sealed class LiveLink : IDisposable
     private (Guid VenueId, string Stage)? attending;
     private CancellationTokenSource? line;
     private Channel<byte[]>? outgoing;
+    private Wire.SceneKinds granted = new();
 
     public LiveLink(LanternLink link, IPluginLog log)
     {
@@ -40,7 +41,7 @@ internal sealed class LiveLink : IDisposable
 
     public long? ServerTimeMs => Clock.ServerTimeMs(LocalMs());
 
-    public void Attend(Guid venueId, string stage)
+    public void Attend(Guid venueId, string stage, Wire.SceneKinds accepting)
     {
         lock (gate)
         {
@@ -50,6 +51,7 @@ internal sealed class LiveLink : IDisposable
             }
 
             HangUp();
+            granted = accepting;
             attending = (venueId, stage);
             line = CancellationTokenSource.CreateLinkedTokenSource(disposal.Token);
             var cancellation = line.Token;
@@ -63,6 +65,12 @@ internal sealed class LiveLink : IDisposable
         {
             HangUp();
         }
+    }
+
+    public void Grant(Wire.SceneKinds accepting)
+    {
+        granted = accepting;
+        Send(new Wire.Envelope { Grant = accepting });
     }
 
     public void Send(Wire.Envelope envelope) => outgoing?.Writer.TryWrite(envelope.ToByteArray());
@@ -127,7 +135,7 @@ internal sealed class LiveLink : IDisposable
         await socket.ConnectAsync(LiveAddressOf(link.Settings.ServerAddress), cancellation);
 
         var sending = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true });
-        sending.Writer.TryWrite(new Wire.Envelope { Attend = new Wire.Attend { VenueId = venueId.ToString(), Stage = stage } }.ToByteArray());
+        sending.Writer.TryWrite(new Wire.Envelope { Attend = new Wire.Attend { VenueId = venueId.ToString(), Stage = stage, Granted = granted } }.ToByteArray());
         (outgoing, IsConnected) = (sending, true);
         connected();
 
