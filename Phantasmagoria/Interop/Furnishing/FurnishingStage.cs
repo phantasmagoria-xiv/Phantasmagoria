@@ -16,14 +16,36 @@ internal sealed unsafe class FurnishingStage(
     TransitionLog transitions,
     IPluginLog log) : ISceneStage
 {
+    private const float SmallestScale = 0.01f;
+
     private sealed record Placed(nint Address, SceneFurnishing Item);
 
     private readonly Dictionary<Guid, Placed> placed = [];
     private readonly HashSet<Guid> refused = [];
     private IReadOnlyList<SceneFurnishing>? realised;
     private bool visible = true;
+    private float presence = 1f;
 
     public int LiveCount => placed.Count;
+
+    // Furnishings cannot be made translucent, so they grow into place and shrink away instead.
+    public float Presence
+    {
+        get => presence;
+        set
+        {
+            if (presence == value)
+            {
+                return;
+            }
+
+            presence = value;
+            foreach (var furnishing in placed.Values)
+            {
+                Place(furnishing);
+            }
+        }
+    }
 
     public int LoadedCount { get; private set; }
 
@@ -131,7 +153,7 @@ internal sealed unsafe class FurnishingStage(
             return;
         }
 
-        var instance = functions.Create(item.Model.SharedGroupPath, ToLayoutTransform(item.Placement));
+        var instance = functions.Create(item.Model.SharedGroupPath, ToLayoutTransform(item.Placement, presence));
         if (instance == null)
         {
             refused.Add(item.Id);
@@ -150,11 +172,17 @@ internal sealed unsafe class FurnishingStage(
 
     private void Move(Placed existing, SceneFurnishing item)
     {
-        var instance = (SharedGroupLayoutInstance*)existing.Address;
-        var transform = ToLayoutTransform(item.Placement);
+        var moved = existing with { Item = item };
+        Place(moved);
+        placed[item.Id] = moved;
+    }
+
+    private void Place(Placed furnishing)
+    {
+        var instance = (SharedGroupLayoutInstance*)furnishing.Address;
+        var transform = ToLayoutTransform(furnishing.Item.Placement, presence);
         instance->SetTransformImpl(&transform);
         instance->Instances.ApplyTransforms();
-        placed[item.Id] = existing with { Item = item };
     }
 
     private void Destroy(Guid id, Placed existing)
@@ -164,10 +192,10 @@ internal sealed unsafe class FurnishingStage(
         TotalDestroyed++;
     }
 
-    private static LayoutTransform ToLayoutTransform(Placement placement) => new()
+    private static LayoutTransform ToLayoutTransform(Placement placement, float presence) => new()
     {
         Translation = placement.Position,
         Rotation = placement.Rotation,
-        Scale = placement.Scale,
+        Scale = placement.Scale * MathF.Max(presence, SmallestScale),
     };
 }

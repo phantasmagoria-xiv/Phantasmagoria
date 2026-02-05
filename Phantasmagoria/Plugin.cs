@@ -26,6 +26,8 @@ public sealed class Plugin : IDalamudPlugin
     private const string CrashMarkerFileName = "live.marker";
     private const string ReleaseNotesSeenFileName = "release-notes.txt";
     private const string LookLibraryFileName = "looks.json";
+    private const string PrefabLibraryFileName = "prefabs.json";
+    private const string ShareCodeFolderName = "share-codes";
     private const string TableauFolderName = "tableaux";
     private const string LanternSettingsFileName = "lantern.json";
     private const string ConsentFileName = "consent.json";
@@ -118,7 +120,7 @@ public sealed class Plugin : IDalamudPlugin
         framework.Update += TellLanternWhereWeAre;
         liveLink = new LiveLink(lantern, log);
         var consent = new ConsentGate(new ConsentStore(Path.Combine(pluginInterface.ConfigDirectory.FullName, ConsentFileName), log));
-        realiser.Admit = consent.Admit;
+        realiser.Admit = scene => consent.Admit(scene).Without(selection.Hidden);
         sharing = new TableauSharing(
             framework,
             lantern,
@@ -131,7 +133,19 @@ public sealed class Plugin : IDalamudPlugin
             new SafetySection(capabilities, liveState, panic, crashMarker),
             new LanternSection(lantern, sharing, liveState, realiser),
             new TableauSection(realiser),
+            new ShareCodeSection(
+                realiser,
+                selection,
+                furnishingCatalogue,
+                new ShareFileStore(Path.Combine(pluginInterface.ConfigDirectory.FullName, ShareCodeFolderName), log)),
             new SceneListSection(realiser, selection, furnishingCatalogue, objects, gameGui),
+            new PrefabSection(
+                realiser,
+                selection,
+                furnishingCatalogue,
+                new PrefabStore(Path.Combine(pluginInterface.ConfigDirectory.FullName, PrefabLibraryFileName), log),
+                placement,
+                objects),
             new YardSection(liveState, realiser, objects),
             new EnvironmentSection(
                 capabilities,

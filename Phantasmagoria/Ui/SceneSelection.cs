@@ -9,11 +9,68 @@ internal enum GizmoAction
 
 internal sealed class SceneSelection
 {
-    public Guid? Selected { get; set; }
+    private readonly HashSet<Guid> chosen = [];
+    private Guid? latest;
+
+    // The item chosen last. Choosing one this way lets go of any others.
+    public Guid? Selected
+    {
+        get => latest;
+        set => Select(value is { } id ? [id] : []);
+    }
+
+    public IReadOnlySet<Guid> All => chosen;
+
+    public bool IsSeveral => chosen.Count > 1;
+
+    // Counts every change of selection, so one drag of a selection is one undo step and the next selection's is another.
+    public int Changes { get; private set; }
+
+    // Hidden items stay in the scene and are only kept out of sight on this client while editing.
+    public HashSet<Guid> Hidden { get; } = [];
 
     public GizmoAction Action { get; set; } = GizmoAction.Move;
 
     public bool AlongWorldAxes { get; set; } = true;
 
     public bool GizmoShown { get; set; } = true;
+
+    public void Select(IEnumerable<Guid> ids)
+    {
+        var wanted = ids.ToArray();
+        if (chosen.SetEquals(wanted))
+        {
+            return;
+        }
+
+        chosen.Clear();
+        chosen.UnionWith(wanted);
+        latest = wanted.Length > 0 ? wanted[^1] : null;
+        Changes++;
+    }
+
+    public void Toggle(Guid id)
+    {
+        if (chosen.Remove(id))
+        {
+            latest = latest == id ? chosen.Cast<Guid?>().FirstOrDefault() : latest;
+        }
+        else
+        {
+            chosen.Add(id);
+            latest = id;
+        }
+
+        Changes++;
+    }
+
+    public void Forget(Func<Guid, bool> isGone)
+    {
+        Hidden.RemoveWhere(id => isGone(id));
+        if (chosen.RemoveWhere(id => isGone(id)) > 0)
+        {
+            latest = latest is { } id && chosen.Contains(id) ? latest : chosen.Cast<Guid?>().FirstOrDefault();
+            Changes++;
+        }
+    }
 }

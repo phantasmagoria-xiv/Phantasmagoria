@@ -98,6 +98,8 @@ message Reach {
 message Entity {
   bytes id = 1;
   Transform transform = 2;
+  // Items sharing a label are edited as one group.
+  optional string group = 3;
   oneof kind {
     Furnishing furnishing = 10;
     Light light = 11;

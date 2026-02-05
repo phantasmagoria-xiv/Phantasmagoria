@@ -67,7 +67,7 @@ internal sealed class LightSection(
         var index = Editor.Current.Lights.FindIndex(light => light.Id == followedSelection);
         if (index >= 0)
         {
-            Edit(index);
+            Show(index);
         }
     }
 
@@ -97,6 +97,16 @@ internal sealed class LightSection(
 
     private void Edit(int target)
     {
+        Show(target);
+        if (target != AllLights)
+        {
+            selection.Selected = followedSelection = Editor.Current.Lights[target].Id;
+        }
+    }
+
+    // Following the scene selection only shows the light's values; it never narrows a selection of several.
+    private void Show(int target)
+    {
         editing = target;
         if (target == AllLights)
         {
@@ -105,7 +115,6 @@ internal sealed class LightSection(
 
         var light = Editor.Current.Lights[target];
         (look, animation) = (light.Look, light.Animation);
-        selection.Selected = followedSelection = light.Id;
     }
 
     private static string DescribeTarget(int target) =>

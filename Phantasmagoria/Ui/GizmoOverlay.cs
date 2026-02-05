@@ -24,8 +24,7 @@ internal sealed class GizmoOverlay(SceneRealiser realiser, SceneSelection select
     public void Draw()
     {
         if (!selection.GizmoShown
-            || selection.Selected is not { } id
-            || realiser.Editor.Current.PlacementOf(id) is not { } placement
+            || HandleOfTheSelection() is not { } placement
             || GameCamera.Read() is not { } camera)
         {
             pointerIsOnTheGizmo = false;
@@ -43,10 +42,10 @@ internal sealed class GizmoOverlay(SceneRealiser realiser, SceneSelection select
             ImGuizmo.SetRect(0f, 0f, screen.X, screen.Y);
             ImGuizmo.AllowAxisFlip(false);
 
-            var edited = Manipulate(camera, placement, ActionAllowedFor(id));
-            if (edited is { } moved && moved != placement)
+            var action = selection.IsSeveral ? ActionAllowedForSeveral() : ActionAllowedFor(selection.Selected);
+            if (Manipulate(camera, placement, action) is { } moved && moved != placement)
             {
-                realiser.Editor.Apply(scene => scene.Placed(id, moved), gesture: $"place {id}");
+                Apply(placement, moved);
             }
 
             pointerIsOnTheGizmo = ImGuizmo.IsOver() || ImGuizmo.IsUsing();
@@ -55,7 +54,44 @@ internal sealed class GizmoOverlay(SceneRealiser realiser, SceneSelection select
         ImGui.End();
     }
 
-    private GizmoAction ActionAllowedFor(Guid id)
+    // Several items share one handle at their centre. It starts each frame unturned, so what comes back is that frame's turn.
+    private Placement? HandleOfTheSelection()
+    {
+        var scene = realiser.Editor.Current;
+        if (selection.IsSeveral)
+        {
+            return scene.CentreOf(selection.All) is { } centre ? Placement.At(centre) : null;
+        }
+
+        return selection.Selected is { } id ? scene.PlacementOf(id) : null;
+    }
+
+    private void Apply(Placement before, Placement after)
+    {
+        if (!selection.IsSeveral)
+        {
+            if (selection.Selected is { } id)
+            {
+                realiser.Editor.Apply(scene => scene.Placed(id, after), gesture: $"place {id}");
+            }
+
+            return;
+        }
+
+        var ids = selection.All.ToHashSet();
+        if (after.Rotation != before.Rotation)
+        {
+            realiser.Editor.Apply(scene => scene.Turned(ids, before.Position, after.Rotation), gesture: $"turn {selection.Changes}");
+        }
+        else
+        {
+            realiser.Editor.Apply(scene => scene.Moved(ids, after.Position - before.Position), gesture: $"move {selection.Changes}");
+        }
+    }
+
+    private GizmoAction ActionAllowedForSeveral() => selection.Action == GizmoAction.Turn ? GizmoAction.Turn : GizmoAction.Move;
+
+    private GizmoAction ActionAllowedFor(Guid? id)
     {
         var scene = realiser.Editor.Current;
         var isFurnishing = scene.Furnishings.Any(item => item.Id == id);

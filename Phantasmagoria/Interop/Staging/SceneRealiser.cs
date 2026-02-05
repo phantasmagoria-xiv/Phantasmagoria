@@ -19,6 +19,7 @@ internal sealed class SceneRealiser : IDisposable
 
     private static readonly TimeSpan SettleAfterArrival = TimeSpan.FromSeconds(1.5);
     private static readonly TimeSpan QuietBeforeSaving = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan ObjectFade = TimeSpan.FromSeconds(0.7);
 
     private readonly IFramework framework;
     private readonly IObjectTable objects;
@@ -34,6 +35,8 @@ internal sealed class SceneRealiser : IDisposable
     private TimeSpan sinceLastEdit;
     private int savedRevision;
     private int seenRevision;
+    private Scene dressing = Scene.Empty;
+    private float objectPresence;
 
     public SceneRealiser(
         IFramework framework,
@@ -71,6 +74,12 @@ internal sealed class SceneRealiser : IDisposable
 
     public bool IsOnThePremises => follower.Active is { } active && StageKey.For(liveState.Location) == active.Key;
 
+    // A yard's dressing is realised only within its reach, or on its plot when it has none; rooms are always in sight.
+    private bool IsWithinSightOfTheStage =>
+        follower.Active is not { Location.Kind: StageKind.Yard }
+        || IsOnThePremises
+        || (liveState.YardAnchor is not null && liveState.YardWeight > 0f);
+
     public bool HasUnsavedChanges => Editor.Revision != savedRevision;
 
     public void Dispose()
@@ -107,8 +116,7 @@ internal sealed class SceneRealiser : IDisposable
 
     private void DirectTheEnvironment()
     {
-        var scene = Shown;
-        liveState.YardAnchor = follower.Active is { Location.Kind: StageKind.Yard } yard && scene.Reach is { } reach
+        liveState.YardAnchor = follower.Active is { Location.Kind: StageKind.Yard } yard && Editor.Current.Reach is { } reach
             ? new YardAnchor(yard.Location, reach)
             : null;
 
@@ -117,8 +125,14 @@ internal sealed class SceneRealiser : IDisposable
             return;
         }
 
-        director.Target = scene.Environment;
-        liveState.OverrideRequested = !scene.Environment.IsEmpty;
+        // The last look is kept while it fades out, so leaving a show never snaps back to the real sky.
+        var environment = Shown.Environment;
+        if (!environment.IsEmpty || liveState.Weight <= 0f)
+        {
+            director.Target = environment;
+        }
+
+        liveState.OverrideRequested = !environment.IsEmpty;
     }
 
     private void RealiseObjectsWhenSafe()
@@ -128,6 +142,7 @@ internal sealed class SceneRealiser : IDisposable
         if (unsafeNow)
         {
             settling = SettleAfterArrival;
+            (dressing, objectPresence) = (Scene.Empty, 0f);
             return;
         }
 
@@ -137,10 +152,33 @@ internal sealed class SceneRealiser : IDisposable
             return;
         }
 
-        var scene = Shown;
-        furnishings.Reconcile(scene.Furnishings);
-        lights.Reconcile(scene.Lights);
-        effects.Reconcile(scene.Effects);
+        FadeTheDressing(Shown);
+        furnishings.Reconcile(dressing.Furnishings);
+        lights.Reconcile(dressing.Lights);
+        effects.Reconcile(dressing.Effects);
+    }
+
+    // What was last shown stays in place while it fades out, then is taken away.
+    private void FadeTheDressing(Scene shown)
+    {
+        var hasObjects = !(shown.Furnishings.IsEmpty && shown.Lights.IsEmpty && shown.Effects.IsEmpty);
+        var wanted = hasObjects && IsWithinSightOfTheStage;
+        if (wanted)
+        {
+            dressing = shown;
+        }
+
+        var step = (float)(framework.UpdateDelta.TotalSeconds / ObjectFade.TotalSeconds);
+        objectPresence = Math.Clamp(objectPresence + (wanted ? step : -step), 0f, 1f);
+        if (!wanted && objectPresence <= 0f)
+        {
+            dressing = Scene.Empty;
+        }
+
+        var eased = objectPresence * objectPresence * (3f - 2f * objectPresence);
+        var nearness = liveState.YardAnchor is null || liveState.YardWeight <= 0f ? 1f : liveState.YardWeight;
+        furnishings.Presence = eased;
+        lights.Presence = eased * nearness;
     }
 
     private void SaveOnceEditingPauses()

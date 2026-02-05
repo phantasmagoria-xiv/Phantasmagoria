@@ -16,10 +16,20 @@ internal sealed class ConsentGate(ConsentStore store)
 
     public bool IsJoined => Visit is { IsJoined: true };
 
+    private bool StageBelongsToAVenue { get; set; }
+
+    // A guest sees a show only while Lantern is on the line. A host keeps their working copy.
+    public bool IsCutOff { get; set; }
+
+    public IReadOnlyList<SceneKind> KeptBackByLantern { get; set; } = [];
+
+    public IReadOnlyList<SceneKind> WithheldFrom(Scene whole) => [.. Book.Grants.WithheldFrom(whole).Union(KeptBackByLantern).Order()];
+
     public event Action? Asked;
 
     public void Notice(SharedStage? stage, bool isOnThePremises)
     {
+        StageBelongsToAVenue = stage is not null;
         var continuing = Core.Consent.Visit.Continuing(Visit, stage, isOnThePremises, Book);
         if (continuing == Visit)
         {
@@ -36,12 +46,12 @@ internal sealed class ConsentGate(ConsentStore store)
 
     public Scene Admit(Scene scene)
     {
-        if (Visit is null)
+        if (!StageBelongsToAVenue)
         {
             return scene;
         }
 
-        if (!IsJoined)
+        if (!IsJoined || IsCutOff)
         {
             return Scene.Empty;
         }

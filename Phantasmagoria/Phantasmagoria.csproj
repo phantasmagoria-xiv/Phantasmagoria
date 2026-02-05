@@ -6,7 +6,23 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Content Include="images\icon.png" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Phantasmagoria.Core\Phantasmagoria.Core.csproj" />
   </ItemGroup>
+
+  <!-- DalamudPackager moves images/ out of latest.zip; put the icon back in. -->
+  <Target Name="AddIconToZip" AfterTargets="DefaultDalamudPackagerRelease" Condition="'$(Configuration)' == 'Release'">
+    <PropertyGroup>
+      <PluginZip>$(OutputPath)$(AssemblyName)\latest.zip</PluginZip>
+      <PluginZipStage>$(IntermediateOutputPath)zip\</PluginZipStage>
+    </PropertyGroup>
+    <RemoveDir Directories="$(PluginZipStage)" />
+    <Unzip SourceFiles="$(PluginZip)" DestinationFolder="$(PluginZipStage)" />
+    <Copy SourceFiles="images\icon.png" DestinationFolder="$(PluginZipStage)images" />
+    <ZipDirectory SourceDirectory="$(PluginZipStage)" DestinationFile="$(PluginZip)" Overwrite="true" />
+  </Target>
 
 </Project>

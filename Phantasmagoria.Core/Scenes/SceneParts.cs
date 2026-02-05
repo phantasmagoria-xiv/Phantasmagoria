@@ -1,0 +1,61 @@
+using Phantasmagoria.Core.Furnishings;
+
+namespace Phantasmagoria.Core.Scenes;
+
+// Taking some items out of a scene as an arrangement of their own, and bringing an arrangement into a scene.
+public static class SceneParts
+{
+    public static IReadOnlySet<Guid> Ids(this Scene scene) =>
+        scene.Furnishings.Select(item => item.Id)
+            .Concat(scene.Lights.Select(item => item.Id))
+            .Concat(scene.Effects.Select(item => item.Id))
+            .ToHashSet();
+
+    public static int ItemCount(this Scene scene) => scene.Furnishings.Count + scene.Lights.Count + scene.Effects.Count;
+
+    public static Scene Only(this Scene scene, IReadOnlySet<Guid> ids) => Scene.Empty with
+    {
+        Furnishings = scene.Furnishings.RemoveAll(item => !ids.Contains(item.Id)),
+        Lights = scene.Lights.RemoveAll(item => !ids.Contains(item.Id)),
+        Effects = scene.Effects.RemoveAll(item => !ids.Contains(item.Id)),
+    };
+
+    public static Scene Without(this Scene scene, IReadOnlySet<Guid> ids) => ids.Count == 0
+        ? scene
+        : scene with
+        {
+            Furnishings = scene.Furnishings.RemoveAll(item => ids.Contains(item.Id)),
+            Lights = scene.Lights.RemoveAll(item => ids.Contains(item.Id)),
+            Effects = scene.Effects.RemoveAll(item => ids.Contains(item.Id)),
+        };
+
+    public static Scene WithoutFurnishings(this Scene scene, Func<FurnishingModel, bool> keptOut) =>
+        scene with { Furnishings = scene.Furnishings.RemoveAll(item => keptOut(item.Model)) };
+
+    public static Scene WithFreshIds(this Scene scene, Func<Guid> newId) => scene with
+    {
+        Furnishings = scene.Furnishings.ConvertAll(item => item with { Id = newId() }),
+        Lights = scene.Lights.ConvertAll(item => item with { Id = newId() }),
+        Effects = scene.Effects.ConvertAll(item => item with { Id = newId() }),
+    };
+
+    // The arrivals' items are added. Their groups are renamed where a group here already has the name, so groups never merge by accident.
+    public static Scene Joined(this Scene scene, Scene arrivals)
+    {
+        var taken = scene.Groups().ToHashSet(StringComparer.Ordinal);
+        var renamed = arrivals.Groups().ToDictionary(group => group, group =>
+        {
+            var name = GroupName.NotAmong(taken, group);
+            taken.Add(name);
+            return name;
+        });
+        string? Named(string? group) => group is null ? null : renamed.GetValueOrDefault(group);
+
+        return scene with
+        {
+            Furnishings = scene.Furnishings.AddRange(arrivals.Furnishings.Select(item => item with { Group = Named(item.Group) })),
+            Lights = scene.Lights.AddRange(arrivals.Lights.Select(item => item with { Group = Named(item.Group) })),
+            Effects = scene.Effects.AddRange(arrivals.Effects.Select(item => item with { Group = Named(item.Group) })),
+        };
+    }
+}

@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using Dalamud.Plugin.Services;
+using Phantasmagoria.Core.Consent;
 using Phantasmagoria.Core.Lantern;
 using Phantasmagoria.Core.Scenes;
 using Phantasmagoria.Interop.Staging;
@@ -14,6 +15,7 @@ namespace Phantasmagoria.Net;
 internal sealed class TableauSharing : IDisposable
 {
     private static readonly TimeSpan BetweenLiveEdits = TimeSpan.FromMilliseconds(66);
+    private static readonly TimeSpan ShowOutlastsTheLineBy = TimeSpan.FromSeconds(10);
 
     private readonly IFramework framework;
     private readonly LanternLink link;
@@ -31,6 +33,10 @@ internal sealed class TableauSharing : IDisposable
     private long latestOnLantern;
     private int comparedRevision = -1;
     private bool hasLocalChanges;
+    private readonly Stopwatch sinceTheLineDropped = new();
+    private bool wasLiveThisVisit;
+    private Scene? roomWhenTheLineDropped;
+    private Wire.SceneKinds accepting = new();
 
     public TableauSharing(IFramework framework, LanternLink link, LiveLink live, SceneRealiser realiser, SharedCopyStore copies, ConsentGate consent)
     {
@@ -52,6 +58,12 @@ internal sealed class TableauSharing : IDisposable
     public long LatestOnLantern => latestOnLantern;
 
     public bool IsLive => live.IsConnected && heardFromTheRoom;
+
+    public int? Audience { get; private set; }
+
+    public ServerClock Clock => live.Clock;
+
+    public long? ServerTimeMs => live.ServerTimeMs;
 
     public bool IsEditingLive => IsLive && heldByTheRoom is not null && link.Settings.EditLive && Stage is { MayPublish: true };
 
@@ -128,9 +140,20 @@ internal sealed class TableauSharing : IDisposable
             Arrive(standingOn);
         }
 
+        if (Stage is not null && !WireOf(consent.Book.Grants).Equals(accepting))
+        {
+            accepting = WireOf(consent.Book.Grants);
+            live.Grant(accepting);
+        }
+
         if (!live.IsConnected)
         {
-            (heldByTheRoom, heardFromTheRoom) = (null, false);
+            if (heldByTheRoom is { } room && link.Settings.EditLive && Stage is { MayPublish: true })
+            {
+                roomWhenTheLineDropped ??= room;
+            }
+
+            (heldByTheRoom, heardFromTheRoom, Audience, consent.KeptBackByLantern) = (null, false, null, []);
         }
 
         while (live.TryHear(out var envelope))
@@ -145,6 +168,66 @@ internal sealed class TableauSharing : IDisposable
         }
 
         SendLiveEditsWhenDue();
+        NoticeTheLine();
+    }
+
+    private void NoticeTheLine()
+    {
+        if (IsLive)
+        {
+            wasLiveThisVisit = true;
+            sinceTheLineDropped.Reset();
+        }
+        else if (!sinceTheLineDropped.IsRunning)
+        {
+            sinceTheLineDropped.Restart();
+        }
+
+        consent.IsCutOff = Stage is { MayPublish: false } && !IsLive && (!wasLiveThisVisit || sinceTheLineDropped.Elapsed > ShowOutlastsTheLineBy);
+    }
+
+    private static Wire.SceneKinds WireOf(Grants grants) => new()
+    {
+        Environment = grants.Environment,
+        TimeWeather = grants.TimeAndWeather,
+        Furnishings = grants.Furnishings,
+        Lights = grants.Lights,
+        Effects = grants.Effects,
+    };
+
+    private static IReadOnlyList<SceneKind> KindsOf(Wire.SceneKinds kinds) =>
+        [.. Grants.Kinds.Where(kind => Names(kinds, kind))];
+
+    private static bool Names(Wire.SceneKinds kinds, SceneKind kind) => kind switch
+    {
+        SceneKind.Environment => kinds.Environment,
+        SceneKind.TimeAndWeather => kinds.TimeWeather,
+        SceneKind.Furnishings => kinds.Furnishings,
+        SceneKind.Lights => kinds.Lights,
+        SceneKind.Effects => kinds.Effects,
+        _ => false,
+    };
+
+    // What a host changed while the line was down is laid over the stage as it stands on their return, and sent.
+    private bool SendWhatWaited(SharedStage stage, long revision, Scene shown)
+    {
+        if (roomWhenTheLineDropped is not { } before)
+        {
+            return false;
+        }
+
+        roomWhenTheLineDropped = null;
+        var waiting = SceneOps.Between(before, realiser.Editor.Current);
+        var merged = SceneOps.Apply(shown, waiting);
+        if (waiting.Count == 0 || !link.Settings.EditLive || !stage.MayPublish || !SceneBudget.Admits(merged))
+        {
+            return false;
+        }
+
+        realiser.Editor.Receive(merged);
+        (heldByTheRoom, latestOnLantern, publishedMeanwhile) = (shown, revision, null);
+        Notice = waiting.Count == 1 ? "Sent the change made while the line was down." : $"Sent the {waiting.Count} changes made while the line was down.";
+        return true;
     }
 
     private void Arrive(SharedStage? stage)
@@ -163,20 +246,23 @@ internal sealed class TableauSharing : IDisposable
 
         copy = stage is null ? null : copies.Load(stage.StageKey);
         latestOnLantern = stage is not null && copy?.VenueId == stage.VenueId ? copy.Revision : 0;
-        (publishedMeanwhile, heldByTheRoom, heardFromTheRoom, Notice, comparedRevision) = (null, null, false, null, -1);
+        (publishedMeanwhile, heldByTheRoom, heardFromTheRoom, Notice, comparedRevision, Audience) = (null, null, false, null, -1, null);
+        (wasLiveThisVisit, roomWhenTheLineDropped, consent.KeptBackByLantern) = (false, null, []);
+        sinceTheLineDropped.Reset();
         if (stage is null)
         {
             live.Leave();
             return;
         }
 
-        live.Attend(stage.VenueId, stage.StageName);
+        accepting = WireOf(consent.Book.Grants);
+        live.Attend(stage.VenueId, stage.StageName, accepting);
         Ask(replacingLocalChanges: false);
     }
 
     private void Ask(bool replacingLocalChanges)
     {
-        if (Stage is not { } stage)
+        if (Stage is not { MayPublish: true } stage)
         {
             return;
         }
@@ -267,7 +353,15 @@ internal sealed class TableauSharing : IDisposable
                     return;
                 }
 
-                heldByTheRoom = Settle(stage, envelope.Snapshot.Revision, shown, replacingLocalChanges: false) ? realiser.Editor.Current : null;
+                if (!SendWhatWaited(stage, envelope.Snapshot.Revision, shown))
+                {
+                    heldByTheRoom = Settle(stage, envelope.Snapshot.Revision, shown, replacingLocalChanges: false) ? realiser.Editor.Current : null;
+                }
+
+                break;
+
+            case Wire.Envelope.BodyOneofCase.Withheld:
+                consent.KeptBackByLantern = KindsOf(envelope.Withheld);
                 break;
 
             case Wire.Envelope.BodyOneofCase.Edited when heldByTheRoom is { } room:
@@ -290,6 +384,10 @@ internal sealed class TableauSharing : IDisposable
                     (copyIsUnsaved, comparedRevision) = (false, -1);
                 }
 
+                break;
+
+            case Wire.Envelope.BodyOneofCase.Audience:
+                Audience = (int)envelope.Audience.People;
                 break;
 
             case Wire.Envelope.BodyOneofCase.Refused:

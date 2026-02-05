@@ -104,7 +104,7 @@ internal sealed class PlaybillWindow : Window
     {
         ImGui.TextWrapped(visit.IsOnThePremises
             ? $"You are at {Introduce(visit)}. Its hosts are changing what you see."
-            : $"{Introduce(visit)} is in view from here, and its hosts are changing how its yard looks to you.");
+            : $"{Introduce(visit)} is in this ward. Its hosts change how its yard looks to you as you come near.");
         var whole = realiser.Editor.Current;
         var shown = realiser.Shown;
         foreach (var kind in Grants.Kinds.Where(kind => Grants.Uses(shown, kind)))
@@ -112,18 +112,22 @@ internal sealed class PlaybillWindow : Window
             ImGui.BulletText(Describe(kind, shown));
         }
 
-        if (shown.IsEmpty)
+        if (consent.IsCutOff)
+        {
+            ImGui.BulletText("Nothing: the line to Lantern is down, so you see the real world until it returns.");
+        }
+        else if (shown.IsEmpty)
         {
             ImGui.BulletText("Nothing at the moment.");
         }
 
-        var withheld = consent.Book.Grants.WithheldFrom(whole);
+        var withheld = consent.WithheldFrom(whole);
         if (withheld.Count > 0)
         {
             ImGui.TextWrapped("Withheld by your own choices below:");
             foreach (var kind in withheld)
             {
-                ImGui.BulletText(Describe(kind, whole));
+                ImGui.BulletText(NameOf(kind));
             }
         }
 

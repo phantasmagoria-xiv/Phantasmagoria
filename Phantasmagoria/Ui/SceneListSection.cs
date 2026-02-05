@@ -17,12 +17,32 @@ internal sealed class SceneListSection(
 {
     private const float ListHeight = 160f;
     private const float MarkerRadius = 9f;
+    private const float ArraySpotRadius = 5f;
+    private const int LargestFurnishingArray = 200;
+    private const int GroupNameBytes = GroupName.Longest * 4;
+    private const string OverTheLimit = "Not added: that would be more than a stage holds.";
     private static readonly Vector3 CopyOffset = new(0.6f, 0f, 0f);
     private static readonly uint MarkerColour = ImGui.GetColorU32(new Vector4(1f, 0.85f, 0.2f, 1f));
+    private static readonly string[] ArrayShapeNames = Enum.GetNames<ArrayShape>();
 
-    private sealed record Row(Guid Id, string Label, bool CanTurn, bool CanScale);
+    private enum ArrayShape
+    {
+        Line,
+        Circle,
+        Grid,
+    }
+
+    private sealed record Row(Guid Id, string Label, bool CanTurn, bool CanScale, int MostInAnArray, string? Group);
 
     private bool scaleEvenly = true;
+    private string groupName = string.Empty;
+    private string? refusal;
+    private int arrayShape;
+    private int arrayCount = 6;
+    private float arraySpacing = 1f;
+    private float arrayRadius = 2f;
+    private float arrayHeading;
+    private bool arrayTurnsWithTheRing = true;
 
     public string Title => "Scene";
 
@@ -37,24 +57,36 @@ internal sealed class SceneListSection(
         }
 
         var rows = RowsOf(Editor.Current);
-        if (selection.Selected is { } gone && !Editor.Current.Contains(gone))
-        {
-            selection.Selected = null;
-        }
+        var present = rows.Select(row => row.Id).ToHashSet();
+        selection.Forget(id => !present.Contains(id));
 
         DrawList(rows);
-        if (selection.Selected is { } id && rows.FirstOrDefault(row => row.Id == id) is { } row)
+        var chosen = rows.Where(row => selection.All.Contains(row.Id)).ToArray();
+        if (chosen is [var single])
         {
-            DrawSelected(row);
-            MarkInTheWorld(row);
+            DrawSelected(single);
+        }
+        else if (chosen.Length > 1)
+        {
+            DrawSeveral(chosen);
+        }
+
+        if (chosen.Length > 0)
+        {
+            DrawGrouping(chosen);
+        }
+
+        if (refusal is not null)
+        {
+            ImGui.Text(refusal);
         }
     }
 
     private IReadOnlyList<Row> RowsOf(Scene scene) =>
     [
-        .. scene.Furnishings.Select(item => new Row(item.Id, furnishingNames.NameOf(item.Model), CanTurn: true, CanScale: true)),
-        .. scene.Lights.Select((item, index) => new Row(item.Id, $"Light {index + 1} ({item.Shape}, {item.Animation.Kind})", CanTurn: true, CanScale: false)),
-        .. scene.Effects.Select(item => new Row(item.Id, $"Effect {Path.GetFileNameWithoutExtension(item.Path)}", CanTurn: false, CanScale: false)),
+        .. scene.Furnishings.Select(item => new Row(item.Id, furnishingNames.NameOf(item.Model), CanTurn: true, CanScale: true, LargestFurnishingArray, item.Group)),
+        .. scene.Lights.Select((item, index) => new Row(item.Id, $"Light {index + 1} ({item.Shape}, {item.Animation.Kind})", CanTurn: true, CanScale: false, SceneBudget.Lights, item.Group)),
+        .. scene.Effects.Select(item => new Row(item.Id, $"Effect {Path.GetFileNameWithoutExtension(item.Path)}", CanTurn: false, CanScale: false, SceneBudget.Effects, item.Group)),
     ];
 
     private void DrawList(IReadOnlyList<Row> rows)
@@ -70,15 +102,68 @@ internal sealed class SceneListSection(
             ImGui.Text("Nothing placed yet. Add items from the sections below.");
         }
 
-        foreach (var row in rows)
+        var groups = rows.Where(row => row.Group is not null)
+            .GroupBy(row => row.Group!, StringComparer.Ordinal)
+            .OrderBy(group => group.Key, StringComparer.OrdinalIgnoreCase);
+        foreach (var group in groups)
         {
-            if (ImGui.Selectable($"{row.Label}##{row.Id}", row.Id == selection.Selected))
-            {
-                selection.Selected = row.Id;
-            }
+            DrawGroup(group.Key, [.. group]);
+        }
+
+        foreach (var row in rows.Where(row => row.Group is null))
+        {
+            DrawRow(row);
         }
 
         ImGui.EndChild();
+        ImGui.Text("Ctrl-click to select several; click a group's name to select all of it.");
+    }
+
+    private void DrawGroup(string name, IReadOnlyList<Row> members)
+    {
+        var flags = ImGuiTreeNodeFlags.OpenOnArrow | ImGuiTreeNodeFlags.SpanAvailWidth;
+        if (members.All(row => selection.All.Contains(row.Id)))
+        {
+            flags |= ImGuiTreeNodeFlags.Selected;
+        }
+
+        var hidden = members.Count(row => selection.Hidden.Contains(row.Id));
+        var state = hidden == 0 ? string.Empty : hidden == members.Count ? ", hidden" : $", {hidden} hidden";
+        var open = ImGui.TreeNodeEx($"{name} ({members.Count}{state})###group {name}", flags);
+        if (ImGui.IsItemClicked() && !ImGui.IsItemToggledOpen())
+        {
+            selection.Select(members.Select(row => row.Id));
+        }
+
+        if (!open)
+        {
+            return;
+        }
+
+        foreach (var row in members)
+        {
+            DrawRow(row);
+        }
+
+        ImGui.TreePop();
+    }
+
+    private void DrawRow(Row row)
+    {
+        var label = selection.Hidden.Contains(row.Id) ? $"{row.Label} (hidden)" : row.Label;
+        if (!ImGui.Selectable($"{label}##{row.Id}", selection.All.Contains(row.Id)))
+        {
+            return;
+        }
+
+        if (ImGui.GetIO().KeyCtrl)
+        {
+            selection.Toggle(row.Id);
+        }
+        else
+        {
+            selection.Selected = row.Id;
+        }
     }
 
     private void DrawSelected(Row row)
@@ -89,8 +174,8 @@ internal sealed class SceneListSection(
         }
 
         ImGui.Text($"Selected: {row.Label}");
-        DrawGizmoChoice(row);
-        var edited = placement with { Position = DrawPosition(placement.Position) };
+        DrawGizmoChoice(row.CanTurn, row.CanScale);
+        var edited = placement with { Position = DrawPosition("Position", placement.Position) };
         if (row.CanTurn)
         {
             edited = edited with { Rotation = DrawRotation(placement.Rotation) };
@@ -106,10 +191,39 @@ internal sealed class SceneListSection(
             Editor.Apply(scene => scene.Placed(row.Id, edited), gesture: $"place {row.Id}");
         }
 
-        DrawActions(row, placement);
+        DrawActions([row.Id], placement.Position);
+        DrawArray(row, placement);
+        MarkInTheWorld(placement.Position, row.Label);
     }
 
-    private void DrawGizmoChoice(Row row)
+    private void DrawSeveral(IReadOnlyList<Row> chosen)
+    {
+        var ids = chosen.Select(row => row.Id).ToHashSet();
+        if (Editor.Current.CentreOf(ids) is not { } centre || Editor.Current.FootingOf(ids) is not { } footing)
+        {
+            return;
+        }
+
+        ImGui.Text($"Selected: {chosen.Count} items");
+        DrawGizmoChoice(canTurn: true, canScale: false);
+        var moved = DrawPosition("Centre", centre);
+        if (moved != centre)
+        {
+            Editor.Apply(scene => scene.Moved(ids, moved - centre), gesture: $"move {selection.Changes}");
+        }
+
+        var degrees = 0f;
+        if (ImGui.DragFloat("Turn together (degrees)", ref degrees, 0.5f, -180f, 180f) && degrees != 0f)
+        {
+            var turn = new Orientation(degrees, 0f, 0f).ToQuaternion();
+            Editor.Apply(scene => scene.Turned(ids, centre, turn), gesture: $"turn {selection.Changes}");
+        }
+
+        DrawActions(ids, footing);
+        MarkInTheWorld(centre, $"{chosen.Count} items");
+    }
+
+    private void DrawGizmoChoice(bool canTurn, bool canScale)
     {
         var shown = selection.GizmoShown;
         if (ImGui.Checkbox("Gizmo", ref shown))
@@ -117,12 +231,12 @@ internal sealed class SceneListSection(
             selection.GizmoShown = shown;
         }
 
-        if (!row.CanTurn)
+        if (!canTurn)
         {
             return;
         }
 
-        foreach (var action in Enum.GetValues<GizmoAction>().Where(action => row.CanScale || action != GizmoAction.Scale))
+        foreach (var action in Enum.GetValues<GizmoAction>().Where(action => canScale || action != GizmoAction.Scale))
         {
             ImGui.SameLine();
             if (ImGui.RadioButton(action.ToString(), selection.Action == action))
@@ -139,9 +253,9 @@ internal sealed class SceneListSection(
         }
     }
 
-    private static Vector3 DrawPosition(Vector3 position)
+    private static Vector3 DrawPosition(string label, Vector3 position)
     {
-        ImGui.DragFloat3("Position", ref position, 0.02f);
+        ImGui.DragFloat3(label, ref position, 0.02f);
         return position;
     }
 
@@ -168,41 +282,168 @@ internal sealed class SceneListSection(
         return scale;
     }
 
-    private void DrawActions(Row row, Placement placement)
+    private void DrawActions(HashSet<Guid> ids, Vector3 standingAt)
     {
         if (ImGui.Button("Move to my feet") && objects.LocalPlayer is { } player)
         {
-            var atFeet = placement with { Position = player.Position };
-            Editor.Apply(scene => scene.Placed(row.Id, atFeet));
+            var offset = player.Position - standingAt;
+            Editor.Apply(scene => scene.Moved(ids, offset));
         }
 
         ImGui.SameLine();
         if (ImGui.Button("Duplicate"))
         {
-            var copyId = Guid.NewGuid();
-            if (Editor.Apply(scene => scene.WithCopyOf(row.Id, copyId, CopyOffset)))
+            Duplicate(ids);
+        }
+
+        ImGui.SameLine();
+        var allHidden = ids.All(selection.Hidden.Contains);
+        if (ImGui.Button(allHidden ? "Show" : "Hide"))
+        {
+            if (allHidden)
             {
-                selection.Selected = copyId;
+                selection.Hidden.ExceptWith(ids);
+            }
+            else
+            {
+                selection.Hidden.UnionWith(ids);
             }
         }
 
         ImGui.SameLine();
         if (ImGui.Button("Delete"))
         {
-            Editor.Apply(scene => scene.Without(row.Id));
+            Editor.Apply(scene => scene.Without(ids));
         }
     }
 
-    private void MarkInTheWorld(Row row)
+    // One item's copy stays in its group. Copies of several arrive as groups of their own.
+    private void Duplicate(HashSet<Guid> ids)
     {
-        if (Editor.Current.PlacementOf(row.Id) is not { } placement
-            || !gameGui.WorldToScreen(placement.Position, out var onScreen))
+        Scene copies;
+        bool added;
+        if (ids.Count == 1)
+        {
+            var copyId = Guid.NewGuid();
+            added = Editor.Apply(scene => scene.WithCopyOf(ids.Single(), copyId, CopyOffset));
+            copies = Editor.Current.Only(new HashSet<Guid> { copyId });
+        }
+        else
+        {
+            copies = Editor.Current.Only(ids).Moved(ids, CopyOffset).WithFreshIds(Guid.NewGuid);
+            added = Editor.Apply(scene => scene.Joined(copies));
+        }
+
+        refusal = added ? null : OverTheLimit;
+        if (added)
+        {
+            selection.Select(copies.Ids());
+        }
+    }
+
+    private void DrawGrouping(IReadOnlyList<Row> chosen)
+    {
+        var ids = chosen.Select(row => row.Id).ToHashSet();
+        var groups = chosen.Select(row => row.Group).Distinct().ToArray();
+        var shared = groups is [{ } only] ? only : null;
+        ImGui.Text(shared is not null ? $"In group: {shared}" : groups.Any(group => group is not null) ? "In more than one group" : "Not in a group");
+
+        ImGui.InputTextWithHint("Group name", "a short name", ref groupName, GroupNameBytes);
+        var name = GroupName.Clean(groupName);
+        using (new DisabledUnless(name is not null && name != shared))
+        {
+            if (ImGui.Button("Group") && name is not null)
+            {
+                Editor.Apply(scene => scene.Grouped(ids, name));
+            }
+        }
+
+        ImGui.SameLine();
+        using (new DisabledUnless(groups.Any(group => group is not null)))
+        {
+            if (ImGui.Button("Ungroup"))
+            {
+                Editor.Apply(scene => scene.Grouped(ids, null));
+            }
+        }
+
+        ImGui.SameLine();
+        var members = shared is null ? ids : Editor.Current.MembersOf(shared);
+        using (new DisabledUnless(members.Count > ids.Count))
+        {
+            if (ImGui.Button("Select whole group"))
+            {
+                selection.Select(members);
+            }
+        }
+    }
+
+    private void DrawArray(Row row, Placement placement)
+    {
+        if (!ImGui.TreeNodeEx("Array: repeat this item", ImGuiTreeNodeFlags.None))
+        {
+            return;
+        }
+
+        arrayCount = Math.Clamp(arrayCount, 2, row.MostInAnArray);
+        ImGui.Combo("Shape##array", ref arrayShape, ArrayShapeNames, ArrayShapeNames.Length);
+        ImGui.SliderInt("Count, with this one##array", ref arrayCount, 2, row.MostInAnArray);
+        if ((ArrayShape)arrayShape == ArrayShape.Circle)
+        {
+            ImGui.SliderFloat("Radius##array", ref arrayRadius, 0.3f, 20f);
+            ImGui.Checkbox("Turn each copy with the ring##array", ref arrayTurnsWithTheRing);
+        }
+        else
+        {
+            ImGui.SliderFloat("Spacing##array", ref arraySpacing, 0.2f, 6f);
+        }
+
+        ImGui.SliderFloat("Heading (degrees)##array", ref arrayHeading, -180f, 180f);
+
+        var spots = ArraySpots(placement).ToArray();
+        MarkArraySpots(spots);
+        if (ImGui.Button("Make array"))
+        {
+            var copies = spots.Select(spot => (Id: Guid.NewGuid(), Spot: spot)).ToArray();
+            var added = Editor.Apply(scene => scene.WithCopiesAt(row.Id, copies));
+            refusal = added ? null : OverTheLimit;
+            if (added)
+            {
+                selection.Select([.. copies.Select(copy => copy.Id), row.Id]);
+            }
+        }
+
+        ImGui.TreePop();
+    }
+
+    private IEnumerable<Placement> ArraySpots(Placement first) => (ArrayShape)arrayShape switch
+    {
+        ArrayShape.Circle => ArrayFormation.Circle(first, arrayCount, arrayRadius, arrayHeading, arrayTurnsWithTheRing),
+        ArrayShape.Grid => ArrayFormation.Grid(first, arrayCount, arraySpacing, arrayHeading),
+        _ => ArrayFormation.Line(first, arrayCount, arraySpacing, arrayHeading),
+    };
+
+    private void MarkArraySpots(IEnumerable<Placement> spots)
+    {
+        var canvas = ImGui.GetBackgroundDrawList();
+        foreach (var spot in spots)
+        {
+            if (gameGui.WorldToScreen(spot.Position, out var onScreen))
+            {
+                canvas.AddCircle(onScreen, ArraySpotRadius, MarkerColour, 12, 1.5f);
+            }
+        }
+    }
+
+    private void MarkInTheWorld(Vector3 position, string label)
+    {
+        if (!gameGui.WorldToScreen(position, out var onScreen))
         {
             return;
         }
 
         var canvas = ImGui.GetBackgroundDrawList();
         canvas.AddCircle(onScreen, MarkerRadius, MarkerColour, 24, 2f);
-        canvas.AddText(onScreen + new Vector2(MarkerRadius + 4f, -MarkerRadius), MarkerColour, row.Label);
+        canvas.AddText(onScreen + new Vector2(MarkerRadius + 4f, -MarkerRadius), MarkerColour, label);
     }
 }
