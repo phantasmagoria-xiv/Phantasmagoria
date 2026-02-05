@@ -8,7 +8,7 @@ using Phantasmagoria.Core.Stages;
 
 namespace Phantasmagoria.Core.Scenes;
 
-public sealed record SceneFurnishing(Guid Id, FurnishingModel Model, Placement Placement);
+public sealed record SceneFurnishing(Guid Id, FurnishingModel Model, Placement Placement, string? Group = null);
 
 public sealed record SceneLight(
     Guid Id,
@@ -16,13 +16,14 @@ public sealed record SceneLight(
     LightLook Look,
     Vector3 Position,
     LightAnimation Animation = default,
-    Quaternion? Rotation = null)
+    Quaternion? Rotation = null,
+    string? Group = null)
 {
     [JsonIgnore]
     public Quaternion Aim => Rotation ?? LightAim.Down;
 }
 
-public sealed record SceneEffect(Guid Id, string Path, Vector3 Position);
+public sealed record SceneEffect(Guid Id, string Path, Vector3 Position, string? Group = null);
 
 public sealed record Scene
 {
