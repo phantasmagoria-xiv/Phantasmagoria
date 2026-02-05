@@ -16,6 +16,16 @@ internal static class ReleaseNotes
     // Newest first, and only what someone using the plugin would notice.
     public static readonly Release[] All =
     [
+        new("0.5",
+        [
+            Highlight("Added groups, multi-select and arrays to the scene list."),
+            Highlight("Added prefabs and share codes."),
+            Entry("A share code can be saved to a file.", 1),
+            Entry("Lights and furnishings now fade in and out instead of popping."),
+            Entry("A venue's objects now stay hidden until you join it."),
+            Entry("A yard is now only shown when you are near it."),
+            Entry("Added a plugin icon."),
+        ]),
         new("0.4",
         [
             Highlight("You are now asked before joining a venue."),
