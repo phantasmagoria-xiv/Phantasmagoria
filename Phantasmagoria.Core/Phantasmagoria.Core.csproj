@@ -15,7 +15,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Protobuf Include="..\proto\phantasmagoria\v1\common.proto;..\proto\phantasmagoria\v1\scene.proto;..\proto\phantasmagoria\v1\session.proto" ProtoRoot="..\proto" GrpcServices="None" Access="Public" />
+    <Protobuf Include="..\proto\phantasmagoria\v1\common.proto;..\proto\phantasmagoria\v1\cues.proto;..\proto\phantasmagoria\v1\scene.proto;..\proto\phantasmagoria\v1\session.proto" ProtoRoot="..\proto" GrpcServices="None" Access="Public" />
   </ItemGroup>
 
 </Project>
