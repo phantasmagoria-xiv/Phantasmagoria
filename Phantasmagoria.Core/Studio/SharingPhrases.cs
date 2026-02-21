@@ -1,0 +1,76 @@
+using Phantasmagoria.Core.Lantern;
+
+namespace Phantasmagoria.Core.Studio;
+
+// The words for where a shared stage stands, said the same way wherever they are shown.
+public static class SharingPhrases
+{
+    public static string Standing(SharedStage stage, Standing standing, bool isBusy, bool isEditingLive, long latestOnLantern)
+    {
+        var what = stage.StageName == "yard" ? "The yard" : "This room";
+        if (isBusy)
+        {
+            return $"{what} of {stage.VenueName}: asking Lantern…";
+        }
+
+        return (standing, stage.MayPublish) switch
+        {
+            (Lantern.Standing.InStep, _) when isEditingLive => $"{what} of {stage.VenueName} is live: what you change here, everyone present sees.",
+            (Lantern.Standing.InStep, _) => $"{what} of {stage.VenueName} shows the published version, revision {latestOnLantern}.",
+            (Lantern.Standing.NeverPublished, true) => $"{what} of {stage.VenueName} has not been published. Members see nothing here yet.",
+            (Lantern.Standing.NeverPublished, false) => $"The hosts of {stage.VenueName} have not published anything for this stage.",
+            (Lantern.Standing.UnpublishedChanges, true) => $"You have changes here that members of {stage.TroupeName} cannot see yet.",
+            (Lantern.Standing.UnpublishedChanges, false) => "You have changed this stage for yourself only. The hosts' version returns when they publish again.",
+            (Lantern.Standing.NewerOnLantern, _) => $"Revision {latestOnLantern} was published while you had unpublished changes of your own.",
+            _ => string.Empty,
+        };
+    }
+
+    public static string InBrief(Standing standing, bool isEditingLive, long latestOnLantern) => standing switch
+    {
+        Lantern.Standing.InStep when isEditingLive => $"Editing live · revision {latestOnLantern}",
+        Lantern.Standing.InStep => $"Published · revision {latestOnLantern}",
+        Lantern.Standing.NeverPublished => "Never published",
+        Lantern.Standing.UnpublishedChanges => "Unpublished changes",
+        Lantern.Standing.NewerOnLantern => $"Revision {latestOnLantern} is newer than yours",
+        _ => string.Empty,
+    };
+
+    public static string LiveLine(bool isLive, bool mayPublish, int? audience)
+    {
+        if (!isLive)
+        {
+            return "No live line to Lantern right now; changes arrive when it returns.";
+        }
+
+        return mayPublish ? $"Live line open.{Watching(audience)}" : "Live line open: the hosts' changes appear as they make them.";
+    }
+
+    public static string Audience(int? audience) => audience switch
+    {
+        null => "Audience unknown",
+        1 => "Only you are here",
+        var people => $"{people} people here",
+    };
+
+    public static string? PublishLabel(SharedStage stage, Standing standing, bool sceneIsEmpty)
+    {
+        var hasSomethingToPublish = standing != Lantern.Standing.NeverPublished || !sceneIsEmpty;
+        if (!stage.MayPublish || standing == Lantern.Standing.InStep || !hasSomethingToPublish)
+        {
+            return null;
+        }
+
+        return standing == Lantern.Standing.NewerOnLantern ? "Publish mine over it" : $"Publish to {stage.TroupeName}";
+    }
+
+    public static bool MayReturnToThePublishedVersion(Standing standing) =>
+        standing is Lantern.Standing.UnpublishedChanges or Lantern.Standing.NewerOnLantern;
+
+    private static string Watching(int? audience) => audience switch
+    {
+        null => string.Empty,
+        1 => " Only you are here.",
+        var people => $" {people} people are here, you among them.",
+    };
+}
