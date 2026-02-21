@@ -1,6 +1,8 @@
 using System.Collections.Immutable;
 using System.Numerics;
 using System.Text.Json.Serialization;
+using Phantasmagoria.Core.Beat;
+using Phantasmagoria.Core.Cues;
 using Phantasmagoria.Core.Environment;
 using Phantasmagoria.Core.Furnishings;
 using Phantasmagoria.Core.Lights;
@@ -8,7 +10,11 @@ using Phantasmagoria.Core.Stages;
 
 namespace Phantasmagoria.Core.Scenes;
 
-public sealed record SceneFurnishing(Guid Id, FurnishingModel Model, Placement Placement, string? Group = null);
+public sealed record SceneFurnishing(Guid Id, FurnishingModel Model, Placement Placement, string? Group = null)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Motion? Motion { get; init; }
+}
 
 public sealed record SceneLight(
     Guid Id,
@@ -21,9 +27,16 @@ public sealed record SceneLight(
 {
     [JsonIgnore]
     public Quaternion Aim => Rotation ?? LightAim.Down;
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Motion? Motion { get; init; }
 }
 
-public sealed record SceneEffect(Guid Id, string Path, Vector3 Position, string? Group = null);
+public sealed record SceneEffect(Guid Id, string Path, Vector3 Position, string? Group = null)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Motion? Motion { get; init; }
+}
 
 public sealed record Scene
 {
@@ -39,6 +52,11 @@ public sealed record Scene
 
     public ImmutableList<SceneEffect> Effects { get; init; } = [];
 
+    public ImmutableList<Cue> Cues { get; init; } = [];
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Tempo? Tempo { get; init; }
+
     public bool IsEmpty =>
-        Environment.IsEmpty && Reach is null && Furnishings.IsEmpty && Lights.IsEmpty && Effects.IsEmpty;
+        Tempo is null && Environment.IsEmpty && Reach is null && Furnishings.IsEmpty && Lights.IsEmpty && Effects.IsEmpty && Cues.IsEmpty;
 }
