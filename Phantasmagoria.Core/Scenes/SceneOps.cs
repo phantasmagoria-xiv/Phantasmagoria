@@ -21,12 +21,18 @@ public static class SceneOps
             ops.Add(to.Reach is { } reach ? new Wire.Op { SetReach = reach } : new Wire.Op { ClearReach = true });
         }
 
+        if (!Equals(from.Tempo, to.Tempo))
+        {
+            ops.Add(new Wire.Op { SetTempo = to.Tempo ?? new Wire.Tempo() });
+        }
+
         var held = from.Entities.ToDictionary(entity => entity.Id);
         var kept = to.Entities.Select(entity => entity.Id).ToHashSet();
         ops.AddRange(from.Entities.Where(entity => !kept.Contains(entity.Id)).Select(entity => new Wire.Op { RemoveEntity = entity.Id }));
         ops.AddRange(to.Entities
             .Where(entity => !held.TryGetValue(entity.Id, out var earlier) || !earlier.Equals(entity))
             .Select(entity => new Wire.Op { PutEntity = entity }));
+        ops.AddRange(Cues.CueOps.Between(from, to));
         return ops;
     }
 
@@ -41,6 +47,8 @@ public static class SceneOps
             Wire.Op.KindOneofCase.SetEnvironment => scene with { Environment = Read(new Wire.Tableau { Environment = op.SetEnvironment }).Environment },
             Wire.Op.KindOneofCase.SetReach => scene with { Reach = Read(new Wire.Tableau { Reach = op.SetReach }).Reach },
             Wire.Op.KindOneofCase.ClearReach => scene with { Reach = null },
+            Wire.Op.KindOneofCase.SetTempo => scene with { Tempo = PerformanceWire.TempoFrom(op.SetTempo) },
+            Wire.Op.KindOneofCase.PutCue or Wire.Op.KindOneofCase.RemoveCue => Cues.CueOps.Apply(scene, op),
             _ => scene,
         };
 
