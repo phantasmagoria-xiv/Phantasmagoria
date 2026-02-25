@@ -66,7 +66,14 @@ internal sealed class ConsentGate(ConsentStore store)
         return admitted;
     }
 
-    public void JoinThisVisit() => Attend(Attendance.Joined);
+    public void JoinThisVisit()
+    {
+        if (Visit is { } visit)
+        {
+            Remember(Book.AfterJoining(visit));
+            Attend(Attendance.Joined);
+        }
+    }
 
     public void Leave() => Attend(Attendance.Left);
 
@@ -80,9 +87,11 @@ internal sealed class ConsentGate(ConsentStore store)
     {
         if (Visit is { } visit)
         {
-            Remember(Book.With(visit.TroupeId, Joining.Ask));
+            Remember(Book.With(visit, Joining.Ask));
         }
     }
+
+    public void AtPublicVenues(Joining joining) => Remember(Book with { PublicVenues = joining });
 
     public void Grant(SceneKind kind, bool allowed) => Remember(Book with { Grants = Book.Grants.With(kind, allowed) });
 
@@ -98,7 +107,7 @@ internal sealed class ConsentGate(ConsentStore store)
     {
         if (Visit is { } visit)
         {
-            Remember(Book.With(visit.TroupeId, joining));
+            Remember(Book.With(visit, joining));
             Attend(attendance);
         }
     }
