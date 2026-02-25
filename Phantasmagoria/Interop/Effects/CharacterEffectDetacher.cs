@@ -21,6 +21,7 @@ internal sealed unsafe class CharacterEffectDetacher : IDisposable
     private readonly Hook<LoadEffectResource>? hook;
     private readonly Lock gate = new();
     private readonly HashSet<string> trackedPaths = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, int> endFrames = new(StringComparer.OrdinalIgnoreCase);
     private volatile bool anyTracked;
 
     public CharacterEffectDetacher(
@@ -51,6 +52,15 @@ internal sealed unsafe class CharacterEffectDetacher : IDisposable
         {
             trackedPaths.Add(path);
             anyTracked = true;
+        }
+    }
+
+    // The frame an effect's timeline ends on, once the game has loaded its file while it was tracked.
+    public int? EndFrameOf(string path)
+    {
+        lock (gate)
+        {
+            return endFrames.TryGetValue(path, out var frame) ? frame : null;
         }
     }
 
@@ -92,6 +102,14 @@ internal sealed unsafe class CharacterEffectDetacher : IDisposable
             if (path is null || !trackedPaths.Contains(path))
             {
                 return;
+            }
+        }
+
+        if (AvfxTimeline.EndFrame(file) is { } endFrame)
+        {
+            lock (gate)
+            {
+                endFrames[path] = endFrame;
             }
         }
 
