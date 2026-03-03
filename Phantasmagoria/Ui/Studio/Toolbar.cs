@@ -133,4 +133,200 @@ internal sealed class Toolbar(
             bench.Layouts.Change(layout => layout with { Snapping = snapping with { ScaleStep = scale } });
         }
     }
+
+    private static float? StepCombo(string name, IReadOnlyList<float> steps, float current, string format)
+    {
+        ImGui.AlignTextToFramePadding();
+        Kit.Muted(name);
+        ImGui.SameLine(Kit.Scaled(64f));
+        ImGui.SetNextItemWidth(Kit.Scaled(90f));
+        using var combo = ImRaii.Combo($"##{name}", current.ToString(format));
+        if (!combo)
+        {
+            return null;
+        }
+
+        float? chosen = null;
+        foreach (var step in steps)
+        {
+            if (ImGui.Selectable(step.ToString(format), step == current))
+            {
+                chosen = step;
+            }
+        }
+
+        return chosen;
+    }
+
+    private void DrawRightHandSide()
+    {
+        var restoring = panic.IsEngaged || crashMarker.PreviousSessionEndedWhileLive;
+        var panicLabel = restoring ? AllowLabel : RestoreLabel;
+        var spacing = ImGui.GetStyle().ItemSpacing.X;
+        var width = Kit.IconButtonWidth * 4f
+            + Kit.IconTextButtonWidth(FontAwesomeIcon.CloudUploadAlt, "Publish")
+            + Kit.IconTextButtonWidth(FontAwesomeIcon.PowerOff, panicLabel)
+            + spacing * 5f;
+
+        ImGui.SameLine();
+        var room = ImGui.GetContentRegionAvail().X;
+        if (room >= width)
+        {
+            ImGui.SetCursorPosX(ImGui.GetCursorPosX() + room - width);
+        }
+        else
+        {
+            ImGui.NewLine();
+        }
+
+        DrawLiveToggle();
+        ImGui.SameLine();
+        DrawPublish();
+        ImGui.SameLine();
+        if (Kit.IconButton(FontAwesomeIcon.Cloud, "Sharing: where this stage stands with Lantern"))
+        {
+            ImGui.OpenPopup(SharingMenu);
+        }
+
+        ImGui.SameLine();
+        if (Kit.IconButton(FontAwesomeIcon.TicketAlt, "Playbill: what the audience sees and agrees to"))
+        {
+            openPlaybill();
+        }
+
+        ImGui.SameLine();
+        if (Kit.IconButton(FontAwesomeIcon.Cog, "Settings, Lantern account and diagnostics"))
+        {
+            openSettings();
+        }
+
+        ImGui.SameLine();
+        if (restoring)
+        {
+            if (Kit.IconTextButton(FontAwesomeIcon.Play, AllowLabel, "Scenes are held back. Click to show them again. Also: /phantasm on", colour: Palette.Base, fill: Palette.Good))
+            {
+                panic.Release();
+                crashMarker.AcknowledgeCrash();
+            }
+        }
+        else if (Kit.IconTextButton(FontAwesomeIcon.PowerOff, RestoreLabel, "Removes everything Phantasmagoria shows you, at once. Your scene is kept. Also: /phantasm off", colour: Palette.Base, fill: Palette.Bad))
+        {
+            panic.Engage();
+        }
+    }
+
+    private void DrawLiveToggle()
+    {
+        var mayPublish = sharing.Stage is { MayPublish: true };
+        var editLive = link.Settings.EditLive;
+        var tip = editLive
+            ? "Edit live is on: everyone present sees each change as you make it. Click to work privately until you publish."
+            : "Edit live is off: your changes stay private until you publish. Click to show each change to everyone present as you make it.";
+        if (Kit.IconButton(FontAwesomeIcon.BroadcastTower, tip, mayPublish ? null : WhyNotShared(), lit: mayPublish && editLive, colour: sharing.IsEditingLive ? Palette.Good : null))
+        {
+            link.EditLive(!editLive);
+        }
+    }
+
+    private void DrawPublish()
+    {
+        var label = sharing.Stage is { } stage ? SharingPhrases.PublishLabel(stage, sharing.Standing, bench.Scene.IsEmpty) : null;
+        var whyNot = WhyNotShared()
+            ?? (sharing.IsBusy ? "Asking Lantern…" : null)
+            ?? (label is null ? sharing.Standing == Standing.InStep ? "Everything here is already published." : "There is nothing here to publish yet." : null);
+        if (!Kit.IconTextButton(FontAwesomeIcon.CloudUploadAlt, "Publish", label, whyNot, colour: whyNot is null ? Palette.Accent : null))
+        {
+            return;
+        }
+
+        if (sharing.Standing == Standing.NewerOnLantern)
+        {
+            ImGui.OpenPopup(SharingMenu);
+        }
+        else
+        {
+            sharing.Publish();
+        }
+    }
+
+    private string? WhyNotShared() => sharing.Stage switch
+    {
+        null => "This stage is not a venue of one of your troupes. Register it in Settings, on the Lantern tab.",
+        { MayPublish: false } => "Only the hosts of this venue can publish here.",
+        _ => null,
+    };
+
+    private void DrawSharingMenu()
+    {
+        using var menu = ImRaii.Popup(SharingMenu);
+        if (!menu)
+        {
+            return;
+        }
+
+        ImGui.PushTextWrapPos(Kit.Scaled(380f));
+        try
+        {
+            if (sharing.Stage is not { } stage)
+            {
+                Kit.Heading("Not shared");
+                ImGui.TextUnformatted("This stage is not a venue of one of your troupes, so only you see what you build here.");
+                if (ImGui.Button("Open Lantern settings"))
+                {
+                    openSettings();
+                    ImGui.CloseCurrentPopup();
+                }
+
+                return;
+            }
+
+            Kit.Heading(stage.VenueName);
+            ImGui.TextUnformatted(SharingPhrases.Standing(stage, sharing.Standing, sharing.IsBusy, sharing.IsEditingLive, sharing.LatestOnLantern));
+            Kit.Muted(SharingPhrases.LiveLine(sharing.IsLive, stage.MayPublish, sharing.Audience));
+            if (sharing.Notice is { } notice)
+            {
+                ImGui.TextColored(Palette.Caution, notice);
+            }
+
+            ImGui.Spacing();
+            DrawSharingActions(stage);
+        }
+        finally
+        {
+            ImGui.PopTextWrapPos();
+        }
+    }
+
+    private void DrawSharingActions(SharedStage stage)
+    {
+        var busy = sharing.IsBusy ? "Asking Lantern…" : null;
+        var standing = sharing.Standing;
+        if (SharingPhrases.PublishLabel(stage, standing, bench.Scene.IsEmpty) is { } publish)
+        {
+            var published = standing == Standing.NewerOnLantern
+                ? Confirm.Button(publish, $"Revision {sharing.LatestOnLantern} was published by someone else. Publishing yours replaces it for everyone.", "Publish mine", whyNot: busy)
+                : Kit.Button(publish, whyNot: busy, colour: Palette.Accent);
+            if (published)
+            {
+                sharing.Publish();
+            }
+
+            ImGui.SameLine();
+        }
+
+        if (SharingPhrases.MayReturnToThePublishedVersion(standing))
+        {
+            if (Confirm.Button("Return to the published version", "Your unpublished changes to this stage will be discarded.", "Discard my changes", whyNot: busy))
+            {
+                sharing.ReturnToThePublishedVersion();
+            }
+
+            ImGui.SameLine();
+        }
+
+        if (Kit.Button("Check again", "Ask Lantern whether a newer version has been published.", busy))
+        {
+            sharing.CheckAgain();
+        }
+    }
 }
