@@ -6,6 +6,7 @@ using Phantasmagoria.Core.Capabilities;
 using Phantasmagoria.Core.Diagnostics;
 using Phantasmagoria.Diagnostics;
 using Phantasmagoria.Core.Environment;
+using Phantasmagoria.Core.Lantern;
 using Phantasmagoria.Core.Safety;
 using Phantasmagoria.Core.Scenes;
 using Phantasmagoria.Interop.Atmosphere;
@@ -25,9 +26,6 @@ public sealed class Plugin : IDalamudPlugin
 {
     private const string CrashMarkerFileName = "live.marker";
     private const string ReleaseNotesSeenFileName = "release-notes.txt";
-    private const string LookLibraryFileName = "looks.json";
-    private const string PrefabLibraryFileName = "prefabs.json";
-    private const string ShareCodeFolderName = "share-codes";
     private const string TableauFolderName = "tableaux";
     private const string LanternSettingsFileName = "lantern.json";
     private const string ConsentFileName = "consent.json";
@@ -35,10 +33,9 @@ public sealed class Plugin : IDalamudPlugin
 
     private readonly IDalamudPluginInterface pluginInterface;
     private readonly WindowSystem windows = new("Phantasmagoria");
-    private readonly ProofWindow proofWindow;
+    private readonly StudioSuite suite;
     private readonly LiveStateController liveState;
     private readonly SceneRealiser realiser;
-    private readonly GizmoOverlay gizmo;
     private readonly PlacementTool placement;
     private readonly LanternLink lantern;
     private readonly IPlayerState playerState;
