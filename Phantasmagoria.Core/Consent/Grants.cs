@@ -9,15 +9,19 @@ public enum SceneKind
     Furnishings,
     Lights,
     Effects,
+    Flashing,
 }
 
 // What the player lets a troupe change for them. A kind that is not granted is never realised, whoever sends it.
+// Flashing is the one kind withheld until the player asks for it: without it strobes hold steady and hard-edged
+// chases and patterns fade instead of snapping.
 public sealed record Grants(
     bool Environment = true,
     bool TimeAndWeather = true,
     bool Furnishings = true,
     bool Lights = true,
-    bool Effects = true)
+    bool Effects = true,
+    bool Flashing = false)
 {
     public static readonly Grants Everything = new();
 
@@ -30,6 +34,7 @@ public sealed record Grants(
         SceneKind.Furnishings => Furnishings,
         SceneKind.Lights => Lights,
         SceneKind.Effects => Effects,
+        SceneKind.Flashing => Flashing,
         _ => false,
     };
 
@@ -40,12 +45,13 @@ public sealed record Grants(
         SceneKind.Furnishings => this with { Furnishings = allowed },
         SceneKind.Lights => this with { Lights = allowed },
         SceneKind.Effects => this with { Effects = allowed },
+        SceneKind.Flashing => this with { Flashing = allowed },
         _ => this,
     };
 
     public Scene Admit(Scene scene)
     {
-        if (this == Everything)
+        if (this with { Flashing = false } == Everything)
         {
             return scene;
         }
@@ -68,19 +74,21 @@ public sealed record Grants(
             Furnishings = Furnishings ? scene.Furnishings : [],
             Lights = Lights ? scene.Lights : [],
             Effects = Effects ? scene.Effects : [],
+            Cues = this.CuesUnder(scene),
         };
     }
 
     public IReadOnlyList<SceneKind> WithheldFrom(Scene scene) =>
         [.. Kinds.Where(kind => !Allows(kind) && Uses(scene, kind))];
 
-    public static bool Uses(Scene scene, SceneKind kind) => kind switch
+    public static bool Uses(Scene scene, SceneKind kind) => CueConsent.CuesUse(scene, kind) || kind switch
     {
         SceneKind.Environment => scene.Environment with { DayTimeSeconds = null, WeatherId = null } != Core.Environment.EnvironmentOverride.Nothing,
         SceneKind.TimeAndWeather => scene.Environment.DayTimeSeconds is not null || scene.Environment.WeatherId is not null,
         SceneKind.Furnishings => !scene.Furnishings.IsEmpty,
         SceneKind.Lights => !scene.Lights.IsEmpty,
         SceneKind.Effects => !scene.Effects.IsEmpty,
+        SceneKind.Flashing => scene.UsesFlashing(),
         _ => false,
     };
 }

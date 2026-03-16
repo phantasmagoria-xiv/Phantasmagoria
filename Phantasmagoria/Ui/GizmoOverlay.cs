@@ -3,12 +3,14 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Bindings.ImGuizmo;
 using Phantasmagoria.Core.Furnishings;
 using Phantasmagoria.Core.Scenes;
+using Phantasmagoria.Core.Studio;
 using Phantasmagoria.Interop.Cameras;
 using Phantasmagoria.Interop.Staging;
+using Phantasmagoria.Storage;
 
 namespace Phantasmagoria.Ui;
 
-internal sealed class GizmoOverlay(SceneRealiser realiser, SceneSelection selection)
+internal sealed class GizmoOverlay(SceneRealiser realiser, SceneSelection selection, StudioLayoutStore layouts)
 {
     private const ImGuiWindowFlags Chrome =
         ImGuiWindowFlags.NoDecoration
@@ -121,7 +123,9 @@ internal sealed class GizmoOverlay(SceneRealiser realiser, SceneSelection select
             * Matrix4x4.CreateFromQuaternion(placement.Rotation)
             * Matrix4x4.CreateTranslation(placement.Position);
 
-        var changed = ImGuizmo.Manipulate(ref view.M11, ref projection.M11, operation, mode, ref matrix.M11);
+        var changed = layouts.Layout.Snapping is { IsOn: true } snapping
+            ? ManipulateInSteps(ref view, ref projection, operation, mode, ref matrix, StepOf(snapping, action))
+            : ImGuizmo.Manipulate(ref view.M11, ref projection.M11, operation, mode, ref matrix.M11);
         if (!changed || !Matrix4x4.Decompose(matrix, out var scale, out var rotation, out var position))
         {
             return null;
@@ -133,5 +137,19 @@ internal sealed class GizmoOverlay(SceneRealiser realiser, SceneSelection select
             GizmoAction.Scale => placement with { Scale = scale },
             _ => placement with { Position = position },
         };
+    }
+
+    private static float StepOf(Snapping snapping, GizmoAction action) => action switch
+    {
+        GizmoAction.Turn => snapping.TurnDegrees,
+        GizmoAction.Scale => snapping.ScaleStep,
+        _ => snapping.MoveStep,
+    };
+
+    private static bool ManipulateInSteps(ref Matrix4x4 view, ref Matrix4x4 projection, ImGuizmoOperation operation, ImGuizmoMode mode, ref Matrix4x4 matrix, float step)
+    {
+        var steps = new Vector3(step);
+        var change = Matrix4x4.Identity;
+        return ImGuizmo.Manipulate(ref view.M11, ref projection.M11, operation, mode, ref matrix.M11, ref change.M11, ref steps.X);
     }
 }

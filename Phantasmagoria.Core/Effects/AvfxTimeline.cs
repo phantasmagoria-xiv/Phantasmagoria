@@ -13,6 +13,8 @@ public static class AvfxTimeline
     private static readonly uint TimelineTag = Tag("TmLn");
     private static readonly uint ItemTag = Tag("Item");
     private static readonly uint BinderTag = Tag("BdNo");
+    private static readonly uint EndTag = Tag("EdNo");
+    private const int LongestTimelineInFrames = 30 * 60 * 10;
 
     public static int DetachFromCharacter(Span<byte> file)
     {
@@ -34,6 +36,47 @@ public static class AvfxTimeline
         }
 
         return detached;
+    }
+
+    // The frame on which the last of an effect's timeline items ends, when the file says.
+    public static int? EndFrame(ReadOnlySpan<byte> file)
+    {
+        int? last = null;
+        foreach (var root in ChunksIn(file, 0, file.Length))
+        {
+            if (root.Tag != FileTag)
+            {
+                continue;
+            }
+
+            foreach (var timeline in ChunksIn(file, root.PayloadStart, root.PayloadLength))
+            {
+                if (timeline.Tag != TimelineTag)
+                {
+                    continue;
+                }
+
+                foreach (var item in ChunksIn(file, timeline.PayloadStart, timeline.PayloadLength))
+                {
+                    if (item.Tag != ItemTag)
+                    {
+                        continue;
+                    }
+
+                    foreach (var field in ChunksIn(file, item.PayloadStart, item.PayloadLength))
+                    {
+                        if (field.Tag == EndTag
+                            && field.PayloadLength >= sizeof(int)
+                            && BinaryPrimitives.ReadInt32LittleEndian(file[field.PayloadStart..]) is > 0 and <= LongestTimelineInFrames and var end)
+                        {
+                            last = Math.Max(last ?? 0, end);
+                        }
+                    }
+                }
+            }
+        }
+
+        return last;
     }
 
     public static uint Tag(string name) =>

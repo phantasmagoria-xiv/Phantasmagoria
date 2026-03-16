@@ -1,0 +1,39 @@
+using Phantasmagoria.Core.Scenes;
+
+namespace Phantasmagoria.Core.Cues;
+
+// Evaluates a stage frame after frame, handing back the very same lists while nothing in them has changed,
+// so the stages that realise them are not asked to look again at what they already show.
+public sealed class CuePlayback
+{
+    private CuePlan? plan;
+    private Scene? lastShown;
+
+    public Scene Shown(Scene scene, Performance performance, long timeMs, RealEnvironment real = default)
+    {
+        if (plan is null || !ReferenceEquals(plan.Cues, scene.Cues) || !ReferenceEquals(plan.Performance, performance))
+        {
+            plan = CuePlan.For(scene.Cues, performance);
+        }
+
+        if (plan.ChangesNothing)
+        {
+            lastShown = null;
+            return scene;
+        }
+
+        var shown = plan.Evaluate(scene, timeMs, real);
+        if (lastShown is { } before && !ReferenceEquals(shown, scene))
+        {
+            shown = shown with
+            {
+                Furnishings = shown.Furnishings.SequenceEqual(before.Furnishings) ? before.Furnishings : shown.Furnishings,
+                Lights = shown.Lights.SequenceEqual(before.Lights) ? before.Lights : shown.Lights,
+                Effects = shown.Effects.SequenceEqual(before.Effects) ? before.Effects : shown.Effects,
+            };
+        }
+
+        lastShown = shown;
+        return shown;
+    }
+}

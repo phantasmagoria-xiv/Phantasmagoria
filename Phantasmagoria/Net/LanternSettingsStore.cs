@@ -3,7 +3,7 @@ using Dalamud.Plugin.Services;
 
 namespace Phantasmagoria.Net;
 
-internal sealed record LanternSettings(string ServerAddress, string? RefreshSecret, bool EditLive = true)
+internal sealed record LanternSettings(string ServerAddress, string? RefreshSecret, bool EditLive = true, bool VouchForHouses = false)
 {
     public static readonly LanternSettings Default = new("https://phantasmagoria.kaliya.io", null);
 }

@@ -6,6 +6,7 @@ using Phantasmagoria.Core.Capabilities;
 using Phantasmagoria.Core.Diagnostics;
 using Phantasmagoria.Diagnostics;
 using Phantasmagoria.Core.Environment;
+using Phantasmagoria.Core.Lantern;
 using Phantasmagoria.Core.Safety;
 using Phantasmagoria.Core.Scenes;
 using Phantasmagoria.Interop.Atmosphere;
@@ -25,9 +26,6 @@ public sealed class Plugin : IDalamudPlugin
 {
     private const string CrashMarkerFileName = "live.marker";
     private const string ReleaseNotesSeenFileName = "release-notes.txt";
-    private const string LookLibraryFileName = "looks.json";
-    private const string PrefabLibraryFileName = "prefabs.json";
-    private const string ShareCodeFolderName = "share-codes";
     private const string TableauFolderName = "tableaux";
     private const string LanternSettingsFileName = "lantern.json";
     private const string ConsentFileName = "consent.json";
@@ -35,14 +33,19 @@ public sealed class Plugin : IDalamudPlugin
 
     private readonly IDalamudPluginInterface pluginInterface;
     private readonly WindowSystem windows = new("Phantasmagoria");
-    private readonly ProofWindow proofWindow;
+    private readonly StudioSuite suite;
     private readonly LiveStateController liveState;
     private readonly SceneRealiser realiser;
-    private readonly GizmoOverlay gizmo;
     private readonly PlacementTool placement;
     private readonly LanternLink lantern;
+    private static readonly TimeSpan EstateReadingInterval = TimeSpan.FromSeconds(30);
     private readonly IPlayerState playerState;
+    private ulong vouchingAs;
+    private bool hasVouched;
+    private DateTime? lookedForEstatesAt;
     private readonly TableauSharing sharing;
+    private readonly CueDeck cueDeck;
+    private readonly ClubKit clubKit;
     private readonly PlaybillEntry playbillEntry;
     private readonly LiveLink liveLink;
     private readonly IFramework framework;
@@ -65,6 +68,7 @@ public sealed class Plugin : IDalamudPlugin
         IGameInteropProvider interop,
         IGameGui gameGui,
         ITextureProvider textures,
+        IKeyState keys,
         IPluginLog log)
     {
         this.pluginInterface = pluginInterface;
@@ -110,7 +114,6 @@ public sealed class Plugin : IDalamudPlugin
             lights,
             effects);
 
-        gizmo = new GizmoOverlay(realiser, selection);
         placement = new PlacementTool(gameGui);
 
         lantern = new LanternLink(
@@ -128,70 +131,90 @@ public sealed class Plugin : IDalamudPlugin
             realiser,
             new SharedCopyStore(Path.Combine(pluginInterface.ConfigDirectory.FullName, TableauFolderName), log),
             consent);
+        cueDeck = new CueDeck(realiser, sharing, director);
+        realiser.Perform = cueDeck.Perform;
+        var showTime = new ShowTime { ServerMs = () => sharing.ServerTimeMs };
+        furnishings.Show = lights.Show = effects.Show = showTime;
+        lights.FlashingGranted = () => consent.Book.Grants.Flashing;
+        clubKit = new ClubKit(realiser, sharing, consent, showTime, lights, effects);
 
-        proofWindow = new ProofWindow(
-            new SafetySection(capabilities, liveState, panic, crashMarker),
-            new LanternSection(lantern, sharing, liveState, realiser),
-            new TableauSection(realiser),
-            new ShareCodeSection(
-                realiser,
-                selection,
-                furnishingCatalogue,
-                new ShareFileStore(Path.Combine(pluginInterface.ConfigDirectory.FullName, ShareCodeFolderName), log)),
-            new SceneListSection(realiser, selection, furnishingCatalogue, objects, gameGui),
-            new PrefabSection(
-                realiser,
-                selection,
-                furnishingCatalogue,
-                new PrefabStore(Path.Combine(pluginInterface.ConfigDirectory.FullName, PrefabLibraryFileName), log),
-                placement,
-                objects),
-            new YardSection(liveState, realiser, objects),
-            new EnvironmentSection(
-                capabilities,
-                director,
-                timeAndWeatherHooks,
-                new SkyCatalogue(data),
-                weathers,
-                remote,
-                realiser,
-                new LookStore(Path.Combine(pluginInterface.ConfigDirectory.FullName, LookLibraryFileName), log)),
-            new FurnishingSection(capabilities, furnishingCatalogue, furnishings, realiser, selection, placement, textures, objects),
-            new LightSection(capabilities, lights, realiser, selection, placement, objects),
-            new EffectSection(capabilities, new EffectCatalogue(data), effects, realiser, selection, placement, objects),
-            new TeardownLogSection(transitions, liveState));
-        windows.AddWindow(proofWindow);
-        var playbill = new PlaybillWindow(consent, realiser);
-        windows.AddWindow(playbill);
-        consent.Asked += () => playbill.IsOpen = true;
-        playbillEntry = new PlaybillEntry(dtrBar, framework, consent, playbill.Toggle);
-        command = new PhantasmCommand(commands, panic, crashMarker, proofWindow.Toggle, playbill.Toggle, consent.Leave);
+        suite = new StudioSuite(
+            pluginInterface.ConfigDirectory.FullName,
+            windows,
+            log,
+            keys,
+            gameGui,
+            textures,
+            objects,
+            data,
+            capabilities,
+            director,
+            remote,
+            timeAndWeatherHooks,
+            weathers,
+            liveState,
+            panic,
+            crashMarker,
+            transitions,
+            realiser,
+            selection,
+            placement,
+            furnishingCatalogue,
+            furnishings,
+            lights,
+            effects,
+            lantern,
+            sharing,
+            consent);
+        playbillEntry = new PlaybillEntry(dtrBar, framework, consent, suite.Playbill.Toggle);
+        command = new PhantasmCommand(
+            commands,
+            panic,
+            crashMarker,
+            new PhantasmWindows(suite.ToggleTheRightWindow, suite.Studio.Toggle, suite.Playbill.Toggle, suite.Settings.Toggle),
+            consent.Leave);
 
         windows.AddWindow(new ReleaseNotesWindow(Path.Combine(pluginInterface.ConfigDirectory.FullName, ReleaseNotesSeenFileName), log));
         pluginInterface.UiBuilder.Draw += windows.Draw;
-        pluginInterface.UiBuilder.Draw += DrawGizmoWhileEditing;
-        pluginInterface.UiBuilder.OpenMainUi += proofWindow.Toggle;
+        pluginInterface.UiBuilder.Draw += suite.DrawInTheWorld;
+        pluginInterface.UiBuilder.OpenMainUi += suite.ToggleTheRightWindow;
+        pluginInterface.UiBuilder.OpenConfigUi += suite.Settings.Toggle;
     }
 
-    private void TellLanternWhereWeAre(IFramework _) => lantern.Notice(liveState.Location, playerState.ContentId);
-
-    private void DrawGizmoWhileEditing()
+    private void TellLanternWhereWeAre(IFramework _)
     {
-        if (proofWindow.IsOpen)
+        lantern.Notice(liveState.Location, playerState.ContentId);
+        VouchForTheHousesOfThisCharacter();
+    }
+
+    // Once for each login, and again every so often until the game has the estates to hand.
+    private void VouchForTheHousesOfThisCharacter()
+    {
+        var playing = playerState.ContentId;
+        if (playing != vouchingAs)
         {
-            gizmo.Draw();
-            placement.Draw();
+            (vouchingAs, hasVouched, lookedForEstatesAt) = (playing, false, null);
         }
-        else
+
+        if (playing == 0 || hasVouched || !lantern.CanVouch || DateTime.UtcNow - lookedForEstatesAt < EstateReadingInterval)
         {
-            placement.Disarm();
+            return;
+        }
+
+        lookedForEstatesAt = DateTime.UtcNow;
+        var estates = OwnedEstates.ToVouchFor(EstateReader.Read());
+        if (estates.Count > 0)
+        {
+            lantern.VouchFor(estates);
+            hasVouched = true;
         }
     }
 
     public void Dispose()
     {
-        pluginInterface.UiBuilder.OpenMainUi -= proofWindow.Toggle;
-        pluginInterface.UiBuilder.Draw -= DrawGizmoWhileEditing;
+        pluginInterface.UiBuilder.OpenConfigUi -= suite.Settings.Toggle;
+        pluginInterface.UiBuilder.OpenMainUi -= suite.ToggleTheRightWindow;
+        pluginInterface.UiBuilder.Draw -= suite.DrawInTheWorld;
         pluginInterface.UiBuilder.Draw -= windows.Draw;
 
         framework.Update -= TellLanternWhereWeAre;

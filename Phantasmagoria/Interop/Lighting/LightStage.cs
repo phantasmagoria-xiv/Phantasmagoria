@@ -1,3 +1,4 @@
+using System.Numerics;
 using Dalamud.Plugin.Services;
 using Phantasmagoria.Core.Capabilities;
 using Phantasmagoria.Core.Diagnostics;
@@ -7,19 +8,27 @@ using Phantasmagoria.Interop.Staging;
 
 namespace Phantasmagoria.Interop.Lighting;
 
+// Every look a light is given comes from the desk, whose last word is the flash limiter.
 internal sealed unsafe class LightStage(
     LightFunctions functions,
     CapabilityRegistry capabilities,
     TransitionLog transitions,
     IPluginLog log) : ISceneStage
 {
-    private sealed record Placed(nint Address, SceneLight Item, int Seed);
+    private sealed record Placed(nint Address, LightShape Shape, Vector3 Position, Quaternion Aim);
 
     private readonly Dictionary<Guid, Placed> placed = [];
+    private readonly Dictionary<Guid, LightShape> shapes = [];
     private readonly HashSet<Guid> refused = [];
-    private IReadOnlyList<SceneLight>? realised;
-    private TimeSpan clock;
+    private readonly HashSet<Guid> shown = [];
+    private IReadOnlyList<SceneLight> realised = [];
     private bool visible = true;
+
+    public LightDesk Desk { get; } = new();
+
+    public ShowTime Show { get; set; } = new();
+
+    public Func<bool> FlashingGranted { get; set; } = () => false;
 
     public int LiveCount => placed.Count;
 
@@ -39,45 +48,37 @@ internal sealed unsafe class LightStage(
         }
 
         realised = wanted;
-        var wantedById = wanted.ToDictionary(item => item.Id);
-
-        foreach (var (id, existing) in placed.ToArray())
+        shapes.Clear();
+        foreach (var light in wanted)
         {
-            if (!wantedById.TryGetValue(id, out var item) || item.Shape != existing.Item.Shape)
-            {
-                Destroy(id, existing);
-                continue;
-            }
-
-            if (item.Position != existing.Item.Position || item.Aim != existing.Item.Aim)
-            {
-                LightFunctions.Move((GameLight*)existing.Address, item.Position, item.Aim);
-            }
-
-            placed[id] = existing with { Item = item };
-        }
-
-        foreach (var item in wanted)
-        {
-            if (!placed.ContainsKey(item.Id) && !refused.Contains(item.Id))
-            {
-                Create(item);
-            }
+            shapes[light.Id] = light.Shape;
         }
     }
 
+    // A light taken out of the scene stays until the desk has faded it out, so the frames say which lights exist.
     public void Tend(TimeSpan elapsed)
     {
-        clock += elapsed;
         if (!visible)
         {
             return;
         }
 
-        foreach (var light in placed.Values)
+        var frames = Desk.Frame(realised, Show.Tempo, Show.Seconds, Presence, elapsed, FlashingGranted());
+        shown.Clear();
+        foreach (var frame in frames)
         {
-            var current = LightAnimator.Evaluate(light.Item.Look, light.Item.Animation, clock.TotalSeconds, light.Seed);
-            LightFunctions.Apply((GameLight*)light.Address, current with { Intensity = current.Intensity * Presence });
+            if (shown.Add(frame.Id))
+            {
+                Realise(frame);
+            }
+        }
+
+        foreach (var (id, existing) in placed.ToArray())
+        {
+            if (!shown.Contains(id))
+            {
+                Destroy(id, existing);
+            }
         }
     }
 
@@ -89,6 +90,11 @@ internal sealed unsafe class LightStage(
         }
 
         visible = shouldBeVisible;
+        if (!shouldBeVisible)
+        {
+            Desk.Blackout();
+        }
+
         foreach (var light in placed.Values)
         {
             LightFunctions.SetVisible((GameLight*)light.Address, shouldBeVisible);
@@ -98,8 +104,10 @@ internal sealed unsafe class LightStage(
     public void DestroyAll(string cause)
     {
         transitions.Record($"lights — {cause}", LiveCount);
-        realised = null;
+        realised = [];
+        shapes.Clear();
         refused.Clear();
+        Desk.Blackout();
         if (placed.Count == 0)
         {
             return;
@@ -114,22 +122,47 @@ internal sealed unsafe class LightStage(
         visible = true;
     }
 
-    private void Create(SceneLight item)
+    private void Realise(LightFrame frame)
     {
-        var light = functions.Create(item.Shape, item.Position, item.Aim, item.Look);
+        var shape = shapes.TryGetValue(frame.Id, out var wanted) ? wanted : (LightShape?)null;
+        if (placed.TryGetValue(frame.Id, out var existing) && shape is { } now && now != existing.Shape)
+        {
+            Destroy(frame.Id, existing);
+            existing = null;
+        }
+
+        if (existing is null)
+        {
+            if (shape is null || refused.Contains(frame.Id))
+            {
+                return;
+            }
+
+            Create(frame, shape.Value);
+            return;
+        }
+
+        var light = (GameLight*)existing.Address;
+        if (frame.Position != existing.Position || frame.Aim != existing.Aim)
+        {
+            LightFunctions.Move(light, frame.Position, frame.Aim);
+            placed[frame.Id] = existing with { Position = frame.Position, Aim = frame.Aim };
+        }
+
+        LightFunctions.Apply(light, frame.Look);
+    }
+
+    private void Create(LightFrame frame, LightShape shape)
+    {
+        var light = functions.Create(shape, frame.Position, frame.Aim, frame.Look);
         if (light == null)
         {
-            refused.Add(item.Id);
+            refused.Add(frame.Id);
             FailedSpawns++;
             return;
         }
 
-        if (!visible)
-        {
-            LightFunctions.SetVisible(light, false);
-        }
-
-        placed[item.Id] = new Placed((nint)light, item, Seed: TotalSpawned);
+        placed[frame.Id] = new Placed((nint)light, shape, frame.Position, frame.Aim);
         TotalSpawned++;
         capabilities.ConfirmSelfTest(CapabilityId.Light);
     }

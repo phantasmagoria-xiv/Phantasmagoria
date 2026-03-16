@@ -1,3 +1,4 @@
+using Phantasmagoria.Core.Cues;
 using Phantasmagoria.Core.Furnishings;
 
 namespace Phantasmagoria.Core.Scenes;
@@ -32,12 +33,17 @@ public static class SceneParts
     public static Scene WithoutFurnishings(this Scene scene, Func<FurnishingModel, bool> keptOut) =>
         scene with { Furnishings = scene.Furnishings.RemoveAll(item => keptOut(item.Model)) };
 
-    public static Scene WithFreshIds(this Scene scene, Func<Guid> newId) => scene with
+    public static Scene WithFreshIds(this Scene scene, Func<Guid> newId)
     {
-        Furnishings = scene.Furnishings.ConvertAll(item => item with { Id = newId() }),
-        Lights = scene.Lights.ConvertAll(item => item with { Id = newId() }),
-        Effects = scene.Effects.ConvertAll(item => item with { Id = newId() }),
-    };
+        var renumbered = scene.Ids().ToDictionary(id => id, _ => newId());
+        return scene with
+        {
+            Furnishings = scene.Furnishings.ConvertAll(item => item with { Id = renumbered[item.Id] }),
+            Lights = scene.Lights.ConvertAll(item => item with { Id = renumbered[item.Id] }),
+            Effects = scene.Effects.ConvertAll(item => item with { Id = renumbered[item.Id] }),
+            Cues = scene.Cues.Following(renumbered, newId),
+        };
+    }
 
     // The arrivals' items are added. Their groups are renamed where a group here already has the name, so groups never merge by accident.
     public static Scene Joined(this Scene scene, Scene arrivals)
@@ -56,6 +62,7 @@ public static class SceneParts
             Furnishings = scene.Furnishings.AddRange(arrivals.Furnishings.Select(item => item with { Group = Named(item.Group) })),
             Lights = scene.Lights.AddRange(arrivals.Lights.Select(item => item with { Group = Named(item.Group) })),
             Effects = scene.Effects.AddRange(arrivals.Effects.Select(item => item with { Group = Named(item.Group) })),
+            Cues = scene.Cues.AddRange(arrivals.Cues.WithGroupsRenamed(renamed).Where(cue => scene.CueWith(cue.Id) is null)),
         };
     }
 }

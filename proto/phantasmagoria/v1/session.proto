@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package phantasmagoria.v1;
 
+import "phantasmagoria/v1/cues.proto";
 import "phantasmagoria/v1/scene.proto";
 
 enum Capability {
@@ -25,12 +26,15 @@ message Envelope {
     Edit edit = 14;
     ClockSync clock = 15;
     SceneKinds grant = 16;
+    FireCue fire = 17;
+    StopCues stop = 18;
     Snapshot snapshot = 20;
     Edited edited = 21;
     Saved saved = 22;
     Refused refused = 23;
     Audience audience = 24;
     SceneKinds withheld = 25;
+    Playing playing = 26;
   }
 }
 
@@ -65,6 +69,8 @@ message SceneKinds {
   bool furnishings = 3;
   bool lights = 4;
   bool effects = 5;
+  // Strobes and hard-edged chases. Without it they arrive already softened.
+  bool flashing = 6;
 }
 
 message Leave {}
@@ -81,6 +87,10 @@ message Op {
     Environment set_environment = 3;
     Reach set_reach = 4;
     bool clear_reach = 5;
+    Cue put_cue = 6;
+    bytes remove_cue = 7;
+    // A tempo of no beats per minute clears it.
+    Tempo set_tempo = 8;
   }
 }
 
@@ -90,6 +100,7 @@ message Snapshot {
   string stage = 2;
   int64 revision = 3;
   Tableau tableau = 4;
+  Playing playing = 5;
 }
 
 // Someone else's edit to the attended stage.

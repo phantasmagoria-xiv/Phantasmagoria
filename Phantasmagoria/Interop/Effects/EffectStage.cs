@@ -5,6 +5,8 @@ using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using Phantasmagoria.Core.Capabilities;
 using Phantasmagoria.Core.Diagnostics;
+using Phantasmagoria.Core.Effects;
+using Phantasmagoria.Core.Furnishings;
 using Phantasmagoria.Core.Scenes;
 using Phantasmagoria.Interop.Staging;
 
@@ -14,11 +16,14 @@ internal sealed unsafe class EffectStage : ISceneStage
 {
     private const byte HiddenUntilPlayedFlag = 0x08;
     private const uint PlayWholeEffect = 0xFFFFFFFF;
-    private static readonly TimeSpan LoopRefreshInterval = TimeSpan.FromSeconds(15);
 
     private sealed record PlacedEffect(Guid Id, string Path)
     {
         public Vector3 Position { get; set; }
+
+        public Motion? Motion { get; set; }
+
+        public long Turn { get; set; }
 
         public nint Address { get; set; }
     }
@@ -32,7 +37,6 @@ internal sealed unsafe class EffectStage : ISceneStage
     private readonly List<PlacedEffect> effects = [];
     private readonly HashSet<Guid> refused = [];
     private IReadOnlyList<SceneEffect>? realised;
-    private TimeSpan sinceRefresh;
     private bool visible = true;
 
     public EffectStage(
@@ -58,6 +62,11 @@ internal sealed unsafe class EffectStage : ISceneStage
         play = (delegate* unmanaged<VfxObject*, float, uint, VfxObject*>)address;
         capabilities.Report(CapabilityId.Effect, CapabilityState.AwaitingSelfTest);
     }
+
+    public ShowTime Show { get; set; } = new();
+
+    // Off, every effect is played again every fifteen seconds. On, one whose own length is known is played again as it ends.
+    public bool FollowsEffectLengths { get; set; }
 
     public int LiveCount => effects.Count;
 
@@ -87,9 +96,13 @@ internal sealed unsafe class EffectStage : ISceneStage
                 effects.Remove(effect);
                 TotalDestroyed++;
             }
-            else if (item.Position != effect.Position)
+            else
             {
-                Move(effect, item.Position);
+                effect.Motion = item.Motion;
+                if (item.Position != effect.Position)
+                {
+                    Move(effect, item.Position);
+                }
             }
         }
 
@@ -105,21 +118,42 @@ internal sealed unsafe class EffectStage : ISceneStage
 
     public void Tend(TimeSpan elapsed)
     {
-        sinceRefresh += elapsed;
-        if (!visible || sinceRefresh < LoopRefreshInterval)
+        if (!visible)
         {
             return;
         }
 
-        sinceRefresh = TimeSpan.Zero;
+        var seconds = Show.Seconds;
+        var refreshed = false;
         foreach (var effect in effects)
         {
-            Stop(effect);
-            Start(effect);
+            var turn = EffectLoop.TurnAt(seconds, PeriodOf(effect));
+            if (turn != effect.Turn)
+            {
+                effect.Turn = turn;
+                Stop(effect);
+                Start(effect);
+                refreshed = true;
+            }
+            else if (effect.Address != 0 && effect.Motion is { Moves: true })
+            {
+                var stands = Standing(effect);
+                var instance = (VfxObject*)effect.Address;
+                instance->Position = stands.Position;
+                instance->Rotation = stands.Rotation;
+            }
         }
 
-        LoopRefreshes++;
+        if (refreshed)
+        {
+            LoopRefreshes++;
+        }
     }
+
+    public TimeSpan PeriodOf(string path) =>
+        FollowsEffectLengths ? EffectLoop.PeriodOf(detacher.EndFrameOf(path)) : EffectLoop.UsualPeriod;
+
+    public int? TimelineEndFrameOf(string path) => detacher.EndFrameOf(path);
 
     public void SetVisible(bool shouldBeVisible)
     {
@@ -160,7 +194,8 @@ internal sealed unsafe class EffectStage : ISceneStage
 
     private void Begin(SceneEffect item)
     {
-        var effect = new PlacedEffect(item.Id, item.Path) { Position = item.Position };
+        var effect = new PlacedEffect(item.Id, item.Path) { Position = item.Position, Motion = item.Motion };
+        effect.Turn = EffectLoop.TurnAt(Show.Seconds, PeriodOf(effect));
         if (!Exists(item.Path))
         {
             refused.Add(item.Id);
@@ -195,13 +230,22 @@ internal sealed unsafe class EffectStage : ISceneStage
 
         instance->SomeFlags &= unchecked((byte)~HiddenUntilPlayedFlag);
         instance->Update(0f);
-        instance->Position = effect.Position;
-        instance->Rotation = Quaternion.Identity;
+        var stands = Standing(effect);
+        instance->Position = stands.Position;
+        instance->Rotation = stands.Rotation;
         instance->Scale = Vector3.One;
         play(instance, 0f, PlayWholeEffect);
 
         effect.Address = (nint)instance;
         return true;
+    }
+
+    private TimeSpan PeriodOf(PlacedEffect effect) => PeriodOf(effect.Path);
+
+    private Placement Standing(PlacedEffect effect)
+    {
+        var rest = new Placement(effect.Position, Quaternion.Identity, Vector3.One);
+        return effect.Motion is { Moves: true } motion ? motion.At(rest, Show.Tempo, Show.Seconds) : rest;
     }
 
     private void Move(PlacedEffect effect, Vector3 position)

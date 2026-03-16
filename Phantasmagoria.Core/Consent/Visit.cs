@@ -12,9 +12,19 @@ public enum Attendance
 
 // One stay at a venue. A troupe the player always joins is in view from anywhere in its ward;
 // any other is a matter only while the player stands on the plot or inside, and is asked afresh on each return.
-public sealed record Visit(Guid VenueId, Guid TroupeId, string VenueName, string TroupeName, Attendance Attendance, bool IsOnThePremises = true)
+public sealed record Visit(
+    Guid VenueId,
+    Guid TroupeId,
+    string VenueName,
+    string TroupeName,
+    Attendance Attendance,
+    bool IsOnThePremises = true,
+    VenueAccess Access = VenueAccess.Member)
 {
     public bool IsJoined => Attendance == Attendance.Joined;
+
+    // What the standing choice about this visit is kept under: the venue when it was reached as the public, otherwise its troupe.
+    public Guid ChoiceKey => Access == VenueAccess.Public ? VenueId : TroupeId;
 
     public static Visit? Continuing(Visit? visit, SharedStage? stage, bool isOnThePremises, ConsentBook book)
     {
@@ -23,8 +33,8 @@ public sealed record Visit(Guid VenueId, Guid TroupeId, string VenueName, string
             return null;
         }
 
-        var underway = visit is not null && visit.VenueId == stage.VenueId ? visit with { IsOnThePremises = isOnThePremises } : null;
-        var joining = book.JoiningOf(stage.TroupeId, stage.IsOwnedByThePlayer);
+        var underway = visit is not null && visit.VenueId == stage.VenueId && visit.Access == stage.Access ? visit with { IsOnThePremises = isOnThePremises } : null;
+        var joining = book.JoiningOf(stage);
         if (joining == Joining.Always)
         {
             return underway ?? Arriving(stage, Attendance.Joined, isOnThePremises);
@@ -41,5 +51,5 @@ public sealed record Visit(Guid VenueId, Guid TroupeId, string VenueName, string
     }
 
     private static Visit Arriving(SharedStage stage, Attendance attendance, bool isOnThePremises) =>
-        new(stage.VenueId, stage.TroupeId, stage.VenueName, stage.TroupeName, attendance, isOnThePremises);
+        new(stage.VenueId, stage.TroupeId, stage.VenueName, stage.TroupeName, attendance, isOnThePremises, stage.Access);
 }

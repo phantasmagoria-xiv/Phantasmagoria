@@ -85,12 +85,12 @@ public static class SceneGroups
         return scene with
         {
             Furnishings = scene.Furnishings.ConvertAll(item => ids.Contains(item.Id)
-                ? item with { Placement = item.Placement with { Position = Swung(item.Placement.Position), Rotation = Facing(item.Placement.Rotation) } }
+                ? item with { Placement = item.Placement with { Position = Swung(item.Placement.Position), Rotation = Facing(item.Placement.Rotation) }, Motion = item.Motion?.Turned(turn) }
                 : item),
             Lights = scene.Lights.ConvertAll(item => ids.Contains(item.Id)
-                ? item with { Position = Swung(item.Position), Rotation = Facing(item.Aim) }
+                ? item with { Position = Swung(item.Position), Rotation = Facing(item.Aim), Motion = item.Motion?.Turned(turn) }
                 : item),
-            Effects = scene.Effects.ConvertAll(item => ids.Contains(item.Id) ? item with { Position = Swung(item.Position) } : item),
+            Effects = scene.Effects.ConvertAll(item => ids.Contains(item.Id) ? item with { Position = Swung(item.Position), Motion = item.Motion?.Turned(turn) } : item),
         };
     }
 

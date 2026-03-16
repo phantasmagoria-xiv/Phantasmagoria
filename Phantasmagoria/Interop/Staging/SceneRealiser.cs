@@ -68,7 +68,10 @@ internal sealed class SceneRealiser : IDisposable
 
     public Func<Scene, Scene> Admit { get; set; } = scene => scene;
 
-    public Scene Shown => Admit(Editor.Current);
+    // Lays what is being performed over the admitted tableau. The editor's copy is never touched by it.
+    public Func<Scene, Scene> Perform { get; set; } = scene => scene;
+
+    public Scene Shown => Perform(Admit(Editor.Current));
 
     public ActiveStage? Stage => follower.Active;
 
@@ -153,6 +156,7 @@ internal sealed class SceneRealiser : IDisposable
         }
 
         FadeTheDressing(Shown);
+        furnishings.Show.Tempo = lights.Show.Tempo = effects.Show.Tempo = dressing.Tempo;
         furnishings.Reconcile(dressing.Furnishings);
         lights.Reconcile(dressing.Lights);
         effects.Reconcile(dressing.Effects);
