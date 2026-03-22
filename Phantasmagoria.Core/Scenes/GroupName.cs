@@ -12,7 +12,7 @@ public static class GroupName
         return trimmed is { Length: > 0 and <= Longest } && trimmed.EnumerateRunes().All(IsPrintable) ? trimmed : null;
     }
 
-    public static string NotAmong(IReadOnlySet<string> taken, string wanted)
+    public static string NotAmong(IReadOnlySet<string> taken, string wanted, int longest = Longest)
     {
         if (!taken.Contains(wanted))
         {
@@ -22,7 +22,7 @@ public static class GroupName
         for (var number = 2; ; number++)
         {
             var suffix = $" {number}";
-            var candidate = Shortened(wanted, Longest - suffix.Length) + suffix;
+            var candidate = Shortened(wanted, longest - suffix.Length) + suffix;
             if (!taken.Contains(candidate))
             {
                 return candidate;

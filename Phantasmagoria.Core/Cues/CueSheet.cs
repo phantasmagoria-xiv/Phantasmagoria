@@ -74,4 +74,26 @@ public static class CueSheet
             Tracks = cue.Tracks.ConvertAll(track =>
                 track.Target.Group is { } group && renamed.TryGetValue(group, out var name) ? track with { Target = track.Target with { Group = name } } : track),
         });
+
+    // Tracks that show or hide a group follow it to its new label. Where a cue already held a track for that label, the one that moved wins.
+    // Cues no group moved under are given back as they were.
+    public static ImmutableList<Cue> WithGroupsMoved(this ImmutableList<Cue> cues, Func<string, string> moved)
+    {
+        var following = cues.ConvertAll(cue =>
+        {
+            var targets = cue.Tracks
+                .Where(track => track.Target.Group is { } group && moved(group) != group)
+                .Select(track => CueTarget.ShowingGroup(moved(track.Target.Group!)))
+                .ToHashSet();
+            return targets.Count == 0
+                ? cue
+                : (cue with
+                {
+                    Tracks = cue.Tracks
+                        .RemoveAll(track => targets.Contains(track.Target))
+                        .ConvertAll(track => track.Target.Group is { } group ? track with { Target = track.Target with { Group = moved(group) } } : track),
+                }).Tidied();
+        });
+        return following.Zip(cues).All(pair => ReferenceEquals(pair.First, pair.Second)) ? cues : following;
+    }
 }

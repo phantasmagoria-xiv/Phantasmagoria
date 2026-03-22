@@ -40,7 +40,7 @@ public static class SceneGroups
 
     public static Scene Grouped(this Scene scene, IReadOnlySet<Guid> ids, string? group)
     {
-        var label = GroupName.Clean(group);
+        var label = GroupPath.Clean(group);
         return scene with
         {
             Furnishings = scene.Furnishings.ConvertAll(item => ids.Contains(item.Id) ? item with { Group = label } : item),
