@@ -89,7 +89,7 @@ public static class CueLimits
         CueTargetKind.Environment => EnvironmentChannels.IsKnown(target.Channel) && target == CueTarget.Of(target.Channel),
         CueTargetKind.LightIntensity or CueTargetKind.LightColour or CueTargetKind.ItemShown =>
             target.Item != Guid.Empty && target == new CueTarget(target.Kind, Item: target.Item),
-        CueTargetKind.GroupShown => target.Group is { } group && GroupName.Clean(group) == group && target == CueTarget.ShowingGroup(group),
+        CueTargetKind.GroupShown => target.Group is { } group && GroupPath.Clean(group) == group && target == CueTarget.ShowingGroup(group),
         CueTargetKind.HouseLights => target == CueTarget.HouseLights,
         _ => false,
     };
