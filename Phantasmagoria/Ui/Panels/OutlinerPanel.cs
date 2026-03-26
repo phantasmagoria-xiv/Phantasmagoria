@@ -11,18 +11,34 @@ using Phantasmagoria.Ui.Widgets;
 
 namespace Phantasmagoria.Ui.Panels;
 
-// Everything on the stage as a tree: groups with their members, then loose items.
+// Everything on the stage as a tree of folders and items. A folder is its items' group path. What is folded, hidden,
+// locked, soloed or coloured here is this host's own and is never sent.
 internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalogue, GameIcon icons) : IStudioPanel
 {
     private const string RowMenu = "row-menu";
+    private const string RestMenu = "rest-menu";
+    private const string TagFilterMenu = "tag-filter";
+    private const string DeleteQuestion = "delete-many";
+    private const string DragKind = "phantasmagoria-outline";
+    private const int NameBytes = 256;
+    private const int MostDeletedUnasked = 5;
 
-    private readonly HashSet<string> folded = new(StringComparer.Ordinal);
-    private string filter = string.Empty;
+    private string words = string.Empty;
+    private OutlineKind? kindShown;
+    private int? tagShown;
     private IReadOnlyList<OutlineRow> rows = [];
-    private (IReadOnlyList<OutlineItem>? Items, string Filter, int Folds) rowsFor;
-    private int folds;
-    private Scene? groupsFor;
-    private IReadOnlyList<string> groups = [];
+    private IReadOnlySet<string> folders = new HashSet<string>();
+    private (IReadOnlyList<OutlineItem>? Items, OutlineFilter? Filter, StageOutline? Kept) rowsFor;
+    private OutlineFilter filter = OutlineFilter.Nothing;
+    private OutlineKey? cursor;
+    private Renaming? renaming;
+    private OutlineDrag? dragged;
+    private (string Text, bool IsBad)? dropHint;
+    private (HashSet<Guid> Ids, string? Folder)? askedToDelete;
+    private bool deleteQuestionIsDue;
+    private bool cursorWantsToBeSeen;
+    private bool listHasFocus;
+    private int foldersMade;
     private Action<int>? drawRow;
 
     public string Title => "Outliner";
@@ -33,10 +49,16 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
 
     private SceneSelection Selection => bench.Selection;
 
+    private static float CaretZone => Kit.Scaled(16f);
+
+    private static float Indent => Kit.Scaled(14f);
+
+    private static float TagZone => Kit.Scaled(12f);
+
     public void Draw()
     {
-        DrawFilter();
         FollowTheOutline();
+        DrawHeader();
 
         var footerHeight = ImGui.GetTextLineHeightWithSpacing();
         using (var list = ImRaii.Child("rows", new Vector2(0f, -footerHeight), false))
