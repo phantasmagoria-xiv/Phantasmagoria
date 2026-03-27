@@ -156,19 +156,47 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
 
     private void DrawTagFilter()
     {
-        var items = bench.Outline;
-        if (ReferenceEquals(rowsFor.Items, items) && rowsFor.Filter == filter && rowsFor.Folds == folds)
+        var colour = tagShown is { } shown && ColourTag.ColourOf(shown) is { } tint ? new Vector4(tint, 1f) : (Vector4?)null;
+        var tip = tagShown switch
+        {
+            null => "Filter by colour tag",
+            ColourTag.None => "Untagged only",
+            { } tag => $"{ColourTag.NameOf(tag)} only",
+        };
+        if (Kit.IconButton(FontAwesomeIcon.Tag, tip, lit: tagShown is not null, colour: colour))
+        {
+            ImGui.OpenPopup(TagFilterMenu);
+        }
+
+        using var popup = ImRaii.Popup(TagFilterMenu);
+        if (!popup)
         {
             return;
         }
 
-        rowsFor = (items, filter, folds);
-        rows = Outline.Rows(items, filter, folded);
+        if (ImGui.MenuItem("Any tag", string.Empty, tagShown is null))
+        {
+            tagShown = null;
+        }
+
+        if (ImGui.MenuItem("Untagged", string.Empty, tagShown == ColourTag.None))
+        {
+            tagShown = ColourTag.None;
+        }
+
+        ImGui.Separator();
+        foreach (var tag in ColourTag.All)
+        {
+            if (TagEntry(tag, tagShown == tag))
+            {
+                tagShown = tag;
+            }
+        }
     }
 
     private void DrawRows()
     {
-        if (bench.Outline.Count == 0)
+        if (bench.Outline.Count == 0 && rows.Count == 0)
         {
             Kit.EmptyState(FontAwesomeIcon.Cubes, "Nothing placed yet", "Choose a furnishing, light or effect in the browser and add it at your feet, or place it by clicking in the world.");
             return;
@@ -176,8 +204,24 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
 
         if (rows.Count == 0)
         {
-            Kit.EmptyState(FontAwesomeIcon.Search, "Nothing matches", "No item or group on this stage has that in its name.");
+            Kit.EmptyState(FontAwesomeIcon.Search, "Nothing matches", "No item on this stage is of that kind, tag and name.");
             return;
+        }
+
+        var pitch = ImGui.GetFrameHeight() + ImGui.GetStyle().ItemSpacing.Y;
+        if (cursorWantsToBeSeen && cursor is { } key && Outline.IndexOf(rows, key) is >= 0 and var at)
+        {
+            var top = ImGui.GetCursorPosY() + at * pitch;
+            if (top < ImGui.GetScrollY())
+            {
+                ImGui.SetScrollY(top);
+            }
+            else if (top + pitch > ImGui.GetScrollY() + ImGui.GetWindowHeight())
+            {
+                ImGui.SetScrollY(top + pitch - ImGui.GetWindowHeight());
+            }
+
+            cursorWantsToBeSeen = false;
         }
 
         RowClip.Draw(rows.Count, ImGui.GetFrameHeight(), drawRow ??= DrawRow);
@@ -186,27 +230,45 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
     private void DrawRow(int index)
     {
         var row = rows[index];
-        using var id = row.IsGroup ? ImRaii.PushId($"group {row.Label}") : ImRaii.PushId(row.Id.GetHashCode());
+        using var id = row.IsGroup ? ImRaii.PushId($"folder {row.Group}") : ImRaii.PushId(row.Id.GetHashCode());
 
-        var height = ImGui.GetFrameHeight();
-        var eyeWidth = Kit.IconButtonWidth + ImGui.GetStyle().ItemSpacing.X;
-        var width = MathF.Max(ImGui.GetContentRegionAvail().X - eyeWidth, 1f);
         var corner = ImGui.GetCursorScreenPos();
-        var selected = row.Members.Count > 0 && row.Members.All(Selection.All.Contains);
+        var size = new Vector2(MathF.Max(ImGui.GetContentRegionAvail().X, 1f), ImGui.GetFrameHeight());
+        if (renaming is { } edit && edit.Key == row.Key)
+        {
+            DrawRenaming(row, edit, corner, size);
+            return;
+        }
 
-        if (ImGui.Selectable("##row", selected, ImGuiSelectableFlags.AllowItemOverlap, new Vector2(width, height)))
+        var atCursor = cursor == row.Key;
+        var selected = row.Members.Count > 0 ? row.Members.All(Selection.All.Contains) : atCursor;
+        if (ImGui.Selectable("##row", selected, ImGuiSelectableFlags.AllowItemOverlap, size))
         {
             Clicked(row, corner);
         }
 
-        if (ImGui.IsItemClicked(ImGuiMouseButton.Right) && !selected)
+        if (ImGui.IsItemHovered() && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left) && !IsOnTheCaret(row, corner) && CanRename(row))
         {
-            Selection.Select(row.Members);
+            BeginRenaming(row.Key, row.Label);
         }
 
+        if (ImGui.IsItemClicked(ImGuiMouseButton.Right))
+        {
+            cursor = row.Key;
+            if (!selected)
+            {
+                Selection.Select(row.Members);
+            }
+        }
+
+        if (dragged is null)
+        {
+            Kit.Tip(row.Note);
+        }
+
+        OfferToDrag(row);
+        TakeADrop(row.Group, corner, size);
         DrawRowMenu(row);
-        var hidden = row.Members.Count(Selection.Hidden.Contains);
-        Decorate(row, corner, width, height, hidden);
 
         ImGui.SameLine();
         var allHidden = hidden == row.Members.Count;
