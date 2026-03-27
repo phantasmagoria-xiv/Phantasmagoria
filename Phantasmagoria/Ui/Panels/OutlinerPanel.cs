@@ -60,52 +60,101 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
         FollowTheOutline();
         DrawHeader();
 
-        var footerHeight = ImGui.GetTextLineHeightWithSpacing();
+        dropHint = null;
+        var footerHeight = ImGui.GetFrameHeightWithSpacing();
         using (var list = ImRaii.Child("rows", new Vector2(0f, -footerHeight), false))
         {
             if (list)
             {
+                listHasFocus = ImGui.IsWindowFocused();
+                ListenToKeys();
                 DrawRows();
+                DrawTheRest();
             }
         }
 
         DrawFooter();
+        AskBeforeDeletingMany();
+        if (ImGui.GetDragDropPayload().IsNull)
+        {
+            dragged = null;
+        }
     }
 
-    private void DrawFilter()
+    private void FollowTheOutline()
     {
-        var buttons = Kit.IconButtonWidth * 2f + ImGui.GetStyle().ItemSpacing.X * 2f;
-        Kit.Search("##filter", "Filter by name or group", ref filter, ImGui.GetContentRegionAvail().X - buttons);
+        var (items, kept) = (bench.Outline, bench.Kept);
+        filter = new OutlineFilter(words, kindShown, tagShown);
+        if (ReferenceEquals(rowsFor.Items, items) && rowsFor.Filter == filter && ReferenceEquals(rowsFor.Kept, kept))
+        {
+            return;
+        }
+
+        rowsFor = (items, filter, kept);
+        folders = kept.FoldersWith(bench.Scene);
+        rows = Outline.Rows(items, filter, kept.Folded, kept.EmptyFolders);
+        if (renaming is { } edit && Outline.IndexOf(rows, edit.Key) < 0)
+        {
+            renaming = null;
+        }
+    }
+
+    private void DrawHeader()
+    {
+        var buttons = (Kit.IconButtonWidth + ImGui.GetStyle().ItemSpacing.X) * 4f;
+        Kit.Search("##filter", "Filter by name, folder or note", ref words, ImGui.GetContentRegionAvail().X - buttons);
+        ImGui.SameLine();
+        DrawTagFilter();
+
+        ImGui.SameLine();
+        if (Kit.IconButton(FontAwesomeIcon.FolderPlus, "New folder, inside the folder you are on"))
+        {
+            NewFolder(FolderAtTheCursor(), null);
+        }
+
+        ImGui.SameLine();
+        var allFolded = folders.Count > 0 && folders.All(bench.Kept.Folded.Contains);
+        if (Kit.IconButton(
+                allFolded ? FontAwesomeIcon.ExpandAlt : FontAwesomeIcon.CompressAlt,
+                allFolded ? "Unfold every folder" : "Fold every folder",
+                folders.Count == 0 ? "There are no folders yet." : null))
+        {
+            var all = folders;
+            bench.Keep(kept => kept.Folding(all, !allFolded));
+        }
+
         ImGui.SameLine();
         if (Kit.IconButton(FontAwesomeIcon.CheckDouble, Shortcuts.WithShortcut("Select everything", StudioCommand.SelectEverything), bench.Outline.Count == 0 ? "The stage is empty." : null))
         {
             bench.SelectEverything();
         }
 
-        ImGui.SameLine();
-        if (!ReferenceEquals(groupsFor, bench.Scene))
-        {
-            groupsFor = bench.Scene;
-            groups = bench.Scene.Groups();
-        }
-
-        var allFolded = groups.Count > 0 && groups.All(folded.Contains);
-        if (Kit.IconButton(allFolded ? FontAwesomeIcon.FolderOpen : FontAwesomeIcon.Folder, allFolded ? "Unfold every group" : "Fold every group", groups.Count == 0 ? "There are no groups yet." : null))
-        {
-            if (allFolded)
-            {
-                folded.Clear();
-            }
-            else
-            {
-                folded.UnionWith(groups);
-            }
-
-            folds++;
-        }
+        DrawKindChip("All", null, "Show every kind of item");
+        DrawKindChip("Furnishings", OutlineKind.Furnishing, "Show only furnishings");
+        DrawKindChip("Lights", OutlineKind.Light, null);
+        DrawKindChip("Effects", OutlineKind.Effect, null);
     }
 
-    private void FollowTheOutline()
+    private void DrawKindChip(string label, OutlineKind? kind, string tip)
+    {
+        if (kind is not null)
+        {
+            Kit.NextInRow(Kit.ButtonWidth(label));
+        }
+
+        var lit = kindShown == kind;
+        using var fill = ImRaii.PushColor(ImGuiCol.Button, lit ? Palette.Faded(Palette.Accent, 0.3f) : Palette.Lifted);
+        using var ink = ImRaii.PushColor(ImGuiCol.Text, lit ? Palette.Accent : Palette.Muted);
+        using var round = ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, ImGui.GetFrameHeight() / 2f);
+        if (ImGui.Button(label))
+        {
+            kindShown = kind;
+        }
+
+        Kit.Tip(tip);
+    }
+
+    private void DrawTagFilter()
     {
         var items = bench.Outline;
         if (ReferenceEquals(rowsFor.Items, items) && rowsFor.Filter == filter && rowsFor.Folds == folds)
