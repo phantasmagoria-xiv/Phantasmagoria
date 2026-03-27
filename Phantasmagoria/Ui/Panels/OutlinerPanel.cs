@@ -762,31 +762,325 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
         ImGui.Separator();
         if (ImGui.MenuItem(row.IsGroup ? "Delete folder and all in it" : "Delete", Shortcuts.LabelOf(StudioCommand.DeleteSelection)))
         {
-            ImGui.Separator();
-            if (ImGui.MenuItem($"Select all of {group}"))
-            {
-                Selection.Select(bench.Scene.MembersOf(group));
-            }
+            Delete(row.IsGroup ? bench.Scene.Within(row.Group!).ToHashSet() : [.. Selection.All], row.IsGroup ? row.Group : null);
+        }
+    }
 
-            if (ImGui.MenuItem("Take out of the group"))
+    private void DrawMoveMenu(OutlineDrag holding, string? besideTheRow)
+    {
+        using var menu = ImRaii.Menu("Move to folder");
+        if (!menu)
+        {
+            return;
+        }
+
+        void Entry(string label, string? target)
+        {
+            if (ImGui.MenuItem(label, string.Empty, false, OutlineMoves.WhyNotInto(bench.Scene, folders, holding, target) is null))
             {
-                var ids = Selection.All.ToHashSet();
-                bench.Apply(scene => scene.Grouped(ids, null));
+                Drop(holding, target);
             }
         }
 
-        ImGui.Separator();
-        if (ImGui.MenuItem("Delete", Shortcuts.LabelOf(StudioCommand.DeleteSelection)))
+        Entry("Top level", null);
+        foreach (var folder in folders.Order(NaturalOrder.Instance))
         {
-            bench.DeleteSelection();
+            Entry(folder, folder);
+        }
+
+        ImGui.Separator();
+        if (ImGui.MenuItem("New folder…"))
+        {
+            NewFolder(besideTheRow, holding);
+        }
+    }
+
+    private void DrawTagMenus(OutlineRow row, int count)
+    {
+        using (var tags = ImRaii.Menu("Colour tag", count > 0))
+        {
+            if (tags)
+            {
+                var ids = Selection.All.ToHashSet();
+                var shared = bench.Scene.TagSharedBy(ids);
+                if (ImGui.MenuItem("No tag", string.Empty, shared == ColourTag.None))
+                {
+                    bench.Apply(scene => scene.Tagged(ids, ColourTag.None));
+                }
+
+                foreach (var tag in ColourTag.All)
+                {
+                    if (TagEntry(tag, shared == tag))
+                    {
+                        bench.Apply(scene => scene.Tagged(ids, tag));
+                    }
+                }
+            }
+        }
+
+        if (!row.IsGroup)
+        {
+            return;
+        }
+
+        using var colours = ImRaii.Menu("Folder colour");
+        if (!colours)
+        {
+            return;
+        }
+
+        var folder = row.Group!;
+        var held = bench.Kept.ColourOf(folder);
+        Kit.Muted("Yours alone: not sent to anyone");
+        if (ImGui.MenuItem("No colour", string.Empty, held == ColourTag.None))
+        {
+            bench.Keep(kept => kept.Coloured(folder, ColourTag.None));
+        }
+
+        foreach (var tag in ColourTag.All)
+        {
+            if (TagEntry(tag, held == tag))
+            {
+                bench.Keep(kept => kept.Coloured(folder, tag));
+            }
+        }
+    }
+
+    private static bool TagEntry(int tag, bool chosen)
+    {
+        var corner = ImGui.GetCursorScreenPos();
+        var room = ImGui.GetFontSize() * 1.2f;
+        var picked = ImGui.MenuItem($"##tag {tag}", string.Empty, chosen);
+        var canvas = ImGui.GetWindowDrawList();
+        DrawTagDot(canvas, corner + new Vector2(room / 2f, ImGui.GetTextLineHeight() / 2f), tag);
+        canvas.AddText(corner + new Vector2(room, 0f), Palette.Packed(Palette.Text), ColourTag.NameOf(tag));
+        return picked;
+    }
+
+    // The space under the last line: a place to drop for the top level, to click for no selection, and to make a folder.
+    private void DrawTheRest()
+    {
+        var rest = ImGui.GetContentRegionAvail();
+        var corner = ImGui.GetCursorScreenPos();
+        var size = new Vector2(MathF.Max(rest.X, 1f), MathF.Max(rest.Y, ImGui.GetFrameHeight()));
+        if (ImGui.InvisibleButton("rest", size))
+        {
+            Selection.Select([]);
+            cursor = null;
+        }
+
+        TakeADrop(null, corner, size);
+        using var menu = ImRaii.ContextPopupItem(RestMenu);
+        if (!menu)
+        {
+            return;
+        }
+
+        if (ImGui.MenuItem("New folder"))
+        {
+            NewFolder(null, null);
+        }
+
+        if (ImGui.MenuItem("Select everything", Shortcuts.LabelOf(StudioCommand.SelectEverything), false, bench.Outline.Count > 0))
+        {
+            bench.SelectEverything();
+        }
+
+        if (ImGui.MenuItem("End solo", string.Empty, false, bench.Soloed.Count > 0))
+        {
+            bench.EndSolo();
+        }
+    }
+
+    private void ListenToKeys()
+    {
+        if (!listHasFocus || renaming is not null || rows.Count == 0 || ImGui.GetIO().WantTextInput)
+        {
+            return;
+        }
+
+        var from = cursor ?? (Selection.Selected is { } id ? new OutlineKey(id) : null);
+        var at = from is { } key ? Outline.IndexOf(rows, key) : -1;
+        // With the outliner in front, Delete on a folder's line takes the folder too, and asks first when it holds a lot.
+        if (at >= 0 && rows[at] is { IsGroup: true } onFolder)
+        {
+            bench.DeleteInstead = () => Delete(bench.Scene.Within(onFolder.Group!).ToHashSet(), onFolder.Group);
+        }
+        else if (Selection.All.Count > 0)
+        {
+            bench.DeleteInstead = () => Delete([.. Selection.All], null);
+        }
+
+        if (ImGui.IsKeyPressed(ImGuiKey.DownArrow))
+        {
+            StepTo(Outline.Stepped(rows, from, 1));
+        }
+        else if (ImGui.IsKeyPressed(ImGuiKey.UpArrow))
+        {
+            StepTo(Outline.Stepped(rows, from, -1));
+        }
+        else if (at >= 0 && ImGui.IsKeyPressed(ImGuiKey.LeftArrow))
+        {
+            if (rows[at] is { IsGroup: true, IsFolded: false } open && !filter.IsOn)
+            {
+                Fold(open.Group!, true);
+            }
+            else
+            {
+                StepTo(Outline.ParentOf(rows, at));
+            }
+        }
+        else if (at >= 0 && rows[at].IsGroup && ImGui.IsKeyPressed(ImGuiKey.RightArrow))
+        {
+            if (rows[at].IsFolded)
+            {
+                Fold(rows[at].Group!, false);
+            }
+            else
+            {
+                StepTo(Outline.Stepped(rows, from, 1));
+            }
+        }
+        else if (at >= 0 && CanRename(rows[at]) && ImGui.IsKeyPressed(ImGuiKey.F2, false))
+        {
+            cursor = rows[at].Key;
+            BeginRenaming(rows[at].Key, rows[at].Label);
+        }
+    }
+
+    private void StepTo(int index)
+    {
+        if (index < 0)
+        {
+            return;
+        }
+
+        var row = rows[index];
+        cursor = row.Key;
+        cursorWantsToBeSeen = true;
+        if (row.IsGroup)
+        {
+            Selection.Select(row.Members);
+        }
+        else if (ImGui.GetIO().KeyShift && Selection.Selected is { } anchor)
+        {
+            Selection.Select(Outline.Range(rows, anchor, row.Id).Reverse());
+        }
+        else
+        {
+            Selection.Selected = row.Id;
+        }
+    }
+
+    private void Delete(HashSet<Guid> ids, string? folder)
+    {
+        if (ids.Count > MostDeletedUnasked)
+        {
+            askedToDelete = (ids, folder);
+            deleteQuestionIsDue = true;
+        }
+        else
+        {
+            DeleteNow(ids, folder);
+        }
+    }
+
+    private void DeleteNow(HashSet<Guid> ids, string? folder)
+    {
+        if (ids.Count > 0 && !bench.ApplyKeepingFolders(scene => scene.Without(ids)))
+        {
+            return;
+        }
+
+        if (folder is not null)
+        {
+            bench.Keep(kept => kept.WithoutFolder(folder));
+        }
+
+        if (ids.Count > 0)
+        {
+            bench.Say(ids.Count == 1 ? "Deleted 1 item. Undo brings it back." : $"Deleted {ids.Count} items. Undo brings them back.");
+        }
+    }
+
+    // Asked from a menu, so the question opens here, outside the menu that is closing.
+    private void AskBeforeDeletingMany()
+    {
+        if (deleteQuestionIsDue)
+        {
+            deleteQuestionIsDue = false;
+            ImGui.OpenPopup(DeleteQuestion);
+        }
+
+        if (askedToDelete is not { } asked)
+        {
+            return;
+        }
+
+        var what = asked.Folder is { } folder ? $"The folder {GroupPath.LeafOf(folder)} and the {asked.Ids.Count} items in it" : $"{asked.Ids.Count} items";
+        if (Confirm.Asked(DeleteQuestion, $"{what} will be deleted.", "Delete them"))
+        {
+            askedToDelete = null;
+            DeleteNow(asked.Ids, asked.Folder);
+        }
+        else if (!ImGui.IsPopupOpen(DeleteQuestion))
+        {
+            askedToDelete = null;
         }
     }
 
     private void DrawFooter()
     {
-        var total = bench.Outline.Count;
-        var chosen = Selection.All.Count;
-        Kit.Muted(chosen == 0 ? $"{total} on stage" : $"{total} on stage · {chosen} selected");
-        Kit.Tip("Click selects one. Ctrl-click adds or removes. Shift-click selects a range. Click a group's name to select all of it. Right-click for more.");
+        ImGui.AlignTextToFramePadding();
+        if (renaming?.Refusal is { } refusal)
+        {
+            ImGui.TextColored(Palette.Bad, refusal);
+            return;
+        }
+
+        if (dropHint is { } hint)
+        {
+            ImGui.TextColored(hint.IsBad ? Palette.Bad : Palette.Accent, hint.Text);
+            return;
+        }
+
+        if (bench.Soloed.Count > 0)
+        {
+            if (Kit.Button("End solo", $"{bench.Soloed.Count} soloed: everything else is hidden here until the solo ends.", colour: Palette.Accent))
+            {
+                bench.EndSolo();
+            }
+
+            ImGui.SameLine();
+        }
+
+        var scene = bench.Scene;
+        var kept = bench.Kept;
+        var summary = $"{scene.Furnishings.Count} furnishings · {scene.Lights.Count} lights · {scene.Effects.Count} effects";
+        if (Selection.All.Count > 0)
+        {
+            summary += $" · selected: {bench.Facts.Describe()}";
+        }
+
+        if (!kept.Hidden.IsEmpty || !kept.Locked.IsEmpty)
+        {
+            summary += $" · {kept.Hidden.Count} hidden, {kept.Locked.Count} locked";
+        }
+
+        Kit.Muted(summary);
+        Kit.Tip("Click selects one; Ctrl-click adds or removes; Shift-click selects a range. Click a folder to select all in it. Double-click or F2 renames. Drag onto a folder to move. Arrow keys walk the tree. Right-click for more.");
+    }
+
+    private sealed class Renaming(OutlineKey key, string text, string? gesture)
+    {
+        public OutlineKey Key => key;
+
+        public string? Gesture => gesture;
+
+        public string Text { get; set; } = text;
+
+        public bool WantsFocus { get; set; } = true;
+
+        public string? Refusal { get; set; }
     }
 }
