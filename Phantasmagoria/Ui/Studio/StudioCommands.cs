@@ -1,0 +1,150 @@
+using Phantasmagoria.Core.Environment;
+using Phantasmagoria.Core.Scenes;
+using Phantasmagoria.Core.Studio;
+using Phantasmagoria.Net;
+
+namespace Phantasmagoria.Ui.Studio;
+
+internal sealed record StudioAction(string Title, string Kind, Action Run, string? Shortcut = null, string? WhyNot = null);
+
+// Everything the command box can do, gathered afresh each time it opens.
+internal sealed class StudioCommands(
+    Workbench bench,
+    SharingControls sharing,
+    RealWorldSwitch realWorld,
+    ShowMaster master,
+    CueDeck deck,
+    LookShelf looks,
+    IReadOnlyList<IStudioPanel> panels,
+    Action openSettings,
+    Action openPlaybill,
+    Action openSetup)
+{
+    public IReadOnlyList<StudioAction> All()
+    {
+        List<StudioAction> all = [.. Windows()];
+        if (bench.Stage is null || bench.IsClosed)
+        {
+            return all;
+        }
+
+        all.AddRange(Edits());
+        all.AddRange(Show());
+        all.AddRange(Looks());
+        all.AddRange(Panels());
+        all.AddRange(OnStage());
+        all.AddRange(Placeables());
+        return all;
+    }
+
+    private IEnumerable<StudioAction> Windows()
+    {
+        foreach (var arrangement in Workspaces.All)
+        {
+            yield return new StudioAction($"Workspace: {arrangement.Name}", "workspace", () => bench.Show(arrangement.Workspace), Shortcuts.LabelOf(Shortcuts.For(arrangement.Workspace)));
+        }
+
+        yield return new StudioAction("Open Settings", "window", openSettings);
+        yield return new StudioAction("Open the Playbill", "window", openPlaybill);
+        yield return new StudioAction("Open Setup", "window", openSetup);
+        yield return realWorld.ScenesAreHeldBack
+            ? new StudioAction("Allow scenes again", "safety", realWorld.AllowScenesAgain)
+            : new StudioAction("Restore the real world", "safety", realWorld.Restore);
+    }
+
+    private IEnumerable<StudioAction> Edits()
+    {
+        var selected = bench.Selection.All.Count;
+        var nothing = selected == 0 ? "Nothing is selected." : null;
+        var fewerThanTwo = bench.Selection.Movable.Count < 2 ? "Select two or more items that are not locked." : null;
+        var fewerThanThree = bench.Selection.Movable.Count < 3 ? "Select three or more items that are not locked." : null;
+
+        yield return new StudioAction("Undo", "edit", bench.Undo, Shortcuts.LabelOf(StudioCommand.Undo), bench.Editor.CanUndo ? null : "Nothing to undo.");
+        yield return new StudioAction("Redo", "edit", bench.Redo, Shortcuts.LabelOf(StudioCommand.Redo), bench.Editor.CanRedo ? null : "Nothing to redo.");
+        yield return bench.Placement.IsArmed
+            ? new StudioAction($"Stop placing {bench.Placement.Label}", "place", bench.StopPlacing, "Esc")
+            : new StudioAction(
+                bench.Brush is { } brush ? $"Place {brush.Label} again" : "Place again",
+                "place",
+                bench.PlaceAgain,
+                Shortcuts.LabelOf(StudioCommand.PlaceAgain),
+                bench.Brush is null ? "Nothing has been placed yet." : null);
+        yield return new StudioAction(
+            sharing.EditsLive ? "Turn live editing off" : "Turn live editing on",
+            "sharing",
+            () => sharing.EditLive(!sharing.EditsLive),
+            WhyNot: sharing.WhyNotShared);
+        yield return new StudioAction("Publish", "sharing", sharing.Publish, WhyNot: sharing.WhyNotPublish);
+        yield return new StudioAction("Select everything", "edit", bench.SelectEverything, Shortcuts.LabelOf(StudioCommand.SelectEverything));
+        yield return new StudioAction("Duplicate the selection", "edit", bench.DuplicateSelection, Shortcuts.LabelOf(StudioCommand.DuplicateSelection), nothing);
+        yield return new StudioAction("Delete the selection", "edit", bench.DeleteSelection, Shortcuts.LabelOf(StudioCommand.DeleteSelection), nothing);
+        yield return new StudioAction("Hide or show the selection", "edit", bench.HideOrShowSelection, Shortcuts.LabelOf(StudioCommand.HideOrShowSelection), nothing);
+        yield return new StudioAction("Align the selection on X", "arrange", () => bench.AlignSelection(AlignAxis.X), WhyNot: fewerThanTwo);
+        yield return new StudioAction("Align the selection on Z", "arrange", () => bench.AlignSelection(AlignAxis.Z), WhyNot: fewerThanTwo);
+        yield return new StudioAction("Distribute the selection evenly", "arrange", bench.DistributeSelection, WhyNot: fewerThanThree);
+        yield return new StudioAction("Drop the selection to the floor", "arrange", bench.DropSelection, WhyNot: nothing);
+        yield return new StudioAction(
+            bench.Layouts.Layout.Snapping.IsOn ? "Turn snapping off" : "Turn snapping on",
+            "arrange",
+            () => bench.Layouts.Change(layout => layout with { Snapping = layout.Snapping with { IsOn = !layout.Snapping.IsOn } }));
+    }
+
+    private IEnumerable<StudioAction> Show()
+    {
+        yield return new StudioAction("Stop all cues", "cue", master.StopAll, WhyNot: master.WhyNotRelease);
+        yield return new StudioAction(master.IsDark ? "Lights up" : "Blackout", "cue", master.BlackoutOrLightsUp, WhyNot: master.WhyNoBlackout);
+
+        var playing = deck.Playing.Select(play => play.CueId).ToHashSet();
+        foreach (var cue in deck.Cues)
+        {
+            yield return new StudioAction($"Fire cue: {cue.Label}", "cue", () => deck.Fire(cue.Id), WhyNot: deck.WhyNotFire);
+            if (playing.Contains(cue.Id))
+            {
+                yield return new StudioAction($"Stop cue: {cue.Label}", "cue", () => deck.Stop(cue.Id, master.FadeMs), WhyNot: deck.WhyNotFire);
+            }
+        }
+    }
+
+    private IEnumerable<StudioAction> Looks()
+    {
+        var whyNot = looks.WhyNot;
+        foreach (var look in looks.Saved)
+        {
+            yield return new StudioAction($"Apply look: {look.Name}", "look", () => looks.Wear(look), WhyNot: whyNot);
+        }
+
+        foreach (var starter in StarterLooks.All)
+        {
+            yield return new StudioAction($"Apply look: {starter.Name}", "starter look", () => looks.Wear(starter), WhyNot: whyNot);
+        }
+    }
+
+    private IEnumerable<StudioAction> Panels() =>
+        panels.Select(panel => new StudioAction($"Show the {panel.Title} panel", "panel", () => bench.ShowPanel(panel.Title)));
+
+    private IEnumerable<StudioAction> OnStage()
+    {
+        var scene = bench.Scene;
+        foreach (var folder in bench.Kept.FoldersWith(scene).Order(StringComparer.OrdinalIgnoreCase))
+        {
+            yield return new StudioAction($"Select folder: {folder}", "folder", () => bench.Selection.Select(scene.Within(folder)));
+        }
+
+        foreach (var item in bench.Outline)
+        {
+            yield return new StudioAction($"Select {item.Title}", KindOf(item.Kind), () => bench.Selection.Selected = item.Id);
+        }
+    }
+
+    private IEnumerable<StudioAction> Placeables() =>
+        panels.OfType<IPlaceableSource>()
+            .OrderBy(source => source.Noun == "furnishing" || source.Noun == "effect")
+            .SelectMany(source => source.Placeables.Select(placeable => new StudioAction($"Place {placeable.Name}", source.Noun, placeable.Arm)));
+
+    private static string KindOf(OutlineKind kind) => kind switch
+    {
+        OutlineKind.Light => "light on stage",
+        OutlineKind.Effect => "effect on stage",
+        _ => "furnishing on stage",
+    };
+}
