@@ -4,49 +4,74 @@ using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
 using Dalamud.Plugin.Services;
+using Phantasmagoria.Core.Lantern;
 using Phantasmagoria.Core.Studio;
-using Phantasmagoria.Net;
 using Phantasmagoria.Ui.Theme;
 using Phantasmagoria.Ui.Widgets;
 
 namespace Phantasmagoria.Ui.Studio;
 
-// The hosts' window: a toolbar, the docked panels in their homes, and a status bar.
+// The hosts' window: a title bar, a tool row, the workspace's panels in three columns, and a status bar.
 internal sealed class StudioWindow : ThemedWindow
 {
-    private const float SmallestSideWidth = 180f;
+    private const float SmallestSideWidth = 200f;
+    private const float SmallestCentreWidth = 300f;
     private const float SmallestUpperHeight = 140f;
     private const float SmallestLowerHeight = 120f;
 
     private readonly Workbench bench;
-    private readonly Toolbar toolbar;
+    private readonly TitleBar titleBar;
+    private readonly ToolRow toolRow;
     private readonly StatusBar statusBar;
+    private readonly SharingControls sharing;
+    private readonly CommandBox commandBox;
     private readonly PanelHost host;
-    private readonly TableauSharing sharing;
-    private readonly Dictionary<PanelHome, List<IStudioPanel>> docked = [];
-    private object? dockedFor;
+    private readonly Action openSettings;
+    private readonly Action openPlaybill;
+    private readonly Dictionary<PanelSlot, List<IStudioPanel>> docked = [];
+    private (object? Floating, Workspace Workspace)? dockedFor;
     private IStudioPanel? tabInFront;
 
-    public StudioWindow(Workbench bench, Toolbar toolbar, StatusBar statusBar, PanelHost host, TableauSharing sharing, IPluginLog log)
+    public StudioWindow(
+        Workbench bench,
+        TitleBar titleBar,
+        ToolRow toolRow,
+        StatusBar statusBar,
+        SharingControls sharing,
+        CommandBox commandBox,
+        PanelHost host,
+        Action openSettings,
+        Action openPlaybill,
+        IPluginLog log)
         : base("Phantasmagoria Studio###phantasmagoria-studio", log, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse)
     {
         this.bench = bench;
-        this.toolbar = toolbar;
+        this.titleBar = titleBar;
+        this.toolRow = toolRow;
         this.statusBar = statusBar;
-        this.host = host;
         this.sharing = sharing;
-        Size = new Vector2(1040f, 700f);
+        this.commandBox = commandBox;
+        this.host = host;
+        this.openSettings = openSettings;
+        this.openPlaybill = openPlaybill;
+        Size = new Vector2(1100f, 720f);
         SizeCondition = ImGuiCond.FirstUseEver;
-        SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(640f, 420f) };
+        SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(720f, 460f) };
         host.IsStudioOpen = () => IsOpen;
+        bench.ShowPanel = host.BringForward;
     }
 
     public bool HasFocus => IsOpen && (IsFocused || host.AFloatingPanelHasFocus);
 
+    // Esc stops the placing or closes the command box first; only then does it close the studio.
+    public override void Update() => RespectCloseHotkey = !bench.Placement.HoldsEscape && !commandBox.IsOpen;
+
     protected override void DrawContents()
     {
-        toolbar.Draw();
-        DrawGuestNotice();
+        titleBar.Draw();
+        toolRow.Draw();
+        sharing.DrawMenu();
+        DrawPlacingBanner();
         ImGui.Separator();
 
         var body = ImGui.GetContentRegionAvail();
@@ -64,15 +89,46 @@ internal sealed class StudioWindow : ThemedWindow
         }
     }
 
-    private void DrawGuestNotice()
+    private void DrawPlacingBanner()
     {
-        if (sharing.Stage is { MayPublish: false } stage)
+        var placement = bench.Placement;
+        if (!placement.IsArmed)
         {
-            Kit.Notice(
-                FontAwesomeIcon.InfoCircle,
-                $"You are a guest at {stage.VenueName}. What you change here is seen by you alone, and gives way when the hosts publish.",
-                Palette.Caution);
+            return;
         }
+
+        var padding = ImGui.GetStyle().FramePadding;
+        var corner = ImGui.GetCursorScreenPos();
+        var size = new Vector2(ImGui.GetContentRegionAvail().X, ImGui.GetFrameHeight() + padding.Y * 2f);
+        var canvas = ImGui.GetWindowDrawList();
+        var rounding = Kit.Scaled(4f);
+        canvas.AddRectFilled(corner, corner + size, Palette.Packed(Palette.Faded(Palette.Accent, 0.18f)), rounding);
+        canvas.AddRect(corner, corner + size, Palette.Packed(Palette.Accent), rounding);
+
+        var stopWidth = Kit.ButtonWidth("Stop");
+        var what = $"Placing {placement.Label} — click in the world to put one down";
+        ImGui.SetCursorScreenPos(corner + padding);
+        ImGui.AlignTextToFramePadding();
+        Kit.Icon(FontAwesomeIcon.HandPointer, Palette.Accent);
+        ImGui.SameLine();
+        var room = ImGui.GetContentRegionAvail().X - stopWidth - padding.X * 2f;
+        ImGui.TextUnformatted(Kit.Fitted(what, room));
+        ImGui.SameLine();
+        var left = ImGui.GetContentRegionAvail().X - stopWidth - padding.X - ImGui.GetStyle().ItemSpacing.X;
+        if (left >= ImGui.CalcTextSize(PlacementTool.HowToStop).X)
+        {
+            Kit.Muted(PlacementTool.HowToStop);
+            ImGui.SameLine();
+        }
+
+        ImGui.SetCursorScreenPos(new Vector2(corner.X + size.X - stopWidth - padding.X, corner.Y + padding.Y));
+        if (Kit.Button("Stop", PlacementTool.HowToStop))
+        {
+            bench.StopPlacing();
+        }
+
+        ImGui.SetCursorScreenPos(new Vector2(corner.X, corner.Y + size.Y));
+        ImGui.Dummy(new Vector2(size.X, 0f));
     }
 
     private void DrawBody(Vector2 body)
@@ -92,11 +148,14 @@ internal sealed class StudioWindow : ThemedWindow
             return;
         }
 
-        var left = Docked(PanelHome.Left);
-        var right = Docked(PanelHome.Right);
-        var below = Docked(PanelHome.Below);
-        var (hasUpper, hasLower) = (left.Count + right.Count > 0, below.Count > 0);
-        if (!hasUpper && !hasLower)
+        if (bench.ClosedStage is { } closed)
+        {
+            DrawClosed(closed);
+            return;
+        }
+
+        var (left, centre, below, right) = (Docked(PanelSlot.Left), Docked(PanelSlot.Centre), Docked(PanelSlot.Below), Docked(PanelSlot.Right));
+        if (left.Count + centre.Count + below.Count + right.Count == 0)
         {
             Kit.EmptyState(FontAwesomeIcon.WindowRestore, "Every panel is floating", "Close a floating panel's window, or use the button in its title bar, to dock it here again.");
             return;
@@ -104,54 +163,131 @@ internal sealed class StudioWindow : ThemedWindow
 
         var spacing = ImGui.GetStyle().ItemSpacing;
         using var tight = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, Vector2.Zero);
-        var divisible = body.Y - Divider.Thickness;
-        var upperHeight = hasUpper && hasLower
-            ? SplitPane.FirstSize(divisible, 1f - bench.Layouts.Layout.BrowserShare, Kit.Scaled(SmallestUpperHeight), Kit.Scaled(SmallestLowerHeight))
-            : body.Y;
-
-        if (hasUpper)
+        var (smallestSide, smallestCentre) = (Kit.Scaled(SmallestSideWidth), Kit.Scaled(SmallestCentreWidth));
+        var sides = (left.Count > 0 ? 1 : 0) + (right.Count > 0 ? 1 : 0);
+        var hasCentre = centre.Count + below.Count > 0;
+        if (sides > 0 && body.X < smallestSide * sides + smallestCentre + Divider.Thickness * sides)
         {
-            DrawUpper(left, right, new Vector2(body.X, upperHeight), spacing);
+            DrawPane("all", [.. left, .. centre, .. below, .. right], body, spacing, alwaysTabbed: true);
+            return;
         }
 
-        if (hasUpper && hasLower)
+        if (!hasCentre)
         {
-            var dragged = Divider.BetweenRows("between-rows", body.X);
+            DrawSidesAlone(left, right, body, spacing);
+            return;
+        }
+
+        var splits = bench.Layouts.Layout.SplitsOf(bench.Workspace);
+        var divisible = body.X - Divider.Thickness * sides;
+        var leftWidth = left.Count > 0 ? Math.Clamp(divisible * splits.Left, smallestSide, divisible - smallestCentre - (right.Count > 0 ? smallestSide : 0f)) : 0f;
+        var rightWidth = right.Count > 0 ? Math.Clamp(divisible * splits.Right, smallestSide, divisible - leftWidth - smallestCentre) : 0f;
+
+        if (left.Count > 0)
+        {
+            DrawPane("left", left, new Vector2(leftWidth, body.Y), spacing);
+            ImGui.SameLine();
+            var dragged = Divider.BetweenColumns("left-divider", body.Y);
             if (dragged != 0f)
             {
-                var share = 1f - SplitPane.FractionAfterDrag(divisible, upperHeight, dragged, Kit.Scaled(SmallestUpperHeight), Kit.Scaled(SmallestLowerHeight));
-                bench.Layouts.Change(layout => layout with { BrowserShare = share });
+                var share = Math.Clamp(leftWidth + dragged, smallestSide, divisible - rightWidth - smallestCentre) / divisible;
+                ChangeSplits(kept => kept with { Left = share });
             }
+
+            ImGui.SameLine();
         }
 
-        if (hasLower)
+        DrawCentre(centre, below, new Vector2(divisible - leftWidth - rightWidth, body.Y), spacing, splits);
+        if (right.Count > 0)
         {
-            DrawPane("lower", below, new Vector2(body.X, hasUpper ? divisible - upperHeight : body.Y), spacing, alwaysTabbed: true);
+            ImGui.SameLine();
+            var dragged = Divider.BetweenColumns("right-divider", body.Y);
+            if (dragged != 0f)
+            {
+                var share = Math.Clamp(rightWidth - dragged, smallestSide, divisible - leftWidth - smallestCentre) / divisible;
+                ChangeSplits(kept => kept with { Right = share });
+            }
+
+            ImGui.SameLine();
+            DrawPane("right", right, new Vector2(rightWidth, body.Y), spacing);
         }
     }
 
-    private void DrawUpper(IReadOnlyList<IStudioPanel> left, IReadOnlyList<IStudioPanel> right, Vector2 size, Vector2 spacing)
+    // A guest is shown nothing of how a venue is staged: one notice, and the two windows that are theirs.
+    private void DrawClosed(SharedStage closed)
+    {
+        var notice = StudioAccess.ClosedNotice(closed);
+        var available = ImGui.GetContentRegionAvail();
+        var buttons = Kit.IconTextButtonWidth(FontAwesomeIcon.TicketAlt, "Open the Playbill") + ImGui.GetStyle().ItemSpacing.X + Kit.IconTextButtonWidth(FontAwesomeIcon.Cog, "Open Settings");
+        var noticeWidth = MathF.Min(ImGui.CalcTextSize(notice).X, available.X);
+        ImGui.SetCursorPos(new Vector2(MathF.Max((available.X - noticeWidth) / 2f, 0f), MathF.Max(available.Y * 0.4f - ImGui.GetFrameHeight(), 0f)));
+        ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + noticeWidth);
+        ImGui.TextUnformatted(notice);
+        ImGui.PopTextWrapPos();
+        ImGui.Spacing();
+        ImGui.SetCursorPosX(MathF.Max((available.X - buttons) / 2f, 0f));
+        if (Kit.IconTextButton(FontAwesomeIcon.TicketAlt, "Open the Playbill", "What this venue shows you, and what you have agreed to."))
+        {
+            openPlaybill();
+        }
+
+        ImGui.SameLine();
+        if (Kit.IconTextButton(FontAwesomeIcon.Cog, "Open Settings", null))
+        {
+            openSettings();
+        }
+    }
+
+    private void DrawSidesAlone(IReadOnlyList<IStudioPanel> left, IReadOnlyList<IStudioPanel> right, Vector2 size, Vector2 spacing)
     {
         if (left.Count == 0 || right.Count == 0)
         {
-            DrawPane("upper", left.Count > 0 ? left : right, size, spacing);
+            DrawPane("side", left.Count > 0 ? left : right, size, spacing);
             return;
         }
 
         var divisible = size.X - Divider.Thickness;
         var smallest = Kit.Scaled(SmallestSideWidth);
-        var leftWidth = SplitPane.FirstSize(divisible, bench.Layouts.Layout.OutlinerShare, smallest, smallest);
+        var leftWidth = SplitPane.FirstSize(divisible, 0.5f, smallest, smallest);
         DrawPane("left", left, new Vector2(leftWidth, size.Y), spacing);
         ImGui.SameLine();
-        var dragged = Divider.BetweenColumns("between-columns", size.Y);
-        if (dragged != 0f)
-        {
-            var share = SplitPane.FractionAfterDrag(divisible, leftWidth, dragged, smallest, smallest);
-            bench.Layouts.Change(layout => layout with { OutlinerShare = share });
-        }
-
+        ImGui.Dummy(new Vector2(Divider.Thickness, size.Y));
         ImGui.SameLine();
         DrawPane("right", right, new Vector2(divisible - leftWidth, size.Y), spacing);
+    }
+
+    private void DrawCentre(IReadOnlyList<IStudioPanel> upper, IReadOnlyList<IStudioPanel> lower, Vector2 size, Vector2 spacing, WorkspaceSplits splits)
+    {
+        using var column = ImRaii.Child("centre", new Vector2(MathF.Max(size.X, 1f), MathF.Max(size.Y, 1f)), false, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse);
+        if (!column)
+        {
+            return;
+        }
+
+        if (upper.Count == 0 || lower.Count == 0)
+        {
+            DrawPane("only", upper.Count > 0 ? upper : lower, size, spacing);
+            return;
+        }
+
+        var divisible = size.Y - Divider.Thickness;
+        var (smallestUpper, smallestLower) = (Kit.Scaled(SmallestUpperHeight), Kit.Scaled(SmallestLowerHeight));
+        var upperHeight = SplitPane.FirstSize(divisible, 1f - splits.Below, smallestUpper, smallestLower);
+        DrawPane("upper", upper, new Vector2(size.X, upperHeight), spacing);
+        var dragged = Divider.BetweenRows("centre-divider", size.X);
+        if (dragged != 0f)
+        {
+            var share = 1f - SplitPane.FractionAfterDrag(divisible, upperHeight, dragged, smallestUpper, smallestLower);
+            ChangeSplits(kept => kept with { Below = share });
+        }
+
+        DrawPane("lower", lower, new Vector2(size.X, divisible - upperHeight), spacing);
+    }
+
+    private void ChangeSplits(Func<WorkspaceSplits, WorkspaceSplits> change)
+    {
+        var workspace = bench.Workspace;
+        bench.Layouts.Change(layout => layout.WithSplits(workspace, change(layout.SplitsOf(workspace))));
     }
 
     private void DrawPane(string id, IReadOnlyList<IStudioPanel> panels, Vector2 size, Vector2 spacing, bool alwaysTabbed = false)
@@ -199,7 +335,7 @@ internal sealed class StudioWindow : ThemedWindow
 
         foreach (var panel in panels)
         {
-            using var tab = ImRaii.TabItem(panel.Title);
+            using var tab = ImRaii.TabItem(panel.Title, host.IsWantedInFront(panel) ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None);
             if (ImGui.IsItemClicked(ImGuiMouseButton.Right))
             {
                 host.Float(panel);
@@ -229,18 +365,43 @@ internal sealed class StudioWindow : ThemedWindow
         }
     }
 
-    private List<IStudioPanel> Docked(PanelHome home)
+    // A panel the workspaces do not name, as one added later would be, docks in Build where its own home says.
+    private List<IStudioPanel> Docked(PanelSlot slot)
     {
-        var floating = bench.Layouts.Layout.Floating;
-        if (!ReferenceEquals(dockedFor, floating))
+        var layout = bench.Layouts.Layout;
+        if (dockedFor is not { } known || !ReferenceEquals(known.Floating, layout.Floating) || known.Workspace != layout.Workspace)
         {
-            dockedFor = floating;
-            foreach (var place in Enum.GetValues<PanelHome>())
+            dockedFor = (layout.Floating, layout.Workspace);
+            var arrangement = layout.Arrangement;
+            foreach (var place in Enum.GetValues<PanelSlot>())
             {
-                docked[place] = [.. host.Panels.Where(panel => panel.Home == place && !host.IsFloating(panel))];
+                docked[place] = [];
+            }
+
+            foreach (var title in arrangement.Panels)
+            {
+                if (host.Panels.FirstOrDefault(panel => panel.Title == title) is { } panel && !host.IsFloating(panel))
+                {
+                    docked[arrangement.SlotOf(title)!.Value].Add(panel);
+                }
+            }
+
+            if (layout.Workspace == Workspace.Build)
+            {
+                foreach (var panel in host.Panels.Where(panel => !host.IsFloating(panel) && Workspaces.NearestShowing(panel.Title, Workspace.Build) is null))
+                {
+                    docked[SlotFor(panel.Home)].Add(panel);
+                }
             }
         }
 
-        return docked[home];
+        return docked[slot];
     }
+
+    private static PanelSlot SlotFor(PanelHome home) => home switch
+    {
+        PanelHome.Left => PanelSlot.Left,
+        PanelHome.Right => PanelSlot.Right,
+        _ => PanelSlot.Centre,
+    };
 }
