@@ -44,7 +44,7 @@ internal sealed class GizmoOverlay(SceneRealiser realiser, SceneSelection select
             ImGuizmo.SetRect(0f, 0f, screen.X, screen.Y);
             ImGuizmo.AllowAxisFlip(false);
 
-            var action = selection.IsSeveral ? ActionAllowedForSeveral() : ActionAllowedFor(selection.Selected);
+            var action = SeveralAreMovable ? ActionAllowedForSeveral() : ActionAllowedFor(TheOneMovable);
             if (Manipulate(camera, placement, action) is { } moved && moved != placement)
             {
                 Apply(placement, moved);
@@ -56,23 +56,28 @@ internal sealed class GizmoOverlay(SceneRealiser realiser, SceneSelection select
         ImGui.End();
     }
 
+    private bool SeveralAreMovable => selection.Movable.Count > 1;
+
+    private Guid? TheOneMovable => selection.Movable.Count == 1 ? selection.Movable.First() : null;
+
     // Several items share one handle at their centre. It starts each frame unturned, so what comes back is that frame's turn.
+    // Locked items are left out, so a selection that is all locked has no handle.
     private Placement? HandleOfTheSelection()
     {
         var scene = realiser.Editor.Current;
-        if (selection.IsSeveral)
+        if (SeveralAreMovable)
         {
-            return scene.CentreOf(selection.All) is { } centre ? Placement.At(centre) : null;
+            return scene.CentreOf(selection.Movable) is { } centre ? Placement.At(centre) : null;
         }
 
-        return selection.Selected is { } id ? scene.PlacementOf(id) : null;
+        return TheOneMovable is { } id ? scene.PlacementOf(id) : null;
     }
 
     private void Apply(Placement before, Placement after)
     {
-        if (!selection.IsSeveral)
+        if (!SeveralAreMovable)
         {
-            if (selection.Selected is { } id)
+            if (TheOneMovable is { } id)
             {
                 realiser.Editor.Apply(scene => scene.Placed(id, after), gesture: $"place {id}");
             }
@@ -80,7 +85,7 @@ internal sealed class GizmoOverlay(SceneRealiser realiser, SceneSelection select
             return;
         }
 
-        var ids = selection.All.ToHashSet();
+        var ids = selection.Movable.ToHashSet();
         if (after.Rotation != before.Rotation)
         {
             realiser.Editor.Apply(scene => scene.Turned(ids, before.Position, after.Rotation), gesture: $"turn {selection.Changes}");
