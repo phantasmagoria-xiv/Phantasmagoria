@@ -15,7 +15,7 @@ using Phantasmagoria.Ui.Widgets;
 namespace Phantasmagoria.Ui.Panels;
 
 // Ready-made lights to start from, and the light about to be placed.
-internal sealed class LightBrowser : IStudioPanel
+internal sealed class LightBrowser : IStudioPanel, IPlaceableSource
 {
     private static readonly Vector3 HeadHeight = new(0f, 1.8f, 0f);
 
@@ -38,6 +38,10 @@ internal sealed class LightBrowser : IStudioPanel
     public FontAwesomeIcon Icon => FontAwesomeIcon.Lightbulb;
 
     public PanelHome Home => PanelHome.Below;
+
+    public string Noun => "light";
+
+    public IEnumerable<Placeable> Placeables => LightPresets.All.Select(preset => new Placeable(preset.Name, () => Choose(preset)));
 
     public void Draw()
     {
@@ -81,8 +85,7 @@ internal sealed class LightBrowser : IStudioPanel
             var corner = ImGui.GetCursorScreenPos();
             if (ImGui.Selectable("##preset", preset == chosen, ImGuiSelectableFlags.None, new Vector2(0f, side)))
             {
-                (chosen, shape, look) = (preset, preset.Shape, preset.Look);
-                bench.Brush = new Brush(this, "light", AddAround);
+                Choose(preset);
             }
 
             var canvas = ImGui.GetWindowDrawList();
@@ -93,6 +96,18 @@ internal sealed class LightBrowser : IStudioPanel
             var kind = preset.Shape.ToString();
             canvas.AddText(new Vector2(corner.X + ImGui.GetContentRegionAvail().X - ImGui.CalcTextSize(kind).X - inset, textTop), Palette.Packed(Palette.Muted), kind);
         }
+    }
+
+    private void Choose(LightPreset preset)
+    {
+        (chosen, shape, look) = (preset, preset.Shape, preset.Look);
+        if (bench.WhyNoEditing(CapabilityId.Light) is { } whyNot)
+        {
+            bench.Say(whyNot, isBad: true);
+            return;
+        }
+
+        bench.StartPlacing(new Brush(this, $"{preset.Name} light", AddAround));
     }
 
     private void DrawTheNewLight()
@@ -114,10 +129,11 @@ internal sealed class LightBrowser : IStudioPanel
         animation = LightControls.Animation(animation);
     }
 
-    private void AddAround(Vector3 ground)
+    private void AddAround(Vector3 ground, float headingDegrees)
     {
+        Quaternion? aim = headingDegrees == 0f ? null : new Orientation(headingDegrees, 0f, 0f).ToQuaternion();
         var added = GridFormation.Around(ground + HeadHeight, placer.Count, placer.Spacing)
-            .Select(spot => new SceneLight(Guid.NewGuid(), shape, look, spot.Position, animation))
+            .Select(spot => new SceneLight(Guid.NewGuid(), shape, look, spot.Position, animation, aim))
             .ToArray();
         if (bench.Apply(scene => scene with { Lights = scene.Lights.AddRange(added) }))
         {

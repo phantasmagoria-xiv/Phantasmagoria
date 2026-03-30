@@ -12,7 +12,7 @@ using Phantasmagoria.Ui.Widgets;
 
 namespace Phantasmagoria.Ui.Panels;
 
-internal sealed class EffectBrowser : IStudioPanel
+internal sealed class EffectBrowser : IStudioPanel, IPlaceableSource
 {
     private const int MostShown = 400;
     private static readonly EffectSource[] Sources = Enum.GetValues<EffectSource>();
@@ -44,6 +44,12 @@ internal sealed class EffectBrowser : IStudioPanel
 
     public PanelHome Home => PanelHome.Below;
 
+    public string Noun => "effect";
+
+    // Ground markers only: they are the effects made to sit on a floor, and few enough to search as one types.
+    public IEnumerable<Placeable> Placeables =>
+        catalogue.Search(EffectSource.GroundMarker, string.Empty, MostShown).Select(entry => new Placeable(entry.Name, () => Choose(entry)));
+
     public void Draw()
     {
         var whyNot = bench.WhyNoEditing(CapabilityId.Effect);
@@ -70,7 +76,7 @@ internal sealed class EffectBrowser : IStudioPanel
         using var options = ImRaii.Group();
         if (chosen is null)
         {
-            Kit.MutedWrapped("Choose an effect. Double-click one to start placing it by clicking in the world.");
+            Kit.MutedWrapped("Click an effect to put it on the pointer, then click in the world to set it down.");
         }
         else
         {
@@ -122,20 +128,25 @@ internal sealed class EffectBrowser : IStudioPanel
     {
         var entry = found[index];
         using var id = ImRaii.PushId(index);
-        if (!ImGui.Selectable(entry.Name, entry == chosen, ImGuiSelectableFlags.AllowDoubleClick))
+        if (ImGui.Selectable(entry.Name, entry == chosen))
         {
-            return;
-        }
-
-        chosen = entry;
-        bench.Brush = new Brush(this, entry.Name, AddAround);
-        if (bench.Placement.IsArmedBy(this) || (ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left) && bench.WhyNoEditing(CapabilityId.Effect) is null))
-        {
-            bench.Placement.Arm(this, entry.Name, AddAround);
+            Choose(entry);
         }
     }
 
-    private void AddAround(Vector3 centre)
+    private void Choose(EffectEntry entry)
+    {
+        chosen = entry;
+        if (bench.WhyNoEditing(CapabilityId.Effect) is { } whyNot)
+        {
+            bench.Say(whyNot, isBad: true);
+            return;
+        }
+
+        bench.StartPlacing(new Brush(this, entry.Name, AddAround));
+    }
+
+    private void AddAround(Vector3 centre, float headingDegrees)
     {
         if (chosen is null)
         {

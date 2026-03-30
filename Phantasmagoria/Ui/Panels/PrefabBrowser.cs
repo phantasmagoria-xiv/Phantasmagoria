@@ -2,6 +2,7 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
+using Phantasmagoria.Core.Furnishings;
 using Phantasmagoria.Core.Scenes;
 using Phantasmagoria.Interop.Furnishing;
 using Phantasmagoria.Storage;
@@ -12,7 +13,7 @@ using Phantasmagoria.Ui.Widgets;
 namespace Phantasmagoria.Ui.Panels;
 
 // Arrangements saved from a selection, to stamp down again anywhere.
-internal sealed class PrefabBrowser(Workbench bench, FurnishingCatalogue catalogue, PrefabStore store) : IStudioPanel
+internal sealed class PrefabBrowser(Workbench bench, FurnishingCatalogue catalogue, PrefabStore store) : IStudioPanel, IPlaceableSource
 {
     private const int NameBytes = GroupName.Longest * 4;
 
@@ -24,6 +25,10 @@ internal sealed class PrefabBrowser(Workbench bench, FurnishingCatalogue catalog
     public FontAwesomeIcon Icon => FontAwesomeIcon.Cubes;
 
     public PanelHome Home => PanelHome.Below;
+
+    public string Noun => "prefab";
+
+    public IEnumerable<Placeable> Placeables => store.Library.Prefabs.Select(prefab => new Placeable(prefab.Name, () => Choose(prefab)));
 
     public void Draw()
     {
@@ -52,26 +57,33 @@ internal sealed class PrefabBrowser(Workbench bench, FurnishingCatalogue catalog
     {
         if (store.Library.Prefabs.Count == 0)
         {
-            Kit.EmptyState(FontAwesomeIcon.Cubes, "No prefabs yet", "Select some items on the stage, give them a name here, and save them as a prefab to use again.");
+            Kit.EmptyState(FontAwesomeIcon.Cubes, "No prefabs yet", "Select some items on the stage, give them a name here, and save them as a prefab. Clicking a prefab then puts it on the pointer to stamp.");
             return;
         }
 
         foreach (var prefab in store.Library.Prefabs)
         {
-            if (ImGui.Selectable($"{prefab.Name}##{prefab.Name}", prefab == chosen, ImGuiSelectableFlags.AllowDoubleClick))
+            if (ImGui.Selectable($"{prefab.Name}##{prefab.Name}", prefab == chosen))
             {
-                chosen = prefab;
-                bench.Brush = new Brush(this, prefab.Name, StampAt);
-                if (bench.Placement.IsArmedBy(this) || ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left))
-                {
-                    bench.Placement.Arm(this, prefab.Name, StampAt);
-                }
+                Choose(prefab);
             }
 
             var count = $"{prefab.ItemCount} items";
             ImGui.SameLine(MathF.Max(ImGui.GetContentRegionAvail().X - ImGui.CalcTextSize(count).X, 0f));
             Kit.Muted(count);
         }
+    }
+
+    private void Choose(Prefab prefab)
+    {
+        chosen = prefab;
+        if (bench.WhyNoEditing() is { } whyNot)
+        {
+            bench.Say(whyNot, isBad: true);
+            return;
+        }
+
+        bench.StartPlacing(new Brush(this, prefab.Name, StampAt));
     }
 
     private void DrawSaving()
@@ -103,14 +115,20 @@ internal sealed class PrefabBrowser(Workbench bench, FurnishingCatalogue catalog
         var whyNotStamp = whyNot ?? (chosen is null ? "Choose a prefab first." : null);
         if (Kit.Button("Stamp at my feet", whyNot: whyNotStamp) && bench.PlayerPosition is { } feet)
         {
-            StampAt(feet);
+            StampAt(feet, 0f);
         }
 
         ImGui.SameLine();
-        var placing = bench.Placement.IsArmedBy(this);
-        if (Kit.Button(placing ? "Stop placing" : "Stamp by clicking", placing ? "Esc also stops." : "Click in the world to stamp it; keep clicking for more.", whyNotStamp) && chosen is not null)
+        if (bench.Placement.IsArmedBy(this))
         {
-            bench.TogglePlacing(new Brush(this, chosen.Name, StampAt));
+            if (Kit.Button("Stop placing", "Right-click in the world or Esc also stops."))
+            {
+                bench.StopPlacing();
+            }
+        }
+        else if (Kit.Button("Stamp in the world", "Put it on the pointer again; click in the world to stamp it.", whyNotStamp) && chosen is not null)
+        {
+            bench.StartPlacing(new Brush(this, chosen.Name, StampAt));
         }
 
         if (Confirm.Button("Delete prefab", $"The prefab {chosen?.Name} will be deleted from your library. This cannot be undone; what you stamped with it stays.", "Delete it", whyNot: chosen is null ? "Choose a prefab first." : null)
@@ -120,14 +138,11 @@ internal sealed class PrefabBrowser(Workbench bench, FurnishingCatalogue catalog
             store.Persist();
             bench.Say($"Deleted {chosen.Name}.");
             chosen = null;
-            if (bench.Placement.IsArmedBy(this))
-            {
-                bench.Placement.Disarm();
-            }
+            bench.ForgetBrushOf(this);
         }
     }
 
-    private void StampAt(Vector3 spot)
+    private void StampAt(Vector3 spot, float headingDegrees)
     {
         if (chosen is null)
         {
@@ -135,6 +150,11 @@ internal sealed class PrefabBrowser(Workbench bench, FurnishingCatalogue catalog
         }
 
         var stamp = chosen.StampedAt(spot, Guid.NewGuid).WithoutFurnishings(model => !catalogue.Allows(model));
+        if (headingDegrees != 0f)
+        {
+            stamp = stamp.Turned(stamp.Ids(), spot, new Orientation(headingDegrees, 0f, 0f).ToQuaternion());
+        }
+
         var keptOut = chosen.Furnishings.Count - stamp.Furnishings.Count;
         if (stamp.ItemCount() == 0)
         {

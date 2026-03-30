@@ -13,7 +13,7 @@ using Phantasmagoria.Ui.Widgets;
 namespace Phantasmagoria.Ui.Panels;
 
 // The catalogue of furnishings that may be placed, with the game's own icons, as a list or as a wall of tiles.
-internal sealed class FurnishingBrowser : IStudioPanel
+internal sealed class FurnishingBrowser : IStudioPanel, IPlaceableSource
 {
     private const int LargestBatch = 200;
 
@@ -46,6 +46,10 @@ internal sealed class FurnishingBrowser : IStudioPanel
     public FontAwesomeIcon Icon => FontAwesomeIcon.Couch;
 
     public PanelHome Home => PanelHome.Below;
+
+    public string Noun => "furnishing";
+
+    public IEnumerable<Placeable> Placeables => catalogue.Search(string.Empty, int.MaxValue).Select(entry => new Placeable(entry.Name, () => Choose(entry)));
 
     private static float IconSide => Kit.Scaled(32f);
 
@@ -126,9 +130,9 @@ internal sealed class FurnishingBrowser : IStudioPanel
         var entry = found[index];
         using var id = ImRaii.PushId(index);
         var corner = ImGui.GetCursorScreenPos();
-        if (ImGui.Selectable("##entry", entry == chosen, ImGuiSelectableFlags.AllowDoubleClick, new Vector2(0f, IconSide)))
+        if (ImGui.Selectable("##entry", entry == chosen, ImGuiSelectableFlags.None, new Vector2(0f, IconSide)))
         {
-            Choose(entry, placeAtOnce: ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left));
+            Choose(entry);
         }
 
         icons.DrawAt(corner, entry.IconId, IconSide);
@@ -160,12 +164,7 @@ internal sealed class FurnishingBrowser : IStudioPanel
             var corner = ImGui.GetCursorScreenPos();
             if (ImGui.InvisibleButton("##tile", new Vector2(TileSide, TileSide)))
             {
-                Choose(entry, placeAtOnce: false);
-            }
-
-            if (ImGui.IsItemHovered() && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left))
-            {
-                Choose(entry, placeAtOnce: true);
+                Choose(entry);
             }
 
             Kit.Tip(entry.Name);
@@ -181,22 +180,24 @@ internal sealed class FurnishingBrowser : IStudioPanel
         }
     }
 
-    private void Choose(CatalogueEntry entry, bool placeAtOnce)
+    // Choosing is placing: the furnishing goes on the pointer at once.
+    private void Choose(CatalogueEntry entry)
     {
         chosen = entry;
-        var brush = new Brush(this, entry.Name, AddAround);
-        bench.Brush = brush;
-        if (bench.Placement.IsArmedBy(this) || (placeAtOnce && bench.WhyNoEditing(CapabilityId.Furnishing) is null))
+        if (bench.WhyNoEditing(CapabilityId.Furnishing) is { } whyNot)
         {
-            bench.Placement.Arm(this, entry.Name, AddAround);
+            bench.Say(whyNot, isBad: true);
+            return;
         }
+
+        bench.StartPlacing(new Brush(this, entry.Name, AddAround));
     }
 
     private void DrawChosen()
     {
         if (chosen is null)
         {
-            Kit.MutedWrapped("Choose a furnishing. Double-click one to start placing it by clicking in the world.");
+            Kit.MutedWrapped("Click a furnishing to put it on the pointer, then click in the world to set it down.");
             return;
         }
 
@@ -207,15 +208,16 @@ internal sealed class FurnishingBrowser : IStudioPanel
         Kit.Muted(chosen.Model.Kind == FurnishingKind.Outdoor ? $"Outdoor {chosen.Model.ModelKey}" : $"Indoor {chosen.Model.ModelKey}");
     }
 
-    private void AddAround(Vector3 centre)
+    private void AddAround(Vector3 centre, float headingDegrees)
     {
         if (chosen is null)
         {
             return;
         }
 
+        var facing = new Orientation(headingDegrees, 0f, 0f).ToQuaternion();
         var added = GridFormation.Around(centre, placer.Count, placer.Spacing)
-            .Select(spot => new SceneFurnishing(Guid.NewGuid(), chosen.Model, spot))
+            .Select(spot => new SceneFurnishing(Guid.NewGuid(), chosen.Model, spot with { Rotation = facing }))
             .ToArray();
         if (bench.Apply(scene => scene with { Furnishings = scene.Furnishings.AddRange(added) }))
         {
