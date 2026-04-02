@@ -731,4 +731,117 @@ internal sealed class TimelinePanel(
     }
 
     private uint PlayheadColour() => Palette.Packed(deck.IsRehearsing ? Palette.Caution : Palette.Text);
+
+    private void MovePlayhead(Cue cue, int ms, bool scrubbing)
+    {
+        playheadMs = ms;
+        if (scrubbing || deck.IsRehearsing)
+        {
+            deck.Scrub(cue.Id, ms);
+        }
+    }
+
+    private int LandingOf(Cue cue, float pointer, TimeGrid? snapTo) => KeyframeHits.Landing(scale.MsAt(pointer), cue.DurationMs, snapTo, []) ?? 0;
+
+    private void Choose(CueTarget target, int atMs)
+    {
+        if (chosen != new Chosen(target, atMs))
+        {
+            chosen = new Chosen(target, atMs);
+            choosings++;
+        }
+    }
+
+    // A new keyframe takes the value the lane already has there, so adding one changes nothing until it is edited.
+    // On a visibility lane it takes the other, since a keyframe that repeats the one before it would never do anything.
+    private void AddKeyframe(Cue cue, CueTrack track, int atMs)
+    {
+        if (!deck.CanEdit || track.Keyframes.Count >= CueLimits.KeyframesInATrack)
+        {
+            return;
+        }
+
+        var target = track.Target;
+        var standing = TrackPreview.Of(bench.Scene, track, Real)?.At(atMs) ?? deck.BaseValueOf(target);
+        var value = target.ValueKind switch
+        {
+            CueValueKind.Shown => CueValue.Shown(!(standing?.IsShown ?? true)),
+            CueValueKind.Colour => standing ?? CueValue.Colour(Vector3.One),
+            _ => standing ?? default,
+        };
+        if (deck.PutKeyframe(cue.Id, target, new Keyframe(atMs, value)))
+        {
+            Choose(target, atMs);
+        }
+    }
+
+    private void Capture(Cue cue, CueTarget target, int atMs)
+    {
+        var easing = cue.TrackFor(target)?.Keyframes.Find(keyframe => keyframe.AtMs == atMs).Easing ?? Easing.Linear;
+        if (deck.BaseValueOf(target) is { } value && deck.PutKeyframe(cue.Id, target, new Keyframe(atMs, value, easing)))
+        {
+            Choose(target, atMs);
+        }
+    }
+
+    private void DeleteChosen()
+    {
+        if (chosen is { } picked && focus.Cue is { } cue)
+        {
+            deck.RemoveKeyframe(cue, picked.Target, picked.AtMs);
+            chosen = null;
+        }
+    }
+
+    private void ForgetAKeyframeThatIsGone(Cue cue)
+    {
+        if (chosen is { } picked && drag is null && cue.TrackFor(picked.Target)?.Keyframes.Exists(keyframe => keyframe.AtMs == picked.AtMs) != true)
+        {
+            chosen = null;
+        }
+    }
+
+    private void SelectOnTheStage(CueTarget target)
+    {
+        if (target.Group is { } group)
+        {
+            bench.Selection.Select(bench.Scene.MembersOf(group));
+        }
+        else if (target.Item != Guid.Empty && bench.Scene.Contains(target.Item))
+        {
+            bench.Selection.Selected = target.Item;
+        }
+    }
+
+    // Sampled again only when the track, the value it starts from, or the stretch in view has changed.
+    private LaneCurve? CurveOf(Cue cue, CueTrack track)
+    {
+        var samples = LaneCurve.SamplesFor(laneWidth);
+        var from = (int)MathF.Max(scale.MsAt(0f), 0f);
+        var to = Math.Max((int)MathF.Min(scale.MsAt(laneWidth), cue.DurationMs), from + 1);
+        var standing = deck.BaseValueOf(track.Target);
+        if (curves.TryGetValue(track.Target, out var held)
+            && held.Track.Equals(track)
+            && held.Base == standing
+            && held.FromMs == from
+            && held.ToMs == to
+            && held.Samples == samples)
+        {
+            return held.Curve;
+        }
+
+        var curve = LaneCurve.Of(bench.Scene, track, from, to, samples, Real);
+        curves[track.Target] = new Sampled(track, standing, from, to, samples, curve);
+        return curve;
+    }
+
+    private static string RulerLabel(double ms, double stepMs)
+    {
+        if (ms >= 60_000d)
+        {
+            return $"{(int)(ms / 60_000d)}:{ms % 60_000d / 1000d:00}";
+        }
+
+        return stepMs >= 1000d ? $"{ms / 1000d:0}s" : $"{ms / 1000d:0.##}s";
+    }
 }
