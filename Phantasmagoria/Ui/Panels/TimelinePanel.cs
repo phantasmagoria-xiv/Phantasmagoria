@@ -359,4 +359,376 @@ internal sealed class TimelinePanel(
         using var roomy = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, new Vector2(Kit.Scaled(8f), Kit.Scaled(6f)));
         trackMenu.Draw(cue, playheadMs);
     }
+
+    private void DrawRuler(Cue cue, TimeGrid grid, bool inBeats, TimeGrid? snapTo, int playhead)
+    {
+        var size = new Vector2(laneWidth, Kit.Scaled(RulerHeight));
+        var corner = ImGui.GetCursorScreenPos();
+        ImGui.InvisibleButton("ruler", size);
+        if (ImGui.IsItemActive() && deck.CanEdit)
+        {
+            MovePlayhead(cue, LandingOf(cue, ImGui.GetIO().MousePos.X - corner.X, snapTo), scrubbing: true);
+        }
+        else if (ImGui.IsItemHovered())
+        {
+            Kit.Tip(deck.WhyNotEdit ?? "Drag to scrub: the cue is shown at that moment to you alone, as a rehearsal.");
+        }
+
+        var canvas = ImGui.GetWindowDrawList();
+        var far = corner + size;
+        canvas.AddRectFilled(corner, far, Palette.Packed(Palette.Raised), Kit.Scaled(3f));
+        canvas.PushClipRect(corner, far, true);
+
+        var (from, to) = (scale.MsAt(0f), Math.Min(scale.MsAt(size.X), cue.DurationMs));
+        var (firstMark, lastMark) = grid.LinesBetween(from, to);
+        var markColour = Palette.Packed(Palette.Faded(inBeats ? Palette.Accent : Palette.Muted, 0.55f));
+        for (var line = firstMark; line <= lastMark; line++)
+        {
+            var x = MathF.Round(corner.X + scale.XOf(grid.At(line)));
+            canvas.AddLine(new Vector2(x, far.Y - size.Y * (grid.IsStrong(line) ? 0.45f : 0.2f)), new Vector2(x, far.Y), markColour);
+        }
+
+        var seconds = TimeGrid.InSeconds(scale.PixelsPerSecond, Kit.Scaled(64f));
+        var (firstLabel, lastLabel) = seconds.LinesBetween(from, scale.MsAt(size.X));
+        for (var line = firstLabel; line <= lastLabel; line++)
+        {
+            var x = MathF.Round(corner.X + scale.XOf(seconds.At(line)));
+            canvas.AddText(new Vector2(x + Kit.Scaled(3f), corner.Y + Kit.Scaled(2f)), Palette.Packed(Palette.Muted), RulerLabel(seconds.At(line), seconds.StepMs));
+        }
+
+        var end = corner.X + scale.XOf(cue.DurationMs);
+        if (end < far.X)
+        {
+            canvas.AddRectFilled(new Vector2(MathF.Max(end, corner.X), corner.Y), far, Palette.Packed(Palette.Faded(Palette.Base, 0.7f)));
+        }
+
+        canvas.AddLine(new Vector2(end, corner.Y), new Vector2(end, far.Y), Palette.Packed(Palette.Muted));
+
+        var at = corner.X + scale.XOf(playhead);
+        var grip = Kit.Scaled(6f);
+        canvas.AddTriangleFilled(new Vector2(at - grip, corner.Y), new Vector2(at + grip, corner.Y), new Vector2(at, corner.Y + grip * 1.6f), PlayheadColour());
+        canvas.AddLine(new Vector2(at, corner.Y), new Vector2(at, far.Y), PlayheadColour(), MathF.Max(1.5f, Kit.Scaled(1.5f)));
+        canvas.PopClipRect();
+    }
+
+    private void DrawLanes(Cue cue, float header, TimeGrid grid, TimeGrid? snapTo, int playhead)
+    {
+        if (cue.Tracks.Count == 0)
+        {
+            ImGui.Spacing();
+            Kit.MutedWrapped("This cue changes nothing yet. Add a track for each thing it should change: a light's intensity or colour, a furnishing or group to show or hide, the house lights, or a channel of the sky and weather.");
+            return;
+        }
+
+        var origin = ImGui.GetCursorPos();
+        var rowHeight = Kit.Scaled(RowHeight);
+        var pitch = rowHeight + Kit.Scaled(RowGap);
+        for (var index = 0; index < cue.Tracks.Count; index++)
+        {
+            using var id = ImRaii.PushId(index);
+            var track = cue.Tracks[index];
+            ImGui.SetCursorPos(origin + new Vector2(0f, index * pitch));
+            DrawHeader(cue, track, header, rowHeight);
+            ImGui.SetCursorPos(origin + new Vector2(header, index * pitch));
+            DrawLane(cue, track, index, new Vector2(laneWidth, rowHeight), grid, snapTo);
+        }
+
+        ImGui.SetCursorPos(origin + new Vector2(0f, cue.Tracks.Count * pitch));
+        ImGui.Dummy(Vector2.Zero);
+
+        var lanesLeft = ImGui.GetWindowPos().X + header;
+        var at = lanesLeft + scale.XOf(playhead);
+        if (at >= lanesLeft && at <= lanesLeft + laneWidth)
+        {
+            var top = ImGui.GetWindowPos().Y;
+            ImGui.GetWindowDrawList().AddLine(new Vector2(at, top), new Vector2(at, top + ImGui.GetWindowHeight()), PlayheadColour(), MathF.Max(1.5f, Kit.Scaled(1.5f)));
+        }
+    }
+
+    private void DrawHeader(Cue cue, CueTrack track, float header, float rowHeight)
+    {
+        var target = track.Target;
+        var corner = ImGui.GetCursorScreenPos();
+        var nameWidth = MathF.Max(header - Kit.IconButtonWidth * 2f - Kit.Scaled(6f), 1f);
+        var name = words.NameOf(target);
+        if (ImGui.InvisibleButton("name", new Vector2(nameWidth, rowHeight)))
+        {
+            SelectOnTheStage(target);
+        }
+
+        var hovered = ImGui.IsItemHovered();
+        if (hovered)
+        {
+            Kit.Tip(target.Kind is CueTargetKind.Environment or CueTargetKind.HouseLights ? name : $"{name}\nClick to select it on the stage.");
+        }
+
+        var canvas = ImGui.GetWindowDrawList();
+        var isChosen = chosen?.Target == target;
+        canvas.AddRectFilled(
+            corner,
+            corner + new Vector2(header - Kit.Scaled(6f), rowHeight),
+            Palette.Packed(isChosen ? Palette.Faded(Palette.Accent, 0.16f) : hovered ? Palette.Lifted : Palette.Raised),
+            Kit.Scaled(3f));
+        var textTop = corner.Y + (rowHeight - ImGui.GetFontSize()) / 2f;
+        using (ImRaii.PushFont(UiBuilder.IconFont))
+        {
+            canvas.AddText(new Vector2(corner.X + Kit.Scaled(7f), textTop), Palette.Packed(Palette.Accent), CueWords.IconOf(target).ToIconString());
+        }
+
+        canvas.PushClipRect(corner, corner + new Vector2(nameWidth, rowHeight), true);
+        canvas.AddText(new Vector2(corner.X + Kit.Scaled(28f), textTop), Palette.Packed(Palette.Text), name);
+        canvas.PopClipRect();
+
+        ImGui.SameLine(0f, 0f);
+        ImGui.SetCursorPosY(ImGui.GetCursorPosY() + (rowHeight - ImGui.GetFrameHeight()) / 2f);
+        var whyNotCapture = deck.WhyNotEdit
+            ?? (track.Keyframes.Count >= CueLimits.KeyframesInATrack ? $"A track holds at most {CueLimits.KeyframesInATrack} keyframes." : null)
+            ?? (deck.BaseValueOf(target) is null ? "The stage sets nothing of its own here to capture." : null);
+        if (Kit.IconButton(FontAwesomeIcon.Camera, "Capture: put a keyframe at the playhead holding the value the stage itself has here", whyNotCapture, bare: true))
+        {
+            Capture(cue, target, playheadMs);
+        }
+
+        ImGui.SameLine(0f, 0f);
+        if (Kit.IconButton(FontAwesomeIcon.Times, "Remove track", deck.WhyNotEdit, bare: true))
+        {
+            deck.RemoveTrack(cue.Id, target);
+        }
+    }
+
+    private void DrawLane(Cue cue, CueTrack track, int index, Vector2 size, TimeGrid grid, TimeGrid? snapTo)
+    {
+        var target = track.Target;
+        var corner = ImGui.GetCursorScreenPos();
+        ImGui.InvisibleButton("lane", size);
+        var hovered = ImGui.IsItemHovered();
+        var pointer = ImGui.GetIO().MousePos.X - corner.X;
+        var times = track.Keyframes.Select(keyframe => keyframe.AtMs).ToArray();
+        var hit = hovered ? KeyframeHits.Nearest(times, scale, pointer, LanePainter.KeyframeReach) : -1;
+
+        if (ImGui.IsItemActivated())
+        {
+            if (hit >= 0)
+            {
+                Choose(target, times[hit]);
+                drag = new Drag(target, times[hit], $"move keyframe {++drags}");
+            }
+            else
+            {
+                chosen = null;
+                MovePlayhead(cue, LandingOf(cue, pointer, snapTo), scrubbing: false);
+            }
+        }
+
+        if (hovered && hit < 0 && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left))
+        {
+            AddKeyframe(cue, track, LandingOf(cue, pointer, snapTo));
+        }
+
+        if (ImGui.IsItemActive() && drag is { } dragged && dragged.Target == target && deck.CanEdit && ImGui.IsMouseDragging(ImGuiMouseButton.Left, Kit.Scaled(3f)))
+        {
+            var others = times.Where(at => at != dragged.AtMs).ToArray();
+            if (KeyframeHits.Landing(scale.MsAt(pointer), cue.DurationMs, snapTo, others) is { } to
+                && to != dragged.AtMs
+                && deck.MoveKeyframe(cue.Id, target, dragged.AtMs, to, dragged.Gesture))
+            {
+                dragged = dragged with { AtMs = to };
+                drag = dragged;
+                chosen = new Chosen(target, to);
+            }
+
+            using var tooltip = ImRaii.Tooltip();
+            ImGui.TextUnformatted(CueTargetNames.Clock(dragged.AtMs));
+        }
+        else if (hit >= 0)
+        {
+            Kit.Tip($"{CueTargetNames.Clock(times[hit])} · {words.Describe(target, track.Keyframes[hit].Value)}");
+        }
+
+        if (ImGui.IsItemDeactivated())
+        {
+            drag = null;
+        }
+
+        if (hovered && ImGui.IsMouseClicked(ImGuiMouseButton.Right))
+        {
+            menuAt = (hit >= 0 ? times[hit] : null, LandingOf(cue, pointer, snapTo));
+            if (hit >= 0)
+            {
+                Choose(target, times[hit]);
+            }
+
+            ImGui.OpenPopup(LaneMenu);
+        }
+
+        if (ImGui.IsItemVisible())
+        {
+            var canvas = ImGui.GetWindowDrawList();
+            canvas.PushClipRect(corner, corner + size, true);
+            LanePainter.Background(canvas, corner, size, index % 2 == 1, scale, grid, cue.DurationMs);
+            if (CurveOf(cue, track) is { } curve)
+            {
+                LanePainter.Curve(canvas, corner, size, scale, track, curve, cue.DurationMs, value => words.Describe(target, value));
+            }
+            else
+            {
+                LanePainter.Missing(canvas, corner, size);
+            }
+
+            LanePainter.Keyframes(canvas, corner, size, scale, track, chosen is { } picked && picked.Target == target ? picked.AtMs : null, hit);
+            canvas.PopClipRect();
+        }
+
+        DrawLaneMenu(cue, track);
+    }
+
+    private void DrawLaneMenu(Cue cue, CueTrack track)
+    {
+        using var roomy = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, new Vector2(Kit.Scaled(8f), Kit.Scaled(6f)));
+        using var menu = ImRaii.Popup(LaneMenu);
+        if (!menu)
+        {
+            return;
+        }
+
+        var target = track.Target;
+        var hasRoom = track.Keyframes.Count < CueLimits.KeyframesInATrack;
+        if (menuAt.KeyframeAtMs is { } at && track.Keyframes.FindIndex(keyframe => keyframe.AtMs == at) is >= 0 and var index)
+        {
+            Kit.Muted($"Keyframe at {CueTargetNames.Clock(at)}");
+            if (!target.Switches)
+            {
+                using var easing = ImRaii.Menu("Easing", deck.CanEdit);
+                if (easing)
+                {
+                    foreach (var candidate in Enum.GetValues<Easing>())
+                    {
+                        if (ImGui.MenuItem(CueTargetNames.Of(candidate), string.Empty, candidate == track.Keyframes[index].Easing))
+                        {
+                            deck.PutKeyframe(cue.Id, target, track.Keyframes[index] with { Easing = candidate });
+                        }
+                    }
+                }
+            }
+
+            if (ImGui.MenuItem("Delete keyframe", "Delete", false, deck.CanEdit))
+            {
+                deck.RemoveKeyframe(cue.Id, target, at);
+            }
+        }
+        else
+        {
+            Kit.Muted($"At {CueTargetNames.Clock(menuAt.AtMs)}");
+            if (ImGui.MenuItem("Add keyframe here", string.Empty, false, deck.CanEdit && hasRoom))
+            {
+                AddKeyframe(cue, track, menuAt.AtMs);
+            }
+
+            if (ImGui.MenuItem("Capture the stage's own value here", string.Empty, false, deck.CanEdit && hasRoom && deck.BaseValueOf(target) is not null))
+            {
+                Capture(cue, target, menuAt.AtMs);
+            }
+        }
+
+        ImGui.Separator();
+        if (ImGui.MenuItem("Move playhead here"))
+        {
+            MovePlayhead(cue, menuAt.AtMs, scrubbing: false);
+        }
+    }
+
+    private void DrawScrollbar(Cue cue, float header)
+    {
+        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + header);
+        var size = new Vector2(laneWidth, Kit.Scaled(ScrollbarHeight));
+        var corner = ImGui.GetCursorScreenPos();
+        ImGui.InvisibleButton("scroll", size);
+        var whole = TimeScale.Fitting(cue.DurationMs, laneWidth).MsAcross(laneWidth);
+        var shown = scale.MsAcross(laneWidth);
+        if (shown >= whole - 1f)
+        {
+            return;
+        }
+
+        var held = ImGui.IsItemActive();
+        if (held)
+        {
+            scale = scale.ScrolledBy(ImGui.GetIO().MouseDelta.X * whole / shown).Within(cue.DurationMs, laneWidth);
+        }
+
+        var canvas = ImGui.GetWindowDrawList();
+        var rounding = size.Y / 2f;
+        canvas.AddRectFilled(corner, corner + size, Palette.Packed(Palette.Raised), rounding);
+        var thumbFrom = corner.X + size.X * scale.StartMs / whole;
+        var thumbTo = corner.X + size.X * MathF.Min((scale.StartMs + shown) / whole, 1f);
+        canvas.AddRectFilled(
+            new Vector2(thumbFrom, corner.Y),
+            new Vector2(thumbTo, corner.Y + size.Y),
+            Palette.Packed(held || ImGui.IsItemHovered() ? Palette.Muted : Palette.Pressed),
+            rounding);
+    }
+
+    private void ZoomAndScrollWithTheMouse(float lanesLeft)
+    {
+        if (!ImGui.IsWindowHovered(ImGuiHoveredFlags.ChildWindows | ImGuiHoveredFlags.AllowWhenBlockedByActiveItem))
+        {
+            return;
+        }
+
+        var io = ImGui.GetIO();
+        if (io.MouseWheel != 0f && io.KeyCtrl)
+        {
+            scale = scale.ZoomedAbout(io.MousePos.X - lanesLeft, MathF.Pow(ZoomStep, io.MouseWheel));
+        }
+        else if (io.MouseWheel != 0f && io.KeyShift)
+        {
+            scale = scale.ScrolledBy(-io.MouseWheel * Kit.Scaled(WheelScroll));
+        }
+
+        if (io.MouseWheelH != 0f)
+        {
+            scale = scale.ScrolledBy(-io.MouseWheelH * Kit.Scaled(WheelScroll));
+        }
+
+        if (ImGui.IsMouseDragging(ImGuiMouseButton.Middle))
+        {
+            scale = scale.ScrolledBy(-io.MouseDelta.X);
+        }
+    }
+
+    private void DrawChosen(Cue cue)
+    {
+        Kit.Heading("Keyframe");
+        if (chosen is { } picked
+            && cue.TrackFor(picked.Target) is { } track
+            && track.Keyframes.FindIndex(keyframe => keyframe.AtMs == picked.AtMs) is >= 0 and var index)
+        {
+            chosen = editor.Draw(cue, track, track.Keyframes[index], choosings) is { } at ? picked with { AtMs = at } : null;
+            return;
+        }
+
+        Kit.MutedWrapped("Double-click a lane to add a keyframe, and click one to choose it. Drag it along its lane to move it: it snaps to the lines unless you hold Alt. Right-click a lane for more.");
+        Kit.MutedWrapped("Drag the ruler to scrub the cue for yourself alone. Ctrl+wheel zooms; Shift+wheel or a middle-button drag scrolls.");
+    }
+
+    // Where the cue is, when it is being rehearsed or is running for everyone. Otherwise where the playhead was last put.
+    private int PlayheadOf(Cue cue)
+    {
+        if (deck.Rehearsing is { } rehearsed && rehearsed.CueId == cue.Id)
+        {
+            return playheadMs = (int)rehearsed.ElapsedMs;
+        }
+
+        foreach (var playing in deck.Playing)
+        {
+            if (playing.CueId == cue.Id && playing.State == PlayState.Running)
+            {
+                return (int)playing.ElapsedMs;
+            }
+        }
+
+        return playheadMs = Math.Clamp(playheadMs, 0, cue.DurationMs);
+    }
+
+    private uint PlayheadColour() => Palette.Packed(deck.IsRehearsing ? Palette.Caution : Palette.Text);
 }
