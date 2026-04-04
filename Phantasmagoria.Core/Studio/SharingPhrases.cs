@@ -53,6 +53,27 @@ public static class SharingPhrases
         var people => $"{people} people here",
     };
 
+    // The few words on the studio's live pill.
+    public static string LivePill(bool isShared, bool isLive, bool mayPublish, int? audience)
+    {
+        if (!isShared)
+        {
+            return "Local only";
+        }
+
+        if (!isLive)
+        {
+            return "Offline";
+        }
+
+        return (mayPublish, audience) switch
+        {
+            (false, _) or (_, null) => "Live",
+            (_, 1) => "Live · only you",
+            (_, var people) => $"Live · {people - 1} watching",
+        };
+    }
+
     public static string? PublishLabel(SharedStage stage, Standing standing, bool sceneIsEmpty)
     {
         var hasSomethingToPublish = standing != Lantern.Standing.NeverPublished || !sceneIsEmpty;
