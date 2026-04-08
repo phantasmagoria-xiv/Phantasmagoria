@@ -163,6 +163,15 @@ internal sealed class LanternLink : IDisposable
         }
     }
 
+    // Lightbox is served from Lantern's own address: signing in, verifying on the Lodestone and adding characters happen there.
+    public void OpenLightbox()
+    {
+        if (WebPageOrNothing(Settings.ServerAddress) is { } page)
+        {
+            openInBrowser(page);
+        }
+    }
+
     private static string? WebPageOrNothing(string? address) =>
         Uri.TryCreate(address, UriKind.Absolute, out var page) && (page.Scheme == Uri.UriSchemeHttp || page.Scheme == Uri.UriSchemeHttps)
             ? page.AbsoluteUri

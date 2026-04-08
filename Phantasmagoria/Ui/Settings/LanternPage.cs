@@ -12,8 +12,8 @@ using Phantasmagoria.Ui.Widgets;
 
 namespace Phantasmagoria.Ui.Settings;
 
-// The Lantern account: linking this plugin, adding the character, troupes, and registering the house as a venue.
-internal sealed class LanternPage(LanternLink link, TableauSharing sharing, LiveStateController liveState, SceneRealiser realiser) : ISettingsPage
+// The Lantern account: linking this plugin, adding the character, groups, vouching for houses, and registering the house as a venue.
+internal sealed class LanternPage(LanternLink link, TableauSharing sharing, LiveStateController liveState, SceneRealiser realiser, HouseVouching vouching) : ISettingsPage
 {
     private const float LargestYardRadius = 30f;
     private const int NameLength = 32;
@@ -58,7 +58,7 @@ internal sealed class LanternPage(LanternLink link, TableauSharing sharing, Live
         {
             if (grid.Shown)
             {
-                PropertyGrid.Row("Lantern address", "Leave this alone unless your troupe runs its own Lantern.");
+                PropertyGrid.Row("Lantern address", "Leave this alone unless your group runs its own Lantern.");
                 if (ImGui.InputText("##address", ref serverAddress, 256))
                 {
                     link.UseServer(serverAddress);
@@ -120,13 +120,18 @@ internal sealed class LanternPage(LanternLink link, TableauSharing sharing, Live
         }
 
         ImGui.Spacing();
-        Kit.Heading("Troupes");
+        Kit.Heading("Groups");
         DrawTroupes(me);
         ImGui.Spacing();
         Kit.Heading("Here");
         DrawWhatIsHere();
         DrawSharedStage();
         DrawVenueRegistration(me);
+        ImGui.Spacing();
+        Kit.Heading("Your houses");
+        vouching.DrawToggle();
+        Kit.MutedWrapped(HouseVouching.Explanation);
+        vouching.DrawResults();
     }
 
     private bool DrawCharacter()
@@ -157,7 +162,7 @@ internal sealed class LanternPage(LanternLink link, TableauSharing sharing, Live
 
     private void DrawRefreshAndUnlink()
     {
-        if (Kit.IconTextButton(FontAwesomeIcon.Sync, "Refresh", "Ask Lantern again for your account, troupes and the venues here."))
+        if (Kit.IconTextButton(FontAwesomeIcon.Sync, "Refresh", "Ask Lantern again for your account, groups and the venues here."))
         {
             link.Refresh();
         }
@@ -173,14 +178,14 @@ internal sealed class LanternPage(LanternLink link, TableauSharing sharing, Live
     {
         if (me.Troupes.Count == 0)
         {
-            Kit.Muted("You are in no troupes yet. Ask a troupe for an invite code, or found one in Lightbox.");
+            Kit.Muted("You are in no groups yet. Ask a group for an invite code, or found one in Lightbox.");
         }
         else
         {
             using var table = ImRaii.Table("troupes", 2, ImGuiTableFlags.RowBg | ImGuiTableFlags.NoSavedSettings);
             if (table)
             {
-                ImGui.TableSetupColumn("Troupe", ImGuiTableColumnFlags.WidthStretch);
+                ImGui.TableSetupColumn("Group", ImGuiTableColumnFlags.WidthStretch);
                 ImGui.TableSetupColumn("Your role", ImGuiTableColumnFlags.WidthFixed, Kit.Scaled(120f));
                 ImGui.TableHeadersRow();
                 foreach (var troupe in me.Troupes)
@@ -195,9 +200,9 @@ internal sealed class LanternPage(LanternLink link, TableauSharing sharing, Live
         }
 
         ImGui.SetNextItemWidth(Kit.Scaled(200f));
-        ImGui.InputTextWithHint("##troupe-invite", "troupe invite code", ref inviteCode, 32);
+        ImGui.InputTextWithHint("##troupe-invite", "group invite code", ref inviteCode, 32);
         ImGui.SameLine();
-        if (Kit.Button("Join troupe", whyNot: inviteCode.Trim().Length > 0 ? null : "Type the invite code a troupe gave you."))
+        if (Kit.Button("Join group", whyNot: inviteCode.Trim().Length > 0 ? null : "Enter an invite code."))
         {
             link.RedeemTroupeInvite(inviteCode);
             inviteCode = string.Empty;
@@ -208,7 +213,7 @@ internal sealed class LanternPage(LanternLink link, TableauSharing sharing, Live
     {
         if (link.Here.Count == 0)
         {
-            Kit.Muted("None of your troupes has a venue here.");
+            Kit.Muted("No venue of your groups here.");
             return;
         }
 
@@ -262,13 +267,13 @@ internal sealed class LanternPage(LanternLink link, TableauSharing sharing, Live
 
         ImGui.Spacing();
         Kit.Heading("Register this house as a venue");
-        Kit.MutedWrapped($"Ward {location.Ward + 1}, plot {location.Plot + 1}. Members of the troupe are then asked, when they visit, whether to see what you stage here.");
+        Kit.MutedWrapped($"Ward {location.Ward + 1}, plot {location.Plot + 1}. Members of the group are then asked, when they visit, whether to see what you stage here.");
         troupeIndex = Math.Clamp(troupeIndex, 0, hosting.Length - 1);
         using (var grid = new PropertyGrid("venue"))
         {
             if (grid.Shown)
             {
-                PropertyGrid.Row("Troupe");
+                PropertyGrid.Row("Group");
                 ImGui.Combo("##troupe", ref troupeIndex, hosting.Select(troupe => troupe.Name).ToArray(), hosting.Length);
                 PropertyGrid.Row("Venue name");
                 ImGui.InputTextWithHint("##venue-name", "venue name", ref venueName, 64);
