@@ -9,15 +9,17 @@ namespace Phantasmagoria.Ui.Widgets;
 // A button for something that cannot be taken back with undo: it asks once, beside the button, before doing it.
 internal static class Confirm
 {
+    private const string Question = "confirm";
+
     public static bool IconButton(FontAwesomeIcon icon, string tip, string question, string yes, string? whyNot = null)
     {
         using var id = ImRaii.PushId(tip);
         if (Kit.IconButton(icon, tip, whyNot, colour: whyNot is null ? Palette.Bad : null))
         {
-            ImGui.OpenPopup("confirm");
+            ImGui.OpenPopup(Question);
         }
 
-        return Asked(question, yes);
+        return Asked(Question, question, yes);
     }
 
     public static bool Button(string label, string question, string yes, string? tip = null, string? whyNot = null)
@@ -25,15 +27,16 @@ internal static class Confirm
         using var id = ImRaii.PushId(label);
         if (Kit.Button(label, tip, whyNot, whyNot is null ? Palette.Bad : null))
         {
-            ImGui.OpenPopup("confirm");
+            ImGui.OpenPopup(Question);
         }
 
-        return Asked(question, yes);
+        return Asked(Question, question, yes);
     }
 
-    private static bool Asked(string question, string yes)
+    // The same question for something that is not a button, such as a menu entry: open the popup of this name, and draw this every frame beside where it was opened.
+    public static bool Asked(string popupName, string question, string yes)
     {
-        using var popup = ImRaii.Popup("confirm");
+        using var popup = ImRaii.Popup(popupName);
         if (!popup)
         {
             return false;

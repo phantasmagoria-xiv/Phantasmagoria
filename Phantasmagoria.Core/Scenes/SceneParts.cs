@@ -46,15 +46,24 @@ public static class SceneParts
     }
 
     // The arrivals' items are added. Their groups are renamed where a group here already has the name, so groups never merge by accident.
+    // Folders arrive whole: the outermost one the arrivals fill is renamed, and what is inside it keeps its names.
     public static Scene Joined(this Scene scene, Scene arrivals)
     {
-        var taken = scene.Groups().ToHashSet(StringComparer.Ordinal);
-        var renamed = arrivals.Groups().ToDictionary(group => group, group =>
+        var taken = scene.Folders().ToHashSet(StringComparer.Ordinal);
+        var renamed = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var group in arrivals.Groups().OrderBy(GroupPath.DepthOf))
         {
-            var name = GroupName.NotAmong(taken, group);
+            if (GroupPath.ParentOf(group) is { } parent && GroupPath.Lineage(parent).LastOrDefault(renamed.ContainsKey) is { } outer)
+            {
+                renamed[group] = GroupPath.Moved(group, outer, renamed[outer]);
+                continue;
+            }
+
+            var name = GroupPath.NotAmong(taken, group);
             taken.Add(name);
-            return name;
-        });
+            renamed[group] = name;
+        }
+
         string? Named(string? group) => group is null ? null : renamed.GetValueOrDefault(group);
 
         return scene with
@@ -62,7 +71,7 @@ public static class SceneParts
             Furnishings = scene.Furnishings.AddRange(arrivals.Furnishings.Select(item => item with { Group = Named(item.Group) })),
             Lights = scene.Lights.AddRange(arrivals.Lights.Select(item => item with { Group = Named(item.Group) })),
             Effects = scene.Effects.AddRange(arrivals.Effects.Select(item => item with { Group = Named(item.Group) })),
-            Cues = scene.Cues.AddRange(arrivals.Cues.WithGroupsRenamed(renamed).Where(cue => scene.CueWith(cue.Id) is null)),
+            Cues = scene.Cues.AddRange(arrivals.Cues.WithGroupsMoved(group => renamed.GetValueOrDefault(group, group)).Where(cue => scene.CueWith(cue.Id) is null)),
         };
     }
 }

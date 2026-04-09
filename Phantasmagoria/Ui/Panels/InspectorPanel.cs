@@ -19,6 +19,7 @@ internal sealed class InspectorPanel(
     EnvironmentEditor environment,
     ReachEditor reach) : IStudioPanel
 {
+    private readonly LabelEditor labels = new(bench);
     private (Scene? Scene, int Changes) lightsFor;
     private HashSet<Guid> chosenLights = [];
     private SceneLight? firstChosenLight;
@@ -40,6 +41,11 @@ internal sealed class InspectorPanel(
 
         DrawSelectionHeading(facts);
         DrawActions();
+        if (bench.ShowsWhatHostsWrote && ImGui.CollapsingHeader(facts.IsSingle ? "Name and notes" : "Names and tags", ImGuiTreeNodeFlags.DefaultOpen))
+        {
+            labels.Draw(facts);
+        }
+
         if (ImGui.CollapsingHeader("Transform", ImGuiTreeNodeFlags.DefaultOpen))
         {
             transform.Draw(facts);
@@ -91,13 +97,23 @@ internal sealed class InspectorPanel(
         }
 
         ImGui.SameLine();
-        var allHidden = selection.All.All(selection.Hidden.Contains);
+        var allHidden = selection.All.All(bench.Kept.Hidden.Contains);
         if (Kit.IconButton(
                 allHidden ? FontAwesomeIcon.EyeSlash : FontAwesomeIcon.Eye,
                 Shortcuts.WithShortcut(allHidden ? "Show again" : "Hide for you. Guests still see it", StudioCommand.HideOrShowSelection),
                 lit: allHidden))
         {
             bench.HideOrShowSelection();
+        }
+
+        ImGui.SameLine();
+        var allLocked = selection.All.All(selection.Locked.Contains);
+        if (Kit.IconButton(
+                allLocked ? FontAwesomeIcon.Lock : FontAwesomeIcon.LockOpen,
+                allLocked ? "Unlock, so the gizmo can move it again" : "Lock where it stands: the gizmo will not move it",
+                lit: allLocked))
+        {
+            bench.LockOrUnlock([.. selection.All]);
         }
 
         ImGui.SameLine();

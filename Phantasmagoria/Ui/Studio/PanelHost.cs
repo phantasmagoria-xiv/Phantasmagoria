@@ -2,6 +2,7 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Windowing;
 using Dalamud.Plugin.Services;
+using Phantasmagoria.Core.Studio;
 using Phantasmagoria.Storage;
 using Phantasmagoria.Ui.Theme;
 using Phantasmagoria.Ui.Widgets;
@@ -11,13 +12,16 @@ namespace Phantasmagoria.Ui.Studio;
 // Holds the studio's panels and knows which are docked in the studio window and which float as windows of their own.
 internal sealed class PanelHost
 {
+    private readonly Workbench bench;
     private readonly StudioLayoutStore layouts;
     private readonly IPluginLog log;
     private readonly Dictionary<IStudioPanel, PanelWindow> windows;
     private readonly HashSet<IStudioPanel> faulted = [];
+    private IStudioPanel? wantedInFront;
 
     public PanelHost(IReadOnlyList<IStudioPanel> panels, Workbench bench, StudioLayoutStore layouts, IPluginLog log)
     {
+        this.bench = bench;
         this.layouts = layouts;
         this.log = log;
         Panels = panels;
@@ -46,6 +50,40 @@ internal sealed class PanelHost
         windows[panel].IsOpen = true;
     }
 
+    // Shows a panel to someone who asked for it from elsewhere: its tab comes to the front, or its window does.
+    // A panel the workspace leaves out is shown in the nearest workspace that has it.
+    public void BringForward(IStudioPanel panel)
+    {
+        if (IsFloating(panel))
+        {
+            windows[panel].BringToFront();
+            return;
+        }
+
+        var workspace = Workspaces.NearestShowing(panel.Title, layouts.Layout.Workspace) ?? Workspace.Build;
+        layouts.Change(layout => layout with { Workspace = workspace });
+        wantedInFront = panel;
+    }
+
+    public void BringForward(string title)
+    {
+        if (Panels.FirstOrDefault(panel => panel.Title == title) is { } panel)
+        {
+            BringForward(panel);
+        }
+    }
+
+    public bool IsWantedInFront(IStudioPanel panel)
+    {
+        if (!ReferenceEquals(wantedInFront, panel))
+        {
+            return false;
+        }
+
+        wantedInFront = null;
+        return true;
+    }
+
     public void Dock(IStudioPanel panel)
     {
         layouts.Change(layout => layout.Floated(panel.Title, false));
@@ -53,12 +91,23 @@ internal sealed class PanelHost
     }
 
     // One panel's fault is shown in its place and logged once. The rest of the studio keeps working.
+    // Every panel is drawn through here, so a stage closed to the player is closed in all of them at once.
     public void Draw(IStudioPanel panel)
     {
+        if (bench.ClosedStage is { } closed)
+        {
+            Kit.EmptyState(FontAwesomeIcon.Lock, "Closed", StudioAccess.ClosedNotice(closed));
+            return;
+        }
+
         try
         {
             panel.Draw();
             faulted.Remove(panel);
+            if (ReferenceEquals(wantedInFront, panel))
+            {
+                wantedInFront = null;
+            }
         }
         catch (Exception failure)
         {

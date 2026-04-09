@@ -35,7 +35,7 @@ internal sealed class CueDeck(SceneRealiser realiser, TableauSharing sharing, En
     public bool CanEdit => WhyNotEdit is null;
 
     public string? WhyNotFire =>
-        sharing.Stage is not { } stage ? "This stage is not shared with a troupe; a cue can only be rehearsed here."
+        sharing.Stage is not { } stage ? "This stage is not shared with a group; a cue can only be rehearsed here."
         : !stage.MayPublish ? "Only the venue's hosts can fire cues."
         : !sharing.IsLive ? "The live line to Lantern is not open."
         : null;

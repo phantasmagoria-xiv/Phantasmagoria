@@ -11,11 +11,17 @@ internal sealed class StudioShortcuts(IKeyState keys, Workbench bench)
 
     public void Listen(bool studioHasFocus)
     {
-        var listening = studioHasFocus && bench.Stage is not null && !ImGui.GetIO().WantTextInput;
+        var listening = studioHasFocus && !ImGui.GetIO().WantTextInput;
+        var mayEdit = bench.Stage is not null && !bench.IsClosed;
         foreach (var command in listener.Heard(IsDown, listening))
         {
-            Run(command);
+            if (!RunAnywhere(command) && mayEdit)
+            {
+                Run(command);
+            }
         }
+
+        bench.DeleteInstead = null;
     }
 
     private bool IsDown(int key) => key switch
@@ -24,6 +30,28 @@ internal sealed class StudioShortcuts(IKeyState keys, Workbench bench)
         Shortcuts.ShiftKey => ImGui.GetIO().KeyShift,
         _ => keys.IsVirtualKeyValid(key) && keys[key],
     };
+
+    // The commands that work without a stage to edit.
+    private bool RunAnywhere(StudioCommand command)
+    {
+        switch (command)
+        {
+            case StudioCommand.OpenCommandBox:
+                bench.CommandBoxIsWanted = true;
+                return true;
+            case StudioCommand.BuildWorkspace:
+                bench.Show(Workspace.Build);
+                return true;
+            case StudioCommand.LightWorkspace:
+                bench.Show(Workspace.Light);
+                return true;
+            case StudioCommand.PerformWorkspace:
+                bench.Show(Workspace.Perform);
+                return true;
+            default:
+                return false;
+        }
+    }
 
     private void Run(StudioCommand command)
     {
@@ -34,6 +62,9 @@ internal sealed class StudioShortcuts(IKeyState keys, Workbench bench)
                 break;
             case StudioCommand.Redo:
                 bench.Redo();
+                break;
+            case StudioCommand.DeleteSelection when bench.DeleteInstead is { } delete:
+                delete();
                 break;
             case StudioCommand.DeleteSelection:
                 bench.DeleteSelection();
@@ -46,6 +77,9 @@ internal sealed class StudioShortcuts(IKeyState keys, Workbench bench)
                 break;
             case StudioCommand.HideOrShowSelection:
                 bench.HideOrShowSelection();
+                break;
+            case StudioCommand.PlaceAgain:
+                bench.PlaceAgain();
                 break;
         }
     }

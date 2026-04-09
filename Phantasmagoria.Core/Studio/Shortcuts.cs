@@ -8,6 +8,11 @@ public enum StudioCommand
     DuplicateSelection,
     SelectEverything,
     HideOrShowSelection,
+    OpenCommandBox,
+    PlaceAgain,
+    BuildWorkspace,
+    LightWorkspace,
+    PerformWorkspace,
 }
 
 // Keys are Windows virtual-key codes.
@@ -30,11 +35,23 @@ public static class Shortcuts
         (new Shortcut(0x44, "D", Ctrl: true), StudioCommand.DuplicateSelection),
         (new Shortcut(0x41, "A", Ctrl: true), StudioCommand.SelectEverything),
         (new Shortcut(0x48, "H", Ctrl: true), StudioCommand.HideOrShowSelection),
+        (new Shortcut(0x4B, "K", Ctrl: true), StudioCommand.OpenCommandBox),
+        (new Shortcut(0x50, "P", Ctrl: true), StudioCommand.PlaceAgain),
+        (new Shortcut(0x31, "1", Ctrl: true), StudioCommand.BuildWorkspace),
+        (new Shortcut(0x32, "2", Ctrl: true), StudioCommand.LightWorkspace),
+        (new Shortcut(0x33, "3", Ctrl: true), StudioCommand.PerformWorkspace),
     ];
 
     public static string LabelOf(StudioCommand command) => All.First(entry => entry.Command == command).Keys.Label;
 
     public static string WithShortcut(string what, StudioCommand command) => $"{what} ({LabelOf(command)})";
+
+    public static StudioCommand For(Workspace workspace) => workspace switch
+    {
+        Workspace.Light => StudioCommand.LightWorkspace,
+        Workspace.Perform => StudioCommand.PerformWorkspace,
+        _ => StudioCommand.BuildWorkspace,
+    };
 }
 
 // Turns keys held into commands given once per press. A key already down when listening starts gives nothing until pressed again.

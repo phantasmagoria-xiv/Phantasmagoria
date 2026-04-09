@@ -3,13 +3,14 @@ using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using Phantasmagoria.Core.Capabilities;
 using Phantasmagoria.Core.Safety;
+using Phantasmagoria.Net;
 using Phantasmagoria.Safety;
 using Phantasmagoria.Ui.Theme;
 using Phantasmagoria.Ui.Widgets;
 
 namespace Phantasmagoria.Ui.Settings;
 
-internal sealed class SafetyPage(CapabilityRegistry capabilities, LiveStateController liveState, PanicLatch panic, CrashMarker crashMarker) : ISettingsPage
+internal sealed class SafetyPage(CapabilityRegistry capabilities, LiveStateController liveState, PanicLatch panic, CrashMarker crashMarker, ConsentGate consent) : ISettingsPage
 {
     public string Title => "Safety";
 
@@ -55,6 +56,14 @@ internal sealed class SafetyPage(CapabilityRegistry capabilities, LiveStateContr
                 }
             }
         }
+
+        ImGui.Spacing();
+        Kit.Heading("What a venue you have joined may change for you");
+        ConsentChoices.DrawGrants(consent);
+        ImGui.Spacing();
+        Kit.Heading("Venues open to everyone");
+        ConsentChoices.DrawPublicVenues(consent);
+        Kit.MutedWrapped("These choices are kept on this computer. What you chose at one venue is changed on its playbill.");
 
         ImGui.Spacing();
         Kit.Heading("What works in this game version");

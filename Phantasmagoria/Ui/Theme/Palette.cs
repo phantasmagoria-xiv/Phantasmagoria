@@ -3,7 +3,7 @@ using Dalamud.Bindings.ImGui;
 
 namespace Phantasmagoria.Ui.Theme;
 
-// The colours of the Lightbox dashboard, so the studio and the dashboard read as one product.
+// The colours of the Phantasmagoria website, so the studio and the website read as one product.
 internal static class Palette
 {
     public static readonly Vector4 Base = Rgb(0x0e0f13);

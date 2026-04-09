@@ -1,0 +1,167 @@
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility.Raii;
+using Phantasmagoria.Core.Cues;
+using Phantasmagoria.Core.Scenes;
+using Phantasmagoria.Core.Studio;
+using Phantasmagoria.Net;
+using Phantasmagoria.Ui.Studio;
+using Phantasmagoria.Ui.Widgets;
+
+namespace Phantasmagoria.Ui.Panels.Timeline;
+
+// The menu that gives a cue a new track: from what is selected in the studio, or from everything the stage holds.
+internal sealed class TrackMenu(Workbench bench, CueDeck deck)
+{
+    public const string Id = "add-track";
+
+    private int additions;
+
+    public void Draw(Cue cue, int playheadMs)
+    {
+        using var menu = ImRaii.Popup(Id);
+        if (!menu)
+        {
+            return;
+        }
+
+        var room = CueLimits.TracksInACue - cue.Tracks.Count;
+        if (room <= 0)
+        {
+            Kit.Muted($"Most tracks in a cue: {CueLimits.TracksInACue}.");
+            return;
+        }
+
+        DrawFromSelection(cue, playheadMs, room);
+        ImGui.Separator();
+        Offer(cue, playheadMs, CueTargetNames.HouseLights, [CueTarget.HouseLights], room);
+        DrawEnvironment(cue, playheadMs, room);
+        DrawItems(cue, playheadMs, room);
+    }
+
+    private void DrawFromSelection(Cue cue, int playheadMs, int room)
+    {
+        var scene = bench.Scene;
+        var chosen = bench.Selection.All;
+        Kit.Heading("From the selection");
+        if (chosen.Count == 0)
+        {
+            Kit.Muted("Select lights or furnishings in the outliner to offer them here.");
+            return;
+        }
+
+        var lights = scene.Lights.Where(light => chosen.Contains(light.Id)).Select(light => light.Id).ToArray();
+        if (lights.Length > 0)
+        {
+            var whose = lights.Length == 1 ? "the selected light" : $"the {lights.Length} selected lights";
+            Offer(cue, playheadMs, $"Intensity of {whose}", [.. lights.Select(CueTarget.IntensityOf)], room);
+            Offer(cue, playheadMs, $"Colour of {whose}", [.. lights.Select(CueTarget.ColourOf)], room);
+        }
+
+        var items = scene.Ids().Where(chosen.Contains).ToArray();
+        Offer(cue, playheadMs, items.Length == 1 ? "Show or hide the selected item" : $"Show or hide the {items.Length} selected items, each on its own track", [.. items.Select(CueTarget.Showing)], room);
+        if (bench.Facts.SharedGroup is { } group)
+        {
+            Offer(cue, playheadMs, $"Show or hide group {group}", [CueTarget.ShowingGroup(group)], room);
+        }
+    }
+
+    private void DrawEnvironment(Cue cue, int playheadMs, int room)
+    {
+        using var environment = ImRaii.Menu("Environment");
+        if (!environment)
+        {
+            return;
+        }
+
+        foreach (var (name, channels) in CueTargetNames.EnvironmentGroups)
+        {
+            using var group = ImRaii.Menu(name);
+            if (!group)
+            {
+                continue;
+            }
+
+            foreach (var channel in channels)
+            {
+                Offer(cue, playheadMs, CueTargetNames.Of(channel), [CueTarget.Of(channel)], room);
+            }
+        }
+    }
+
+    private void DrawItems(Cue cue, int playheadMs, int room)
+    {
+        var outline = bench.Outline;
+        var lights = outline.Where(item => item.Kind == OutlineKind.Light).ToArray();
+        using (var intensity = ImRaii.Menu("Light intensity", lights.Length > 0))
+        {
+            if (intensity)
+            {
+                foreach (var light in lights)
+                {
+                    Offer(cue, playheadMs, $"{light.Label}##{light.Id}", [CueTarget.IntensityOf(light.Id)], room);
+                }
+            }
+        }
+
+        using (var colour = ImRaii.Menu("Light colour", lights.Length > 0))
+        {
+            if (colour)
+            {
+                foreach (var light in lights)
+                {
+                    Offer(cue, playheadMs, $"{light.Label}##{light.Id}", [CueTarget.ColourOf(light.Id)], room);
+                }
+            }
+        }
+
+        var groups = bench.Scene.Groups();
+        using (var grouped = ImRaii.Menu("Show or hide a group", groups.Count > 0))
+        {
+            if (grouped)
+            {
+                foreach (var group in groups)
+                {
+                    Offer(cue, playheadMs, group, [CueTarget.ShowingGroup(group)], room);
+                }
+            }
+        }
+
+        using var single = ImRaii.Menu("Show or hide one item", outline.Count > 0);
+        if (!single)
+        {
+            return;
+        }
+
+        foreach (var (kind, name) in new[] { (OutlineKind.Furnishing, "Furnishings"), (OutlineKind.Light, "Lights"), (OutlineKind.Effect, "Effects") })
+        {
+            var ofKind = outline.Where(item => item.Kind == kind).ToArray();
+            using var list = ImRaii.Menu(name, ofKind.Length > 0);
+            if (!list)
+            {
+                continue;
+            }
+
+            foreach (var item in ofKind)
+            {
+                Offer(cue, playheadMs, $"{item.Label}##{item.Id}", [CueTarget.Showing(item.Id)], room);
+            }
+        }
+    }
+
+    // A track starts with one keyframe at the playhead holding the stage's own value, which changes nothing until it is edited.
+    private void Offer(Cue cue, int playheadMs, string label, IReadOnlyList<CueTarget> targets, int room)
+    {
+        var missing = targets.Where(target => cue.TrackFor(target) is null).ToArray();
+        if (!ImGui.MenuItem(label, string.Empty, missing.Length == 0 && targets.Count > 0, missing.Length > 0 && missing.Length <= room))
+        {
+            return;
+        }
+
+        var gesture = $"add tracks {++additions}";
+        foreach (var target in missing)
+        {
+            var start = deck.BaseValueOf(target) is { } value ? new[] { new Keyframe(Math.Min(playheadMs, cue.DurationMs), value) } : [];
+            deck.PutTrack(cue.Id, new CueTrack(target, [.. start]), gesture);
+        }
+    }
+}

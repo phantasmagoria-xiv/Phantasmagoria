@@ -2,80 +2,118 @@ using System.Numerics;
 using System.Runtime.InteropServices;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Plugin.Services;
+using Phantasmagoria.Core.Studio;
 
 namespace Phantasmagoria.Ui;
 
+// Puts down what is armed where the pointer meets the world. A left click places one and stops, and Shift keeps it
+// armed for more. A right click or Esc stops. Ctrl with the mouse wheel turns what is about to be placed.
 internal sealed partial class PlacementTool(IGameGui gameGui)
 {
+    public const string HowToStop = "Shift+click keeps placing · Ctrl+scroll turns it · right-click or Esc stops";
+
     private const float MarkerRadius = 12f;
-    private const float FurthestDragThatIsStillAClick = 6f;
+    private const float HeadingLength = 0.7f;
+    private const float DegreesPerRadian = 180f / MathF.PI;
+    private const ImGuiWindowFlags WheelCatcher =
+        ImGuiWindowFlags.NoDecoration
+        | ImGuiWindowFlags.NoBackground
+        | ImGuiWindowFlags.NoMove
+        | ImGuiWindowFlags.NoSavedSettings
+        | ImGuiWindowFlags.NoFocusOnAppearing
+        | ImGuiWindowFlags.NoBringToFrontOnFocus
+        | ImGuiWindowFlags.NoNav;
+
     private static readonly uint MarkerColour = ImGui.GetColorU32(new Vector4(0.4f, 1f, 0.6f, 1f));
 
+    private readonly PlacingGesture gesture = new();
     private object? owner;
-    private string label = string.Empty;
-    private Action<Vector3>? place;
-    private Vector2? pressedAt;
-    private bool buttonWasDown;
+    private Action<Vector3, float>? place;
+    private bool swallowsEscape;
+
+    public bool IsArmed => place is not null;
+
+    public string Label { get; private set; } = string.Empty;
+
+    // Esc that stopped the placing must not also close the studio, for as long as the key stays down.
+    public bool HoldsEscape => IsArmed || swallowsEscape;
 
     public bool IsArmedBy(object candidate) => ReferenceEquals(owner, candidate);
 
-    public void Arm(object newOwner, string what, Action<Vector3> placeAt) =>
-        (owner, label, place, pressedAt) = (newOwner, what, placeAt, null);
+    // The heading handed to placeAt is in degrees about the vertical axis.
+    public void Arm(object newOwner, string what, Action<Vector3, float> placeAt)
+    {
+        (owner, Label, place) = (newOwner, what, placeAt);
+        gesture.Begin();
+    }
 
-    public void Disarm() => (owner, place, pressedAt) = (null, null, null);
+    public void Disarm() => (owner, place) = (null, null);
 
     public Vector3? WorldUnder(Vector2 screenPoint) =>
         gameGui.ScreenToWorld(screenPoint, out var world) ? world : null;
 
-    public void Draw()
+    public void Draw(float turnStepDegrees)
     {
+        var escapeIsDown = IsDown(EscapeKey);
+        swallowsEscape &= escapeIsDown;
         if (place is null)
         {
             return;
         }
 
-        if (ImGui.IsKeyPressed(ImGuiKey.Escape))
+        var io = ImGui.GetIO();
+        var pointer = ImGui.GetMousePos();
+        var (overAWindow, wheel) = io.KeyCtrl ? CatchTheWheel(io) : (io.WantCaptureMouse, 0f);
+        var step = gesture.Follow(
+            new PlacingInput(pointer, IsDown(LeftMouseButton), IsDown(RightMouseButton), overAWindow, io.KeyShift, escapeIsDown || ImGui.IsKeyPressed(ImGuiKey.Escape), wheel),
+            turnStepDegrees);
+        if (step == PlacingStep.Stop)
         {
+            swallowsEscape = escapeIsDown;
             Disarm();
             return;
         }
 
-        var pointer = ImGui.GetMousePos();
-        var buttonIsDown = LeftButtonIsDown();
-        var (justPressed, justReleased) = (buttonIsDown && !buttonWasDown, !buttonIsDown && buttonWasDown);
-        buttonWasDown = buttonIsDown;
-
-        if (ImGui.GetIO().WantCaptureMouse)
-        {
-            pressedAt = null;
-            return;
-        }
-
-        if (WorldUnder(pointer) is not { } target)
+        if (overAWindow || WorldUnder(pointer) is not { } target)
         {
             return;
         }
 
         Mark(target, pointer);
-        if (justPressed)
+        if (step is PlacingStep.Place or PlacingStep.PlaceAndStop)
         {
-            pressedAt = pointer;
-        }
-
-        if (justReleased && pressedAt is { } pressed)
-        {
-            pressedAt = null;
-            if (Vector2.Distance(pressed, pointer) <= FurthestDragThatIsStillAClick)
+            var placing = place;
+            if (step == PlacingStep.PlaceAndStop)
             {
-                place(target);
+                Disarm();
             }
+
+            placing(target, gesture.HeadingDegrees);
         }
     }
 
+    // Dalamud hands ImGui the wheel only over a window that takes input, and otherwise it zooms the game's camera. While
+    // Ctrl is held a window the size of the screen takes it instead; any other window of ours still lies above it.
+    private static (bool OverAnotherWindow, float Wheel) CatchTheWheel(ImGuiIOPtr io)
+    {
+        ImGui.SetNextWindowPos(Vector2.Zero);
+        ImGui.SetNextWindowSize(io.DisplaySize);
+        var hovered = false;
+        if (ImGui.Begin("##phantasmagoria-placing", WheelCatcher))
+        {
+            hovered = ImGui.IsWindowHovered();
+        }
+
+        ImGui.End();
+        return hovered ? (false, io.MouseWheel) : (io.WantCaptureMouse, 0f);
+    }
+
     // Dalamud only passes mouse buttons to ImGui while a plugin window is under the pointer, so world clicks are read from the system.
-    private static bool LeftButtonIsDown() => (GetAsyncKeyState(LeftMouseButton) & HeldBit) != 0;
+    private static bool IsDown(int virtualKey) => (GetAsyncKeyState(virtualKey) & HeldBit) != 0;
 
     private const int LeftMouseButton = 0x01;
+    private const int RightMouseButton = 0x02;
+    private const int EscapeKey = 0x1B;
     private const int HeldBit = 0x8000;
 
     [LibraryImport("user32.dll")]
@@ -87,8 +125,15 @@ internal sealed partial class PlacementTool(IGameGui gameGui)
         if (gameGui.WorldToScreen(target, out var onScreen))
         {
             canvas.AddCircle(onScreen, MarkerRadius, MarkerColour, 24, 2f);
+            var radians = gesture.HeadingDegrees / DegreesPerRadian;
+            var ahead = target + new Vector3(MathF.Sin(radians), 0f, MathF.Cos(radians)) * HeadingLength;
+            if (gameGui.WorldToScreen(ahead, out var aheadOnScreen))
+            {
+                canvas.AddLine(onScreen, aheadOnScreen, MarkerColour, 2f);
+            }
         }
 
-        canvas.AddText(pointer + new Vector2(MarkerRadius + 6f, MarkerRadius), MarkerColour, $"Click to place {label}  (Esc to stop)");
+        var turned = gesture.HeadingDegrees == 0f ? string.Empty : $"  ·  turned {gesture.HeadingDegrees:0}°";
+        canvas.AddText(pointer + new Vector2(MarkerRadius + 6f, MarkerRadius), MarkerColour, $"Click to place {Label}{turned}");
     }
 }

@@ -120,6 +120,70 @@ internal static class Kit
         return pressed && enabled;
     }
 
+    // A button that keeps its icon and drops its label when the row is short of room, so it is never left out.
+    public static bool IconTextOrIconButton(bool withLabel, FontAwesomeIcon icon, string label, string tip, string? whyNot = null, Vector4? colour = null, Vector4? fill = null)
+    {
+        if (withLabel)
+        {
+            return IconTextButton(icon, label, tip, whyNot, colour, fill);
+        }
+
+        var enabled = whyNot is null;
+        bool pressed;
+        using (ImRaii.PushId(label))
+        using (ImRaii.Disabled(!enabled))
+        using (ImRaii.PushColor(ImGuiCol.Button, fill ?? Palette.Lifted))
+        using (ImRaii.PushColor(ImGuiCol.ButtonHovered, fill is { } bright ? Palette.Faded(bright, 0.85f) : Palette.Pressed))
+        using (ImRaii.PushColor(ImGuiCol.Text, colour ?? Palette.Text))
+        using (ImRaii.PushFont(UiBuilder.IconFont))
+        {
+            pressed = ImGui.Button(icon.ToIconString(), new Vector2(IconButtonWidth, ImGui.GetFrameHeight()));
+        }
+
+        Tip(enabled ? $"{label}\n{tip}" : $"{label}\n{tip}\n{whyNot}");
+        return pressed && enabled;
+    }
+
+    public static float PillWidth(string text) => ImGui.CalcTextSize(text).X + ImGui.GetFrameHeight();
+
+    // A rounded label that can be clicked: a workspace to switch to, or a standing that opens its details.
+    public static bool Pill(string text, Vector4 ink, Vector4 fill, string? tip = null)
+    {
+        bool pressed;
+        using (ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, ImGui.GetFrameHeight() / 2f))
+        using (ImRaii.PushStyle(ImGuiStyleVar.FramePadding, new Vector2(ImGui.GetFrameHeight() / 2f, ImGui.GetStyle().FramePadding.Y)))
+        using (ImRaii.PushColor(ImGuiCol.Button, fill))
+        using (ImRaii.PushColor(ImGuiCol.ButtonHovered, Vector4.Lerp(fill, Palette.Text, 0.12f) with { W = MathF.Max(fill.W, 0.5f) }))
+        using (ImRaii.PushColor(ImGuiCol.ButtonActive, Vector4.Lerp(fill, Palette.Text, 0.2f) with { W = MathF.Max(fill.W, 0.6f) }))
+        using (ImRaii.PushColor(ImGuiCol.Text, ink))
+        {
+            pressed = ImGui.Button(text);
+        }
+
+        Tip(tip);
+        return pressed;
+    }
+
+    // The text cut short with dots when it is wider than the room it has.
+    public static string Fitted(string text, float width)
+    {
+        if (ImGui.CalcTextSize(text).X <= width)
+        {
+            return text;
+        }
+
+        for (var kept = text.Length - 1; kept > 0; kept--)
+        {
+            var shortened = $"{text[..kept].TrimEnd()}...";
+            if (ImGui.CalcTextSize(shortened).X <= width)
+            {
+                return shortened;
+            }
+        }
+
+        return string.Empty;
+    }
+
     // Keeps a row of controls on one line while they fit, and wraps to the next line when they do not.
     public static void NextInRow(float widthOfNext)
     {
