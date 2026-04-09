@@ -16,6 +16,17 @@ internal static class ReleaseNotes
     // Newest first, and only what someone using the plugin would notice.
     public static readonly Release[] All =
     [
+        new("0.6",
+        [
+            Highlight("Reworked the whole interface into the Studio."),
+            Entry("Added an outliner, an inspector, browsers, a timeline and workspaces. The old window is gone.", 1),
+            Entry("Added a command box and more shortcuts.", 1),
+            Highlight("Added cues, a cue pad and tempo tools for running a show."),
+            Highlight("Added public venues, and the Playbill to find them."),
+            Entry("Venues can be reported from the Playbill.", 1),
+            Entry("Added a setup window for first use, and a settings window."),
+            Important("Flashing lights are now off until you turn them on, and are held to three flashes a second for everyone."),
+        ]),
         new("0.5",
         [
             Highlight("Added groups, multi-select and arrays to the scene list."),
