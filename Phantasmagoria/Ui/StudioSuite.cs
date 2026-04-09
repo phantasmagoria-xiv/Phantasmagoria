@@ -29,6 +29,7 @@ internal sealed class StudioSuite
     private const string PrefabLibraryFileName = "prefabs.json";
     private const string ShareCodeFolderName = "share-codes";
     private const string LayoutFileName = "studio.json";
+    private const string SetupFileName = "setup.json";
 
     private readonly IPluginLog log;
     private readonly LanternLink lantern;
@@ -37,6 +38,7 @@ internal sealed class StudioSuite
     private readonly GizmoOverlay gizmo;
     private readonly SelectionMarkers markers;
     private readonly StudioShortcuts shortcuts;
+    private readonly Workbench bench;
     private bool overlayFaulted;
 
     public StudioSuite(
@@ -66,7 +68,9 @@ internal sealed class StudioSuite
         EffectStage effects,
         LanternLink lantern,
         TableauSharing sharing,
-        ConsentGate consent)
+        ConsentGate consent,
+        CueDeck cueDeck,
+        ClubKit clubKit)
     {
         this.log = log;
         this.lantern = lantern;
@@ -74,9 +78,16 @@ internal sealed class StudioSuite
         this.placement = placement;
 
         var layouts = new StudioLayoutStore(Path.Combine(configDirectory, LayoutFileName), log);
-        var bench = new Workbench(realiser, selection, placement, objects, capabilities, furnishingCatalogue, layouts);
+        bench = new Workbench(realiser, selection, placement, objects, capabilities, furnishingCatalogue, layouts)
+        {
+            Shared = () => sharing.Stage,
+        };
         var board = new EnvironmentBoard(bench, director, remote);
+        var looks = new LookStore(Path.Combine(configDirectory, LookLibraryFileName), log);
+        var master = new ShowMaster(bench, cueDeck);
         var icons = new GameIcon(textures);
+        var skies = new SkyCatalogue(data);
+        PanelHost? host = null;
 
         // The studio's panels. A new one (a timeline, a cue pad, a beat clock) is one more line here.
         IStudioPanel[] panels =
@@ -87,31 +98,47 @@ internal sealed class StudioSuite
                 new TransformEditor(bench),
                 new GroupingEditor(bench),
                 new ArrayEditor(bench, gameGui),
-                new EnvironmentEditor(bench, board, new SkyCatalogue(data), weathers, timeAndWeather),
+                new EnvironmentEditor(bench, board, skies, weathers, timeAndWeather),
                 new ReachEditor(bench, liveState)),
             new FurnishingBrowser(bench, furnishingCatalogue, icons),
             new LightBrowser(bench),
             new EffectBrowser(bench, new EffectCatalogue(data)),
             new PrefabBrowser(bench, furnishingCatalogue, new PrefabStore(Path.Combine(configDirectory, PrefabLibraryFileName), log)),
-            new LookBrowser(bench, board, new LookStore(Path.Combine(configDirectory, LookLibraryFileName), log)),
+            new LookBrowser(bench, board, looks),
             new ShareCodePanel(bench, furnishingCatalogue, new ShareFileStore(Path.Combine(configDirectory, ShareCodeFolderName), log)),
+            .. ShowPanels.For(bench, cueDeck, clubKit, master, director, skies, weathers, keys, () => Studio!.HasFocus, panel => host!.BringForward(panel)),
         ];
 
+        var vouching = new HouseVouching(lantern, data);
+        Setup = new SetupWindow(new SetupStore(Path.Combine(configDirectory, SetupFileName), log), lantern, consent, vouching, log, () => Studio!.IsOpen = true);
         Settings = new SettingsWindow(
             log,
             () => Studio!.IsOpen = true,
-            new LanternPage(lantern, sharing, liveState, realiser),
-            new SafetyPage(capabilities, liveState, panic, crashMarker),
+            () => Setup.IsOpen = true,
+            new LanternPage(lantern, sharing, liveState, realiser, vouching),
+            new SafetyPage(capabilities, liveState, panic, crashMarker, consent),
             new DiagnosticsPage(liveState, realiser, objects, furnishingCatalogue, furnishings, lights, effects, transitions));
-        Playbill = new PlaybillWindow(consent, realiser, log, () => Settings.IsOpen = true);
+        Playbill = new PlaybillWindow(consent, realiser, lantern, log, () => Settings.IsOpen = true);
 
-        var host = new PanelHost(panels, bench, layouts, log);
+        host = new PanelHost(panels, bench, layouts, log);
+        Action openSettings = () => Settings.IsOpen = true;
+        Action openPlaybill = () => Playbill.IsOpen = true;
+        var sharingControls = new SharingControls(bench, sharing, lantern, openSettings);
+        var realWorld = new RealWorldSwitch(panic, crashMarker);
+        var shelf = new LookShelf(bench, board, looks);
+        var commandBox = new CommandBox(
+            bench,
+            new StudioCommands(bench, sharingControls, realWorld, master, cueDeck, shelf, panels, openSettings, openPlaybill, () => Setup.IsOpen = true));
         Studio = new StudioWindow(
             bench,
-            new Toolbar(bench, sharing, lantern, panic, crashMarker, () => Settings.IsOpen = true, () => Playbill.IsOpen = true),
-            new StatusBar(bench, sharing, liveState),
+            new TitleBar(bench, sharing, sharingControls, commandBox, realWorld, openSettings, openPlaybill),
+            new ToolRow(bench, sharingControls, shelf, master),
+            new StatusBar(bench, sharing, liveState, clubKit),
+            sharingControls,
+            commandBox,
             host,
-            sharing,
+            openSettings,
+            openPlaybill,
             log);
 
         gizmo = new GizmoOverlay(realiser, selection, layouts);
@@ -126,6 +153,7 @@ internal sealed class StudioSuite
 
         windows.AddWindow(Playbill);
         windows.AddWindow(Settings);
+        windows.AddWindow(Setup);
         consent.Asked += () => Playbill.IsOpen = true;
     }
 
@@ -134,6 +162,8 @@ internal sealed class StudioSuite
     public PlaybillWindow Playbill { get; }
 
     public SettingsWindow Settings { get; }
+
+    public SetupWindow Setup { get; }
 
     // Asked for Phantasmagoria without saying which window: hosts get the studio, guests the playbill, and the unlinked the way to link.
     public void ToggleTheRightWindow()
@@ -159,9 +189,18 @@ internal sealed class StudioSuite
 
         try
         {
-            gizmo.Draw();
-            placement.Draw();
-            markers.Draw();
+            // Nothing of a stage closed to the player is drawn over the world either.
+            if (bench.IsClosed)
+            {
+                placement.Disarm();
+            }
+            else
+            {
+                gizmo.Draw();
+                placement.Draw(bench.Layouts.Layout.Snapping.TurnDegrees);
+                markers.Draw();
+            }
+
             shortcuts.Listen(Studio.HasFocus);
             overlayFaulted = false;
         }

@@ -57,6 +57,7 @@ public sealed class Plugin : IDalamudPlugin
     public Plugin(
         IDalamudPluginInterface pluginInterface,
         ICommandManager commands,
+        IChatGui chat,
         IFramework framework,
         IClientState clientState,
         IPlayerState playerState,
@@ -165,14 +166,18 @@ public sealed class Plugin : IDalamudPlugin
             effects,
             lantern,
             sharing,
-            consent);
+            consent,
+            cueDeck,
+            clubKit);
         playbillEntry = new PlaybillEntry(dtrBar, framework, consent, suite.Playbill.Toggle);
         command = new PhantasmCommand(
             commands,
             panic,
             crashMarker,
-            new PhantasmWindows(suite.ToggleTheRightWindow, suite.Studio.Toggle, suite.Playbill.Toggle, suite.Settings.Toggle),
-            consent.Leave);
+            new PhantasmWindows(suite.ToggleTheRightWindow, suite.Studio.Toggle, suite.Playbill.Toggle, suite.Settings.Toggle, suite.Setup.Toggle),
+            consent.Leave,
+            ShowForMacros(),
+            chat);
 
         windows.AddWindow(new ReleaseNotesWindow(Path.Combine(pluginInterface.ConfigDirectory.FullName, ReleaseNotesSeenFileName), log));
         pluginInterface.UiBuilder.Draw += windows.Draw;
@@ -181,10 +186,35 @@ public sealed class Plugin : IDalamudPlugin
         pluginInterface.UiBuilder.OpenConfigUi += suite.Settings.Toggle;
     }
 
+    private PhantasmShow ShowForMacros()
+    {
+        string? Named(string label, Func<Guid, bool> act)
+        {
+            var cue = cueDeck.Cues.FirstOrDefault(cue => string.Equals(cue.Label, label, StringComparison.OrdinalIgnoreCase));
+            return cue is null ? $"there is no cue called \"{label}\" on this stage." : Done(act(cue.Id));
+        }
+
+        string? Done(bool done) => done ? null : cueDeck.WhyNotFire ?? "that could not be done just now.";
+
+        string? Blackout()
+        {
+            var cue = Core.Studio.Blackout.In(cueDeck.Cues);
+            return cue is null ? "this stage has no Blackout cue yet; press Blackout on the cue pad once to make it." : Done(cueDeck.Fire(cue.Id));
+        }
+
+        return new PhantasmShow(
+            label => Named(label, cueDeck.Fire),
+            label => Named(label, id => cueDeck.Stop(id)),
+            () => Done(cueDeck.StopAll()),
+            () => Done(cueDeck.ResetToBase()),
+            Blackout);
+    }
+
     private void TellLanternWhereWeAre(IFramework _)
     {
         lantern.Notice(liveState.Location, playerState.ContentId);
         VouchForTheHousesOfThisCharacter();
+        suite.Setup.OfferOnFirstRun();
     }
 
     // Once for each login, and again every so often until the game has the estates to hand.
