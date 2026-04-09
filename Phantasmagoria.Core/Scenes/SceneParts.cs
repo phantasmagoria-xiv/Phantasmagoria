@@ -1,3 +1,4 @@
+using Phantasmagoria.Core.Cues;
 using Phantasmagoria.Core.Furnishings;
 
 namespace Phantasmagoria.Core.Scenes;
@@ -32,23 +33,37 @@ public static class SceneParts
     public static Scene WithoutFurnishings(this Scene scene, Func<FurnishingModel, bool> keptOut) =>
         scene with { Furnishings = scene.Furnishings.RemoveAll(item => keptOut(item.Model)) };
 
-    public static Scene WithFreshIds(this Scene scene, Func<Guid> newId) => scene with
+    public static Scene WithFreshIds(this Scene scene, Func<Guid> newId)
     {
-        Furnishings = scene.Furnishings.ConvertAll(item => item with { Id = newId() }),
-        Lights = scene.Lights.ConvertAll(item => item with { Id = newId() }),
-        Effects = scene.Effects.ConvertAll(item => item with { Id = newId() }),
-    };
+        var renumbered = scene.Ids().ToDictionary(id => id, _ => newId());
+        return scene with
+        {
+            Furnishings = scene.Furnishings.ConvertAll(item => item with { Id = renumbered[item.Id] }),
+            Lights = scene.Lights.ConvertAll(item => item with { Id = renumbered[item.Id] }),
+            Effects = scene.Effects.ConvertAll(item => item with { Id = renumbered[item.Id] }),
+            Cues = scene.Cues.Following(renumbered, newId),
+        };
+    }
 
     // The arrivals' items are added. Their groups are renamed where a group here already has the name, so groups never merge by accident.
+    // Folders arrive whole: the outermost one the arrivals fill is renamed, and what is inside it keeps its names.
     public static Scene Joined(this Scene scene, Scene arrivals)
     {
-        var taken = scene.Groups().ToHashSet(StringComparer.Ordinal);
-        var renamed = arrivals.Groups().ToDictionary(group => group, group =>
+        var taken = scene.Folders().ToHashSet(StringComparer.Ordinal);
+        var renamed = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var group in arrivals.Groups().OrderBy(GroupPath.DepthOf))
         {
-            var name = GroupName.NotAmong(taken, group);
+            if (GroupPath.ParentOf(group) is { } parent && GroupPath.Lineage(parent).LastOrDefault(renamed.ContainsKey) is { } outer)
+            {
+                renamed[group] = GroupPath.Moved(group, outer, renamed[outer]);
+                continue;
+            }
+
+            var name = GroupPath.NotAmong(taken, group);
             taken.Add(name);
-            return name;
-        });
+            renamed[group] = name;
+        }
+
         string? Named(string? group) => group is null ? null : renamed.GetValueOrDefault(group);
 
         return scene with
@@ -56,6 +71,7 @@ public static class SceneParts
             Furnishings = scene.Furnishings.AddRange(arrivals.Furnishings.Select(item => item with { Group = Named(item.Group) })),
             Lights = scene.Lights.AddRange(arrivals.Lights.Select(item => item with { Group = Named(item.Group) })),
             Effects = scene.Effects.AddRange(arrivals.Effects.Select(item => item with { Group = Named(item.Group) })),
+            Cues = scene.Cues.AddRange(arrivals.Cues.WithGroupsMoved(group => renamed.GetValueOrDefault(group, group)).Where(cue => scene.CueWith(cue.Id) is null)),
         };
     }
 }

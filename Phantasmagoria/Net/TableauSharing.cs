@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using Dalamud.Plugin.Services;
 using Phantasmagoria.Core.Consent;
+using Phantasmagoria.Core.Cues;
 using Phantasmagoria.Core.Lantern;
 using Phantasmagoria.Core.Scenes;
 using Phantasmagoria.Interop.Staging;
@@ -61,6 +62,8 @@ internal sealed class TableauSharing : IDisposable
 
     public int? Audience { get; private set; }
 
+    public Performance Playing { get; private set; } = Performance.Nothing;
+
     public ServerClock Clock => live.Clock;
 
     public long? ServerTimeMs => live.ServerTimeMs;
@@ -77,6 +80,13 @@ internal sealed class TableauSharing : IDisposable
     }
 
     public void CheckAgain() => Ask(replacingLocalChanges: false);
+
+    // A cue is fired or stopped only after any edit still waiting has been sent, so Lantern knows the cue as it now stands.
+    public void Direct(Wire.Envelope request)
+    {
+        SendLiveEditsWhenDue(evenIfEarly: true);
+        live.Send(request);
+    }
 
     public void ReturnToThePublishedVersion()
     {
@@ -193,6 +203,7 @@ internal sealed class TableauSharing : IDisposable
         Furnishings = grants.Furnishings,
         Lights = grants.Lights,
         Effects = grants.Effects,
+        Flashing = grants.Flashing,
     };
 
     private static IReadOnlyList<SceneKind> KindsOf(Wire.SceneKinds kinds) =>
@@ -205,6 +216,7 @@ internal sealed class TableauSharing : IDisposable
         SceneKind.Furnishings => kinds.Furnishings,
         SceneKind.Lights => kinds.Lights,
         SceneKind.Effects => kinds.Effects,
+        SceneKind.Flashing => kinds.Flashing,
         _ => false,
     };
 
@@ -248,6 +260,7 @@ internal sealed class TableauSharing : IDisposable
         latestOnLantern = stage is not null && copy?.VenueId == stage.VenueId ? copy.Revision : 0;
         (publishedMeanwhile, heldByTheRoom, heardFromTheRoom, Notice, comparedRevision, Audience) = (null, null, false, null, -1, null);
         (wasLiveThisVisit, roomWhenTheLineDropped, consent.KeptBackByLantern) = (false, null, []);
+        Playing = Performance.Nothing;
         sinceTheLineDropped.Reset();
         if (stage is null)
         {
@@ -346,6 +359,7 @@ internal sealed class TableauSharing : IDisposable
         {
             case Wire.Envelope.BodyOneofCase.Snapshot when IsOf(stage, envelope.Snapshot):
                 heardFromTheRoom = true;
+                Playing = CueWire.FromWire(envelope.Snapshot.Playing);
                 var shown = TableauWire.FromWire(envelope.Snapshot.Tableau ?? new Wire.Tableau());
                 if (!SceneBudget.Admits(shown))
                 {
@@ -358,6 +372,10 @@ internal sealed class TableauSharing : IDisposable
                     heldByTheRoom = Settle(stage, envelope.Snapshot.Revision, shown, replacingLocalChanges: false) ? realiser.Editor.Current : null;
                 }
 
+                break;
+
+            case Wire.Envelope.BodyOneofCase.Playing:
+                Playing = CueWire.FromWire(envelope.Playing);
                 break;
 
             case Wire.Envelope.BodyOneofCase.Withheld:
@@ -399,13 +417,13 @@ internal sealed class TableauSharing : IDisposable
     private static bool IsOf(SharedStage stage, Wire.Snapshot snapshot) =>
         snapshot.Stage == stage.StageName && Guid.TryParse(snapshot.VenueId, out var venue) && venue == stage.VenueId;
 
-    private void SendLiveEditsWhenDue()
+    private void SendLiveEditsWhenDue(bool evenIfEarly = false)
     {
         if (!IsEditingLive
             || Stage is not { } stage
             || heldByTheRoom is not { } room
             || ReferenceEquals(room, realiser.Editor.Current)
-            || sinceLastLiveEdit.Elapsed < BetweenLiveEdits)
+            || (!evenIfEarly && sinceLastLiveEdit.Elapsed < BetweenLiveEdits))
         {
             return;
         }

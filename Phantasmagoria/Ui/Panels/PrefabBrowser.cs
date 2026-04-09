@@ -1,0 +1,173 @@
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
+using Dalamud.Interface.Utility.Raii;
+using Phantasmagoria.Core.Furnishings;
+using Phantasmagoria.Core.Scenes;
+using Phantasmagoria.Interop.Furnishing;
+using Phantasmagoria.Storage;
+using Phantasmagoria.Ui.Studio;
+using Phantasmagoria.Ui.Theme;
+using Phantasmagoria.Ui.Widgets;
+
+namespace Phantasmagoria.Ui.Panels;
+
+// Arrangements saved from a selection, to stamp down again anywhere.
+internal sealed class PrefabBrowser(Workbench bench, FurnishingCatalogue catalogue, PrefabStore store) : IStudioPanel, IPlaceableSource
+{
+    private const int NameBytes = GroupName.Longest * 4;
+
+    private string name = string.Empty;
+    private Prefab? chosen;
+
+    public string Title => "Prefabs";
+
+    public FontAwesomeIcon Icon => FontAwesomeIcon.Cubes;
+
+    public PanelHome Home => PanelHome.Below;
+
+    public string Noun => "prefab";
+
+    public IEnumerable<Placeable> Placeables => store.Library.Prefabs.Select(prefab => new Placeable(prefab.Name, () => Choose(prefab)));
+
+    public void Draw()
+    {
+        var whyNot = bench.WhyNoEditing();
+        var wide = Columns.IsWide;
+        using (var list = ImRaii.Child("library", Columns.ListSize(wide), true))
+        {
+            if (list)
+            {
+                DrawLibrary();
+            }
+        }
+
+        if (wide)
+        {
+            ImGui.SameLine();
+        }
+
+        using var options = ImRaii.Group();
+        DrawSaving();
+        ImGui.Spacing();
+        DrawChosen(whyNot);
+    }
+
+    private void DrawLibrary()
+    {
+        if (store.Library.Prefabs.Count == 0)
+        {
+            Kit.EmptyState(FontAwesomeIcon.Cubes, "No prefabs yet", "Select some items on the stage, give them a name here, and save them as a prefab. Clicking a prefab then puts it on the pointer to stamp.");
+            return;
+        }
+
+        foreach (var prefab in store.Library.Prefabs)
+        {
+            if (ImGui.Selectable($"{prefab.Name}##{prefab.Name}", prefab == chosen))
+            {
+                Choose(prefab);
+            }
+
+            var count = $"{prefab.ItemCount} items";
+            ImGui.SameLine(MathF.Max(ImGui.GetContentRegionAvail().X - ImGui.CalcTextSize(count).X, 0f));
+            Kit.Muted(count);
+        }
+    }
+
+    private void Choose(Prefab prefab)
+    {
+        chosen = prefab;
+        if (bench.WhyNoEditing() is { } whyNot)
+        {
+            bench.Say(whyNot, isBad: true);
+            return;
+        }
+
+        bench.StartPlacing(new Brush(this, prefab.Name, StampAt));
+    }
+
+    private void DrawSaving()
+    {
+        Kit.Heading("Save the selection");
+        var ids = bench.Selection.All;
+        var groupSelected = bench.Facts.SharedGroup;
+        var saveWidth = Kit.ButtonWidth("Save") + ImGui.GetStyle().ItemSpacing.X;
+        ImGui.SetNextItemWidth(MathF.Max(ImGui.GetContentRegionAvail().X - saveWidth, Kit.Scaled(80f)));
+        ImGui.InputTextWithHint("##prefab-name", groupSelected ?? "a short name", ref name, NameBytes);
+
+        var label = GroupName.Clean(name) ?? groupSelected;
+        var whyNot = ids.Count == 0 ? "Select items first." : label is null ? "Name it first." : null;
+        ImGui.SameLine();
+        if (Kit.Button("Save", $"Save the {ids.Count} selected items as a prefab. A prefab of the same name is replaced.", whyNot)
+            && label is not null
+            && Prefab.Of(label, bench.Scene, ids.ToHashSet()) is { } prefab)
+        {
+            store.Library.Save(prefab);
+            store.Persist();
+            chosen = prefab;
+            bench.Say($"Saved {prefab.Name}.");
+        }
+    }
+
+    private void DrawChosen(string? whyNot)
+    {
+        Kit.Heading(chosen?.Name ?? "No prefab chosen");
+        var whyNotStamp = whyNot ?? (chosen is null ? "Choose a prefab first." : null);
+        if (Kit.Button("Stamp at my feet", whyNot: whyNotStamp) && bench.PlayerPosition is { } feet)
+        {
+            StampAt(feet, 0f);
+        }
+
+        ImGui.SameLine();
+        if (bench.Placement.IsArmedBy(this))
+        {
+            if (Kit.Button("Stop placing", "Right-click in the world or Esc also stops."))
+            {
+                bench.StopPlacing();
+            }
+        }
+        else if (Kit.Button("Stamp in the world", "Put it on the pointer again; click in the world to stamp it.", whyNotStamp) && chosen is not null)
+        {
+            bench.StartPlacing(new Brush(this, chosen.Name, StampAt));
+        }
+
+        if (Confirm.Button("Delete prefab", $"The prefab {chosen?.Name} will be deleted from your library. This cannot be undone; what you stamped with it stays.", "Delete it", whyNot: chosen is null ? "Choose a prefab first." : null)
+            && chosen is not null)
+        {
+            store.Library.Remove(chosen.Name);
+            store.Persist();
+            bench.Say($"Deleted {chosen.Name}.");
+            chosen = null;
+            bench.ForgetBrushOf(this);
+        }
+    }
+
+    private void StampAt(Vector3 spot, float headingDegrees)
+    {
+        if (chosen is null)
+        {
+            return;
+        }
+
+        var stamp = chosen.StampedAt(spot, Guid.NewGuid).WithoutFurnishings(model => !catalogue.Allows(model));
+        if (headingDegrees != 0f)
+        {
+            stamp = stamp.Turned(stamp.Ids(), spot, new Orientation(headingDegrees, 0f, 0f).ToQuaternion());
+        }
+
+        var keptOut = chosen.Furnishings.Count - stamp.Furnishings.Count;
+        if (stamp.ItemCount() == 0)
+        {
+            bench.Say("Not stamped: none of its furnishings can be placed.", isBad: true);
+            return;
+        }
+
+        if (!bench.Apply(scene => scene.Joined(stamp)))
+        {
+            return;
+        }
+
+        bench.Selection.Select(stamp.Ids());
+        bench.Say(keptOut == 0 ? $"Stamped {chosen.Name}." : $"Stamped {chosen.Name}; {keptOut} furnishings that cannot be placed were left out.");
+    }
+}

@@ -2,7 +2,7 @@ namespace Phantasmagoria.Core.Lantern;
 
 public sealed record LinkStarted(string UserCode, string DeviceSecret, int ExpiresInSeconds, string? ApproveAt = null);
 
-public sealed record AccountSummary(Guid Id, string Handle, string DisplayName);
+public sealed record AccountSummary(Guid Id, string Handle, string DisplayName, bool Verified = false);
 
 public sealed record TroupeMembership(Guid TroupeId, string Name, string Role)
 {
@@ -17,9 +17,23 @@ public sealed record VenueYard(float[] Anchor, float Radius);
 
 public sealed record Venue(Guid Id, Guid TroupeId, string Name, HouseAddress House, VenueYard? Yard);
 
-public sealed record VenueSighting(string Sighting, string TroupeName, Guid Id, Guid TroupeId, string Name, HouseAddress House, VenueYard? Yard)
+public sealed record VenueSighting(string Sighting, string TroupeName, Guid Id, Guid TroupeId, string Name, HouseAddress House, VenueYard? Yard, string? Access = null)
 {
     public bool IsInsideTheHouse => Sighting == "inside_the_house";
+
+    public bool IsOpenToThePublic => Access == "public";
+}
+
+// How the player comes to see a venue: as one of its troupe, or as anyone may because its host opened it.
+public enum VenueAccess
+{
+    Member,
+    Public,
+}
+
+public sealed record AttestedEstate(HouseAddress House, string Kind, string Outcome)
+{
+    public bool IsHeld => Outcome is "claimed" or "renewed" or "taken_over";
 }
 
 public enum TableauNews

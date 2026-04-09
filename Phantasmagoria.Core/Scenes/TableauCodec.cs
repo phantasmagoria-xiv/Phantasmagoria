@@ -14,7 +14,9 @@ public static class TableauCodec
         try
         {
             var scene = WithSceneWideAnimationMovedOntoLights(JsonNode.Parse(json)).Deserialize<Scene>(Format);
-            return scene is not null && SceneBudget.Admits(scene) ? WithGroupNamesCleaned(scene) : null;
+            scene = scene is null ? null : scene with { Cues = Cues.CueLimits.Tidied(scene.Cues) };
+            scene = scene?.WithPerformanceMadeSound();
+            return scene is not null && SceneBudget.Admits(scene) ? WithLabelsCleaned(scene) : null;
         }
         catch (JsonException)
         {
@@ -22,14 +24,25 @@ public static class TableauCodec
         }
     }
 
-    private static Scene WithGroupNamesCleaned(Scene scene) => scene.Groups().All(group => GroupName.Clean(group) == group)
-        ? scene
-        : scene with
-        {
-            Furnishings = scene.Furnishings.ConvertAll(item => item with { Group = GroupName.Clean(item.Group) }),
-            Lights = scene.Lights.ConvertAll(item => item with { Group = GroupName.Clean(item.Group) }),
-            Effects = scene.Effects.ConvertAll(item => item with { Group = GroupName.Clean(item.Group) }),
-        };
+    private static Scene WithLabelsCleaned(Scene scene)
+    {
+        static bool IsClean(string? group, string? name, int tag, string? note) =>
+            GroupPath.Clean(group) == group && new ItemLabel(name, tag, note).Tidied() == new ItemLabel(name, tag, note);
+
+        return scene.Furnishings.All(item => IsClean(item.Group, item.Name, item.Tag, item.Note))
+            && scene.Lights.All(item => IsClean(item.Group, item.Name, item.Tag, item.Note))
+            && scene.Effects.All(item => IsClean(item.Group, item.Name, item.Tag, item.Note))
+            ? scene
+            : scene with
+            {
+                Furnishings = scene.Furnishings.ConvertAll(item =>
+                    item with { Group = GroupPath.Clean(item.Group), Name = ItemName.Clean(item.Name), Tag = ColourTag.Clean(item.Tag), Note = ItemNote.Clean(item.Note) }),
+                Lights = scene.Lights.ConvertAll(item =>
+                    item with { Group = GroupPath.Clean(item.Group), Name = ItemName.Clean(item.Name), Tag = ColourTag.Clean(item.Tag), Note = ItemNote.Clean(item.Note) }),
+                Effects = scene.Effects.ConvertAll(item =>
+                    item with { Group = GroupPath.Clean(item.Group), Name = ItemName.Clean(item.Name), Tag = ColourTag.Clean(item.Tag), Note = ItemNote.Clean(item.Note) }),
+            };
+    }
 
     // Tableaux saved before lights had their own animation kept one animation for the whole scene.
     private static JsonNode? WithSceneWideAnimationMovedOntoLights(JsonNode? tableau)

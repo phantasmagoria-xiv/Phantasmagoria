@@ -18,6 +18,8 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
 
     private sealed record Published(long Revision);
 
+    private sealed record Attestations(IReadOnlyList<AttestedEstate> Estates);
+
     private const string RevisionHeader = "x-tableau-revision";
 
     private enum Speaking
@@ -112,6 +114,31 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
     public Task<IReadOnlyList<VenueSighting>> LookUpAsync(string hash, CancellationToken cancellation) =>
         SendAsync<IReadOnlyList<VenueSighting>>(HttpMethod.Post, "venues/lookup", new { hash }, Speaking.AsTheCharacter, cancellation);
 
+    // Null when the list already held, named by its version, is still the current one.
+    public async Task<PublicVenueList?> FetchPublicVenuesAsync(string? heldVersion, CancellationToken cancellation)
+    {
+        using var response = await SendWithACurrentTokenAsync(HttpMethod.Get, "venues/public", () => null, Speaking.AsTheCharacter, cancellation, heldVersion);
+        switch (response.StatusCode)
+        {
+            case HttpStatusCode.Unauthorized:
+                throw new NotLinkedException();
+            case HttpStatusCode.NotModified:
+                return null;
+        }
+
+        await ThrowIfRefusedAsync(response, cancellation);
+        var version = response.Headers.TryGetValues("ETag", out var versions) ? versions.FirstOrDefault() : null;
+        return PublicVenueList.Parse(await response.Content.ReadAsStringAsync(cancellation), version)
+            ?? throw new LanternException("Lantern sent a list of public venues that could not be read.");
+    }
+
+    // Vouches that the game says this character owns these houses.
+    public async Task<IReadOnlyList<AttestedEstate>> AttestEstatesAsync(IReadOnlyList<OwnedEstate> owned, CancellationToken cancellation)
+    {
+        var estates = owned.Select(estate => new { estate.House, Kind = estate.KindOnTheWire });
+        return (await SendAsync<Attestations>(HttpMethod.Post, "claims", new { estates }, Speaking.AsTheCharacter, cancellation)).Estates;
+    }
+
     public async Task<TableauAnswer> FetchTableauAsync(Guid venueId, string stage, long? have, CancellationToken cancellation)
     {
         var path = $"venues/{venueId}/tableaux/{stage}" + (have is { } revision ? $"?have={revision}" : string.Empty);
@@ -151,6 +178,18 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
         return published.Revision;
     }
 
+    // The category is one Lantern knows: harassment, hateful, adult_content, flashing, impersonation or other.
+    public async Task ReportVenueAsync(Guid venueId, string category, string? remarks, CancellationToken cancellation)
+    {
+        using var response = await SendWithACurrentTokenAsync(HttpMethod.Post, $"venues/{venueId}/report", () => JsonContent.Create(new { category, remarks }, options: Wire), Speaking.AsTheCharacter, cancellation);
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            throw new NotLinkedException();
+        }
+
+        await ThrowIfRefusedAsync(response, cancellation);
+    }
+
     private async Task<T> SendAsync<T>(HttpMethod method, string path, object? body, Speaking speaking, CancellationToken cancellation)
     {
         using var response = await SendWithACurrentTokenAsync(method, path, () => body is null ? null : JsonContent.Create(body, options: Wire), speaking, cancellation);
@@ -165,10 +204,10 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
     }
 
     // A token Lantern no longer accepts, after a restart for instance, is replaced once before the link is given up as lost.
-    private async Task<HttpResponseMessage> SendWithACurrentTokenAsync(HttpMethod method, string path, Func<HttpContent?> body, Speaking speaking, CancellationToken cancellation)
+    private async Task<HttpResponseMessage> SendWithACurrentTokenAsync(HttpMethod method, string path, Func<HttpContent?> body, Speaking speaking, CancellationToken cancellation, string? unlessStill = null)
     {
         var mayHoldAStaleToken = HeldFor(speaking)?.Value is not null;
-        var response = await SendOnceAsync(method, path, body, speaking, cancellation);
+        var response = await SendOnceAsync(method, path, body, speaking, cancellation, unlessStill);
         if (!mayHoldAStaleToken || response.StatusCode != HttpStatusCode.Unauthorized)
         {
             return response;
@@ -176,12 +215,16 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
 
         response.Dispose();
         HeldFor(speaking)!.Value = null;
-        return await SendOnceAsync(method, path, body, speaking, cancellation);
+        return await SendOnceAsync(method, path, body, speaking, cancellation, unlessStill);
     }
 
-    private async Task<HttpResponseMessage> SendOnceAsync(HttpMethod method, string path, Func<HttpContent?> body, Speaking speaking, CancellationToken cancellation)
+    private async Task<HttpResponseMessage> SendOnceAsync(HttpMethod method, string path, Func<HttpContent?> body, Speaking speaking, CancellationToken cancellation, string? unlessStill)
     {
         using var request = new HttpRequestMessage(method, $"v1/api/{path}") { Content = body() };
+        if (unlessStill is not null)
+        {
+            request.Headers.TryAddWithoutValidation("If-None-Match", unlessStill);
+        }
 
         if (HeldFor(speaking) is { } held)
         {

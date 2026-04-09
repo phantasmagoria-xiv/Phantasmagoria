@@ -49,6 +49,12 @@ public static class TableauWire
         tableau.Entities.AddRange(scene.Furnishings.Select(ToWire));
         tableau.Entities.AddRange(scene.Lights.Select(ToWire));
         tableau.Entities.AddRange(scene.Effects.Select(ToWire).OfType<Wire.Entity>());
+        tableau.Cues.AddRange(scene.Cues.Select(Cues.CueWire.ToWire));
+        if (scene.Tempo is { } tempo)
+        {
+            tableau.Tempo = PerformanceWire.ToWire(tempo);
+        }
+
         return tableau;
     }
 
@@ -65,10 +71,12 @@ public static class TableauWire
             Furnishings = entities.Select(FurnishingFrom).OfType<SceneFurnishing>().ToImmutableList(),
             Lights = entities.Select(LightFrom).OfType<SceneLight>().ToImmutableList(),
             Effects = entities.Select(EffectFrom).OfType<SceneEffect>().ToImmutableList(),
+            Cues = Cues.CueWire.FromWire(tableau.Cues),
+            Tempo = PerformanceWire.TempoFrom(tableau.Tempo),
         };
     }
 
-    private static Wire.Entity ToWire(SceneFurnishing furnishing) => Labelled(furnishing.Group, new Wire.Entity
+    private static Wire.Entity ToWire(SceneFurnishing furnishing) => PerformanceWire.Moving(furnishing.Motion, Described(furnishing.Name, furnishing.Tag, furnishing.Note, Labelled(furnishing.Group, new Wire.Entity
     {
         Id = ToWire(furnishing.Id),
         Transform = new Wire.Transform
@@ -82,7 +90,7 @@ public static class TableauWire
             Kind = furnishing.Model.Kind == FurnishingKind.Outdoor ? Wire.FurnishingKind.Outdoor : Wire.FurnishingKind.Indoor,
             ModelKey = furnishing.Model.ModelKey,
         },
-    });
+    })));
 
     private static SceneFurnishing? FurnishingFrom(Wire.Entity entity)
     {
@@ -100,7 +108,13 @@ public static class TableauWire
             entity.Transform.Scale is { } scale && IsFinite(scale)
                 ? Vector3.Clamp(FromWire(scale), new Vector3(-LargestScale), new Vector3(LargestScale))
                 : Vector3.One);
-        return new SceneFurnishing(GuidFrom(entity.Id), new FurnishingModel(kind, (ushort)furnishing.ModelKey), placement, GroupOf(entity));
+        return new SceneFurnishing(GuidFrom(entity.Id), new FurnishingModel(kind, (ushort)furnishing.ModelKey), placement, GroupOf(entity))
+        {
+            Motion = PerformanceWire.MotionOf(entity),
+            Name = NameOf(entity),
+            Tag = TagOf(entity),
+            Note = NoteOf(entity),
+        };
     }
 
     private static Wire.Entity ToWire(SceneLight light)
@@ -111,7 +125,7 @@ public static class TableauWire
             transform.Rotation = ToWire(rotation);
         }
 
-        return Labelled(light.Group, new Wire.Entity
+        var entity = Labelled(light.Group, new Wire.Entity
         {
             Id = ToWire(light.Id),
             Transform = transform,
@@ -139,6 +153,8 @@ public static class TableauWire
                 AnimationDepth = light.Animation.Depth,
             },
         });
+        PerformanceWire.Write(light.Animation, entity.Light);
+        return PerformanceWire.Moving(light.Motion, Described(light.Name, light.Tag, light.Note, entity));
     }
 
     private static SceneLight? LightFrom(Wire.Entity entity)
@@ -169,22 +185,19 @@ public static class TableauWire
             Within(light.Range, LongestLightRange),
             light.FalloffFactor,
             light.ConeAngleDegrees);
-        var animation = new LightAnimation(
-            light.Animation switch
-            {
-                Wire.LightAnimationKind.Flicker => LightAnimationKind.Flicker,
-                Wire.LightAnimationKind.Pulse => LightAnimationKind.Pulse,
-                Wire.LightAnimationKind.ColourCycle => LightAnimationKind.ColourCycle,
-                _ => LightAnimationKind.Steady,
-            },
-            Within(light.CyclesPerSecond, FastestLightAnimation),
-            Within(light.AnimationDepth, 1f));
-        return new SceneLight(GuidFrom(entity.Id), shape.Value, look, FromWire(entity.Transform.Position), animation, RotationFrom(entity.Transform), GroupOf(entity));
+        var animation = PerformanceWire.AnimationOf(light, FastestLightAnimation);
+        return new SceneLight(GuidFrom(entity.Id), shape.Value, look, FromWire(entity.Transform.Position), animation, RotationFrom(entity.Transform), GroupOf(entity))
+        {
+            Motion = PerformanceWire.MotionOf(entity),
+            Name = NameOf(entity),
+            Tag = TagOf(entity),
+            Note = NoteOf(entity),
+        };
     }
 
     private static Wire.Entity? ToWire(SceneEffect effect) =>
         EffectName.FromPath(effect.Path) is { } named
-            ? Labelled(effect.Group, new Wire.Entity
+            ? PerformanceWire.Moving(effect.Motion, Described(effect.Name, effect.Tag, effect.Note, Labelled(effect.Group, new Wire.Entity
             {
                 Id = ToWire(effect.Id),
                 Transform = new Wire.Transform { Position = ToWire(effect.Position) },
@@ -193,7 +206,7 @@ public static class TableauWire
                     Source = named.Family == EffectFamily.GroundMarker ? Wire.EffectSource.GroundMarker : Wire.EffectSource.Common,
                     Name = named.Name,
                 },
-            })
+            })))
             : null;
 
     private static SceneEffect? EffectFrom(Wire.Entity entity)
@@ -206,7 +219,13 @@ public static class TableauWire
         }
 
         var family = effect.Source == Wire.EffectSource.GroundMarker ? EffectFamily.GroundMarker : EffectFamily.Common;
-        return new SceneEffect(GuidFrom(entity.Id), new EffectName(family, effect.Name).Path, FromWire(entity.Transform.Position), GroupOf(entity));
+        return new SceneEffect(GuidFrom(entity.Id), new EffectName(family, effect.Name).Path, FromWire(entity.Transform.Position), GroupOf(entity))
+        {
+            Motion = PerformanceWire.MotionOf(entity),
+            Name = NameOf(entity),
+            Tag = TagOf(entity),
+            Note = NoteOf(entity),
+        };
     }
 
     private static Wire.Environment ToWire(EnvironmentOverride look)
@@ -352,7 +371,7 @@ public static class TableauWire
     // An ungrouped item writes no label at all, so tableaux without groups keep the bytes they always had.
     private static Wire.Entity Labelled(string? group, Wire.Entity entity)
     {
-        if (GroupName.Clean(group) is { } label)
+        if (GroupPath.Clean(group) is { } label)
         {
             entity.Group = label;
         }
@@ -360,7 +379,30 @@ public static class TableauWire
         return entity;
     }
 
-    private static string? GroupOf(Wire.Entity entity) => entity.HasGroup ? GroupName.Clean(entity.Group) : null;
+    private static string? GroupOf(Wire.Entity entity) => entity.HasGroup ? GroupPath.Clean(entity.Group) : null;
+
+    // Likewise an item nobody has named, tagged or noted writes none of the three.
+    private static Wire.Entity Described(string? name, int tag, string? note, Wire.Entity entity)
+    {
+        if (ItemName.Clean(name) is { } named)
+        {
+            entity.Name = named;
+        }
+
+        entity.Tag = (uint)ColourTag.Clean(tag);
+        if (ItemNote.Clean(note) is { } noted)
+        {
+            entity.Note = noted;
+        }
+
+        return entity;
+    }
+
+    private static string? NameOf(Wire.Entity entity) => entity.HasName ? ItemName.Clean(entity.Name) : null;
+
+    private static int TagOf(Wire.Entity entity) => entity.Tag <= ColourTag.Count ? (int)entity.Tag : ColourTag.None;
+
+    private static string? NoteOf(Wire.Entity entity) => entity.HasNote ? ItemNote.Clean(entity.Note) : null;
 
     private static float Within(float value, float most) => float.IsFinite(value) ? Math.Clamp(value, 0f, most) : 0f;
 

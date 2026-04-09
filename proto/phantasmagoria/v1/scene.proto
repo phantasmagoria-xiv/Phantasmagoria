@@ -3,11 +3,52 @@ syntax = "proto3";
 package phantasmagoria.v1;
 
 import "phantasmagoria/v1/common.proto";
+import "phantasmagoria/v1/cues.proto";
 
 message Tableau {
   Environment environment = 1;
   Reach reach = 2;
   repeated Entity entities = 3;
+  repeated Cue cues = 4;
+  Tempo tempo = 5;
+}
+
+// The beat a stage keeps. The anchor is a downbeat by Lantern's clock, so everyone counts the same beats.
+message Tempo {
+  float beats_per_minute = 1;
+  int64 anchor_ms = 2;
+  uint32 beats_per_bar = 3;
+}
+
+enum BeatUnit {
+  BEAT_UNIT_UNSPECIFIED = 0;
+  BEAT_UNIT_BEATS = 1;
+  BEAT_UNIT_BARS = 2;
+}
+
+enum MotionKind {
+  MOTION_KIND_UNSPECIFIED = 0;
+  MOTION_KIND_ORBIT = 1;
+  MOTION_KIND_BOB = 2;
+  MOTION_KIND_SPIN = 3;
+  MOTION_KIND_PATH = 4;
+}
+
+// How an item moves about its resting place. One cycle lasts `every` beats or bars when the stage keeps
+// a tempo and a unit is named, and otherwise runs at cycles_per_second.
+message Motion {
+  MotionKind kind = 1;
+  float cycles_per_second = 2;
+  BeatUnit every_unit = 3;
+  float every = 4;
+  float phase = 5;
+  bool reversed = 6;
+  // Orbit: from the resting place to the point circled.
+  Vec3 centre = 7;
+  // Bob: how far up and down.
+  float height = 8;
+  // Path: offsets from the resting place, visited in turn before returning to it.
+  repeated Vec3 points = 9;
 }
 
 // Every group is optional. One that is absent leaves the game's own value alone.
@@ -98,8 +139,15 @@ message Reach {
 message Entity {
   bytes id = 1;
   Transform transform = 2;
-  // Items sharing a label are edited as one group.
+  // Items sharing a label are edited as one group. A label reads as a path of up to four folders, split by "/".
   optional string group = 3;
+  Motion motion = 4;
+  // A host's own name for the item. A build that does not know it shows the name it works out for itself.
+  optional string name = 5;
+  // 0 is untagged. 1 to 8 choose from a fixed palette.
+  uint32 tag = 6;
+  // A reminder among hosts. Guests are never shown it.
+  optional string note = 7;
   oneof kind {
     Furnishing furnishing = 10;
     Light light = 11;
@@ -142,6 +190,35 @@ message Light {
   LightAnimationKind animation = 7;
   float cycles_per_second = 8;
   float animation_depth = 9;
+  // From here on a build that does not know these fields shows the light by 7 to 9 alone,
+  // so a light with an act leaves `animation` unset and is steady there.
+  LightAct act = 10;
+  BeatUnit every_unit = 11;
+  float every = 12;
+  float phase = 13;
+  bool hard_edged = 14;
+  float width = 15;
+  bool bounces = 16;
+  bool around = 17;
+  LightPattern pattern = 18;
+  uint32 seed = 19;
+  float duty = 20;
+}
+
+// Chase and pattern run over the lights that share a group. One cycle is one step.
+enum LightAct {
+  LIGHT_ACT_UNSPECIFIED = 0;
+  LIGHT_ACT_CHASE = 1;
+  LIGHT_ACT_PATTERN = 2;
+  LIGHT_ACT_STROBE = 3;
+}
+
+enum LightPattern {
+  LIGHT_PATTERN_UNSPECIFIED = 0;
+  LIGHT_PATTERN_ALTERNATE = 1;
+  LIGHT_PATTERN_CHECKER = 2;
+  LIGHT_PATTERN_WAVE = 3;
+  LIGHT_PATTERN_RANDOM = 4;
 }
 
 enum EffectSource {

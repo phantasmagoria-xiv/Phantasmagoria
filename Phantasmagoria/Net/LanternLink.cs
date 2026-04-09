@@ -20,10 +20,14 @@ internal sealed class LanternLink : IDisposable
     private readonly IPluginLog log;
     private readonly Action<string> openInBrowser;
     private readonly CancellationTokenSource disposal = new();
+    private readonly PublicVenueCache publicVenues = new(() => DateTimeOffset.UtcNow);
+    private bool isAskingForPublicVenues;
     private HttpClient http;
     private LanternClient client;
     private CancellationTokenSource? linking;
     private string? reportedKey;
+    private (string Key, PublicVenueList List)? weighed;
+    private bool isListed;
     private ulong playing;
     private string? character;
 
@@ -59,6 +63,51 @@ internal sealed class LanternLink : IDisposable
     public bool IsPlayingACharacter => character is not null;
 
     public string? LastProblem { get; private set; }
+
+    public IReadOnlyList<AttestedEstate> Vouched { get; private set; } = [];
+
+    public bool HasAPublicVenueAt(StageLocation location) => publicVenues.Lists(location);
+
+    // Cheap to call every frame: Lantern is asked only when the list held has grown old.
+    public void KeepPublicVenuesCurrent()
+    {
+        if (State != LinkState.Linked || CharacterIsAdded != true || isAskingForPublicVenues || !publicVenues.IsDue)
+        {
+            return;
+        }
+
+        isAskingForPublicVenues = true;
+        Run(async () =>
+        {
+            try
+            {
+                publicVenues.Keep(await client.FetchPublicVenuesAsync(publicVenues.HeldVersion, disposal.Token));
+            }
+            catch
+            {
+                publicVenues.AskedInVain();
+                throw;
+            }
+            finally
+            {
+                isAskingForPublicVenues = false;
+            }
+        });
+    }
+
+    public bool CanVouch => State == LinkState.Linked && CharacterIsAdded == true && Settings.VouchForHouses;
+
+    public void VouchForHouses(bool vouch) => Remember(Settings with { VouchForHouses = vouch });
+
+    public void VouchFor(IReadOnlyList<OwnedEstate> estates)
+    {
+        if (!CanVouch || estates.Count == 0)
+        {
+            return;
+        }
+
+        Run(async () => Vouched = await client.AttestEstatesAsync(estates, disposal.Token));
+    }
 
     public void UseServer(string address)
     {
@@ -102,11 +151,22 @@ internal sealed class LanternLink : IDisposable
         client.RefreshSecret = null;
         Remember(Settings with { RefreshSecret = null });
         (State, CodeToApprove, ApprovalPage, Me, Here, reportedKey, CharacterIsAdded) = (LinkState.Unlinked, null, null, null, [], null, null);
+        publicVenues.Forget();
+        Vouched = [];
     }
 
     public void OpenApprovalPage()
     {
         if (ApprovalPage is { } page)
+        {
+            openInBrowser(page);
+        }
+    }
+
+    // Lightbox is served from Lantern's own address: signing in, verifying on the Lodestone and adding characters happen there.
+    public void OpenLightbox()
+    {
+        if (WebPageOrNothing(Settings.ServerAddress) is { } page)
         {
             openInBrowser(page);
         }
@@ -170,20 +230,37 @@ internal sealed class LanternLink : IDisposable
             }
         }
 
+        KeepPublicVenuesCurrent();
         var key = Discovery.KeyFor(location);
         if (State != LinkState.Linked || CharacterIsAdded != true || key == reportedKey)
         {
             return;
         }
 
-        reportedKey = key;
-        if (key is null)
+        if (key is null || !MayHoldAVenueForThePlayer(key))
         {
-            Here = [];
+            (Here, reportedKey) = ([], null);
             return;
         }
 
+        reportedKey = key;
         Run(() => LookUpAsync(key));
+    }
+
+    // Someone in no group has nothing to find at a place unless a public venue stands there, so Lantern is not told of it.
+    private bool MayHoldAVenueForThePlayer(string key)
+    {
+        if (Me is { Troupes.Count: > 0 })
+        {
+            return true;
+        }
+
+        if (weighed != (key, publicVenues.List))
+        {
+            (weighed, isListed) = ((key, publicVenues.List), publicVenues.List.Lists(key));
+        }
+
+        return isListed;
     }
 
     public void Dispose()

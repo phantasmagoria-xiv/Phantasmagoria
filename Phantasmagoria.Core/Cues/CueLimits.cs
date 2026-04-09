@@ -1,0 +1,130 @@
+using System.Collections.Immutable;
+using System.Numerics;
+using System.Text;
+using Phantasmagoria.Core.Environment;
+using Phantasmagoria.Core.Scenes;
+
+namespace Phantasmagoria.Core.Cues;
+
+// The same limits Lantern holds a tableau's cues to.
+public static class CueLimits
+{
+    public const int Cues = 64;
+    public const int TracksInACue = 32;
+    public const int KeyframesInATrack = 64;
+    public const int KeyframesInAll = 4096;
+    public const int LongestMs = 60 * 60 * 1000;
+    public const int LongestLabel = 48;
+    public const int LongestReleaseMs = 60 * 1000;
+    public const float BrightestLight = 50f;
+    public const string UnnamedLabel = "Cue";
+
+    public static bool Admit(ImmutableList<Cue> cues)
+    {
+        if (cues.Count > Cues)
+        {
+            return false;
+        }
+
+        var keyframes = 0;
+        foreach (var cue in cues)
+        {
+            if (cue.Tracks.Count > TracksInACue)
+            {
+                return false;
+            }
+
+            foreach (var track in cue.Tracks)
+            {
+                if (track.Keyframes.Count > KeyframesInATrack)
+                {
+                    return false;
+                }
+
+                keyframes += track.Keyframes.Count;
+            }
+        }
+
+        return keyframes <= KeyframesInAll;
+    }
+
+    // The cue as Lantern would accept it: what cannot be kept is dropped, and what is out of range is brought within it.
+    public static Cue Tidied(this Cue cue)
+    {
+        var tracks = (cue.Tracks ?? [])
+            .Where(track => track is not null && IsUsable(track.Target))
+            .DistinctBy(track => track.Target)
+            .Take(TracksInACue)
+            .Select(Tidied)
+            .ToImmutableList();
+        var lastKeyframe = tracks.Count == 0 ? 0 : tracks.Max(track => track.Keyframes.Count == 0 ? 0 : track.Keyframes[^1].AtMs);
+        var tidied = new Cue(cue.Id, LabelFrom(cue.Label), Math.Max(Math.Clamp(cue.DurationMs, 0, LongestMs), lastKeyframe), tracks);
+        var wasWhole = cue.Tracks is not null && cue.Tracks.All(track => track?.Keyframes is not null);
+        return wasWhole && tidied.Equals(cue) ? cue : tidied;
+    }
+
+    public static ImmutableList<Cue> Tidied(ImmutableList<Cue>? cues)
+    {
+        var tidied = (cues ?? []).Where(cue => cue is not null && cue.Id != Guid.Empty).DistinctBy(cue => cue.Id).Select(Tidied).ToImmutableList();
+        return cues is not null && tidied.Count == cues.Count && tidied.Zip(cues).All(pair => ReferenceEquals(pair.First, pair.Second)) ? cues : tidied;
+    }
+
+    public static string LabelFrom(string? label)
+    {
+        var plain = new StringBuilder();
+        foreach (var letter in (label ?? string.Empty).Trim().EnumerateRunes())
+        {
+            if (!Rune.IsControl(letter) && letter != Rune.ReplacementChar && plain.Length + letter.Utf16SequenceLength <= LongestLabel)
+            {
+                plain.Append(letter.ToString());
+            }
+        }
+
+        var cleaned = plain.ToString().Trim();
+        return cleaned.Length == 0 ? UnnamedLabel : cleaned;
+    }
+
+    private static bool IsUsable(CueTarget target) => target.Kind switch
+    {
+        CueTargetKind.Environment => EnvironmentChannels.IsKnown(target.Channel) && target == CueTarget.Of(target.Channel),
+        CueTargetKind.LightIntensity or CueTargetKind.LightColour or CueTargetKind.ItemShown =>
+            target.Item != Guid.Empty && target == new CueTarget(target.Kind, Item: target.Item),
+        CueTargetKind.GroupShown => target.Group is { } group && GroupPath.Clean(group) == group && target == CueTarget.ShowingGroup(group),
+        CueTargetKind.HouseLights => target == CueTarget.HouseLights,
+        _ => false,
+    };
+
+    private static CueTrack Tidied(CueTrack track)
+    {
+        var latestAtEachTime = new SortedDictionary<int, Keyframe>();
+        foreach (var keyframe in track.Keyframes ?? [])
+        {
+            if (IsFinite(keyframe.Value.Amount))
+            {
+                var at = Math.Clamp(keyframe.AtMs, 0, LongestMs);
+                latestAtEachTime[at] = new Keyframe(at, Within(track.Target, keyframe.Value), Enum.IsDefined(keyframe.Easing) ? keyframe.Easing : Easing.Linear);
+            }
+        }
+
+        return new CueTrack(track.Target, [.. latestAtEachTime.Values.Take(KeyframesInATrack)]);
+    }
+
+    private static CueValue Within(CueTarget target, CueValue value) => target.ValueKind switch
+    {
+        CueValueKind.Choice => CueValue.Chosen(target.Channel == EnvironmentChannel.Weather ? Math.Min(value.Choice, byte.MaxValue) : value.Choice),
+        CueValueKind.Shown => CueValue.Shown(value.IsShown),
+        CueValueKind.Colour => target.Kind == CueTargetKind.LightColour || EnvironmentChannels.HasNoAlpha(target.Channel)
+            ? CueValue.Colour(value.AsOpaqueColour)
+            : CueValue.Colour(value.Amount),
+        _ => CueValue.Number(target switch
+        {
+            { Kind: CueTargetKind.LightIntensity } => Math.Clamp(value.AsNumber, 0f, BrightestLight),
+            { Kind: CueTargetKind.HouseLights } => Math.Clamp(value.AsNumber, 0f, 1f),
+            { Channel: EnvironmentChannel.DayTime } => Math.Clamp(value.AsNumber, 0f, MathF.BitDecrement(TimeOfDay.SecondsPerDay)),
+            _ => value.AsNumber,
+        }),
+    };
+
+    private static bool IsFinite(Vector4 amount) =>
+        float.IsFinite(amount.X) && float.IsFinite(amount.Y) && float.IsFinite(amount.Z) && float.IsFinite(amount.W);
+}

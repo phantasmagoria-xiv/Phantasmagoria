@@ -26,6 +26,8 @@ internal sealed unsafe class FurnishingStage(
     private bool visible = true;
     private float presence = 1f;
 
+    public ShowTime Show { get; set; } = new();
+
     public int LiveCount => placed.Count;
 
     // Furnishings cannot be made translucent, so they grow into place and shrink away instead.
@@ -73,7 +75,7 @@ internal sealed unsafe class FurnishingStage(
             {
                 Destroy(id, existing);
             }
-            else if (item.Placement != existing.Item.Placement)
+            else if (item != existing.Item)
             {
                 Move(existing, item);
             }
@@ -91,8 +93,15 @@ internal sealed unsafe class FurnishingStage(
     public void Tend(TimeSpan elapsed)
     {
         var loaded = 0;
+        var moving = 0;
         foreach (var furnishing in placed.Values)
         {
+            if (visible && furnishing.Item.Motion is { Moves: true } && moving < Motion.MostMovingFurnishings)
+            {
+                moving++;
+                Place(furnishing);
+            }
+
             var instance = (SharedGroupLayoutInstance*)furnishing.Address;
             if (!SharedGroupFunctions.IsLoaded(instance))
             {
@@ -153,7 +162,7 @@ internal sealed unsafe class FurnishingStage(
             return;
         }
 
-        var instance = functions.Create(item.Model.SharedGroupPath, ToLayoutTransform(item.Placement, presence));
+        var instance = functions.Create(item.Model.SharedGroupPath, ToLayoutTransform(Standing(item), presence));
         if (instance == null)
         {
             refused.Add(item.Id);
@@ -180,10 +189,13 @@ internal sealed unsafe class FurnishingStage(
     private void Place(Placed furnishing)
     {
         var instance = (SharedGroupLayoutInstance*)furnishing.Address;
-        var transform = ToLayoutTransform(furnishing.Item.Placement, presence);
+        var transform = ToLayoutTransform(Standing(furnishing.Item), presence);
         instance->SetTransformImpl(&transform);
         instance->Instances.ApplyTransforms();
     }
+
+    private Placement Standing(SceneFurnishing item) =>
+        item.Motion is { Moves: true } motion ? motion.At(item.Placement, Show.Tempo, Show.Seconds) : item.Placement;
 
     private void Destroy(Guid id, Placed existing)
     {
