@@ -1,4 +1,4 @@
-using Dalamud.Plugin.Services;
+using Phantasmagoria.Storage;
 using Phantasmagoria.Core.Environment;
 using Phantasmagoria.Interop.Atmosphere;
 using Phantasmagoria.Net;
@@ -19,8 +19,8 @@ internal static class ShowPanels
         EnvironmentDirector director,
         SkyCatalogue skies,
         WeatherCatalogue weathers,
-        IKeyState keys,
-        Func<bool> studioHasFocus,
+        StudioLayoutStore layouts,
+        Action openKeySettings,
         Action<IStudioPanel> bringForward)
     {
         var focus = new CueFocus();
@@ -28,7 +28,7 @@ internal static class ShowPanels
         var timeline = new TimelinePanel(bench, deck, club, focus, words, new KeyframeEditor(deck, words, skies, weathers), new TrackMenu(bench, deck), director);
         return
         [
-            new CuePadPanel(deck, master, focus, keys, studioHasFocus, () => bringForward(timeline)),
+            new CuePadPanel(deck, master, focus, layouts, openKeySettings, () => bringForward(timeline)),
             timeline,
             new BeatPanel(bench, club, new AnimatorEditor(bench, club), new MotionEditor(bench, club)),
         ];

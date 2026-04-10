@@ -11,8 +11,11 @@ public sealed record StudioLayout(
     Snapping Snapping,
     ImmutableSortedDictionary<string, StageOutline>? Outlines = null,
     Workspace Workspace = Workspace.Build,
-    ImmutableSortedDictionary<string, WorkspaceSplits>? Splits = null)
+    ImmutableSortedDictionary<string, WorkspaceSplits>? Splits = null,
+    CueKeys? CueKeys = null)
 {
+    public CueKeys KeysForCues => (CueKeys ?? Studio.CueKeys.Default).Sound();
+
     private static readonly JsonSerializerOptions Format = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
 
     public static readonly StudioLayout Default = new([], Snapping.Default);
