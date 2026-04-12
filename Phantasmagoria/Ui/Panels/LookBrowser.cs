@@ -103,7 +103,7 @@ internal sealed class LookBrowser(Workbench bench, EnvironmentBoard board, LookS
     {
         Kit.Heading(chosenStarter?.Name ?? chosenLook?.Name ?? "No look chosen");
         var whyNotWear = whyNot ?? (chosenStarter is null && chosenLook is null ? "Choose a look first." : null);
-        if (Kit.Button("Wear", "Put this look on the stage. A starter sets only its own groups; a saved look sets them all. Double-clicking a look wears it too.", whyNotWear))
+        if (Kit.Button("Use", "Put this look on the stage. A starter sets only its own groups; a saved look sets them all. Double-clicking a look uses it too.", whyNotWear))
         {
             if (chosenStarter is not null)
             {
@@ -116,7 +116,7 @@ internal sealed class LookBrowser(Workbench bench, EnvironmentBoard board, LookS
         }
 
         ImGui.SameLine();
-        if (Confirm.Button("Delete look", $"The saved look {chosenLook?.Name} will be deleted. This cannot be undone; the stage keeps what it wears.", "Delete it", whyNot: chosenLook is null ? "Choose a saved look first. Starters cannot be deleted." : null)
+        if (Confirm.Button("Delete look", $"The saved look {chosenLook?.Name} will be deleted. This cannot be undone; the stage keeps the look it has.", "Delete it", whyNot: chosenLook is null ? "Choose a saved look first. Starters cannot be deleted." : null)
             && chosenLook is not null)
         {
             store.Library.Remove(chosenLook.Name);

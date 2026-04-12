@@ -286,7 +286,7 @@ internal sealed class ToolRow(Workbench bench, SharingControls sharing, LookShel
             }
         }
 
-        Kit.Tip(whyNot ?? "The look the stage wears: its fog, sky, light and weather. Choose a saved look or a starter to put it on.");
+        Kit.Tip(whyNot ?? "The look the stage uses: its fog, sky, light and weather. Choose a saved look or a starter to use it.");
         ImGui.SameLine();
         if (Kit.IconTextOrIconButton(roomy, FontAwesomeIcon.Camera, "Snapshot", "Save the stage's environment as it stands as a new look, to switch back to from here.", whyNot))
         {

@@ -33,7 +33,7 @@ internal sealed class LookShelf(Workbench bench, EnvironmentBoard board, LookSto
         board.FollowTheScene();
         board.Desk.Wear(look.Look);
         board.WriteChanges();
-        bench.Say($"The stage wears {look.Name}.");
+        bench.Say($"The stage now uses {look.Name}.");
     }
 
     public void Wear(StarterLook starter)
@@ -41,7 +41,7 @@ internal sealed class LookShelf(Workbench bench, EnvironmentBoard board, LookSto
         board.FollowTheScene();
         board.Desk.Wear(starter.Channels);
         board.WriteChanges();
-        bench.Say($"The stage wears {starter.Name}.");
+        bench.Say($"The stage now uses {starter.Name}.");
     }
 
     public string NextSnapshotName()

@@ -52,7 +52,7 @@ internal sealed class LanternPage(LanternLink link, TableauSharing sharing, Live
     private void DrawUnlinked()
     {
         Kit.Heading("Link this plugin");
-        ImGui.TextWrapped("Lantern is the service that carries a venue's scene to its guests. Linking opens Lightbox in your browser: sign in there with Discord and approve the code shown here. No password is typed into the game.");
+        ImGui.TextWrapped("Lantern is the service that carries a venue's scene to its guests. Linking opens the Phantasmagoria website in your browser: sign in there with Discord and approve the code shown here. No password is typed into the game.");
         ImGui.Spacing();
         using (var grid = new PropertyGrid("linking"))
         {
@@ -64,7 +64,7 @@ internal sealed class LanternPage(LanternLink link, TableauSharing sharing, Live
                     link.UseServer(serverAddress);
                 }
 
-                PropertyGrid.Row("Name this plugin", "How Lightbox lists this installation, so you can tell your computers apart.");
+                PropertyGrid.Row("Name this plugin", "How the Phantasmagoria website lists this installation, so you can tell your computers apart.");
                 ImGui.InputTextWithHint("##plugin-name", "Home computer", ref pluginName, NameLength);
             }
         }
@@ -84,9 +84,9 @@ internal sealed class LanternPage(LanternLink link, TableauSharing sharing, Live
         }
         else
         {
-            ImGui.TextWrapped("Lightbox has opened in your browser. Sign in there and approve this code:");
+            ImGui.TextWrapped("The Phantasmagoria website has opened in your browser. Sign in there and approve this code:");
             ImGui.TextColored(Palette.Accent, code);
-            if (Kit.Button("Open Lightbox again", whyNot: link.ApprovalPage is null ? "Lantern has not given a page to open yet." : null))
+            if (Kit.Button("Open the website again", whyNot: link.ApprovalPage is null ? "Lantern has not given a page to open yet." : null))
             {
                 link.OpenApprovalPage();
             }
@@ -152,7 +152,7 @@ internal sealed class LanternPage(LanternLink link, TableauSharing sharing, Live
                     characterNickname = string.Empty;
                 }
 
-                Kit.MutedWrapped("The nickname is how Lightbox lists this character. Lantern is never told its real name.");
+                Kit.MutedWrapped("The nickname is how the Phantasmagoria website lists this character. Lantern is never told its real name.");
                 return false;
             default:
                 Kit.Muted(link.IsPlayingACharacter ? "Asking Lantern about this character…" : "Log in to a character to use Lantern.");
@@ -178,7 +178,7 @@ internal sealed class LanternPage(LanternLink link, TableauSharing sharing, Live
     {
         if (me.Troupes.Count == 0)
         {
-            Kit.Muted("You are in no groups yet. Ask a group for an invite code, or found one in Lightbox.");
+            Kit.Muted("You are in no groups yet. Ask a group for an invite code, or found one on the Phantasmagoria website.");
         }
         else
         {
