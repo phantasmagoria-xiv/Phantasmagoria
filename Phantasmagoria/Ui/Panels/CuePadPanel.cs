@@ -6,6 +6,7 @@ using Dalamud.Plugin.Services;
 using Phantasmagoria.Core.Cues;
 using Phantasmagoria.Core.Studio;
 using Phantasmagoria.Net;
+using Phantasmagoria.Storage;
 using Phantasmagoria.Ui.Studio;
 using Phantasmagoria.Ui.Theme;
 using Phantasmagoria.Ui.Widgets;
@@ -13,7 +14,7 @@ using Phantasmagoria.Ui.Widgets;
 namespace Phantasmagoria.Ui.Panels;
 
 // The cues of the stage as pads to fire, with the controls that bring the whole stage back.
-internal sealed class CuePadPanel(CueDeck deck, ShowMaster master, CueFocus focus, IKeyState keys, Func<bool> studioHasFocus, Action showTimeline) : IStudioPanel
+internal sealed class CuePadPanel(CueDeck deck, ShowMaster master, CueFocus focus, StudioLayoutStore layouts, Action openKeySettings, Action showTimeline) : IStudioPanel
 {
     private const float SmallestPad = 132f;
     private const float LargestPad = 236f;
@@ -22,9 +23,6 @@ internal sealed class CuePadPanel(CueDeck deck, ShowMaster master, CueFocus focu
     private const int LabelBytes = CueLimits.LongestLabel * 4;
     private const string PadMenu = "pad-menu";
 
-    private readonly PadKeyListener padKeys = new();
-    private bool numberKeysFire = true;
-    private int lastHeardOnFrame;
     private string newLabel = string.Empty;
 
     public string Title => "Cue pad";
@@ -37,7 +35,6 @@ internal sealed class CuePadPanel(CueDeck deck, ShowMaster master, CueFocus focu
     {
         var cues = deck.Cues;
         var playing = deck.Playing;
-        HearNumberKeys(cues);
         DrawMaster(cues);
         DrawStanding();
 
@@ -56,28 +53,6 @@ internal sealed class CuePadPanel(CueDeck deck, ShowMaster master, CueFocus focu
             DrawPads(cues, playing);
         }
     }
-
-    private void HearNumberKeys(IReadOnlyList<Cue> cues)
-    {
-        var wasShownLastFrame = ImGui.GetFrameCount() - lastHeardOnFrame <= 1;
-        lastHeardOnFrame = ImGui.GetFrameCount();
-        var listening = wasShownLastFrame && numberKeysFire && deck.CanFire && studioHasFocus() && !ImGui.GetIO().WantTextInput;
-        foreach (var pad in padKeys.Heard(IsDown, listening))
-        {
-            if (pad < cues.Count)
-            {
-                deck.Fire(cues[pad].Id);
-            }
-        }
-    }
-
-    private bool IsDown(int key) => key switch
-    {
-        Shortcuts.ControlKey => ImGui.GetIO().KeyCtrl,
-        Shortcuts.ShiftKey => ImGui.GetIO().KeyShift,
-        PadKeys.AltKey => ImGui.GetIO().KeyAlt,
-        _ => keys.IsVirtualKeyValid(key) && keys[key],
-    };
 
     private void DrawMaster(IReadOnlyList<Cue> cues)
     {
@@ -115,14 +90,15 @@ internal sealed class CuePadPanel(CueDeck deck, ShowMaster master, CueFocus focu
         }
 
         Kit.NextInRow(Kit.IconButtonWidth);
+        var cueKeys = layouts.Layout.KeysForCues;
         if (Kit.IconButton(
                 FontAwesomeIcon.Keyboard,
-                numberKeysFire
-                    ? "The number keys fire the first ten pads while the studio has focus and nothing is being typed. Click to switch that off."
-                    : "The number keys do not fire pads. Click to let 1 to 9 and 0 fire the first ten.",
-                lit: numberKeysFire))
+                cueKeys.Enabled
+                    ? "Keys fire the first ten pads; each pad shows its key. Click to choose the keys."
+                    : "Keys do not fire pads. Click to choose keys that do.",
+                lit: cueKeys.Enabled))
         {
-            numberKeysFire = !numberKeysFire;
+            openKeySettings();
         }
     }
 
@@ -231,9 +207,9 @@ internal sealed class CuePadPanel(CueDeck deck, ShowMaster master, CueFocus focu
         var padding = new Vector2(Kit.Scaled(8f), Kit.Scaled(6f));
         var ink = canFire ? Palette.Text : Palette.Muted;
         var left = corner.X + padding.X;
-        if (numberKeysFire && PadKeys.NameFor(index) is { } key)
+        if (layouts.Layout.KeysForCues.NameFor(index) is { } key)
         {
-            var box = new Vector2(ImGui.GetFontSize() * 1.15f, ImGui.GetFontSize() * 1.15f);
+            var box = new Vector2(MathF.Max(ImGui.GetFontSize() * 1.15f, ImGui.CalcTextSize(key).X + Kit.Scaled(8f)), ImGui.GetFontSize() * 1.15f);
             canvas.AddRectFilled(corner + padding, corner + padding + box, Palette.Packed(Palette.Pressed), Kit.Scaled(3f));
             canvas.AddText(corner + padding + (box - ImGui.CalcTextSize(key)) / 2f, Palette.Packed(Palette.Muted), key);
             left += box.X + Kit.Scaled(6f);

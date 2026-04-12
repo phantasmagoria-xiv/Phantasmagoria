@@ -21,6 +21,7 @@ internal sealed class SettingsWindow : ThemedWindow
     private readonly IReadOnlyList<ISettingsPage> pages;
     private readonly Action openStudio;
     private readonly Action openSetup;
+    private string? wanted;
 
     public SettingsWindow(IPluginLog log, Action openStudio, Action openSetup, params ISettingsPage[] pages)
         : base("Phantasmagoria — settings and Lantern###phantasmagoria-settings", log)
@@ -33,6 +34,13 @@ internal sealed class SettingsWindow : ThemedWindow
         SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(420f, 320f) };
     }
 
+    public void Show<TPage>()
+        where TPage : ISettingsPage
+    {
+        IsOpen = true;
+        wanted = pages.OfType<TPage>().FirstOrDefault()?.Title;
+    }
+
     protected override void DrawContents()
     {
         using var tabs = ImRaii.TabBar("pages");
@@ -43,7 +51,7 @@ internal sealed class SettingsWindow : ThemedWindow
 
         foreach (var page in pages)
         {
-            using var tab = ImRaii.TabItem(page.Title);
+            using var tab = ImRaii.TabItem(page.Title, page.Title == wanted ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None);
             if (!tab)
             {
                 continue;
@@ -56,6 +64,7 @@ internal sealed class SettingsWindow : ThemedWindow
             }
         }
 
+        wanted = null;
         if (ImGui.TabItemButton("Open the studio", ImGuiTabItemFlags.Trailing))
         {
             openStudio();

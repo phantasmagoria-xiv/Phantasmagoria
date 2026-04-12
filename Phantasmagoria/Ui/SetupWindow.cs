@@ -247,12 +247,12 @@ internal sealed class SetupWindow : ThemedWindow
         switch (link.State)
         {
             case LinkState.Unlinked:
-                ImGui.TextWrapped("Linking opens Lightbox, Lantern's website, in your browser. Sign in there with Discord and approve the code this window will show. No password is typed into the game.");
+                ImGui.TextWrapped("Linking opens the Phantasmagoria website in your browser. Sign in there with Discord and approve the code this window will show. No password is typed into the game.");
                 ImGui.Spacing();
                 Row(false, "This plugin is not linked yet.");
                 ImGui.SetNextItemWidth(Kit.Scaled(220f));
                 ImGui.InputTextWithHint("##plugin-name", "Name for this computer, e.g. Home", ref pluginName, NameLength);
-                Kit.Tip("How Lightbox lists this installation, so you can tell your computers apart. It can be left empty.");
+                Kit.Tip("How the Phantasmagoria website lists this installation, so you can tell your computers apart. It can be left empty.");
                 ImGui.SameLine();
                 if (Kit.IconTextButton(FontAwesomeIcon.Link, "Link this plugin", colour: Palette.Base, fill: Palette.Accent))
                 {
@@ -280,7 +280,7 @@ internal sealed class SetupWindow : ThemedWindow
         }
         else
         {
-            ImGui.TextWrapped("Lightbox has opened in your browser. Sign in there and approve this code:");
+            ImGui.TextWrapped("The Phantasmagoria website has opened in your browser. Sign in there and approve this code:");
             ImGui.Spacing();
             ImGui.SetWindowFontScale(1.6f);
             ImGui.TextColored(Palette.Accent, code);
@@ -303,7 +303,7 @@ internal sealed class SetupWindow : ThemedWindow
 
     private void DrawTheCharacter(SetupFacts facts)
     {
-        ImGui.TextWrapped("Venues that are open to everyone show only to verified players, and Lantern hears where you are only for a character you added. Both are done in Lightbox.");
+        ImGui.TextWrapped("Venues that are open to everyone show only to verified players, and Lantern hears where you are only for a character you added. Both are done on the Phantasmagoria website.");
         ImGui.Spacing();
         if (!facts.IsLinked)
         {
@@ -314,7 +314,7 @@ internal sealed class SetupWindow : ThemedWindow
         Row(facts.IsVerified, facts.IsVerified switch
         {
             true => "Your account is verified.",
-            false => "Your account is not verified yet. In Lightbox, prove on the Lodestone that a character is yours.",
+            false => "Your account is not verified yet. On the Phantasmagoria website, prove on the Lodestone that a character is yours.",
             null => "Asking Lantern about your account…",
         });
         Row(facts.CharacterIsAdded, facts.CharacterIsAdded switch
@@ -324,7 +324,7 @@ internal sealed class SetupWindow : ThemedWindow
             null => link.IsPlayingACharacter ? "Asking Lantern about this character…" : "Log in to a character to see whether it is added.",
         });
         ImGui.Spacing();
-        if (Kit.IconTextButton(FontAwesomeIcon.ExternalLinkAlt, "Open Lightbox", "Opens Lantern's website in your browser, where you verify on the Lodestone and add characters."))
+        if (Kit.IconTextButton(FontAwesomeIcon.ExternalLinkAlt, "Open the Phantasmagoria website", "Opens the Phantasmagoria website in your browser, where you verify on the Lodestone and add characters."))
         {
             link.OpenLightbox();
         }
@@ -369,8 +369,8 @@ internal sealed class SetupWindow : ThemedWindow
         ImGui.Spacing();
         vouching.DrawResults();
         ImGui.Spacing();
-        ImGui.TextWrapped("Creating a group and registering a venue are done in Lightbox. The studio, where you dress the house, opens with \"/phantasm studio\".");
-        if (Kit.IconTextButton(FontAwesomeIcon.ExternalLinkAlt, "Open Lightbox"))
+        ImGui.TextWrapped("Creating a group and registering a venue are done on the Phantasmagoria website. The studio, where you dress the house, opens with \"/phantasm studio\".");
+        if (Kit.IconTextButton(FontAwesomeIcon.ExternalLinkAlt, "Open the Phantasmagoria website"))
         {
             link.OpenLightbox();
         }

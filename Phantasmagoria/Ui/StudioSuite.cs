@@ -78,6 +78,7 @@ internal sealed class StudioSuite
         this.placement = placement;
 
         var layouts = new StudioLayoutStore(Path.Combine(configDirectory, LayoutFileName), log);
+        cueHotkeys = new CueHotkeys(cueDeck, keys, layouts);
         bench = new Workbench(realiser, selection, placement, objects, capabilities, furnishingCatalogue, layouts)
         {
             Shared = () => sharing.Stage,
@@ -106,7 +107,7 @@ internal sealed class StudioSuite
             new PrefabBrowser(bench, furnishingCatalogue, new PrefabStore(Path.Combine(configDirectory, PrefabLibraryFileName), log)),
             new LookBrowser(bench, board, looks),
             new ShareCodePanel(bench, furnishingCatalogue, new ShareFileStore(Path.Combine(configDirectory, ShareCodeFolderName), log)),
-            .. ShowPanels.For(bench, cueDeck, clubKit, master, director, skies, weathers, keys, () => Studio!.HasFocus, panel => host!.BringForward(panel)),
+            .. ShowPanels.For(bench, cueDeck, clubKit, master, director, skies, weathers, layouts, () => Settings!.Show<KeysPage>(), panel => host!.BringForward(panel)),
         ];
 
         var vouching = new HouseVouching(lantern, data);
@@ -117,6 +118,7 @@ internal sealed class StudioSuite
             () => Setup.IsOpen = true,
             new LanternPage(lantern, sharing, liveState, realiser, vouching),
             new SafetyPage(capabilities, liveState, panic, crashMarker, consent),
+            new KeysPage(layouts, cueHotkeys, cueDeck),
             new DiagnosticsPage(liveState, realiser, objects, furnishingCatalogue, furnishings, lights, effects, transitions));
         Playbill = new PlaybillWindow(consent, realiser, lantern, log, () => Settings.IsOpen = true);
 
@@ -161,6 +163,8 @@ internal sealed class StudioSuite
 
     public PlaybillWindow Playbill { get; }
 
+    private readonly CueHotkeys cueHotkeys;
+
     public SettingsWindow Settings { get; }
 
     public SetupWindow Setup { get; }
@@ -180,6 +184,7 @@ internal sealed class StudioSuite
     // What the studio draws over the game itself while it is open, and the keys it listens for.
     public void DrawInTheWorld()
     {
+        cueHotkeys.Hear(Studio.IsOpen && Studio.HasFocus);
         if (!Studio.IsOpen)
         {
             placement.Disarm();
