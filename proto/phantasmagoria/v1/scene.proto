@@ -11,6 +11,8 @@ message Tableau {
   repeated Entity entities = 3;
   repeated Cue cues = 4;
   Tempo tempo = 5;
+  // In the order they are laid on: where two overlap, the later one is over the earlier.
+  repeated Zone zones = 6;
 }
 
 // The beat a stage keeps. The anchor is a downbeat by Lantern's clock, so everyone counts the same beats.
@@ -134,6 +136,30 @@ message Reach {
   Vec3 centre = 1;
   float full_radius = 2;
   float fade_distance = 3;
+}
+
+enum ZoneShape {
+  ZONE_SHAPE_UNSPECIFIED = 0;
+  ZONE_SHAPE_SPHERE = 1;
+  ZONE_SHAPE_BOX = 2;
+}
+
+// A part of the stage with an environment of its own. Each plugin weighs it by where its own player stands:
+// whole inside the shape, nothing beyond the falloff, and a smooth ramp between. A zone is never tilted.
+message Zone {
+  bytes id = 1;
+  ZoneShape shape = 2;
+  // The scale is how far the zone reaches from its middle along each side. A sphere reads x alone as its radius.
+  // Of the rotation only the turn about the upright axis is kept.
+  Transform transform = 3;
+  // How far outside the shape the zone fades to nothing, in yalms.
+  float falloff = 4;
+  // The groups set here are blended over the stage's own by the zone's weight.
+  Environment environment = 5;
+  optional string group = 6;
+  optional string name = 7;
+  uint32 tag = 8;
+  optional string note = 9;
 }
 
 message Entity {
