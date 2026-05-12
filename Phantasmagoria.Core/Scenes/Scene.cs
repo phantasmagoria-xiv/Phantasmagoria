@@ -23,6 +23,10 @@ public sealed record SceneFurnishing(Guid Id, FurnishingModel Model, Placement P
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Note { get; init; }
+
+    // Set only while a cue holds the furnishing in one of its states. Never stored or sent.
+    [JsonIgnore]
+    public HeldState? State { get; init; }
 }
 
 public sealed record SceneLight(
@@ -81,9 +85,12 @@ public sealed record Scene
 
     public ImmutableList<Cue> Cues { get; init; } = [];
 
+    // In the order they are laid on: where two overlap, the later one is over the earlier.
+    public ImmutableList<Zone> Zones { get; init; } = [];
+
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Tempo? Tempo { get; init; }
 
     public bool IsEmpty =>
-        Tempo is null && Environment.IsEmpty && Reach is null && Furnishings.IsEmpty && Lights.IsEmpty && Effects.IsEmpty && Cues.IsEmpty;
+        Tempo is null && Environment.IsEmpty && Reach is null && Furnishings.IsEmpty && Lights.IsEmpty && Effects.IsEmpty && Cues.IsEmpty && Zones.IsEmpty;
 }

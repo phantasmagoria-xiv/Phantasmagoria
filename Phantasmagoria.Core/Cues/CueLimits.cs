@@ -19,6 +19,19 @@ public static class CueLimits
     public const float BrightestLight = 50f;
     public const string UnnamedLabel = "Cue";
 
+    public const string TooManyCues = "Not done: a scene holds at most 128 cues.";
+    public const string TooManyTracks = "Not done: a cue holds at most 32 tracks.";
+    public const string TooManyKeyframesInATrack = "Not done: a track holds at most 64 keyframes.";
+    public const string TooManyKeyframes = "Not done: the cues of a scene hold at most 8192 keyframes between them.";
+
+    // Which of the limits the cues are over, in words. Null when Admit would take them.
+    public static string? WhyNotAdmitted(ImmutableList<Cue> cues) =>
+        cues.Count > Cues ? TooManyCues
+        : cues.Any(cue => cue.Tracks.Count > TracksInACue) ? TooManyTracks
+        : cues.Any(cue => cue.Tracks.Any(track => track.Keyframes.Count > KeyframesInATrack)) ? TooManyKeyframesInATrack
+        : cues.Sum(cue => cue.Tracks.Sum(track => track.Keyframes.Count)) > KeyframesInAll ? TooManyKeyframes
+        : null;
+
     public static bool Admit(ImmutableList<Cue> cues)
     {
         if (cues.Count > Cues)
