@@ -6,20 +6,43 @@ public static class EnvironmentBlend
 {
     private const float SwitchPoint = 0.5f;
 
-    public static EnvironmentSample Toward(EnvironmentSample real, EnvironmentOverride target, float weight)
+    public static EnvironmentSample Toward(EnvironmentSample real, EnvironmentOverride target, float weight) =>
+        Toward(real, target, weight, Math.Clamp(weight, 0f, 1f) >= SwitchPoint);
+
+    // As above, with whether a sky or a texture has been taken yet decided by the caller instead of at halfway.
+    public static EnvironmentSample Toward(EnvironmentSample real, EnvironmentOverride target, float weight, bool switched)
     {
         weight = Math.Clamp(weight, 0f, 1f);
 
         return new EnvironmentSample(
             target.Fog is { } fog ? Mix(real.Fog, fog, weight) : real.Fog,
             target.Ambient is { } ambient ? Mix(real.Ambient, ambient, weight) : real.Ambient,
-            Switch(real.SkyTextureId, target.SkyTextureId, weight),
+            target.SkyTextureId is { } sky && switched ? sky : real.SkyTextureId,
             target.Sun is { } sun ? Mix(real.Sun, sun, weight) : real.Sun,
             target.Stars is { } stars ? Mix(real.Stars, stars, weight) : real.Stars,
-            target.Clouds is { } clouds ? Mix(real.Clouds, clouds, weight) : real.Clouds,
+            target.Clouds is { } clouds ? Mix(real.Clouds, clouds, weight, switched) : real.Clouds,
             target.Rain is { } rain ? Mix(real.Rain, rain, weight) : real.Rain,
-            target.Particles is { } particles ? Mix(real.Particles, particles, weight) : real.Particles,
+            target.Particles is { } particles ? Mix(real.Particles, particles, weight, switched) : real.Particles,
             target.Wind is { } wind ? Mix(real.Wind, wind, weight) : real.Wind);
+    }
+
+    // From the game's own toward a look staged at full strength, in the parts something has spoken for and no others.
+    public static EnvironmentSample Between(EnvironmentSample real, EnvironmentSample staged, LookParts spoken, float weight)
+    {
+        weight = Math.Clamp(weight, 0f, 1f);
+        var switched = weight >= SwitchPoint;
+        bool Speaks(LookParts part) => (spoken & part) != LookParts.None;
+
+        return new EnvironmentSample(
+            Speaks(LookParts.Fog) ? Mix(real.Fog, staged.Fog, weight) : real.Fog,
+            Speaks(LookParts.Ambient) ? Mix(real.Ambient, staged.Ambient, weight) : real.Ambient,
+            Speaks(LookParts.Sky) && switched ? staged.SkyTextureId : real.SkyTextureId,
+            Speaks(LookParts.Sun) ? Mix(real.Sun, staged.Sun, weight) : real.Sun,
+            Speaks(LookParts.Stars) ? Mix(real.Stars, staged.Stars, weight) : real.Stars,
+            Speaks(LookParts.Clouds) ? Mix(real.Clouds, staged.Clouds, weight, switched) : real.Clouds,
+            Speaks(LookParts.Rain) ? Mix(real.Rain, staged.Rain, weight) : real.Rain,
+            Speaks(LookParts.Particles) ? Mix(real.Particles, staged.Particles, weight, switched) : real.Particles,
+            Speaks(LookParts.Wind) ? Mix(real.Wind, staged.Wind, weight) : real.Wind);
     }
 
     public static T Switch<T>(T real, T? target, float weight)
@@ -49,13 +72,13 @@ public static class EnvironmentBlend
         Vector4.Lerp(from.MoonColor, to.MoonColor, weight),
         float.Lerp(from.MoonBrightness, to.MoonBrightness, weight));
 
-    private static CloudLook Mix(CloudLook from, CloudLook to, float weight) => new(
+    private static CloudLook Mix(CloudLook from, CloudLook to, float weight, bool switched) => new(
         Vector3.Lerp(from.PrimaryColor, to.PrimaryColor, weight),
         Vector3.Lerp(from.SecondaryColor, to.SecondaryColor, weight),
         float.Lerp(from.ShadowStop, to.ShadowStop, weight),
         float.Lerp(from.Height, to.Height, weight),
-        Switch(from.TextureId, to.TextureId, weight),
-        Switch(from.SideTextureId, to.SideTextureId, weight));
+        switched ? to.TextureId : from.TextureId,
+        switched ? to.SideTextureId : from.SideTextureId);
 
     private static RainLook Mix(RainLook from, RainLook to, float weight) => new(
         float.Lerp(from.Raindrops, to.Raindrops, weight),
@@ -65,9 +88,8 @@ public static class EnvironmentBlend
         float.Lerp(from.Size, to.Size, weight),
         Vector4.Lerp(from.Color, to.Color, weight));
 
-    private static ParticleLook Mix(ParticleLook from, ParticleLook to, float weight)
+    private static ParticleLook Mix(ParticleLook from, ParticleLook to, float weight, bool carriesTargetTexture)
     {
-        var carriesTargetTexture = weight >= SwitchPoint;
         var fadeThroughNothing = Math.Abs(weight - SwitchPoint) / SwitchPoint;
         var texturesDiffer = from.TextureId != to.TextureId;
 
