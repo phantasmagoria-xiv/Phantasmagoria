@@ -15,6 +15,7 @@ public static class TableauCodec
         {
             var scene = WithSceneWideAnimationMovedOntoLights(JsonNode.Parse(json)).Deserialize<Scene>(Format);
             scene = scene is null ? null : scene with { Cues = Cues.CueLimits.Tidied(scene.Cues) };
+            scene = scene?.WithZonesMadeSound();
             scene = scene?.WithPerformanceMadeSound();
             return scene is not null && SceneBudget.Admits(scene) ? WithLabelsCleaned(scene) : null;
         }
@@ -32,6 +33,7 @@ public static class TableauCodec
         return scene.Furnishings.All(item => IsClean(item.Group, item.Name, item.Tag, item.Note))
             && scene.Lights.All(item => IsClean(item.Group, item.Name, item.Tag, item.Note))
             && scene.Effects.All(item => IsClean(item.Group, item.Name, item.Tag, item.Note))
+            && scene.Zones.All(item => IsClean(item.Group, item.Name, item.Tag, item.Note))
             ? scene
             : scene with
             {
@@ -40,6 +42,8 @@ public static class TableauCodec
                 Lights = scene.Lights.ConvertAll(item =>
                     item with { Group = GroupPath.Clean(item.Group), Name = ItemName.Clean(item.Name), Tag = ColourTag.Clean(item.Tag), Note = ItemNote.Clean(item.Note) }),
                 Effects = scene.Effects.ConvertAll(item =>
+                    item with { Group = GroupPath.Clean(item.Group), Name = ItemName.Clean(item.Name), Tag = ColourTag.Clean(item.Tag), Note = ItemNote.Clean(item.Note) }),
+                Zones = scene.Zones.ConvertAll(item =>
                     item with { Group = GroupPath.Clean(item.Group), Name = ItemName.Clean(item.Name), Tag = ColourTag.Clean(item.Tag), Note = ItemNote.Clean(item.Note) }),
             };
     }

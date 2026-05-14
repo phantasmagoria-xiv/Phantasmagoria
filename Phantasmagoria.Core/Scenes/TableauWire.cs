@@ -50,6 +50,7 @@ public static class TableauWire
         tableau.Entities.AddRange(scene.Lights.Select(ToWire));
         tableau.Entities.AddRange(scene.Effects.Select(ToWire).OfType<Wire.Entity>());
         tableau.Cues.AddRange(scene.Cues.Select(Cues.CueWire.ToWire));
+        tableau.Zones.AddRange(scene.Zones.Select(ToWire));
         if (scene.Tempo is { } tempo)
         {
             tableau.Tempo = PerformanceWire.ToWire(tempo);
@@ -73,7 +74,70 @@ public static class TableauWire
             Effects = entities.Select(EffectFrom).OfType<SceneEffect>().ToImmutableList(),
             Cues = Cues.CueWire.FromWire(tableau.Cues),
             Tempo = PerformanceWire.TempoFrom(tableau.Tempo),
+            Zones = tableau.Zones.Select(ZoneFrom).OfType<Zone>().DistinctBy(zone => zone.Id).ToImmutableList(),
         };
+    }
+
+    // The scale is always written, since Lantern takes no zone without one.
+    public static Wire.Zone ToWire(Zone zone)
+    {
+        var written = new Wire.Zone
+        {
+            Id = ToWire(zone.Id),
+            Shape = zone.Shape == ZoneShape.Box ? Wire.ZoneShape.Box : Wire.ZoneShape.Sphere,
+            Transform = new Wire.Transform { Position = ToWire(zone.Centre), Rotation = ToWire(zone.Turn), Scale = ToWire(zone.Extent) },
+            Falloff = zone.Falloff,
+            Tag = (uint)ColourTag.Clean(zone.Tag),
+        };
+        if (!zone.Look.IsEmpty)
+        {
+            written.Environment = ToWire(zone.Look);
+        }
+
+        if (GroupPath.Clean(zone.Group) is { } group)
+        {
+            written.Group = group;
+        }
+
+        if (ItemName.Clean(zone.Name) is { } name)
+        {
+            written.Name = name;
+        }
+
+        if (ItemNote.Clean(zone.Note) is { } note)
+        {
+            written.Note = note;
+        }
+
+        return written;
+    }
+
+    public static Zone? ZoneFrom(Wire.Zone zone)
+    {
+        if (zone.Id.Length != 16
+            || zone.Shape is not (Wire.ZoneShape.Sphere or Wire.ZoneShape.Box)
+            || zone.Transform is not { Position: { } centre, Scale: { } extent } transform
+            || !IsFinite(centre)
+            || !IsFinite(extent))
+        {
+            return null;
+        }
+
+        var read = new Zone(
+            GuidFrom(zone.Id),
+            zone.Shape == Wire.ZoneShape.Box ? ZoneShape.Box : ZoneShape.Sphere,
+            FromWire(centre),
+            FromWire(extent),
+            zone.Falloff,
+            zone.Environment is { } look ? FromWire(look) : EnvironmentOverride.Nothing,
+            RotationFrom(transform) is { } turned ? Zone.TurnOf(turned) : 0f,
+            zone.HasGroup ? GroupPath.Clean(zone.Group) : null)
+        {
+            Name = zone.HasName ? ItemName.Clean(zone.Name) : null,
+            Tag = zone.Tag <= ColourTag.Count ? (int)zone.Tag : ColourTag.None,
+            Note = zone.HasNote ? ItemNote.Clean(zone.Note) : null,
+        };
+        return read.WithinLimits();
     }
 
     private static Wire.Entity ToWire(SceneFurnishing furnishing) => PerformanceWire.Moving(furnishing.Motion, Described(furnishing.Name, furnishing.Tag, furnishing.Note, Labelled(furnishing.Group, new Wire.Entity
