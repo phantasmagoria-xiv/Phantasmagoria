@@ -10,7 +10,7 @@ public sealed record OutlineDrag(IReadOnlyCollection<Guid> Items, string? Folder
 public static class OutlineMoves
 {
     public const string NewFolderName = "New folder";
-    public const string TooDeep = "Folders go four deep at most.";
+    public const string TooDeep = "Folders can be at most four levels deep.";
     public const string TooLong = "The folder names together would be too long.";
     public const string AlreadyThere = "It is already there.";
 
@@ -57,7 +57,7 @@ public static class OutlineMoves
         }
 
         return path == folder ? null
-            : folders.Contains(path) ? "There is already a folder of that name here."
+            : folders.Contains(path) ? "A folder with that name is already here."
             : WhyNotAt(folders, folder, path);
     }
 
