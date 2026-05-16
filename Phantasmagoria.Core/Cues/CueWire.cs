@@ -24,7 +24,7 @@ public static class CueWire
             GuidFrom(cue.Id),
             cue.Label,
             (int)Math.Min(cue.DurationMs, CueLimits.LongestMs),
-            [.. cue.Tracks.Select(FromWire).OfType<CueTrack>()]).Tidied()
+            [.. cue.Tracks.Select(FromWire).OfType<CueTrack>()]).TidiedAsReceived()
         : null;
 
     public static Wire.Playing ToWire(Performance performance)
@@ -87,6 +87,7 @@ public static class CueWire
         CueTargetKind.LightColour => new Wire.CueTarget { LightColor = ToWire(target.Item) },
         CueTargetKind.ItemShown => new Wire.CueTarget { ItemShown = ToWire(target.Item) },
         CueTargetKind.GroupShown => new Wire.CueTarget { GroupShown = target.Group ?? string.Empty },
+        CueTargetKind.FurnishingState => new Wire.CueTarget { FurnishingState = ToWire(target.Item) },
         _ => new Wire.CueTarget { HouseLights = true },
     };
 
@@ -98,6 +99,7 @@ public static class CueWire
         Wire.CueTarget.OnOneofCase.ItemShown when target.ItemShown.Length == 16 => CueTarget.Showing(GuidFrom(target.ItemShown)),
         Wire.CueTarget.OnOneofCase.GroupShown => CueTarget.ShowingGroup(target.GroupShown),
         Wire.CueTarget.OnOneofCase.HouseLights => CueTarget.HouseLights,
+        Wire.CueTarget.OnOneofCase.FurnishingState when target.FurnishingState.Length == 16 => CueTarget.StateOf(GuidFrom(target.FurnishingState)),
         _ => null,
     };
 
@@ -116,6 +118,9 @@ public static class CueWire
             case CueValueKind.Shown:
                 wire.Shown = keyframe.Value.IsShown;
                 break;
+            case CueValueKind.State:
+                wire.State = (uint)keyframe.Value.AsState;
+                break;
             default:
                 wire.Number = keyframe.Value.AsNumber;
                 break;
@@ -131,6 +136,7 @@ public static class CueWire
             CueValue.Colour(new Vector4(keyframe.Color.R, keyframe.Color.G, keyframe.Color.B, keyframe.Color.A)),
         (CueValueKind.Choice, Wire.Keyframe.ValueOneofCase.Choice) => CueValue.Chosen(keyframe.Choice),
         (CueValueKind.Shown, Wire.Keyframe.ValueOneofCase.Shown) => CueValue.Shown(keyframe.Shown),
+        (CueValueKind.State, Wire.Keyframe.ValueOneofCase.State) when keyframe.State < CueLimits.StatesOfAFurnishing => CueValue.InState((int)keyframe.State),
         _ => null,
     };
 

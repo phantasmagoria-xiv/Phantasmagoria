@@ -9,14 +9,16 @@ namespace Phantasmagoria.Core.Cues;
 // The same limits Lantern holds a tableau's cues to.
 public static class CueLimits
 {
-    public const int Cues = 64;
+    public const int Cues = 128;
     public const int TracksInACue = 32;
     public const int KeyframesInATrack = 64;
-    public const int KeyframesInAll = 4096;
+    public const int KeyframesInAll = 8192;
     public const int LongestMs = 60 * 60 * 1000;
     public const int LongestLabel = 48;
     public const int LongestReleaseMs = 60 * 1000;
     public const float BrightestLight = 50f;
+    public const int StatesOfAFurnishing = 16;
+    public const int FurnishingsHeldInAState = 32;
     public const string UnnamedLabel = "Cue";
 
     public const string TooManyCues = "Not done: a scene holds at most 128 cues.";
@@ -62,7 +64,12 @@ public static class CueLimits
     }
 
     // The cue as Lantern would accept it: what cannot be kept is dropped, and what is out of range is brought within it.
-    public static Cue Tidied(this Cue cue)
+    public static Cue Tidied(this Cue cue) => Tidied(cue, LabelFrom(cue.Label));
+
+    // A cue as Lantern sent it. Guests are sent cues without their names, and such a cue stays unnamed.
+    public static Cue TidiedAsReceived(this Cue cue) => Tidied(cue, PlainLabel(cue.Label));
+
+    private static Cue Tidied(Cue cue, string label)
     {
         var tracks = (cue.Tracks ?? [])
             .Where(track => track is not null && IsUsable(track.Target))
@@ -71,7 +78,7 @@ public static class CueLimits
             .Select(Tidied)
             .ToImmutableList();
         var lastKeyframe = tracks.Count == 0 ? 0 : tracks.Max(track => track.Keyframes.Count == 0 ? 0 : track.Keyframes[^1].AtMs);
-        var tidied = new Cue(cue.Id, LabelFrom(cue.Label), Math.Max(Math.Clamp(cue.DurationMs, 0, LongestMs), lastKeyframe), tracks);
+        var tidied = new Cue(cue.Id, label, Math.Max(Math.Clamp(cue.DurationMs, 0, LongestMs), lastKeyframe), tracks);
         var wasWhole = cue.Tracks is not null && cue.Tracks.All(track => track?.Keyframes is not null);
         return wasWhole && tidied.Equals(cue) ? cue : tidied;
     }
@@ -82,7 +89,9 @@ public static class CueLimits
         return cues is not null && tidied.Count == cues.Count && tidied.Zip(cues).All(pair => ReferenceEquals(pair.First, pair.Second)) ? cues : tidied;
     }
 
-    public static string LabelFrom(string? label)
+    public static string LabelFrom(string? label) => PlainLabel(label) is { Length: > 0 } plain ? plain : UnnamedLabel;
+
+    private static string PlainLabel(string? label)
     {
         var plain = new StringBuilder();
         foreach (var letter in (label ?? string.Empty).Trim().EnumerateRunes())
@@ -93,14 +102,13 @@ public static class CueLimits
             }
         }
 
-        var cleaned = plain.ToString().Trim();
-        return cleaned.Length == 0 ? UnnamedLabel : cleaned;
+        return plain.ToString().Trim();
     }
 
     private static bool IsUsable(CueTarget target) => target.Kind switch
     {
         CueTargetKind.Environment => EnvironmentChannels.IsKnown(target.Channel) && target == CueTarget.Of(target.Channel),
-        CueTargetKind.LightIntensity or CueTargetKind.LightColour or CueTargetKind.ItemShown =>
+        CueTargetKind.LightIntensity or CueTargetKind.LightColour or CueTargetKind.ItemShown or CueTargetKind.FurnishingState =>
             target.Item != Guid.Empty && target == new CueTarget(target.Kind, Item: target.Item),
         CueTargetKind.GroupShown => target.Group is { } group && GroupPath.Clean(group) == group && target == CueTarget.ShowingGroup(group),
         CueTargetKind.HouseLights => target == CueTarget.HouseLights,
@@ -126,6 +134,7 @@ public static class CueLimits
     {
         CueValueKind.Choice => CueValue.Chosen(target.Channel == EnvironmentChannel.Weather ? Math.Min(value.Choice, byte.MaxValue) : value.Choice),
         CueValueKind.Shown => CueValue.Shown(value.IsShown),
+        CueValueKind.State => CueValue.InState(Math.Min(value.AsState, StatesOfAFurnishing - 1)),
         CueValueKind.Colour => target.Kind == CueTargetKind.LightColour || EnvironmentChannels.HasNoAlpha(target.Channel)
             ? CueValue.Colour(value.AsOpaqueColour)
             : CueValue.Colour(value.Amount),
