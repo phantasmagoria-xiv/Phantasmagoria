@@ -1,6 +1,7 @@
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.LayoutEngine.Group;
 using Phantasmagoria.Core.Capabilities;
+using Phantasmagoria.Core.Cues;
 using Phantasmagoria.Core.Diagnostics;
 using Phantasmagoria.Core.Furnishings;
 using Phantasmagoria.Core.Scenes;
@@ -18,10 +19,20 @@ internal sealed unsafe class FurnishingStage(
 {
     private const float SmallestScale = 0.01f;
 
-    private sealed record Placed(nint Address, SceneFurnishing Item);
+    // A state someone walks in on has usually long since settled, so its animation is entered no further than this.
+    private const long FurthestIntoAStateMs = 60_000;
+
+    private sealed record Placed(nint Address, SceneFurnishing Item)
+    {
+        public int? StateShown { get; set; }
+    }
 
     private readonly Dictionary<Guid, Placed> placed = [];
     private readonly HashSet<Guid> refused = [];
+    private readonly Dictionary<Guid, int> tried = [];
+    private readonly List<Guid> leftToThemselves = [];
+    private bool saidAStateWouldNotPlay;
+    private bool saidStatesAreListedOtherwise;
     private IReadOnlyList<SceneFurnishing>? realised;
     private bool visible = true;
     private float presence = 1f;
@@ -110,14 +121,36 @@ internal sealed unsafe class FurnishingStage(
 
             loaded++;
             instance->Instances.SetCollidersActive(false);
+
+            var wanted = StateWantedOf(furnishing);
+            if (wanted?.Index != furnishing.StateShown)
+            {
+                Switch(furnishing, instance, wanted);
+            }
         }
 
+        MakeAfreshThoseLeftToThemselves();
         LoadedCount = loaded;
         if (loaded > 0)
         {
             capabilities.ConfirmSelfTest(CapabilityId.Furnishing);
         }
     }
+
+    // Shows a furnishing in one of its states for this player alone, until it is let go with nothing.
+    public void Try(Guid id, int? state)
+    {
+        if (state is { } index)
+        {
+            tried[id] = index;
+        }
+        else
+        {
+            tried.Remove(id);
+        }
+    }
+
+    public int? StateTriedOn(Guid id) => tried.TryGetValue(id, out var state) ? state : null;
 
     public void SetVisible(bool shouldBeVisible)
     {
@@ -138,6 +171,7 @@ internal sealed unsafe class FurnishingStage(
         transitions.Record($"furnishings — {cause}", LiveCount);
         realised = null;
         refused.Clear();
+        tried.Clear();
         if (placed.Count == 0)
         {
             return;
@@ -192,6 +226,66 @@ internal sealed unsafe class FurnishingStage(
         var transform = ToLayoutTransform(Standing(furnishing.Item), presence);
         instance->SetTransformImpl(&transform);
         instance->Instances.ApplyTransforms();
+    }
+
+    private HeldState? StateWantedOf(Placed furnishing) =>
+        tried.TryGetValue(furnishing.Item.Id, out var state) ? new HeldState(state, Show.NowMs) : furnishing.Item.State;
+
+    // The game is asked only when the state changes. A furnishing nothing holds any longer goes back to the state
+    // it starts in, where its model names one. One that names none is made afresh, which is how it first stood.
+    private void Switch(Placed furnishing, SharedGroupLayoutInstance* instance, HeldState? wanted)
+    {
+        furnishing.StateShown = wanted?.Index;
+        var states = catalogue.StatesOf(furnishing.Item.Model);
+        var toShow = wanted ?? (states.Resting is { } resting ? new HeldState(resting, Show.NowMs) : null);
+        if (toShow is not { } state)
+        {
+            leftToThemselves.Add(furnishing.Item.Id);
+            return;
+        }
+
+        if (!states.Has(state.Index))
+        {
+            return;
+        }
+
+        try
+        {
+            var heldForMs = (uint)Math.Clamp(Show.NowMs - state.SinceMs, 0, FurthestIntoAStateMs);
+            if (!SharedGroupFunctions.Play(instance, state.Index, heldForMs) && !saidAStateWouldNotPlay)
+            {
+                saidAStateWouldNotPlay = true;
+                log.Warning("The game would not play state {State} of {Model}", state.Index, furnishing.Item.Model.SharedGroupPath);
+            }
+
+            if (!saidStatesAreListedOtherwise && !SharedGroupFunctions.Lists(instance, states))
+            {
+                saidStatesAreListedOtherwise = true;
+                log.Warning("The game lists other states for {Model} than its file was read to hold", furnishing.Item.Model.SharedGroupPath);
+            }
+        }
+        catch (Exception failure)
+        {
+            if (!saidAStateWouldNotPlay)
+            {
+                saidAStateWouldNotPlay = true;
+                log.Error(failure, "Switching {Model} to state {State} failed", furnishing.Item.Model.SharedGroupPath, state.Index);
+            }
+        }
+    }
+
+    private void MakeAfreshThoseLeftToThemselves()
+    {
+        foreach (var id in leftToThemselves)
+        {
+            if (placed.TryGetValue(id, out var existing))
+            {
+                Destroy(id, existing);
+                Create(existing.Item);
+            }
+        }
+
+        leftToThemselves.Clear();
     }
 
     private Placement Standing(SceneFurnishing item) =>
