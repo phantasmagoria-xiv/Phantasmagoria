@@ -74,7 +74,7 @@ public static class Workspaces
     public const string Lights = "Lights";
     public const string Effects = "Effects";
     public const string Prefabs = "Prefabs";
-    public const string Looks = "Looks";
+    public const string Environment = "Environment";
     public const string ShareCodes = "Share codes";
     public const string CuePad = "Cue pad";
     public const string Timeline = "Timeline";
@@ -85,25 +85,25 @@ public static class Workspaces
         new(
             Workspace.Build,
             "Build",
-            "Dress the stage: the catalogues to place from, the outliner and the inspector.",
+            "Place and arrange things: the catalogues, the outliner and the inspector.",
             [Outliner],
-            [Furnishings, Lights, Effects, Prefabs, Looks, ShareCodes],
+            [Furnishings, Lights, Effects, Prefabs, Environment, ShareCodes],
             [],
             [Inspector],
             new WorkspaceSplits(0.26f, 0.3f, 0.4f)),
         new(
             Workspace.Light,
             "Light",
-            "Light the stage: the beat and what keeps time with it, the cues, and the inspector.",
+            "Set up lighting: the tempo, light animations, cues and the inspector.",
             [Outliner],
-            [Beat, Lights, Looks],
+            [Beat, Lights, Environment],
             [CuePad, Timeline],
             [Inspector],
             new WorkspaceSplits(0.24f, 0.28f, 0.45f)),
         new(
             Workspace.Perform,
             "Perform",
-            "Run the show: the cue pads and the timeline, with everything else out of the way.",
+            "Run cues live: the cue pad and the timeline, with everything else hidden.",
             [],
             [CuePad],
             [Timeline],

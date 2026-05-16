@@ -8,9 +8,25 @@ public enum AlignAxis
     Z,
 }
 
+// What dropping items to the floor came to: where those that have to move should stand, and how many had no ground under them.
+public sealed record Drop(IReadOnlyDictionary<Guid, Vector3> Moves, int WithoutGround)
+{
+    public string Said => (Moves.Count, WithoutGround) switch
+    {
+        (0, 0) => "Already on the floor.",
+        (0, 1) => "No floor was found under it, so it stayed where it is.",
+        (0, _) => "No floor was found under them, so they stayed where they are.",
+        (_, 0) => "Dropped to the floor.",
+        (_, 1) => "Dropped to the floor. 1 item had no floor under it and stayed where it is.",
+        _ => $"Dropped to the floor. {WithoutGround} items had no floor under them and stayed where they are.",
+    };
+}
+
 // Lining items up. Each answers with where the items that have to move should stand. An item already in place is left out.
 public static class Arranging
 {
+    public const float FarthestDrop = 50f;
+
     private const float Close = 0.0005f;
     private static readonly IReadOnlyDictionary<Guid, Vector3> Nothing = new Dictionary<Guid, Vector3>();
 
@@ -55,16 +71,21 @@ public static class Arranging
         return highest.Z - lowest.Z > highest.X - lowest.X ? AlignAxis.Z : AlignAxis.X;
     }
 
-    // Each item is set down at the floor's height. Several items with no floor given come down to the lowest of them.
-    public static IReadOnlyDictionary<Guid, Vector3> Dropped(IReadOnlyList<(Guid Id, Vector3 Position)> items, float? floor = null)
+    // Each item is set down on the ground under it. One with no ground under it, or none nearer than the farthest drop, stays where it is.
+    public static Drop Dropped(IReadOnlyList<(Guid Id, Vector3 Position)> items, Func<Vector3, float?> groundUnder)
     {
-        if (items.Count == 0 || (floor is null && items.Count < 2))
+        var grounded = new List<(Guid Id, Vector3 Position)>();
+        var landings = new Dictionary<Guid, float>();
+        foreach (var item in items)
         {
-            return Nothing;
+            if (groundUnder(item.Position) is { } ground && float.IsFinite(ground) && item.Position.Y - ground <= FarthestDrop)
+            {
+                grounded.Add(item);
+                landings[item.Id] = ground;
+            }
         }
 
-        var height = floor ?? items.Min(item => item.Position.Y);
-        return Moves(items, item => item.Position with { Y = height });
+        return new Drop(Moves(grounded, item => item.Position with { Y = landings[item.Id] }), items.Count - grounded.Count);
     }
 
     private static IReadOnlyDictionary<Guid, Vector3> Moves(IReadOnlyList<(Guid Id, Vector3 Position)> items, Func<(Guid Id, Vector3 Position), Vector3> place) =>
