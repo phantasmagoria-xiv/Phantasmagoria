@@ -37,6 +37,8 @@ internal sealed class SceneRealiser : IDisposable
     private int seenRevision;
     private Scene dressing = Scene.Empty;
     private float objectPresence;
+    private bool isOnLoan;
+    private ZoneLayers zones = ZoneLayers.None;
 
     public SceneRealiser(
         IFramework framework,
@@ -71,7 +73,20 @@ internal sealed class SceneRealiser : IDisposable
     // Lays what is being performed over the admitted tableau. The editor's copy is never touched by it.
     public Func<Scene, Scene> Perform { get; set; } = scene => scene;
 
-    public Scene Shown => Perform(Admit(Editor.Current));
+    // The environment part of what is being performed and the moment it is at, which the director lays over
+    // the zones this player stands in.
+    public Func<(IPerformedLook? Look, long AtMs)> Performed { get; set; } = () => (null, 0);
+
+    public ShowingLimiter Limiter { get; } = new();
+
+    public Scene Shown
+    {
+        get
+        {
+            var admitted = Admit(Editor.Current);
+            return Limiter.Limit(admitted, Perform(admitted), objects.LocalPlayer?.Position, isOnLoan);
+        }
+    }
 
     public ActiveStage? Stage => follower.Active;
 
@@ -83,7 +98,31 @@ internal sealed class SceneRealiser : IDisposable
         || IsOnThePremises
         || (liveState.YardAnchor is not null && liveState.YardWeight > 0f);
 
-    public bool HasUnsavedChanges => Editor.Revision != savedRevision;
+    public bool HasUnsavedChanges => !isOnLoan && Editor.Revision != savedRevision;
+
+    // A venue's scene, or nothing in its place, held for someone who may not edit it: shown, and never written to this computer.
+    public void Borrow(Scene scene)
+    {
+        Editor.Open(scene);
+        isOnLoan = true;
+    }
+
+    public void KeepAsThePlayersOwn() => isOnLoan = false;
+
+    public void ReopenThePlayersOwn()
+    {
+        isOnLoan = false;
+        Editor.Open(follower.Active is { } stage ? store.Load(stage.Key) : Scene.Empty);
+        savedRevision = seenRevision = Editor.Revision;
+    }
+
+    public void ForgetWhatIsStoredHere()
+    {
+        if (follower.Active is { } stage)
+        {
+            store.Save(stage.Key, Scene.Empty);
+        }
+    }
 
     public void Dispose()
     {
@@ -112,8 +151,7 @@ internal sealed class SceneRealiser : IDisposable
             SaveIfChanged(left.Key);
         }
 
-        Editor.Open(follower.Active is { } arrived ? store.Load(arrived.Key) : Scene.Empty);
-        savedRevision = seenRevision = Editor.Revision;
+        ReopenThePlayersOwn();
         settling = SettleAfterArrival;
     }
 
@@ -125,17 +163,30 @@ internal sealed class SceneRealiser : IDisposable
 
         if (remote.Held is not null)
         {
+            director.Zones = zones = ZoneLayers.None;
+            director.Perform(null, 0);
             return;
         }
 
-        // The last look is kept while it fades out, so leaving a show never snaps back to the real sky.
-        var environment = Shown.Environment;
-        if (!environment.IsEmpty || liveState.Weight <= 0f)
+        var admitted = Admit(Editor.Current);
+        var performedEnvironment = Perform(admitted).Environment;
+        if (!zones.AreOf(admitted.Zones))
         {
-            director.Target = environment;
+            zones = new ZoneLayers(admitted.Zones, zones);
         }
 
-        liveState.OverrideRequested = !environment.IsEmpty;
+        // The last look is kept while it fades out, so leaving a show never snaps back to the real sky.
+        var isWanted = !performedEnvironment.IsEmpty || !zones.IsEmpty;
+        if (isWanted || liveState.Weight <= 0f)
+        {
+            var (performed, atMs) = Performed();
+            director.Target = admitted.Environment;
+            director.Zones = zones;
+            director.Perform(performed, atMs);
+        }
+
+        director.StandAt(objects.LocalPlayer?.Position);
+        liveState.OverrideRequested = isWanted;
     }
 
     private void RealiseObjectsWhenSafe()
@@ -182,7 +233,7 @@ internal sealed class SceneRealiser : IDisposable
         var eased = objectPresence * objectPresence * (3f - 2f * objectPresence);
         var nearness = liveState.YardAnchor is null || liveState.YardWeight <= 0f ? 1f : liveState.YardWeight;
         furnishings.Presence = eased;
-        lights.Presence = eased * nearness;
+        lights.Presence = eased * nearness * Limiter.LightStrength(isOnLoan);
     }
 
     private void SaveOnceEditingPauses()
