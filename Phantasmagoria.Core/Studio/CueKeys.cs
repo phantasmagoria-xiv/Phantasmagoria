@@ -49,6 +49,8 @@ public sealed record CueKeys(bool Enabled, bool EvenWhenTheStudioIsNotFocused, I
 
     public string? NameFor(int pad) => Enabled ? For(pad)?.Label : null;
 
+    public int? PadWith(KeyBinding binding) => Pads.IndexOf(binding) is >= 0 and var pad ? pad : null;
+
     // A key fires one pad: binding it anew takes it from whichever pad had it.
     public CueKeys With(int pad, KeyBinding? binding)
     {

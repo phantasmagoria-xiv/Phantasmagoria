@@ -32,6 +32,8 @@ public sealed class TrackPreview
             CueTargetKind.ItemShown => scene.Contains(target.Item) ? Scene.Empty with { Lights = [Probe(target.Item, null)] } : null,
             CueTargetKind.GroupShown => scene.Groups().Contains(target.Group!) ? Scene.Empty with { Lights = [Probe(ProbeCue, target.Group)] } : null,
             CueTargetKind.HouseLights => Scene.Empty with { Lights = [Probe(ProbeCue, null)] },
+            CueTargetKind.FurnishingState =>
+                scene.Furnishings.Find(furnishing => furnishing.Id == target.Item) is { } furnishing ? Scene.Empty with { Furnishings = [furnishing with { Group = null }] } : null,
             _ => null,
         };
         if (stage is null)
@@ -44,7 +46,7 @@ public sealed class TrackPreview
         return new TrackPreview(target, stage, CuePlan.For([cue], Performance.Nothing.Firing(ProbeCue, 0)), real);
     }
 
-    // Nothing for a sky or weather the tableau leaves to the game and the track has not yet chosen.
+    // Nothing for a sky or weather the tableau leaves to the game, or a furnishing left as it stands, where the track has not yet chosen.
     public CueValue? At(int ms)
     {
         var shown = plan.Evaluate(stage, ms, real);
@@ -53,6 +55,7 @@ public sealed class TrackPreview
             CueTargetKind.Environment => EnvironmentChannels.Read(shown.Environment, real, target.Channel),
             CueTargetKind.LightColour => CueValue.Colour(shown.Lights[0].Look.Color),
             CueTargetKind.ItemShown or CueTargetKind.GroupShown => CueValue.Shown(!shown.Lights.IsEmpty),
+            CueTargetKind.FurnishingState => shown.Furnishings[0].State is { } held ? CueValue.InState(held.Index) : null,
             _ => CueValue.Number(shown.Lights[0].Look.Intensity),
         };
     }
