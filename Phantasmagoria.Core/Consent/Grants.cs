@@ -1,3 +1,6 @@
+using System.Collections.Immutable;
+using System.Runtime.CompilerServices;
+using Phantasmagoria.Core.Environment;
 using Phantasmagoria.Core.Scenes;
 
 namespace Phantasmagoria.Core.Consent;
@@ -75,16 +78,28 @@ public sealed record Grants(
             Lights = Lights ? scene.Lights : [],
             Effects = Effects ? scene.Effects : [],
             Cues = this.CuesUnder(scene),
+            Zones = !Environment ? [] : TimeAndWeather ? scene.Zones : ZonesWithoutTimeOrWeather(scene.Zones),
         };
     }
+
+    // A zone is environment, and its hour and weather go by their own grant. The thinned list is kept for as long as
+    // the scene's own, so asking again every frame hands back the very same one.
+    private static readonly ConditionalWeakTable<ImmutableList<Zone>, ImmutableList<Zone>> Thinned = [];
+
+    private static ImmutableList<Zone> ZonesWithoutTimeOrWeather(ImmutableList<Zone> zones) =>
+        zones.Exists(zone => zone.Look.DayTimeSeconds is not null || zone.Look.WeatherId is not null)
+            ? Thinned.GetValue(zones, held => held.ConvertAll(zone => zone with { Look = zone.Look with { DayTimeSeconds = null, WeatherId = null } }))
+            : zones;
 
     public IReadOnlyList<SceneKind> WithheldFrom(Scene scene) =>
         [.. Kinds.Where(kind => !Allows(kind) && Uses(scene, kind))];
 
     public static bool Uses(Scene scene, SceneKind kind) => CueConsent.CuesUse(scene, kind) || kind switch
     {
-        SceneKind.Environment => scene.Environment with { DayTimeSeconds = null, WeatherId = null } != Core.Environment.EnvironmentOverride.Nothing,
-        SceneKind.TimeAndWeather => scene.Environment.DayTimeSeconds is not null || scene.Environment.WeatherId is not null,
+        SceneKind.Environment => scene.Environment with { DayTimeSeconds = null, WeatherId = null } != Core.Environment.EnvironmentOverride.Nothing
+            || scene.Zones.Exists(zone => !zone.Look.IsEmpty),
+        SceneKind.TimeAndWeather => scene.Environment.DayTimeSeconds is not null || scene.Environment.WeatherId is not null
+            || scene.Zones.Exists(zone => zone.Look.DayTimeSeconds is not null || zone.Look.WeatherId is not null),
         SceneKind.Furnishings => !scene.Furnishings.IsEmpty,
         SceneKind.Lights => !scene.Lights.IsEmpty,
         SceneKind.Effects => !scene.Effects.IsEmpty,
