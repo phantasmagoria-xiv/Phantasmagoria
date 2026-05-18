@@ -1,16 +1,18 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Bindings.ImGuizmo;
+using Phantasmagoria.Core.Environment;
 using Phantasmagoria.Core.Furnishings;
 using Phantasmagoria.Core.Scenes;
 using Phantasmagoria.Core.Studio;
 using Phantasmagoria.Interop.Cameras;
-using Phantasmagoria.Interop.Staging;
 using Phantasmagoria.Storage;
+using Phantasmagoria.Ui.Studio;
+using Phantasmagoria.Ui.Theme;
 
 namespace Phantasmagoria.Ui;
 
-internal sealed class GizmoOverlay(SceneRealiser realiser, SceneSelection selection, StudioLayoutStore layouts)
+internal sealed class GizmoOverlay(Workbench bench, SceneSelection selection, StudioLayoutStore layouts)
 {
     private const ImGuiWindowFlags Chrome =
         ImGuiWindowFlags.NoDecoration
@@ -21,10 +23,12 @@ internal sealed class GizmoOverlay(SceneRealiser realiser, SceneSelection select
         | ImGuiWindowFlags.NoBringToFrontOnFocus
         | ImGuiWindowFlags.NoNav;
 
+    private readonly HashSet<Guid> handled = [];
     private bool pointerIsOnTheGizmo;
 
     public void Draw()
     {
+        HandleOnlyWhatIsInSight();
         if (!selection.GizmoShown
             || HandleOfTheSelection() is not { } placement
             || GameCamera.Read() is not { } camera)
@@ -43,6 +47,7 @@ internal sealed class GizmoOverlay(SceneRealiser realiser, SceneSelection select
             ImGuizmo.SetDrawlist();
             ImGuizmo.SetRect(0f, 0f, screen.X, screen.Y);
             ImGuizmo.AllowAxisFlip(false);
+            using var themed = GizmoTheme.Wear();
 
             var action = SeveralAreMovable ? ActionAllowedForSeveral() : ActionAllowedFor(TheOneMovable);
             if (Manipulate(camera, placement, action) is { } moved && moved != placement)
@@ -56,18 +61,26 @@ internal sealed class GizmoOverlay(SceneRealiser realiser, SceneSelection select
         ImGui.End();
     }
 
-    private bool SeveralAreMovable => selection.Movable.Count > 1;
+    private bool SeveralAreMovable => handled.Count > 1;
 
-    private Guid? TheOneMovable => selection.Movable.Count == 1 ? selection.Movable.First() : null;
+    private Guid? TheOneMovable => handled.Count == 1 ? handled.First() : null;
+
+    // What is hidden or outside the solo is not moved by a handle that seems to hold something else.
+    private void HandleOnlyWhatIsInSight()
+    {
+        handled.Clear();
+        handled.UnionWith(selection.Movable);
+        handled.ExceptWith(selection.Hidden);
+    }
 
     // Several items share one handle at their centre. It starts each frame unturned, so what comes back is that frame's turn.
-    // Locked items are left out, so a selection that is all locked has no handle.
+    // Locked and hidden items are left out, so a selection that is all locked or hidden has no handle.
     private Placement? HandleOfTheSelection()
     {
-        var scene = realiser.Editor.Current;
+        var scene = bench.Scene;
         if (SeveralAreMovable)
         {
-            return scene.CentreOf(selection.Movable) is { } centre ? Placement.At(centre) : null;
+            return scene.CentreOf(handled) is { } centre ? Placement.At(centre) : null;
         }
 
         return TheOneMovable is { } id ? scene.PlacementOf(id) : null;
@@ -79,20 +92,20 @@ internal sealed class GizmoOverlay(SceneRealiser realiser, SceneSelection select
         {
             if (TheOneMovable is { } id)
             {
-                realiser.Editor.Apply(scene => scene.Placed(id, after), gesture: $"place {id}");
+                bench.Apply(scene => scene.Placed(id, after), gesture: $"place {id}");
             }
 
             return;
         }
 
-        var ids = selection.Movable.ToHashSet();
+        var ids = handled.ToHashSet();
         if (after.Rotation != before.Rotation)
         {
-            realiser.Editor.Apply(scene => scene.Turned(ids, before.Position, after.Rotation), gesture: $"turn {selection.Changes}");
+            bench.Apply(scene => scene.Turned(ids, before.Position, after.Rotation), gesture: $"turn {selection.Changes}");
         }
         else
         {
-            realiser.Editor.Apply(scene => scene.Moved(ids, after.Position - before.Position), gesture: $"move {selection.Changes}");
+            bench.Apply(scene => scene.Moved(ids, after.Position - before.Position), gesture: $"move {selection.Changes}");
         }
     }
 
@@ -100,14 +113,15 @@ internal sealed class GizmoOverlay(SceneRealiser realiser, SceneSelection select
 
     private GizmoAction ActionAllowedFor(Guid? id)
     {
-        var scene = realiser.Editor.Current;
+        var scene = bench.Scene;
         var isFurnishing = scene.Furnishings.Any(item => item.Id == id);
         var isLight = scene.Lights.Any(item => item.Id == id);
+        var zone = id is { } one ? scene.ZoneWith(one) : null;
 
         return selection.Action switch
         {
-            GizmoAction.Turn when isFurnishing || isLight => GizmoAction.Turn,
-            GizmoAction.Scale when isFurnishing => GizmoAction.Scale,
+            GizmoAction.Turn when isFurnishing || isLight || zone is { Shape: ZoneShape.Box } => GizmoAction.Turn,
+            GizmoAction.Scale when isFurnishing || zone is not null => GizmoAction.Scale,
             _ => GizmoAction.Move,
         };
     }
