@@ -8,21 +8,21 @@ internal sealed class SetupStore(string path, IPluginLog log)
 {
     public SetupRecord Record { get; private set; } = Read(path, log);
 
-    public void Finish()
+    public void Keep(SetupRecord record)
     {
-        if (Record.IsFinished)
+        if (record == Record)
         {
             return;
         }
 
-        Record = Record with { IsFinished = true };
+        Record = record;
         try
         {
             File.WriteAllText(path, JsonSerializer.Serialize(Record));
         }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
         {
-            log.Warning(failure, "Could not save that setup was finished; it will be offered again");
+            log.Warning(failure, "Could not save how far setup got. It may be offered again");
         }
     }
 
@@ -34,7 +34,7 @@ internal sealed class SetupStore(string path, IPluginLog log)
         }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or JsonException)
         {
-            log.Warning(failure, "Could not read whether setup was finished");
+            log.Warning(failure, "Could not read how far setup got");
             return new SetupRecord();
         }
     }
