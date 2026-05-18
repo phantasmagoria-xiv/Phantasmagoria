@@ -17,7 +17,9 @@ internal sealed class InspectorPanel(
     GroupingEditor grouping,
     ArrayEditor array,
     EnvironmentEditor environment,
-    ReachEditor reach) : IStudioPanel
+    ReachEditor reach,
+    StateEditor states,
+    ZoneEditor zones) : IStudioPanel
 {
     private readonly LabelEditor labels = new(bench);
     private (Scene? Scene, int Changes) lightsFor;
@@ -33,9 +35,9 @@ internal sealed class InspectorPanel(
     public void Draw()
     {
         var facts = bench.Facts;
-        if (facts.IsEmpty)
+        if (facts.IsEmpty || bench.IsLookingAtTheWholeScene)
         {
-            DrawStage();
+            DrawStage(facts);
             return;
         }
 
@@ -61,12 +63,30 @@ internal sealed class InspectorPanel(
             DrawEffect();
         }
 
+        if (facts is { IsSingle: true, Zones: 1 })
+        {
+            if (ImGui.CollapsingHeader("Zone", ImGuiTreeNodeFlags.DefaultOpen))
+            {
+                zones.DrawShape();
+            }
+
+            if (ImGui.CollapsingHeader("Environment inside the zone", ImGuiTreeNodeFlags.DefaultOpen))
+            {
+                zones.DrawEnvironment();
+            }
+        }
+
+        if (states.HasStatesFor(facts) && ImGui.CollapsingHeader("State", ImGuiTreeNodeFlags.DefaultOpen))
+        {
+            states.Draw();
+        }
+
         if (ImGui.CollapsingHeader("Group", ImGuiTreeNodeFlags.DefaultOpen))
         {
             grouping.Draw(facts);
         }
 
-        if (facts.IsSingle && ImGui.CollapsingHeader("Array: repeat this item"))
+        if (facts is { IsSingle: true, Zones: 0 } && ImGui.CollapsingHeader("Array: repeat this item"))
         {
             array.Draw(facts);
         }
@@ -75,7 +95,7 @@ internal sealed class InspectorPanel(
     private void DrawSelectionHeading(SelectionFacts facts)
     {
         var icon = facts.IsSingle
-            ? facts.Lights == 1 ? FontAwesomeIcon.Lightbulb : facts.Effects == 1 ? FontAwesomeIcon.Magic : FontAwesomeIcon.Couch
+            ? facts.Lights == 1 ? FontAwesomeIcon.Lightbulb : facts.Effects == 1 ? FontAwesomeIcon.Magic : facts.Zones == 1 ? FontAwesomeIcon.Bullseye : FontAwesomeIcon.Couch
             : FontAwesomeIcon.ObjectGroup;
         Kit.Icon(icon, Palette.Accent);
         ImGui.SameLine();
@@ -110,7 +130,7 @@ internal sealed class InspectorPanel(
         var allLocked = selection.All.All(selection.Locked.Contains);
         if (Kit.IconButton(
                 allLocked ? FontAwesomeIcon.Lock : FontAwesomeIcon.LockOpen,
-                allLocked ? "Unlock, so the gizmo can move it again" : "Lock where it stands: the gizmo will not move it",
+                allLocked ? "Unlock, so it can be moved, changed and deleted again" : "Lock: it cannot be moved, changed or deleted until you unlock it",
                 lit: allLocked))
         {
             bench.LockOrUnlock([.. selection.All]);
@@ -123,7 +143,7 @@ internal sealed class InspectorPanel(
         }
 
         ImGui.SameLine();
-        if (Kit.IconButton(FontAwesomeIcon.Times, "Select nothing, to see the stage and its environment"))
+        if (Kit.IconButton(FontAwesomeIcon.Times, "Clear the selection, to see the scene's own settings and environment"))
         {
             selection.Select([]);
         }
@@ -174,37 +194,46 @@ internal sealed class InspectorPanel(
     {
         if (bench.Selection.Selected is { } id && bench.Scene.Effects.Find(effect => effect.Id == id) is { } effect)
         {
+            ImGui.TextWrapped(bench.Effects?.NameOf(effect.Path) ?? effect.Path);
+            Kit.Tip("What this effect looks like and which abilities or statuses play it, as far as the game says.");
             Kit.MutedWrapped(effect.Path);
-            Kit.Tip("The game file this effect plays. An effect has a position only: it cannot be turned or scaled.");
+            Kit.Tip("The game file this effect plays. An effect only has a position. It cannot be turned or scaled.");
         }
     }
 
-    private void DrawStage()
+    private void DrawStage(SelectionFacts facts)
     {
         Kit.Icon(FontAwesomeIcon.Home, Palette.Accent);
         ImGui.SameLine();
-        ImGui.TextWrapped(bench.Stage is { } stage ? StageTitle.Of(stage.Location) : "No stage here");
-        Kit.MutedWrapped("Nothing is selected, so this is the stage itself. Select an item in the outliner to see its properties.");
+        ImGui.TextWrapped(bench.Stage is { } stage ? StageTitle.Of(stage.Location) : "Not in a house");
+        if (facts.IsEmpty)
+        {
+            Kit.MutedWrapped("Nothing is selected, so these are the settings of the whole scene. Select an item in the outliner to see its properties.");
+        }
+        else if (Kit.Button("Back to the selection", $"Show {facts.Describe()} again."))
+        {
+            bench.LookAtTheSelection();
+        }
 
         if (ImGui.CollapsingHeader("Environment", ImGuiTreeNodeFlags.DefaultOpen))
         {
             environment.Draw();
         }
 
-        if (ImGui.CollapsingHeader("Yard reach"))
+        if (ImGui.CollapsingHeader("Yard area"))
         {
             reach.Draw();
         }
 
-        if (ImGui.CollapsingHeader("Whole stage"))
+        if (ImGui.CollapsingHeader("Whole scene"))
         {
             var scene = bench.Scene;
-            Kit.Muted($"{scene.Furnishings.Count} furnishings, {scene.Lights.Count} lights, {scene.Effects.Count} effects");
+            Kit.Muted($"{Counted.Of(scene.Furnishings.Count, "furnishing")}, {Counted.Of(scene.Lights.Count, "light")}, {Counted.Of(scene.Effects.Count, "effect")}, {Counted.Of(scene.Zones.Count, "zone")}");
             if (Confirm.Button(
-                    "Clear this stage",
-                    "Everything on this stage will be removed: furnishings, lights, effects, the environment and the yard anchor. Undo brings it back.",
-                    "Clear the stage",
-                    whyNot: scene.IsEmpty ? "The stage is empty already." : null))
+                    "Clear this scene",
+                    "Everything in this scene will be removed: furnishings, lights, effects, zones, the environment and the yard anchor. Its cues and tempo go too. Undo brings it back.",
+                    "Clear the scene",
+                    whyNot: scene.IsEmpty ? "Already empty." : null))
             {
                 bench.Apply(_ => Scene.Empty);
             }
