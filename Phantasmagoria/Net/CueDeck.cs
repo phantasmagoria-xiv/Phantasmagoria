@@ -1,6 +1,7 @@
 using Google.Protobuf;
 using Phantasmagoria.Core.Cues;
 using Phantasmagoria.Core.Environment;
+using Phantasmagoria.Core.Furnishings;
 using Phantasmagoria.Core.Scenes;
 using Phantasmagoria.Interop.Staging;
 using Wire = Phantasmagoria.V1;
@@ -28,16 +29,20 @@ internal sealed class CueDeck(SceneRealiser realiser, TableauSharing sharing, En
     public long NowMs => sharing.ServerTimeMs ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
     public string? WhyNotEdit =>
-        realiser.Stage is null ? "There is no stage here to hold cues."
-        : sharing.Stage is { MayPublish: false } ? "Only the venue's hosts can change its cues."
+        realiser.Stage is null ? "You are not in a house, so there is no scene to add cues to."
+        : sharing.IsClosedHere ? "Only the venue's hosts can change its cues."
         : null;
 
     public bool CanEdit => WhyNotEdit is null;
 
+    // Where an edit that was refused is explained. The studio sets it to its status line.
+    public Action<string> SayWhyNot { get; set; } = _ => { };
+
     public string? WhyNotFire =>
-        sharing.Stage is not { } stage ? "This stage is not shared with a group; a cue can only be rehearsed here."
+        sharing.IsClosedHere ? "Only the venue's hosts can fire cues."
+        : sharing.Stage is not { } stage ? "This house is not a venue of one of your groups, so you can only preview cues here."
         : !stage.MayPublish ? "Only the venue's hosts can fire cues."
-        : !sharing.IsLive ? "The live line to Lantern is not open."
+        : !sharing.IsLive ? "The live connection to Lantern is not open."
         : null;
 
     public bool CanFire => WhyNotFire is null;
@@ -80,7 +85,10 @@ internal sealed class CueDeck(SceneRealiser realiser, TableauSharing sharing, En
 
     // Adds the cue, or replaces the one with its id. Refused when the stage would hold more than it may.
     public bool Put(Cue cue, string? gesture = null) =>
-        CanEdit && cue.Id != Guid.Empty && realiser.Editor.Apply(scene => scene.WithCue(cue), gesture) && Find(cue.Id) is not null;
+        CanEdit && cue.Id != Guid.Empty && Apply(scene => scene.WithCue(cue), gesture) && Find(cue.Id) is not null;
+
+    // The pad and the keys that fire cues follow the order of the cues.
+    public bool Move(Guid id, int by) => CanEdit && Apply(scene => scene.WithCueMoved(id, by), null);
 
     public Guid? Duplicate(Guid id)
     {
@@ -99,20 +107,33 @@ internal sealed class CueDeck(SceneRealiser realiser, TableauSharing sharing, En
 
     public bool SetDuration(Guid id, int durationMs, string? gesture = null) => Change(id, cue => cue.Lasting(durationMs), gesture);
 
-    public bool PutTrack(Guid id, CueTrack track, string? gesture = null) => Change(id, cue => cue.WithTrack(track), gesture);
+    // A cue that is full drops the track it has no room for, and that is said and not left to look like a success.
+    public bool PutTrack(Guid id, CueTrack track, string? gesture = null) =>
+        Find(id) is { Tracks.Count: >= CueLimits.TracksInACue } full && full.TrackFor(track.Target) is null
+            ? Refuse(CueLimits.TooManyTracks)
+            : Change(id, cue => cue.WithTrack(track), gesture);
 
     public bool RemoveTrack(Guid id, CueTarget target) => Change(id, cue => cue.WithoutTrack(target), null);
 
     public bool PutKeyframe(Guid id, CueTarget target, Keyframe keyframe, string? gesture = null) =>
-        Change(id, cue => cue.WithKeyframe(target, keyframe), gesture);
+        Find(id)?.TrackFor(target) is { Keyframes.Count: >= CueLimits.KeyframesInATrack } full && !full.Keyframes.Exists(held => held.AtMs == keyframe.AtMs)
+            ? Refuse(CueLimits.TooManyKeyframesInATrack)
+            : Change(id, cue => cue.WithKeyframe(target, keyframe), gesture);
 
     public bool MoveKeyframe(Guid id, CueTarget target, int fromMs, int toMs, string? gesture = null) =>
         Change(id, cue => cue.WithKeyframeMoved(target, fromMs, toMs), gesture);
 
     public bool RemoveKeyframe(Guid id, CueTarget target, int atMs) => Change(id, cue => cue.WithoutKeyframe(target, atMs), null);
 
+    // The state a furnishing's model starts in by itself, where the model names one.
+    public Func<FurnishingModel, int?> RestingStateOf { get; set; } = _ => null;
+
     // Where a target stands in the tableau itself: the value to start a new keyframe from.
-    public CueValue? BaseValueOf(CueTarget target) => CueEvaluator.BaseValue(realiser.Editor.Current, target, Real);
+    public CueValue? BaseValueOf(CueTarget target) => target.Kind == CueTargetKind.FurnishingState
+        ? realiser.Editor.Current.Furnishings.Find(furnishing => furnishing.Id == target.Item) is { } furnishing && RestingStateOf(furnishing.Model) is { } state
+            ? CueValue.InState(state)
+            : null
+        : CueEvaluator.BaseValue(realiser.Editor.Current, target, Real);
 
     public bool Fire(Guid id)
     {
@@ -155,10 +176,23 @@ internal sealed class CueDeck(SceneRealiser realiser, TableauSharing sharing, En
         return shown;
     }
 
+    // The environment tracks of what was last performed, for the director to lay over each player's own zones.
+    public (IPerformedLook? Look, long AtMs) PerformedLook => (playback.Plan is { PerformsTheEnvironment: true } plan ? plan : null, NowMs);
+
     private RealEnvironment Real => new(director.LastReal, director.LastRealDayTimeSeconds);
 
     private bool Change(Guid id, Func<Cue, Cue> change, string? gesture) =>
-        CanEdit && Find(id) is not null && realiser.Editor.Apply(scene => scene.CueWith(id) is { } cue ? scene.WithCue(change(cue)) : scene, gesture);
+        CanEdit && Find(id) is not null && Apply(scene => scene.CueWith(id) is { } cue ? scene.WithCue(change(cue)) : scene, gesture);
+
+    // An edit the scene has no room for is refused, and whoever made it is told which limit it met.
+    private bool Apply(Func<Scene, Scene> change, string? gesture) =>
+        realiser.Editor.Apply(change, gesture) || Refuse(SceneBudget.WhyNotAdmitted(change(realiser.Editor.Current)) ?? SceneBudget.OverTheLimit);
+
+    private bool Refuse(string whyNot)
+    {
+        SayWhyNot(whyNot);
+        return false;
+    }
 
     private bool Release(IReadOnlyList<Guid> ids, int fadeMs)
     {
