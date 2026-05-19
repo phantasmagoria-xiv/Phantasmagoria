@@ -96,7 +96,7 @@ internal static class LanePainter
     public static void Missing(ImDrawListPtr canvas, Vector2 corner, Vector2 size)
     {
         var textTop = corner.Y + (size.Y - ImGui.GetFontSize()) / 2f;
-        canvas.AddText(new Vector2(corner.X + Kit.Scaled(8f), textTop), Palette.Packed(Palette.Faded(Palette.Caution, 0.8f)), "Not on this stage: ignored when the cue plays");
+        canvas.AddText(new Vector2(corner.X + Kit.Scaled(8f), textTop), Palette.Packed(Palette.Faded(Palette.Caution, 0.8f)), "Not in this scene: ignored when the cue plays");
     }
 
     public static void Keyframes(ImDrawListPtr canvas, Vector2 corner, Vector2 size, TimeScale scale, CueTrack track, int? chosenAtMs, int hovered)
@@ -170,7 +170,7 @@ internal static class LanePainter
         }
     }
 
-    // Skies, weathers, textures and visibility change at the keyframe, so each holds as a block until the next.
+    // Skies, weathers, textures, visibility and a furnishing's state change at the keyframe, so each holds as a block until the next.
     private static void Blocks(ImDrawListPtr canvas, Vector2 corner, Vector2 size, TimeScale scale, CueTrack track, CueValue? atTheStart, int durationMs, Func<CueValue, string> describe)
     {
         var inset = Kit.Scaled(6f);
