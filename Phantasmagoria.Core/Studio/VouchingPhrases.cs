@@ -22,11 +22,11 @@ public static class VouchingPhrases
 
     public static string Outcome(AttestedEstate estate) => estate.Outcome switch
     {
-        "claimed" => "Yours to make public",
-        "renewed" => "Still yours: the claim was renewed",
-        "taken_over" => "Yours now: the claim passed to you from its last holder",
+        "claimed" => "Yours: you can open a venue here to everyone",
+        "renewed" => "Still yours: renewed",
+        "taken_over" => "Yours now: passed to you from the last holder",
         "held_by_another" => "Someone else who shares this house already holds the claim",
-        "over_the_limit" => "Not claimed: your account already holds as many houses as it may",
-        _ => "Lantern gave an answer this version does not know",
+        "over_the_limit" => "Not added: your account already has the most houses allowed",
+        _ => "Lantern sent a status this plugin version does not know",
     };
 }
