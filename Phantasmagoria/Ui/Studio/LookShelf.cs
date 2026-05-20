@@ -5,7 +5,8 @@ using Phantasmagoria.Storage;
 
 namespace Phantasmagoria.Ui.Studio;
 
-// The looks a stage can wear, for the tool row and the command box: the starters, the saved ones, and saving a new one.
+// The looks a stage can wear, for the tool row and the command box: the starters and the saved ones.
+// A look is an environment only; a whole scene is kept as a snapshot.
 internal sealed class LookShelf(Workbench bench, EnvironmentBoard board, LookStore store)
 {
     public IReadOnlyList<SavedLook> Saved => store.Library.Looks;
@@ -33,7 +34,7 @@ internal sealed class LookShelf(Workbench bench, EnvironmentBoard board, LookSto
         board.FollowTheScene();
         board.Desk.Wear(look.Look);
         board.WriteChanges();
-        bench.Say($"The stage now uses {look.Name}.");
+        bench.Say($"Now using {look.Name}.");
     }
 
     public void Wear(StarterLook starter)
@@ -41,27 +42,6 @@ internal sealed class LookShelf(Workbench bench, EnvironmentBoard board, LookSto
         board.FollowTheScene();
         board.Desk.Wear(starter.Channels);
         board.WriteChanges();
-        bench.Say($"The stage now uses {starter.Name}.");
-    }
-
-    public string NextSnapshotName()
-    {
-        for (var number = Saved.Count + 1; ; number++)
-        {
-            var name = $"Snapshot {number}";
-            if (!Saved.Any(look => string.Equals(look.Name, name, StringComparison.OrdinalIgnoreCase)))
-            {
-                return name;
-            }
-        }
-    }
-
-    // Saves the stage's environment as it stands, every group of it. A look of the same name is replaced.
-    public void Snapshot(string name)
-    {
-        board.FollowTheScene();
-        store.Library.Save(name, board.Desk.Draft);
-        store.Persist();
-        bench.Say($"Saved the look {name.Trim()}.");
+        bench.Say($"Now using {starter.Name}.");
     }
 }

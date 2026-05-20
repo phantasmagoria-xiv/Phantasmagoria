@@ -1,4 +1,5 @@
 using Phantasmagoria.Core.Environment;
+using Phantasmagoria.Core.Scenes;
 using Phantasmagoria.Core.Studio;
 using Phantasmagoria.Diagnostics;
 
@@ -15,11 +16,26 @@ internal sealed class EnvironmentBoard(Workbench bench, EnvironmentDirector dire
 
     public float RealDayTimeSeconds => director.LastRealDayTimeSeconds;
 
-    public void FollowTheScene() => Desk.Follow(bench.Scene.Environment);
+    // The zone whose environment is on the desk. With none, it is the scene's own.
+    public Guid? Zone { get; set; }
+
+    private EnvironmentOverride InTheScene =>
+        Zone is { } id ? bench.Scene.ZoneWith(id)?.Look ?? EnvironmentOverride.Nothing : bench.Scene.Environment;
+
+    public void FollowTheScene() => Desk.Follow(InTheScene);
 
     public void WriteChanges()
     {
-        if (bench.Stage is not null && !IsHeldElsewhere && Desk.ToWrite() is { } edited)
+        if (bench.Stage is null || IsHeldElsewhere || Desk.ToWrite() is not { } edited)
+        {
+            return;
+        }
+
+        if (Zone is { } id)
+        {
+            bench.Apply(scene => scene.Rezoned(id, zone => zone with { Look = edited }), gesture: $"zone environment {id}");
+        }
+        else
         {
             bench.Apply(scene => scene with { Environment = edited }, gesture: "environment");
         }

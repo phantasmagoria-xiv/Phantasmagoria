@@ -3,6 +3,7 @@ using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using Phantasmagoria.Core.Capabilities;
 using Phantasmagoria.Core.Environment;
+using Phantasmagoria.Core.Scenes;
 using Phantasmagoria.Storage;
 using Phantasmagoria.Ui.Studio;
 using Phantasmagoria.Ui.Theme;
@@ -11,15 +12,22 @@ using Phantasmagoria.Ui.Widgets;
 namespace Phantasmagoria.Ui.Panels;
 
 // Whole environments to wear at once: the starters that come with the plugin, and the looks saved from the inspector.
-internal sealed class LookBrowser(Workbench bench, EnvironmentBoard board, LookStore store) : IStudioPanel
+internal sealed class LookBrowser(Workbench bench, EnvironmentBoard board, LookStore store) : IStudioPanel, IHearsItsTab
 {
     private const int LookNameLength = 48;
 
     private string lookName = string.Empty;
-    private SavedLook? chosenLook;
+    private string? chosenLookName;
     private StarterLook? chosenStarter;
 
-    public string Title => "Looks";
+    public string Title => "Environment";
+
+    public void TabWasClicked() => bench.LookAtTheWholeScene();
+
+    // The library is asked each time, so a look saved again under the same name is the one used.
+    private SavedLook? ChosenLook => chosenLookName is null ? null : store.Library.Looks.FirstOrDefault(look => IsChosen(look));
+
+    private bool IsChosen(SavedLook look) => string.Equals(look.Name, chosenLookName, StringComparison.OrdinalIgnoreCase);
 
     public FontAwesomeIcon Icon => FontAwesomeIcon.CloudSun;
 
@@ -45,7 +53,7 @@ internal sealed class LookBrowser(Workbench bench, EnvironmentBoard board, LookS
         {
             if (list)
             {
-                DrawLooks();
+                DrawLooks(whyNot);
             }
         }
 
@@ -59,20 +67,23 @@ internal sealed class LookBrowser(Workbench bench, EnvironmentBoard board, LookS
             DrawChosen(whyNot);
             ImGui.Spacing();
             DrawSaving();
+            ImGui.Spacing();
+            DrawZones();
         }
 
         board.WriteChanges();
     }
 
-    private void DrawLooks()
+    private void DrawLooks(string? whyNot)
     {
         Kit.Heading("Starters");
         foreach (var starter in StarterLooks.All)
         {
             if (ImGui.Selectable($"{starter.Name}##starter", starter == chosenStarter, ImGuiSelectableFlags.AllowDoubleClick))
             {
-                (chosenStarter, chosenLook) = (starter, null);
-                if (ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left))
+                (chosenStarter, chosenLookName) = (starter, null);
+                bench.LookAtTheWholeScene();
+                if (whyNot is null && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left))
                 {
                     board.Desk.Wear(starter.Channels);
                 }
@@ -83,15 +94,16 @@ internal sealed class LookBrowser(Workbench bench, EnvironmentBoard board, LookS
         Kit.Heading("Saved");
         if (store.Library.Looks.Count == 0)
         {
-            Kit.MutedWrapped("None yet. Tune the environment in the inspector, then save it here under a name.");
+            Kit.MutedWrapped("None yet. Set up the environment in the inspector, then save it here with a name.");
         }
 
         foreach (var look in store.Library.Looks)
         {
-            if (ImGui.Selectable($"{look.Name}##saved", look == chosenLook, ImGuiSelectableFlags.AllowDoubleClick))
+            if (ImGui.Selectable($"{look.Name}##saved", IsChosen(look), ImGuiSelectableFlags.AllowDoubleClick))
             {
-                (chosenLook, chosenStarter, lookName) = (look, null, look.Name);
-                if (ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left))
+                (chosenLookName, chosenStarter, lookName) = (look.Name, null, look.Name);
+                bench.LookAtTheWholeScene();
+                if (whyNot is null && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left))
                 {
                     board.Desk.Wear(look.Look);
                 }
@@ -101,10 +113,12 @@ internal sealed class LookBrowser(Workbench bench, EnvironmentBoard board, LookS
 
     private void DrawChosen(string? whyNot)
     {
+        var chosenLook = ChosenLook;
         Kit.Heading(chosenStarter?.Name ?? chosenLook?.Name ?? "No look chosen");
         var whyNotWear = whyNot ?? (chosenStarter is null && chosenLook is null ? "Choose a look first." : null);
-        if (Kit.Button("Use", "Put this look on the stage. A starter sets only its own groups; a saved look sets them all. Double-clicking a look uses it too.", whyNotWear))
+        if (Kit.Button("Use", "Use this look for the scene. A starter changes only its own groups. A saved look changes them all. Double-clicking a look also uses it.", whyNotWear))
         {
+            bench.LookAtTheWholeScene();
             if (chosenStarter is not null)
             {
                 board.Desk.Wear(chosenStarter.Channels);
@@ -116,45 +130,65 @@ internal sealed class LookBrowser(Workbench bench, EnvironmentBoard board, LookS
         }
 
         ImGui.SameLine();
-        if (Confirm.Button("Delete look", $"The saved look {chosenLook?.Name} will be deleted. This cannot be undone; the stage keeps the look it has.", "Delete it", whyNot: chosenLook is null ? "Choose a saved look first. Starters cannot be deleted." : null)
+        if (Confirm.Button("Delete look", $"The saved look {chosenLook?.Name} will be deleted. This cannot be undone. The scene keeps the look it has now.", "Delete it", whyNot: chosenLook is null ? "Choose a saved look first. Starters cannot be deleted." : null)
             && chosenLook is not null)
         {
             store.Library.Remove(chosenLook.Name);
             store.Persist();
-            chosenLook = null;
+            chosenLookName = null;
         }
 
-        if (Kit.Button("Copy the real world", "Fill the inspector's environment with what the game shows here now. Nothing is switched on.", whyNot))
+        if (Kit.Button("Copy from the game", "Fills the inspector's environment with what the game shows here now. Nothing is switched on.", whyNot))
         {
+            bench.LookAtTheWholeScene();
             board.CopyTheRealWorld();
         }
 
         Kit.NextInRow(Kit.ButtonWidth("All on"));
-        if (Kit.Button("All on", "Switch on every look group.", whyNot))
+        if (Kit.Button("All on", "Switch on every group.", whyNot))
         {
+            bench.LookAtTheWholeScene();
             board.Desk.SwitchEveryLook(true);
         }
 
         Kit.NextInRow(Kit.ButtonWidth("All off"));
-        if (Kit.Button("All off", "Switch everything off, time and weather too: the game's own environment shows."))
+        if (Kit.Button("All off", "Switch everything off, including time and weather. The game's own environment shows."))
         {
+            bench.LookAtTheWholeScene();
             board.Desk.SwitchEverythingOff();
+        }
+    }
+
+    private void DrawZones()
+    {
+        Kit.Heading("Zones");
+        Kit.MutedWrapped($"A zone is a part of the stage with an environment of its own. Each guest sees it by where they stand, fading in as they walk into it. {bench.Scene.Zones.Count} of {SceneBudget.Zones} used.");
+        var whyNot = bench.WhyNoZone;
+        if (Kit.IconTextButton(FontAwesomeIcon.StreetView, "Add at my feet", null, whyNot))
+        {
+            bench.AddZoneAtMyFeet();
+        }
+
+        ImGui.SameLine();
+        if (Kit.IconTextButton(FontAwesomeIcon.MousePointer, "Place in the world", "Click in the world to put a zone there.", whyNot))
+        {
+            bench.PlaceAZone();
         }
     }
 
     private void DrawSaving()
     {
-        Kit.Heading("Save what the inspector shows");
+        Kit.Heading("Save the current environment");
         var saveWidth = Kit.ButtonWidth("Save") + ImGui.GetStyle().ItemSpacing.X;
         ImGui.SetNextItemWidth(MathF.Max(ImGui.GetContentRegionAvail().X - saveWidth, Kit.Scaled(80f)));
         ImGui.InputTextWithHint("##look-name", "e.g. Blizzard", ref lookName, LookNameLength);
         ImGui.SameLine();
-        if (Kit.Button("Save", "Save every group's values as a look. A look of the same name is replaced.", lookName.Trim().Length == 0 ? "Give the look a name." : null))
+        if (Kit.Button("Save", "Save every group's values as a look. A look with the same name is replaced.", lookName.Trim().Length == 0 ? "Give the look a name." : null))
         {
             store.Library.Save(lookName, board.Desk.Draft);
             store.Persist();
-            chosenLook = store.Library.Looks.FirstOrDefault(look => string.Equals(look.Name, lookName.Trim(), StringComparison.OrdinalIgnoreCase));
-            chosenStarter = null;
+            (chosenLookName, chosenStarter) = (lookName.Trim(), null);
+            bench.LookAtTheWholeScene();
             bench.Say($"Saved the look {lookName.Trim()}.");
         }
     }
