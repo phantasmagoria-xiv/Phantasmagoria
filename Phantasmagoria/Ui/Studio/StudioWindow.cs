@@ -31,6 +31,8 @@ internal sealed class StudioWindow : ThemedWindow
     private readonly Dictionary<PanelSlot, List<IStudioPanel>> docked = [];
     private (object? Floating, Workspace Workspace)? dockedFor;
     private IStudioPanel? tabInFront;
+    private bool escapeHadSomethingSmallerToClose;
+    private int drawnInFrame = -1;
 
     public StudioWindow(
         Workbench bench,
@@ -63,11 +65,24 @@ internal sealed class StudioWindow : ThemedWindow
 
     public bool HasFocus => IsOpen && (IsFocused || host.AFloatingPanelHasFocus);
 
-    // Esc stops the placing or closes the command box first; only then does it close the studio.
-    public override void Update() => RespectCloseHotkey = !bench.Placement.HoldsEscape && !commandBox.IsOpen;
+    public bool WasDrawnThisFrame => drawnInFrame == ImGui.GetFrameCount();
+
+    // Where the middle of the window last was, for what should open over it.
+    public Vector2? Centre { get; private set; }
+
+    // Esc stops the placing, closes a menu or the command box, or leaves a text box first; only then does it close the studio.
+    // What Esc closed is already gone in the frame it is pressed, so the frame before is remembered.
+    public override void Update()
+    {
+        var somethingSmaller = ImGui.GetIO().WantTextInput || Kit.APopupIsOpen;
+        RespectCloseHotkey = !bench.Placement.HoldsEscape && !commandBox.IsOpen && !somethingSmaller && !escapeHadSomethingSmallerToClose;
+        escapeHadSomethingSmallerToClose = somethingSmaller;
+    }
 
     protected override void DrawContents()
     {
+        drawnInFrame = ImGui.GetFrameCount();
+        Centre = ImGui.GetWindowPos() + ImGui.GetWindowSize() / 2f;
         titleBar.Draw();
         toolRow.Draw();
         sharing.DrawMenu();
@@ -106,7 +121,7 @@ internal sealed class StudioWindow : ThemedWindow
         canvas.AddRect(corner, corner + size, Palette.Packed(Palette.Accent), rounding);
 
         var stopWidth = Kit.ButtonWidth("Stop");
-        var what = $"Placing {placement.Label} — click in the world to put one down";
+        var what = $"Placing {placement.Label} — click in the world to place one";
         ImGui.SetCursorScreenPos(corner + padding);
         ImGui.AlignTextToFramePadding();
         Kit.Icon(FontAwesomeIcon.HandPointer, Palette.Accent);
@@ -143,8 +158,8 @@ internal sealed class StudioWindow : ThemedWindow
         {
             Kit.EmptyState(
                 FontAwesomeIcon.DoorOpen,
-                "No stage here",
-                "Scenes exist only inside a house or on its yard. Walk into a house, or onto its plot, and the studio opens that stage.");
+                "Not in a house",
+                "Scenes can be built only inside a house or in its yard. Walk into a house, or onto its plot, and the Studio opens the scene for that place.");
             return;
         }
 
@@ -157,7 +172,7 @@ internal sealed class StudioWindow : ThemedWindow
         var (left, centre, below, right) = (Docked(PanelSlot.Left), Docked(PanelSlot.Centre), Docked(PanelSlot.Below), Docked(PanelSlot.Right));
         if (left.Count + centre.Count + below.Count + right.Count == 0)
         {
-            Kit.EmptyState(FontAwesomeIcon.WindowRestore, "Every panel is floating", "Close a floating panel's window, or use the button in its title bar, to dock it here again.");
+            Kit.EmptyState(FontAwesomeIcon.WindowRestore, "Every panel is floating", "To put a panel back here, close its window or use the button in its title bar.");
             return;
         }
 
@@ -226,7 +241,7 @@ internal sealed class StudioWindow : ThemedWindow
         ImGui.PopTextWrapPos();
         ImGui.Spacing();
         ImGui.SetCursorPosX(MathF.Max((available.X - buttons) / 2f, 0f));
-        if (Kit.IconTextButton(FontAwesomeIcon.TicketAlt, "Open the Playbill", "What this venue shows you, and what you have agreed to."))
+        if (Kit.IconTextButton(FontAwesomeIcon.TicketAlt, "Open the Playbill", "What this venue shows you, and what you have allowed."))
         {
             openPlaybill();
         }
@@ -317,7 +332,7 @@ internal sealed class StudioWindow : ThemedWindow
         Kit.Heading(panel.Title);
         ImGui.SameLine();
         ImGui.SetCursorPosX(ImGui.GetCursorPosX() + MathF.Max(0f, ImGui.GetContentRegionAvail().X - Kit.IconButtonWidth));
-        if (Kit.IconButton(FontAwesomeIcon.ExternalLinkAlt, $"Float the {panel.Title} panel as a window of its own", bare: true))
+        if (Kit.IconButton(FontAwesomeIcon.ExternalLinkAlt, $"Open {panel.Title} as a window", bare: true))
         {
             host.Float(panel);
         }
@@ -340,6 +355,17 @@ internal sealed class StudioWindow : ThemedWindow
             {
                 host.Float(panel);
             }
+            else if (ImGui.IsItemClicked(ImGuiMouseButton.Left))
+            {
+                if (panel is IHearsItsTab hearing)
+                {
+                    hearing.TabWasClicked();
+                }
+                else
+                {
+                    bench.LookAtTheSelection();
+                }
+            }
 
             if (tab)
             {
@@ -348,12 +374,18 @@ internal sealed class StudioWindow : ThemedWindow
             }
         }
 
-        if (ImGui.TabItemButton("Float", ImGuiTabItemFlags.Trailing) && tabInFront is { } inFront && panels.Contains(inFront))
+        bool floatIt;
+        using (ImRaii.PushFont(UiBuilder.IconFont))
+        {
+            floatIt = ImGui.TabItemButton($"{FontAwesomeIcon.ExternalLinkAlt.ToIconString()}##float", ImGuiTabItemFlags.Trailing);
+        }
+
+        if (floatIt && tabInFront is { } inFront && panels.Contains(inFront))
         {
             host.Float(inFront);
         }
 
-        Kit.Tip("Float the panel in front as a window of its own. Closing that window docks it here again.");
+        Kit.Tip("Open as a window. Close it to dock again.");
     }
 
     private void DrawContentsOf(IStudioPanel panel)
