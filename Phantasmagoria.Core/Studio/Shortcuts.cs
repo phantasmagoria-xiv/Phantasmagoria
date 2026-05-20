@@ -25,6 +25,7 @@ public static class Shortcuts
 {
     public const int ShiftKey = 0x10;
     public const int ControlKey = 0x11;
+    public const int AltKey = 0x12;
 
     public static readonly IReadOnlyList<(Shortcut Keys, StudioCommand Command)> All =
     [
@@ -44,7 +45,35 @@ public static class Shortcuts
 
     public static string LabelOf(StudioCommand command) => All.First(entry => entry.Command == command).Keys.Label;
 
+    // The Studio's own shortcut a key for a cue would also set off, when it is one.
+    public static StudioCommand? TakenBy(KeyBinding binding) => binding.Alt
+        ? null
+        : All.Where(entry => entry.Keys.Key == binding.Key && entry.Keys.Ctrl == binding.Ctrl && entry.Keys.Shift == binding.Shift)
+            .Select(entry => (StudioCommand?)entry.Command)
+            .FirstOrDefault();
+
+    public static string NameOf(StudioCommand command) => command switch
+    {
+        StudioCommand.Undo => "Undo",
+        StudioCommand.Redo => "Redo",
+        StudioCommand.DeleteSelection => "Delete",
+        StudioCommand.DuplicateSelection => "Duplicate",
+        StudioCommand.SelectEverything => "Select everything",
+        StudioCommand.HideOrShowSelection => "Hide or show",
+        StudioCommand.OpenCommandBox => "the command box",
+        StudioCommand.PlaceAgain => "Place again",
+        StudioCommand.BuildWorkspace => "the Build workspace",
+        StudioCommand.LightWorkspace => "the Light workspace",
+        _ => "the Perform workspace",
+    };
+
     public static string WithShortcut(string what, StudioCommand command) => $"{what} ({LabelOf(command)})";
+
+    // Perform shows nothing of the selection, so there only what does not touch it is listened for.
+    public static bool WorksIn(Workspace workspace, StudioCommand command) =>
+        workspace != Workspace.Perform
+        || command is StudioCommand.Undo or StudioCommand.Redo or StudioCommand.OpenCommandBox
+            or StudioCommand.BuildWorkspace or StudioCommand.LightWorkspace or StudioCommand.PerformWorkspace;
 
     public static StudioCommand For(Workspace workspace) => workspace switch
     {
@@ -55,13 +84,14 @@ public static class Shortcuts
 }
 
 // Turns keys held into commands given once per press. A key already down when listening starts gives nothing until pressed again.
+// Ctrl held with Alt is how some keyboards type letters (AltGr), so it is never a Ctrl shortcut.
 public sealed class ShortcutListener
 {
     private readonly HashSet<int> held = [];
 
     public IReadOnlyList<StudioCommand> Heard(Func<int, bool> isDown, bool listening)
     {
-        var (ctrl, shift) = (isDown(Shortcuts.ControlKey), isDown(Shortcuts.ShiftKey));
+        var (ctrl, shift, alt) = (isDown(Shortcuts.ControlKey), isDown(Shortcuts.ShiftKey), isDown(Shortcuts.AltKey));
         List<StudioCommand>? heard = null;
         foreach (var key in Shortcuts.All.Select(entry => entry.Keys.Key).Distinct())
         {
@@ -78,7 +108,7 @@ public sealed class ShortcutListener
 
             foreach (var (keys, command) in Shortcuts.All)
             {
-                if (keys.Key == key && keys.Ctrl == ctrl && keys.Shift == shift)
+                if (keys.Key == key && keys.Ctrl == ctrl && keys.Shift == shift && !(keys.Ctrl && alt))
                 {
                     (heard ??= []).Add(command);
                 }
