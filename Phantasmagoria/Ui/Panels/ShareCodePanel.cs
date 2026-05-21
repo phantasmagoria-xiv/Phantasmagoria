@@ -2,6 +2,7 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using Phantasmagoria.Core.Scenes;
+using Phantasmagoria.Core.Studio;
 using Phantasmagoria.Interop.Furnishing;
 using Phantasmagoria.Storage;
 using Phantasmagoria.Ui.Studio;
@@ -47,9 +48,9 @@ internal sealed class ShareCodePanel(Workbench bench, FurnishingCatalogue catalo
 
     private void DrawExport()
     {
-        Kit.Heading("Out of this stage");
-        var empty = bench.Scene.IsEmpty ? "The stage is empty." : null;
-        if (Kit.IconTextButton(FontAwesomeIcon.Copy, "Copy share code", "Copy this whole stage to the clipboard as text.", empty) && ShareCode.Of(bench.Scene) is { } code)
+        Kit.Heading("Export this scene");
+        var empty = bench.Scene.IsEmpty ? "The scene is empty." : null;
+        if (Kit.IconTextButton(FontAwesomeIcon.Copy, "Copy share code", "Copies the whole scene as text.", empty) && ShareCode.Of(bench.Scene) is { } code)
         {
             ImGui.SetClipboardText(code);
             outcome = $"Copied ({code.Length} characters).";
@@ -60,7 +61,7 @@ internal sealed class ShareCodePanel(Workbench bench, FurnishingCatalogue catalo
         ImGui.InputTextWithHint("##file-name", "file name", ref fileName, ShareFileStore.LongestName);
         var name = ShareFileStore.NameFrom(fileName);
         ImGui.SameLine();
-        if (Kit.Button("Save to file", "Keep this stage's code in a file on this computer.", empty ?? (name is null ? "Type a file name without slashes or other special characters." : null))
+        if (Kit.Button("Save to file", "Saves the code on this computer.", empty ?? (name is null ? "Type a name without slashes or special characters." : null))
             && name is not null
             && ShareCode.Of(bench.Scene) is { } saved)
         {
@@ -71,7 +72,7 @@ internal sealed class ShareCodePanel(Workbench bench, FurnishingCatalogue catalo
 
     private void DrawImport()
     {
-        Kit.Heading("Into this stage");
+        Kit.Heading("Import into this scene");
         if (Kit.IconTextButton(FontAwesomeIcon.Paste, "Paste share code", "Read a share code from the clipboard. Nothing changes until you choose what to do with it."))
         {
             Take(ShareCode.Read(ImGui.GetClipboardText()));
@@ -122,15 +123,15 @@ internal sealed class ShareCodePanel(Workbench bench, FurnishingCatalogue catalo
         }
 
         ImGui.Spacing();
-        ImGui.TextWrapped($"Read: {arrived.Furnishings.Count} furnishings, {arrived.Lights.Count} lights, {arrived.Effects.Count} effects{(arrived.Environment.IsEmpty ? string.Empty : ", and an environment")}.");
-        if (Confirm.Button("Replace this stage", "Everything on this stage will be replaced by what was read. Undo brings the old stage back.", "Replace it"))
+        ImGui.TextWrapped($"Read: {Counted.Of(arrived.Furnishings.Count, "furnishing")}, {Counted.Of(arrived.Lights.Count, "light")}, {Counted.Of(arrived.Effects.Count, "effect")}{(arrived.Environment.IsEmpty ? string.Empty : ", and an environment")}.");
+        if (Confirm.Button("Replace this scene", "Everything in this scene will be replaced by what was read. Its cues and tempo go too. Undo brings the old scene back.", "Replace it"))
         {
             Bring(arrived, replacing: true);
             return;
         }
 
         ImGui.SameLine();
-        if (Kit.Button("Add to this stage", whyNot: arrived.ItemCount() > 0 ? null : "The code holds no items, only an environment."))
+        if (Kit.Button("Add to this scene", whyNot: arrived.ItemCount() > 0 ? null : "The code holds no items, only an environment."))
         {
             Bring(arrived, replacing: false);
             return;
@@ -154,7 +155,7 @@ internal sealed class ShareCodePanel(Workbench bench, FurnishingCatalogue catalo
 
         arrived = scene.WithoutFurnishings(model => !catalogue.Allows(model));
         var keptOut = scene.Furnishings.Count - arrived.Furnishings.Count;
-        outcome = keptOut == 0 ? null : $"{keptOut} furnishings that cannot be placed were left out.";
+        outcome = keptOut == 0 ? null : $"{Counted.Of(keptOut, "furnishing")} that cannot be placed {Counted.WasOrWere(keptOut)} left out.";
     }
 
     // The reach belongs to the plot the code came from, so the stage keeps its own; either way it is one step to undo.
@@ -171,7 +172,7 @@ internal sealed class ShareCodePanel(Workbench bench, FurnishingCatalogue catalo
         }
 
         bench.Selection.Select(replacing ? [] : fresh.Ids());
-        outcome = replacing ? "The stage was replaced. Undo brings the old one back." : "Added to the stage.";
+        outcome = replacing ? "The scene was replaced. Undo brings the old one back." : "Added to the scene.";
         arrived = null;
     }
 }

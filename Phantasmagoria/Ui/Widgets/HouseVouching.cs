@@ -14,14 +14,14 @@ internal sealed class HouseVouching(LanternLink link, IDataManager data)
 {
     public const string Explanation =
         "When this is on, the plugin tells Lantern at each login which houses this character owns: personal, free company and shared. "
-        + "That is what lets you open a venue at one of them to everyone. A claim lapses after 45 days without a login. Guests never need this.";
+        + "You need this to open a venue at one of them to everyone. Your claim to a house ends after 45 days without a login. Guests never need this.";
 
     private readonly Dictionary<int, string?> districts = [];
 
     public void DrawToggle()
     {
         var vouch = link.Settings.VouchForHouses;
-        if (ImGui.Checkbox("Vouch for my houses", ref vouch))
+        if (ImGui.Checkbox("Send my house list", ref vouch))
         {
             link.VouchForHouses(vouch);
         }
@@ -37,8 +37,8 @@ internal sealed class HouseVouching(LanternLink link, IDataManager data)
         if (link.Vouched.Count == 0)
         {
             Kit.MutedWrapped(link.CanVouch
-                ? "Nothing has been vouched for in this session yet. Houses are read shortly after login; a character that owns no house has nothing to vouch for."
-                : "Vouching starts once this plugin is linked and this character is added to your account.");
+                ? "No houses have been sent this session yet. Houses are read shortly after login. A character that owns no house has nothing to send."
+                : "Houses are sent once this device is linked and this character is added to your account.");
             return;
         }
 
@@ -49,7 +49,7 @@ internal sealed class HouseVouching(LanternLink link, IDataManager data)
         }
 
         ImGui.TableSetupColumn("House", ImGuiTableColumnFlags.WidthStretch, 1f);
-        ImGui.TableSetupColumn("What Lantern says", ImGuiTableColumnFlags.WidthStretch, 1.3f);
+        ImGui.TableSetupColumn("Status", ImGuiTableColumnFlags.WidthStretch, 1.3f);
         ImGui.TableHeadersRow();
         foreach (var estate in link.Vouched)
         {

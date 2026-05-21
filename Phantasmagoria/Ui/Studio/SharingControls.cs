@@ -23,7 +23,7 @@ internal sealed class SharingControls(Workbench bench, TableauSharing sharing, L
 
     public string? WhyNotShared => sharing.Stage switch
     {
-        null => "This stage is not a venue of one of your groups. Register it in Settings, on the Lantern tab.",
+        null => "This house is not a venue of one of your groups. Register it in Settings, on the Lantern tab.",
         { MayPublish: false } => "Only the hosts of this venue can publish here.",
         _ => null,
     };
@@ -46,7 +46,7 @@ internal sealed class SharingControls(Workbench bench, TableauSharing sharing, L
             : sharing.IsLive ? (Palette.Good, Palette.Faded(Palette.Good, 0.18f)) : (Palette.Caution, Palette.Faded(Palette.Caution, 0.18f));
         var tip = sharing.Stage is { } shared
             ? $"{SharingPhrases.LiveLine(sharing.IsLive, shared.MayPublish, sharing.Audience)}\n{SharingPhrases.InBrief(sharing.Standing, sharing.IsEditingLive, sharing.LatestOnLantern)}\nClick for more."
-            : "This stage is not a venue of one of your groups, so only you see it. Click for more.";
+            : "This house is not a venue of one of your groups, so only you see it. Click for more.";
         if (Kit.Pill($"{(brief ? ShortPillText : PillText)}###live-pill", ink, fill, tip))
         {
             OpenMenu();
@@ -57,8 +57,8 @@ internal sealed class SharingControls(Workbench bench, TableauSharing sharing, L
     {
         var mayPublish = sharing.Stage is { MayPublish: true };
         var tip = EditsLive
-            ? "Edit live is on: everyone present sees each change as you make it. Click to work privately until you publish."
-            : "Edit live is off: your changes stay private until you publish. Click to show each change to everyone present as you make it.";
+            ? "Edit live on: everyone here sees each change. Click to work privately."
+            : "Edit live off: changes stay private until you publish. Click to go live.";
         if (Kit.IconButton(FontAwesomeIcon.BroadcastTower, tip, mayPublish ? null : WhyNotShared, lit: mayPublish && EditsLive, colour: sharing.IsEditingLive ? Palette.Good : null))
         {
             EditLive(!EditsLive);
@@ -68,7 +68,7 @@ internal sealed class SharingControls(Workbench bench, TableauSharing sharing, L
     public void DrawPublish(bool withLabel)
     {
         var whyNot = WhyNotPublish;
-        if (Kit.IconTextOrIconButton(withLabel, FontAwesomeIcon.CloudUploadAlt, "Publish", PublishLabel ?? "Send this stage to everyone in the venue.", whyNot, colour: whyNot is null ? Palette.Accent : null))
+        if (Kit.IconTextOrIconButton(withLabel, FontAwesomeIcon.CloudUploadAlt, "Publish", PublishLabel ?? "Send this scene to the venue.", whyNot, colour: whyNot is null ? Palette.Accent : null))
         {
             Publish();
         }
@@ -107,7 +107,7 @@ internal sealed class SharingControls(Workbench bench, TableauSharing sharing, L
             if (sharing.Stage is not { } stage)
             {
                 Kit.Heading("Not shared");
-                ImGui.TextUnformatted("This stage is not a venue of one of your groups, so only you see what you build here.");
+                ImGui.TextUnformatted("This house is not a venue of one of your groups, so only you see what you build here.");
                 if (ImGui.Button("Open Lantern settings"))
                 {
                     openSettings();
@@ -153,7 +153,7 @@ internal sealed class SharingControls(Workbench bench, TableauSharing sharing, L
 
         if (SharingPhrases.MayReturnToThePublishedVersion(standing))
         {
-            if (Confirm.Button("Return to the published version", "Your unpublished changes to this stage will be discarded.", "Discard my changes", whyNot: busy))
+            if (Confirm.Button("Return to the published version", "Your unpublished changes to this scene will be discarded.", "Discard my changes", whyNot: busy))
             {
                 sharing.ReturnToThePublishedVersion();
             }

@@ -10,15 +10,17 @@ public static class SceneParts
         scene.Furnishings.Select(item => item.Id)
             .Concat(scene.Lights.Select(item => item.Id))
             .Concat(scene.Effects.Select(item => item.Id))
+            .Concat(scene.Zones.Select(item => item.Id))
             .ToHashSet();
 
-    public static int ItemCount(this Scene scene) => scene.Furnishings.Count + scene.Lights.Count + scene.Effects.Count;
+    public static int ItemCount(this Scene scene) => scene.Furnishings.Count + scene.Lights.Count + scene.Effects.Count + scene.Zones.Count;
 
     public static Scene Only(this Scene scene, IReadOnlySet<Guid> ids) => Scene.Empty with
     {
         Furnishings = scene.Furnishings.RemoveAll(item => !ids.Contains(item.Id)),
         Lights = scene.Lights.RemoveAll(item => !ids.Contains(item.Id)),
         Effects = scene.Effects.RemoveAll(item => !ids.Contains(item.Id)),
+        Zones = scene.Zones.RemoveAll(item => !ids.Contains(item.Id)),
     };
 
     public static Scene Without(this Scene scene, IReadOnlySet<Guid> ids) => ids.Count == 0
@@ -28,6 +30,7 @@ public static class SceneParts
             Furnishings = scene.Furnishings.RemoveAll(item => ids.Contains(item.Id)),
             Lights = scene.Lights.RemoveAll(item => ids.Contains(item.Id)),
             Effects = scene.Effects.RemoveAll(item => ids.Contains(item.Id)),
+            Zones = scene.Zones.RemoveAll(item => ids.Contains(item.Id)),
         };
 
     public static Scene WithoutFurnishings(this Scene scene, Func<FurnishingModel, bool> keptOut) =>
@@ -41,6 +44,7 @@ public static class SceneParts
             Furnishings = scene.Furnishings.ConvertAll(item => item with { Id = renumbered[item.Id] }),
             Lights = scene.Lights.ConvertAll(item => item with { Id = renumbered[item.Id] }),
             Effects = scene.Effects.ConvertAll(item => item with { Id = renumbered[item.Id] }),
+            Zones = scene.Zones.ConvertAll(item => item with { Id = renumbered[item.Id] }),
             Cues = scene.Cues.Following(renumbered, newId),
         };
     }
@@ -71,6 +75,7 @@ public static class SceneParts
             Furnishings = scene.Furnishings.AddRange(arrivals.Furnishings.Select(item => item with { Group = Named(item.Group) })),
             Lights = scene.Lights.AddRange(arrivals.Lights.Select(item => item with { Group = Named(item.Group) })),
             Effects = scene.Effects.AddRange(arrivals.Effects.Select(item => item with { Group = Named(item.Group) })),
+            Zones = scene.Zones.AddRange(arrivals.Zones.Select(item => item with { Group = Named(item.Group) })),
             Cues = scene.Cues.AddRange(arrivals.Cues.WithGroupsMoved(group => renamed.GetValueOrDefault(group, group)).Where(cue => scene.CueWith(cue.Id) is null)),
         };
     }

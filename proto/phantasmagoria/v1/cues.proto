@@ -29,6 +29,8 @@ message CueTarget {
     string group_shown = 5;
     // Scales every light at once: 0 is a blackout, 1 leaves them as they are.
     bool house_lights = 6;
+    // A furnishing's own animation state: a lamp lit or dark, a lid open or closed. Counts as furnishings.
+    bytes furnishing_state = 7;
   }
 }
 
@@ -42,6 +44,8 @@ message Keyframe {
     // A sky, weather or texture, which switches at the keyframe instead of blending.
     uint32 choice = 5;
     bool shown = 6;
+    // Which of a furnishing's states holds from this keyframe, counted from 0. A furnishing has at most 16.
+    uint32 state = 7;
   }
 }
 

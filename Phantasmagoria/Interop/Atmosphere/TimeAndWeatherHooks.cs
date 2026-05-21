@@ -90,7 +90,7 @@ internal sealed unsafe class TimeAndWeatherHooks : IDisposable
     {
         Guarded(() =>
         {
-            if (director.Target.DayTimeSeconds is not null)
+            if (director.DirectsTheHour)
             {
                 environment->DayTimeSeconds = directedDayTime;
             }

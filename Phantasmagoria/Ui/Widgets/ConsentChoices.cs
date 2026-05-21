@@ -12,19 +12,19 @@ internal static class ConsentChoices
 {
     public static readonly string FlashingWarning =
         "Photosensitivity warning: flashing and strobing lights can trigger seizures in people with photosensitive epilepsy. "
-        + "Leave this off if that could be you or anyone who watches your screen. While it is off, strobes hold steady and hard-edged chases fade instead of snapping. "
-        + $"Even when it is on, Phantasmagoria always limits flashes to at most {FlashLimiter.MostFlashesPerSecond} a second.";
+        + "Leave this off if that could be you or anyone who watches your screen. While it is off, strobes stay steady and hard-edged chases fade instead of snapping. "
+        + $"Even when it is on, Phantasmagoria always limits flashes to at most {FlashLimiter.MostFlashesPerSecond} a second. That limit cannot be turned off.";
 
     private static readonly (Joining Choice, string Label, string Meaning)[] AtPublicVenues =
     [
         (Joining.Ask, "Ask the first time at each venue (recommended)", "You are asked once at each venue. After you join one, it does not ask again."),
-        (Joining.Always, "Always join", "Every venue open to everyone shows you its scene without asking, within the kinds you allow above."),
-        (Joining.Never, "Never", "Venues open to everyone show you nothing and do not ask. Venues of groups you belong to still ask."),
+        (Joining.Always, "Always join", "Every venue that is open to everyone shows you its scene without asking. It can still change only the kinds of things you allow above."),
+        (Joining.Never, "Never", "Venues that are open to everyone show you nothing and do not ask. Venues of groups you belong to still ask."),
     ];
 
     public static string NameOf(SceneKind kind) => kind switch
     {
-        SceneKind.Environment => "Sky, fog and light of the place",
+        SceneKind.Environment => "Sky, fog and ambient light",
         SceneKind.TimeAndWeather => "Time of day and weather",
         SceneKind.Furnishings => "Furnishings",
         SceneKind.Lights => "Lights",
@@ -33,13 +33,23 @@ internal static class ConsentChoices
         _ => kind.ToString(),
     };
 
-    public static void DrawGrants(ConsentGate consent)
+    public static void DrawGrants(ConsentGate consent, bool sideBySide = false)
     {
+        var isSecondOfAPair = false;
         foreach (var kind in Grants.Kinds)
         {
             if (kind == SceneKind.Flashing)
             {
                 ImGui.Spacing();
+            }
+            else if (sideBySide)
+            {
+                if (isSecondOfAPair)
+                {
+                    ImGui.SameLine(ImGui.GetContentRegionAvail().X / 2f);
+                }
+
+                isSecondOfAPair = !isSecondOfAPair;
             }
 
             var allowed = consent.Book.Grants.Allows(kind);

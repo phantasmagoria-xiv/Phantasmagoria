@@ -18,6 +18,6 @@ public readonly record struct BudgetGauge(int Used, int Limit)
     public BudgetLevel Level => Used >= Limit ? BudgetLevel.Full : Fraction >= NearlyFullFrom ? BudgetLevel.NearlyFull : BudgetLevel.Roomy;
 
     public string Describe(string noun) => Level == BudgetLevel.Full
-        ? $"{Used} of {Limit} {noun}: the stage holds no more."
+        ? $"{Used} of {Limit} {noun}: the scene is full."
         : $"{Used} of {Limit} {noun}. Room for {Remaining} more.";
 }

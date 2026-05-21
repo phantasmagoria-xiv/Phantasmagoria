@@ -54,19 +54,19 @@ internal sealed class EnvironmentEditor(
 
     private void DrawShortcuts(string? whyNot)
     {
-        if (Kit.Button("Copy the real world", "Fill every group with what the game shows here now. Nothing is switched on.", whyNot))
+        if (Kit.Button("Copy from the game", "Fills every group with what the game shows here now. Nothing is switched on.", whyNot))
         {
             board.CopyTheRealWorld();
         }
 
         Kit.NextInRow(Kit.ButtonWidth("All on"));
-        if (Kit.Button("All on", "Switch on every look group.", whyNot))
+        if (Kit.Button("All on", "Switch on every group.", whyNot))
         {
             Desk.SwitchEveryLook(true);
         }
 
         Kit.NextInRow(Kit.ButtonWidth("All off"));
-        if (Kit.Button("All off", "Switch everything off, time and weather too: the game's own environment shows.", Desk.SwitchedOnCount == 0 ? "Nothing is switched on." : null))
+        if (Kit.Button("All off", "Switch everything off, including time and weather. The game's own environment shows.", Desk.SwitchedOnCount == 0 ? "Nothing is switched on." : null))
         {
             Desk.SwitchEverythingOff();
         }
@@ -85,7 +85,7 @@ internal sealed class EnvironmentEditor(
             }
         }
 
-        Kit.Tip(whyNot ?? (on ? "On: everyone here sees your values." : "Off: the game's own shows. The values are kept."));
+        Kit.Tip(whyNot ?? (on ? "On: everyone here sees your values." : "Off: the game's own values show. Yours are kept."));
         ImGui.SameLine();
         using var ink = ImRaii.PushColor(ImGuiCol.Text, on ? Palette.Text : Palette.Muted);
         return ImGui.CollapsingHeader(name);
@@ -103,6 +103,8 @@ internal sealed class EnvironmentEditor(
         {
             return;
         }
+
+        using var unusable = ImRaii.Disabled(whyNot is not null);
 
         var (colour, distance, thickness, opacity) = Desk.Draft.Fog;
         PropertyGrid.Row("Colour");
@@ -129,6 +131,8 @@ internal sealed class EnvironmentEditor(
             return;
         }
 
+        using var unusable = ImRaii.Disabled(whyNot is not null);
+
         var (colour, saturation) = Desk.Draft.Ambient;
         PropertyGrid.Row("Colour");
         ImGui.ColorEdit3("##colour", ref colour);
@@ -149,6 +153,8 @@ internal sealed class EnvironmentEditor(
         {
             return;
         }
+
+        using var unusable = ImRaii.Disabled(whyNot is not null);
 
         PropertyGrid.Row("Sky", $"{skies.SkyIds.Count} skies are in the game.");
         using var combo = ImRaii.Combo("##sky", $"Sky {Desk.Draft.SkyTextureId}");
@@ -179,6 +185,8 @@ internal sealed class EnvironmentEditor(
             return;
         }
 
+        using var unusable = ImRaii.Disabled(whyNot is not null);
+
         var (sunlight, moonlight) = Desk.Draft.Sun;
         PropertyGrid.Row("Sunlight");
         ImGui.ColorEdit3("##sunlight", ref sunlight, ImGuiColorEditFlags.Hdr | ImGuiColorEditFlags.Float);
@@ -200,8 +208,10 @@ internal sealed class EnvironmentEditor(
             return;
         }
 
+        using var unusable = ImRaii.Disabled(whyNot is not null);
+
         var (constellations, constellationCount, starCount, galaxy, starIntensity, moonColour, moonBrightness) = Desk.Draft.Stars;
-        PropertyGrid.Row("Star count", "The main control: about 5 on a clear night.");
+        PropertyGrid.Row("Star count", "About 5 on a clear night.");
         ImGui.DragFloat("##star-count", ref starCount, 0.05f);
         PropertyGrid.Row("Star intensity");
         ImGui.DragFloat("##star-intensity", ref starIntensity, 0.01f);
@@ -234,6 +244,8 @@ internal sealed class EnvironmentEditor(
             return;
         }
 
+        using var unusable = ImRaii.Disabled(whyNot is not null);
+
         var (primary, secondary, shadowStop, height, texture, sideTexture) = Desk.Draft.Clouds;
         PropertyGrid.Row("Colour");
         ImGui.ColorEdit3("##colour", ref primary);
@@ -263,6 +275,8 @@ internal sealed class EnvironmentEditor(
             return;
         }
 
+        using var unusable = ImRaii.Disabled(whyNot is not null);
+
         var (raindrops, intensity, weight, scatter, size, colour) = Desk.Draft.Rain;
         PropertyGrid.Row("Raindrops");
         ImGui.DragFloat("##raindrops", ref raindrops, 0.01f);
@@ -291,6 +305,8 @@ internal sealed class EnvironmentEditor(
         {
             return;
         }
+
+        using var unusable = ImRaii.Disabled(whyNot is not null);
 
         var (intensity, weight, spread, speed, size, colour, glow, spin, texture) = Desk.Draft.Particles;
         PropertyGrid.Row("Texture", "The number of a particle texture in the game: 1 is snow.");
@@ -330,6 +346,8 @@ internal sealed class EnvironmentEditor(
             return;
         }
 
+        using var unusable = ImRaii.Disabled(whyNot is not null);
+
         var (direction, angle, speed) = Desk.Draft.Wind;
         PropertyGrid.Row("Direction");
         ImGui.SliderAngle("##direction", ref direction, -180f, 180f);
@@ -353,6 +371,8 @@ internal sealed class EnvironmentEditor(
             return;
         }
 
+        using var unusable = ImRaii.Disabled(whyNot is not null);
+
         var hour = Desk.DayTimeSeconds / SecondsPerHour;
         PropertyGrid.Row("Hour", $"The game's own time here is {StageTitle.ClockOf(board.RealDayTimeSeconds)}.");
         if (ImGui.SliderFloat("##hour", ref hour, 0f, 24f, StageTitle.ClockOf(Desk.DayTimeSeconds)))
@@ -374,13 +394,15 @@ internal sealed class EnvironmentEditor(
             return;
         }
 
+        using var unusable = ImRaii.Disabled(whyNot is not null);
+
         if (weatherShown.Id != Desk.WeatherId)
         {
             var id = Desk.WeatherId;
             weatherShown = (id, weathers.Everywhere.FirstOrDefault(entry => entry.Id == id)?.Name ?? "Choose…");
         }
 
-        PropertyGrid.Row("Weather", $"One of this zone's own weathers. The game's own weather here is number {timeAndWeather.RealWeather}.");
+        PropertyGrid.Row("Weather", $"One of this area's own weathers. The game's own weather here is number {timeAndWeather.RealWeather}.");
         using var combo = ImRaii.Combo("##weather", weatherShown.Name);
         if (!combo)
         {

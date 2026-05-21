@@ -22,6 +22,7 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
     private const string DragKind = "phantasmagoria-outline";
     private const int NameBytes = 256;
     private const int MostDeletedUnasked = 5;
+    private const int FramesARenameMayGoUndrawn = 2;
 
     private string words = string.Empty;
     private OutlineKind? kindShown;
@@ -40,6 +41,8 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
     private bool listHasFocus;
     private int foldersMade;
     private Action<int>? drawRow;
+    private (Scene? Scene, StageOutline? Kept) outOfPlayFor;
+    private (int Hidden, int Locked) outOfPlay;
 
     public string Title => "Outliner";
 
@@ -58,10 +61,12 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
     public void Draw()
     {
         FollowTheOutline();
+        StopRenamingWhatIsOutOfSight();
         DrawHeader();
 
         dropHint = null;
-        var footerHeight = ImGui.GetFrameHeightWithSpacing();
+        var summary = Summary();
+        var footerHeight = FooterHeightFor(summary);
         using (var list = ImRaii.Child("rows", new Vector2(0f, -footerHeight), false))
         {
             if (list)
@@ -73,7 +78,7 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
             }
         }
 
-        DrawFooter();
+        DrawFooter(summary);
         AskBeforeDeletingMany();
         if (ImGui.GetDragDropPayload().IsNull)
         {
@@ -94,6 +99,15 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
         folders = kept.FoldersWith(bench.Scene);
         rows = Outline.Rows(items, filter, kept.Folded, kept.EmptyFolders);
         if (renaming is { } edit && Outline.IndexOf(rows, edit.Key) < 0)
+        {
+            renaming = null;
+        }
+    }
+
+    // A name being typed on a line that is no longer drawn (scrolled away, or the panel was away) could never be finished.
+    private void StopRenamingWhatIsOutOfSight()
+    {
+        if (renaming is { } edit && ImGui.GetFrameCount() - edit.LastDrawnInFrame > FramesARenameMayGoUndrawn)
         {
             renaming = null;
         }
@@ -124,7 +138,7 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
         }
 
         ImGui.SameLine();
-        if (Kit.IconButton(FontAwesomeIcon.CheckDouble, Shortcuts.WithShortcut("Select everything", StudioCommand.SelectEverything), bench.Outline.Count == 0 ? "The stage is empty." : null))
+        if (Kit.IconButton(FontAwesomeIcon.CheckDouble, Shortcuts.WithShortcut("Select everything", StudioCommand.SelectEverything), bench.Outline.Count == 0 ? "The scene is empty." : null))
         {
             bench.SelectEverything();
         }
@@ -133,6 +147,10 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
         DrawKindChip("Furnishings", OutlineKind.Furnishing, "Show only furnishings");
         DrawKindChip("Lights", OutlineKind.Light, null);
         DrawKindChip("Effects", OutlineKind.Effect, null);
+        if (bench.Scene.Zones.Count > 0 || kindShown == OutlineKind.Zone)
+        {
+            DrawKindChip("Zones", OutlineKind.Zone, null);
+        }
     }
 
     private void DrawKindChip(string label, OutlineKind? kind, string tip)
@@ -198,13 +216,13 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
     {
         if (bench.Outline.Count == 0 && rows.Count == 0)
         {
-            Kit.EmptyState(FontAwesomeIcon.Cubes, "Nothing placed yet", "Choose a furnishing, light or effect in the browser and add it at your feet, or place it by clicking in the world.");
+            Kit.EmptyState(FontAwesomeIcon.Cubes, "Nothing placed yet", "Choose a furnishing, light or effect in its panel, then add it where you are standing or click in the world to place it.");
             return;
         }
 
         if (rows.Count == 0)
         {
-            Kit.EmptyState(FontAwesomeIcon.Search, "Nothing matches", "No item on this stage is of that kind, tag and name.");
+            Kit.EmptyState(FontAwesomeIcon.Search, "Nothing matches", "No item in this scene matches that kind, tag and name.");
             return;
         }
 
@@ -255,6 +273,7 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
         if (ImGui.IsItemClicked(ImGuiMouseButton.Right))
         {
             cursor = row.Key;
+            bench.LookAtTheSelection();
             if (!selected)
             {
                 Selection.Select(row.Members);
@@ -282,6 +301,7 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
     {
         var io = ImGui.GetIO();
         cursor = row.Key;
+        bench.LookAtTheSelection();
         if (row.IsGroup)
         {
             if (IsOnTheCaret(row, corner))
@@ -387,7 +407,7 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
         ImGui.SameLine(0f, 0f);
         if (Kit.IconButton(
                 allLocked ? FontAwesomeIcon.Lock : FontAwesomeIcon.LockOpen,
-                allLocked ? $"Unlock {what}" : $"Lock {what} where it stands: the gizmo will not move it",
+                allLocked ? $"Unlock {what}" : $"Lock {what}: it cannot be moved, changed or deleted until you unlock it",
                 colour: locked > 0 ? Palette.Caution : Palette.Faded(Palette.Text, 0.7f),
                 bare: true))
         {
@@ -493,6 +513,7 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
     {
         OutlineKind.Light => FontAwesomeIcon.Lightbulb,
         OutlineKind.Effect => FontAwesomeIcon.Magic,
+        OutlineKind.Zone => FontAwesomeIcon.Bullseye,
         _ => FontAwesomeIcon.Couch,
     };
 
@@ -500,6 +521,7 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
     {
         OutlineKind.Light => Palette.Caution,
         OutlineKind.Effect => Palette.Accent,
+        OutlineKind.Zone => Palette.Cool,
         _ => Palette.Muted,
     };
 
@@ -510,6 +532,7 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
 
     private void DrawRenaming(OutlineRow row, Renaming edit, Vector2 corner, Vector2 size)
     {
+        edit.LastDrawnInFrame = ImGui.GetFrameCount();
         var labelStart = Decorate(row, corner, size, corner.X + size.X, withLabel: false);
         ImGui.SetCursorScreenPos(new Vector2(labelStart, corner.Y));
         ImGui.SetNextItemWidth(MathF.Max(corner.X + size.X - labelStart, Kit.Scaled(60f)));
@@ -594,7 +617,7 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
 
         // A filter would hide a folder with nothing in it, and it is about to be named where it appears.
         (words, kindShown, tagShown) = (string.Empty, null, null);
-        var gesture = $"new folder {++foldersMade}";
+        var gesture = Gesture.AcrossActions($"new folder {++foldersMade}");
         if (holding is { Folder: { } inner })
         {
             var withIt = new HashSet<string>(folders, StringComparer.Ordinal) { path };
@@ -831,7 +854,7 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
 
         var folder = row.Group!;
         var held = bench.Kept.ColourOf(folder);
-        Kit.Muted("Yours alone: not sent to anyone");
+        Kit.Muted("Only you see this colour");
         if (ImGui.MenuItem("No colour", string.Empty, held == ColourTag.None))
         {
             bench.Keep(kept => kept.Coloured(folder, ColourTag.None));
@@ -901,8 +924,8 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
 
         var from = cursor ?? (Selection.Selected is { } id ? new OutlineKey(id) : null);
         var at = from is { } key ? Outline.IndexOf(rows, key) : -1;
-        // With the outliner in front, Delete on a folder's line takes the folder too, and asks first when it holds a lot.
-        if (at >= 0 && rows[at] is { IsGroup: true } onFolder)
+        // With the outliner in front, Delete on a folder's line takes the folder too while the folder is what is selected, and asks first when it holds a lot.
+        if (at >= 0 && rows[at] is { IsGroup: true } onFolder && Selection.All.SetEquals(onFolder.Members))
         {
             bench.DeleteInstead = () => Delete(bench.Scene.Within(onFolder.Group!).ToHashSet(), onFolder.Group);
         }
@@ -987,6 +1010,7 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
 
     private void DeleteNow(HashSet<Guid> ids, string? folder)
     {
+        var before = bench.Scene.ItemCount();
         if (ids.Count > 0 && !bench.ApplyKeepingFolders(scene => scene.Without(ids)))
         {
             return;
@@ -997,9 +1021,9 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
             bench.Keep(kept => kept.WithoutFolder(folder));
         }
 
-        if (ids.Count > 0)
+        if (before - bench.Scene.ItemCount() is > 0 and var deleted)
         {
-            bench.Say(ids.Count == 1 ? "Deleted 1 item. Undo brings it back." : $"Deleted {ids.Count} items. Undo brings them back.");
+            bench.Say(deleted == 1 ? "Deleted 1 item." : $"Deleted {deleted} items.");
         }
     }
 
@@ -1029,7 +1053,7 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
         }
     }
 
-    private void DrawFooter()
+    private void DrawFooter(string summary)
     {
         ImGui.AlignTextToFramePadding();
         if (renaming?.Refusal is { } refusal)
@@ -1054,21 +1078,51 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
             ImGui.SameLine();
         }
 
+        ImGui.PushTextWrapPos(0f);
+        Kit.Muted(summary);
+        ImGui.PopTextWrapPos();
+        Kit.Tip("Click selects one; Ctrl-click adds or removes; Shift-click selects a range. Click a folder to select all in it. Double-click or F2 renames. Drag onto a folder to move. Arrow keys move through the list. Right-click for more.");
+    }
+
+    private string Summary()
+    {
         var scene = bench.Scene;
-        var kept = bench.Kept;
-        var summary = $"{scene.Furnishings.Count} furnishings · {scene.Lights.Count} lights · {scene.Effects.Count} effects";
+        var summary = $"{Counted.Of(scene.Furnishings.Count, "furnishing")} · {Counted.Of(scene.Lights.Count, "light")} · {Counted.Of(scene.Effects.Count, "effect")}";
+        if (scene.Zones.Count > 0)
+        {
+            summary += $" · {Counted.Of(scene.Zones.Count, "zone")}";
+        }
+
         if (Selection.All.Count > 0)
         {
             summary += $" · selected: {bench.Facts.Describe()}";
         }
 
-        if (!kept.Hidden.IsEmpty || !kept.Locked.IsEmpty)
+        var (hidden, locked) = HiddenAndLockedInTheScene();
+        return hidden + locked > 0 ? $"{summary} · {hidden} hidden, {locked} locked" : summary;
+    }
+
+    // What is kept about items names some that an undo could bring back. Only those in the scene now are counted.
+    private (int Hidden, int Locked) HiddenAndLockedInTheScene()
+    {
+        var (scene, kept) = (bench.Scene, bench.Kept);
+        if (!ReferenceEquals(outOfPlayFor.Scene, scene) || !ReferenceEquals(outOfPlayFor.Kept, kept))
         {
-            summary += $" · {kept.Hidden.Count} hidden, {kept.Locked.Count} locked";
+            var inTheScene = scene.Ids();
+            outOfPlayFor = (scene, kept);
+            outOfPlay = (kept.Hidden.Count(inTheScene.Contains), kept.Locked.Count(inTheScene.Contains));
         }
 
-        Kit.Muted(summary);
-        Kit.Tip("Click selects one; Ctrl-click adds or removes; Shift-click selects a range. Click a folder to select all in it. Double-click or F2 renames. Drag onto a folder to move. Arrow keys walk the tree. Right-click for more.");
+        return outOfPlay;
+    }
+
+    // A narrow panel wraps the summary, and the list gives up the lines it needs.
+    private float FooterHeightFor(string summary)
+    {
+        var style = ImGui.GetStyle();
+        var beside = bench.Soloed.Count > 0 ? Kit.ButtonWidth("End solo") + style.ItemSpacing.X : 0f;
+        var wrapped = ImGui.CalcTextSize(summary, false, MathF.Max(ImGui.GetContentRegionAvail().X - beside, 1f)).Y;
+        return MathF.Max(ImGui.GetFrameHeight(), wrapped + style.FramePadding.Y * 2f) + style.ItemSpacing.Y;
     }
 
     private sealed class Renaming(OutlineKey key, string text, string? gesture)
@@ -1082,5 +1136,7 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
         public bool WantsFocus { get; set; } = true;
 
         public string? Refusal { get; set; }
+
+        public int LastDrawnInFrame { get; set; } = ImGui.GetFrameCount();
     }
 }

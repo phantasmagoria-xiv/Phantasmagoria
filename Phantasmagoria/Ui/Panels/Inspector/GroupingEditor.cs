@@ -16,7 +16,7 @@ internal sealed class GroupingEditor(Workbench bench)
     {
         var selection = bench.Selection;
         Kit.Muted(facts.SharedGroup is { } shared ? $"In group {shared}" : facts.AnyIsGrouped ? "In more than one group" : "Not in a group");
-        Kit.Tip("A group is a folder in the outliner, and a slash makes a folder inside a folder: Dance floor/Rig. Lights that chase or run a pattern do so with the lights of their own folder.");
+        Kit.Tip("A group is a folder in the outliner. A slash makes a folder inside a folder: Dance floor/Rig. A chase or pattern animation runs across the lights in the same folder.");
 
         var buttons = Kit.ButtonWidth("Group") + Kit.ButtonWidth("Ungroup") + ImGui.GetStyle().ItemSpacing.X * 2f;
         ImGui.SetNextItemWidth(MathF.Max(ImGui.GetContentRegionAvail().X - buttons, Kit.Scaled(80f)));
@@ -24,8 +24,8 @@ internal sealed class GroupingEditor(Workbench bench)
         var name = GroupPath.Clean(groupName);
 
         ImGui.SameLine();
-        var whyNotGroup = name is null ? $"Type a name of up to {GroupName.Longest} characters, or up to {GroupPath.Deepest} of them with slashes between." : name == facts.SharedGroup ? "The selection is already this group." : null;
-        if (Kit.Button("Group", "Put the selection in a group of this name.", whyNotGroup) && name is not null)
+        var whyNotGroup = name is null ? $"A name of up to {GroupName.Longest} characters, at most {GroupPath.Deepest} deep." : name == facts.SharedGroup ? "Already in this group." : null;
+        if (Kit.Button("Group##make", null, whyNotGroup) && name is not null)
         {
             var ids = selection.All.ToHashSet();
             bench.Apply(scene => scene.Grouped(ids, name));
@@ -41,7 +41,7 @@ internal sealed class GroupingEditor(Workbench bench)
         if (facts.SharedGroup is { } group)
         {
             var members = bench.Scene.MembersOf(group);
-            if (Kit.Button("Select whole group", whyNot: members.Count > facts.Count ? null : "The whole group is selected already."))
+            if (Kit.Button("Select whole group", whyNot: members.Count > facts.Count ? null : "Already all selected."))
             {
                 selection.Select(members);
             }

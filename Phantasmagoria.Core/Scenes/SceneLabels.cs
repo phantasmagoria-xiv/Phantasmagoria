@@ -20,6 +20,11 @@ public static class SceneLabels
             return new ItemLabel(light.Name, light.Tag, light.Note);
         }
 
+        if (scene.Zones.Find(item => item.Id == id) is { } zone)
+        {
+            return new ItemLabel(zone.Name, zone.Tag, zone.Note);
+        }
+
         return scene.Effects.Find(item => item.Id == id) is { } effect ? new ItemLabel(effect.Name, effect.Tag, effect.Note) : null;
     }
 
@@ -30,6 +35,7 @@ public static class SceneLabels
         var tags = chosen.Furnishings.Select(item => item.Tag)
             .Concat(chosen.Lights.Select(item => item.Tag))
             .Concat(chosen.Effects.Select(item => item.Tag))
+            .Concat(chosen.Zones.Select(item => item.Tag))
             .Distinct()
             .Take(2)
             .ToArray();
@@ -100,6 +106,8 @@ public static class SceneLabels
             Wanted(item.Id, item.Name, item.Tag, item.Note) is { } label ? item with { Name = label.Name, Tag = label.Tag, Note = label.Note } : item);
         var effects = scene.Effects.ConvertAll(item =>
             Wanted(item.Id, item.Name, item.Tag, item.Note) is { } label ? item with { Name = label.Name, Tag = label.Tag, Note = label.Note } : item);
-        return changed ? scene with { Furnishings = furnishings, Lights = lights, Effects = effects } : scene;
+        var zones = scene.Zones.ConvertAll(item =>
+            Wanted(item.Id, item.Name, item.Tag, item.Note) is { } label ? item with { Name = label.Name, Tag = label.Tag, Note = label.Note } : item);
+        return changed ? scene with { Furnishings = furnishings, Lights = lights, Effects = effects, Zones = zones } : scene;
     }
 }

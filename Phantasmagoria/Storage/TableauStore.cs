@@ -13,7 +13,17 @@ internal sealed class TableauStore(string folder, IPluginLog log)
             return Scene.Empty;
         }
 
-        var scene = TableauCodec.FromJson(File.ReadAllText(path));
+        Scene? scene;
+        try
+        {
+            scene = TableauCodec.FromJson(File.ReadAllText(path));
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            log.Warning(failure, "Could not open the tableau for {Stage}", stageKey);
+            return Scene.Empty;
+        }
+
         if (scene is null)
         {
             log.Warning("The tableau for {Stage} could not be read and was ignored", stageKey);
@@ -35,7 +45,7 @@ internal sealed class TableauStore(string folder, IPluginLog log)
             Directory.CreateDirectory(folder);
             File.WriteAllText(PathFor(stageKey), TableauCodec.ToJson(scene));
         }
-        catch (IOException failure)
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
         {
             log.Warning(failure, "Could not save the tableau for {Stage}", stageKey);
         }

@@ -25,6 +25,7 @@ internal sealed class PanelHost
         this.layouts = layouts;
         this.log = log;
         Panels = panels;
+        layouts.Change(layout => layout.FloatingOnly([.. panels.Select(panel => panel.Title)]));
         windows = panels.ToDictionary(panel => panel, panel => new PanelWindow(panel, this, bench, log));
         foreach (var (panel, window) in windows)
         {
@@ -54,6 +55,7 @@ internal sealed class PanelHost
     // A panel the workspace leaves out is shown in the nearest workspace that has it.
     public void BringForward(IStudioPanel panel)
     {
+        (panel as IHearsItsTab)?.TabWasClicked();
         if (IsFloating(panel))
         {
             windows[panel].BringToFront();
@@ -126,6 +128,7 @@ internal sealed class PanelWindow : ThemedWindow
     private readonly IStudioPanel panel;
     private readonly PanelHost host;
     private readonly Workbench bench;
+    private bool hadFocus;
 
     public PanelWindow(IStudioPanel panel, PanelHost host, Workbench bench, IPluginLog log)
         : base($"{panel.Title}###phantasmagoria-panel-{panel.Title}", log)
@@ -140,7 +143,7 @@ internal sealed class PanelWindow : ThemedWindow
         TitleBarButtons.Add(new TitleBarButton
         {
             Icon = FontAwesomeIcon.Compress,
-            ShowTooltip = () => ImGui.SetTooltip("Dock this panel in the studio again"),
+            ShowTooltip = () => ImGui.SetTooltip("Put this panel back in the Studio window"),
             Click = _ => host.Dock(panel),
         });
     }
@@ -153,10 +156,23 @@ internal sealed class PanelWindow : ThemedWindow
     {
         if (bench.Stage is null)
         {
-            Kit.EmptyState(FontAwesomeIcon.DoorOpen, "No stage here", "Scenes exist only inside a house or on its yard.");
+            Kit.EmptyState(FontAwesomeIcon.DoorOpen, "Not in a house", "Scenes can be built only inside a house or in its yard.");
             return;
         }
 
+        HearFocusArriving();
         host.Draw(panel);
+    }
+
+    // A floating panel has no tab to click, so coming into focus stands for it.
+    private void HearFocusArriving()
+    {
+        var hasFocus = ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows);
+        if (hasFocus && !hadFocus)
+        {
+            (panel as IHearsItsTab)?.TabWasClicked();
+        }
+
+        hadFocus = hasFocus;
     }
 }

@@ -20,7 +20,7 @@ internal sealed class AnimatorEditor(Workbench bench, ClubKit club)
 
     private static readonly LightAnimationKind[] Kinds = Enum.GetValues<LightAnimationKind>();
     private static readonly string[] KindNames = [.. Kinds.Select(NameOf)];
-    private static readonly string[] PatternNames = ["Alternate: every other light", "Checker: like a chessboard", "Wave: a swell that travels", "Random: lots drawn each step"];
+    private static readonly string[] PatternNames = ["Alternate: every other light", "Checker: like a chessboard", "Wave: a swell that travels", "Random: new picks each step"];
 
     private string? group;
     private int targets;
@@ -31,7 +31,7 @@ internal sealed class AnimatorEditor(Workbench bench, ClubKit club)
         var lights = ChooseLights(scene);
         if (lights.Count == 0)
         {
-            Kit.MutedWrapped("Select lights in the outliner, or choose a group of lights above, to give them an animation.");
+            Kit.MutedWrapped("Select lights in the outliner or choose a group above.");
             return;
         }
 
@@ -90,7 +90,7 @@ internal sealed class AnimatorEditor(Workbench bench, ClubKit club)
             }
         }
 
-        Kit.Tip("Whose animation this is. Every light named here is given the same animation.");
+        Kit.Tip("The lights this animation applies to. They all get the same animation.");
         return group is { } wholeGroup ? [.. scene.Lights.Where(light => light.Group == wholeGroup)] : selected;
     }
 
@@ -111,7 +111,7 @@ internal sealed class AnimatorEditor(Workbench bench, ClubKit club)
         }
 
         var (rate, every) = (animation.CyclesPerSecond, animation.Every);
-        var once = animation.RunsOverAGroup ? "the lights step on by one" : "it comes round";
+        var once = animation.RunsOverAGroup ? "the lights move on by one" : "the animation completes one cycle";
         var fastest = animation.Kind is LightAnimationKind.Flicker or LightAnimationKind.Pulse or LightAnimationKind.Strobe
             ? LightAnimator.MaximumBrightnessCyclesPerSecond
             : FastestRate;
@@ -121,7 +121,7 @@ internal sealed class AnimatorEditor(Workbench bench, ClubKit club)
         var (depth, phase) = (animation.Depth, animation.Phase);
         if (animation.Kind != LightAnimationKind.ColourCycle)
         {
-            PropertyGrid.Row("Depth", "How far the lights dim: at 1 they go fully dark, at 0 nothing shows.");
+            PropertyGrid.Row("Depth", "How far the lights dim: at 1 they go fully dark, at 0 they do not change.");
             if (ImGui.SliderFloat("##depth", ref depth, 0f, 1f, "%.2f"))
             {
                 changed = "depth";
@@ -149,13 +149,13 @@ internal sealed class AnimatorEditor(Workbench bench, ClubKit club)
     {
         string? changed = null;
         var (width, bounces) = (animation.Width > 0f ? animation.Width : 1f, animation.Bounces);
-        PropertyGrid.Row("Width", "How many lights are lit at once as the chase runs.");
+        PropertyGrid.Row("Width", "Lights lit at once.");
         if (ImGui.SliderFloat("##width", ref width, 1f, Math.Clamp(lights, 2f, LightAnimation.WidestChase), "%.1f"))
         {
             changed = "width";
         }
 
-        PropertyGrid.Row("Bounces", "Runs to the end and back, instead of round again from the start.");
+        PropertyGrid.Row("Bounces", "Runs back instead of starting over.");
         if (ImGui.Checkbox("##bounces", ref bounces))
         {
             changed = "bounces";
@@ -178,7 +178,7 @@ internal sealed class AnimatorEditor(Workbench bench, ClubKit club)
         var seed = unchecked((int)animation.Seed);
         if ((LightPattern)pattern == LightPattern.Random)
         {
-            PropertyGrid.Row("Seed", "Every guest draws the same lots from it. Another seed gives another run of lots.");
+            PropertyGrid.Row("Seed", "Every guest gets the same random pattern from this number. A different seed gives a different pattern.");
             ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X - Kit.IconButtonWidth - ImGui.GetStyle().ItemSpacing.X);
             if (ImGui.InputInt("##seed", ref seed, 0, 0))
             {
@@ -186,7 +186,7 @@ internal sealed class AnimatorEditor(Workbench bench, ClubKit club)
             }
 
             ImGui.SameLine();
-            if (Kit.IconButton(FontAwesomeIcon.Dice, "Another seed"))
+            if (Kit.IconButton(FontAwesomeIcon.Dice, "New seed"))
             {
                 seed = Random.Shared.Next();
                 changed = "seed";
@@ -201,13 +201,13 @@ internal sealed class AnimatorEditor(Workbench bench, ClubKit club)
     {
         string? changed = null;
         var (around, hard) = (animation.Around, animation.HardEdged);
-        PropertyGrid.Row("Around", "Takes the group as a ring, in order around its centre, instead of as a line from one end to the other.");
+        PropertyGrid.Row("Around", "Treats the group as a ring around its centre, instead of a line from one end to the other.");
         if (ImGui.Checkbox("##around", ref around))
         {
             changed = "around";
         }
 
-        PropertyGrid.Row("Hard edged", "Lights snap on and off instead of fading. This is flashing: only guests who allow flashing see it, and the rest see the fade.");
+        PropertyGrid.Row("Hard edged", "Snap on and off instead of fading. Guests who don't allow flashing see a fade.");
         if (ImGui.Checkbox("##hard", ref hard))
         {
             changed = "hard";
@@ -234,14 +234,14 @@ internal sealed class AnimatorEditor(Workbench bench, ClubKit club)
     {
         if (animation.RunsOverAGroup && lights.Any(light => light.Group is null))
         {
-            Kit.Notice(FontAwesomeIcon.InfoCircle, "A chase or pattern runs over the lights of one group. Lights in no group each run alone: group them in the inspector.", Palette.Caution);
+            Kit.Notice(FontAwesomeIcon.InfoCircle, "A chase or pattern runs over the lights of one group. A light that is in no group runs on its own. Group lights in the inspector.", Palette.Caution);
         }
 
         if (animation.Flashes)
         {
             Kit.Notice(
                 FontAwesomeIcon.ExclamationTriangle,
-                "This is flashing. Only guests who allow flashing see it as written; everyone else sees a softened version, and the flash limiter holds it to a safe rate for all.",
+                "This is flashing. Only guests who allow flashing see it as you made it. Everyone else sees a softened version, and the flash limiter keeps it to a safe rate for everyone.",
                 Palette.Caution);
         }
     }
@@ -261,7 +261,7 @@ internal sealed class AnimatorEditor(Workbench bench, ClubKit club)
         var size = new Vector2(width, Kit.Scaled(24f));
         var corner = ImGui.GetCursorScreenPos();
         ImGui.Dummy(size);
-        Kit.Tip("The lights in the order the animation takes them, as they play now. A notch marks the other colour of a checker. Strobes and hard edges are shown softened here.");
+        Kit.Tip("A preview of the lights, in the order the animation uses them. A notch marks the second colour of a checker pattern. Strobes and hard edges are shown softened here.");
         if (cell < 1f)
         {
             return;

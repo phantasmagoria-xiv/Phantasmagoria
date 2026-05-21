@@ -20,7 +20,7 @@ public sealed record Prefab(
 
     public static Prefab? Of(string name, Scene scene, IReadOnlySet<Guid> ids)
     {
-        var items = scene.Only(ids);
+        var items = scene.Only(ids) with { Zones = [] };
         if (GroupName.Clean(name) is not { } label || items.FootingOf(ids) is not { } footing)
         {
             return null;

@@ -4,6 +4,7 @@ using FFXIVClientStructs.FFXIV.Client.UI;
 using Phantasmagoria.Core.Studio;
 using Phantasmagoria.Net;
 using Phantasmagoria.Storage;
+using Phantasmagoria.Ui.Widgets;
 
 namespace Phantasmagoria.Ui.Studio;
 
@@ -12,8 +13,13 @@ internal sealed class CueHotkeys(CueDeck deck, IKeyState keys, StudioLayoutStore
 {
     private readonly CueKeyListener listener = new();
 
-    // Held while the settings page waits for a key, so choosing a key does not fire the cue it belonged to.
-    public bool IsPaused { get; set; }
+    private int pausedInFrame = -2;
+
+    // Asked for in every frame the settings page is on screen waiting for a key, so choosing a key does not fire the cue it belonged to.
+    // It lapses by itself once the page stops asking, however the page went away.
+    public void PauseForThisFrame() => pausedInFrame = ImGui.GetFrameCount();
+
+    public bool IsPaused => ImGui.GetFrameCount() - pausedInFrame <= 1;
 
     public void Hear(bool studioHasFocus)
     {
@@ -23,6 +29,7 @@ internal sealed class CueHotkeys(CueDeck deck, IKeyState keys, StudioLayoutStore
             && deck.CanFire
             && (studioHasFocus || chosen.EvenWhenTheStudioIsNotFocused)
             && !io.WantTextInput
+            && !Kit.APopupIsOpen
             && !TheGameIsBeingTypedInto();
         var cues = deck.Cues;
         foreach (var pad in listener.Heard(IsDown, listening, chosen, io.KeyCtrl, io.KeyShift, io.KeyAlt))

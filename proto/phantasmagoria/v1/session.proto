@@ -91,6 +91,9 @@ message Op {
     bytes remove_cue = 7;
     // A tempo of no beats per minute clears it.
     Tempo set_tempo = 8;
+    // Replaces the zone with this id where it lies, or lays a new one over the others.
+    Zone put_zone = 9;
+    bytes remove_zone = 10;
   }
 }
 

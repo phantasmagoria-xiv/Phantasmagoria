@@ -33,7 +33,7 @@ internal sealed class ReachEditor(Workbench bench, LiveStateController liveState
         }
 
         var onTheYard = liveState.Location.Kind == StageKind.Yard && bench.Stage is { Location.Kind: StageKind.Yard };
-        var whyNot = onTheYard && bench.PlayerPosition is not null ? null : "Stand on the plot of a yard stage to anchor its environment.";
+        var whyNot = onTheYard && bench.PlayerPosition is not null ? null : "Stand on the plot, in the yard, to anchor its environment.";
         if (Kit.Button("Anchor here", "Anchor the environment where you stand.", whyNot) && bench.PlayerPosition is { } here)
         {
             var volume = new ProximityVolume(here, fullRadius, fadeDistance);
@@ -64,6 +64,6 @@ internal sealed class ReachEditor(Workbench bench, LiveStateController liveState
         }
 
         var distance = bench.PlayerPosition is { } position ? $", {anchor.Volume.HorizontalDistanceTo(position):0.0} from you" : string.Empty;
-        Kit.MutedWrapped($"Anchored on plot {anchor.Yard.Plot + 1}, ward {anchor.Yard.Ward + 1}{distance}. Showing at {liveState.YardWeight:P0} where you stand.");
+        Kit.MutedWrapped($"Anchored on plot {anchor.Yard.Plot + 1}, ward {anchor.Yard.Ward + 1}{distance}. Showing at {liveState.YardWeight:P0} where you are standing.");
     }
 }

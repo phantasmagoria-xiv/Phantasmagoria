@@ -1,17 +1,22 @@
 using System.Numerics;
+using Dalamud.Bindings.ImGui;
 using Dalamud.Plugin.Services;
 using Phantasmagoria.Core.Capabilities;
+using Phantasmagoria.Core.Environment;
 using Phantasmagoria.Core.Lantern;
 using Phantasmagoria.Core.Scenes;
 using Phantasmagoria.Core.Studio;
+using Phantasmagoria.Interop.Effects;
 using Phantasmagoria.Interop.Furnishing;
 using Phantasmagoria.Interop.Staging;
 using Phantasmagoria.Storage;
+using Phantasmagoria.Ui.Widgets;
 
 namespace Phantasmagoria.Ui.Studio;
 
 // Something a browser offers to put down: placeAt is given the spot on the ground and a heading in degrees.
-internal sealed record Brush(object Owner, string Label, Action<Vector3, float> PlaceAt);
+// WhyNoRoom answers why the scene is already too full to take one more of it.
+internal sealed record Brush(object Owner, string Label, Action<Vector3, float> PlaceAt, Func<Scene, string?>? WhyNoRoom = null);
 
 // What every panel of the studio works on: the scene being edited, what is selected, and the edits common to them all.
 internal sealed class Workbench(
@@ -23,12 +28,15 @@ internal sealed class Workbench(
     FurnishingCatalogue furnishings,
     StudioLayoutStore layouts)
 {
-    public const string OverTheLimit = "Not added: that would be more than a stage holds.";
+    public const string OverTheLimit = "Not added: that would be more than a scene can hold.";
     private const long NoticeLifetimeMs = 8000;
+    private const float ZoneMiddleAboveTheGround = 1f;
+    private static readonly object ZoneBrush = new();
 
     private readonly HashSet<Guid> soloed = [];
     private Scene? outlinedScene;
     private bool outlinedForAGuest;
+    private int outlinedEffectNames;
     private IReadOnlyList<OutlineItem> outline = [];
     private IReadOnlySet<Guid> onStage = new HashSet<Guid>();
     private StageOutline keptWithoutAStage = StageOutline.Nothing;
@@ -38,8 +46,15 @@ internal sealed class Workbench(
     private string? notice;
     private bool noticeIsBad;
     private long noticeGivenAt;
+    private (int Count, int Frame) lockedSkipped;
 
-    // The venue's shared stage the player stands on, when there is one.
+    // The height of the game's ground under a point, when it has any there.
+    public Func<Vector3, float?> GroundUnder { get; init; } = _ => null;
+
+    // What the game's effect files are called on screen.
+    public EffectCatalogue? Effects { get; init; }
+
+    // The venue whose stage the player stands on, when there is one, whether or not they have joined it.
     public Func<SharedStage?> Shared { get; init; } = () => null;
 
     // A venue's stage the player cannot edit: nothing of it is shown or worked on here. Every panel and tool asks this.
@@ -61,6 +76,15 @@ internal sealed class Workbench(
     public Action<string> ShowPanel { get; set; } = _ => { };
 
     public SceneSelection Selection => selection;
+
+    private int? selectionWhenTheWholeSceneWasAskedFor;
+
+    // Lasts until the selection next changes.
+    public bool IsLookingAtTheWholeScene => selectionWhenTheWholeSceneWasAskedFor == selection.Changes;
+
+    public void LookAtTheWholeScene() => selectionWhenTheWholeSceneWasAskedFor = selection.Changes;
+
+    public void LookAtTheSelection() => selectionWhenTheWholeSceneWasAskedFor = null;
 
     public PlacementTool Placement => placement;
 
@@ -85,7 +109,13 @@ internal sealed class Workbench(
     public (string Text, bool IsBad)? Notice =>
         notice is not null && System.Environment.TickCount64 - noticeGivenAt < NoticeLifetimeMs ? (notice, noticeIsBad) : null;
 
-    public void Say(string text, bool isBad = false) => (notice, noticeIsBad, noticeGivenAt) = (text, isBad, System.Environment.TickCount64);
+    // Words said about an edit that skipped locked items, in the frame it was made, end with how many were skipped.
+    public void Say(string text, bool isBad = false)
+    {
+        var skipped = !isBad && lockedSkipped.Frame == ImGui.GetFrameCount() ? lockedSkipped.Count : 0;
+        lockedSkipped = default;
+        (notice, noticeIsBad, noticeGivenAt) = (LockedItems.With(text, skipped), isBad, System.Environment.TickCount64);
+    }
 
     public IReadOnlyList<OutlineItem> Outline
     {
@@ -151,7 +181,7 @@ internal sealed class Workbench(
     {
         if (realiser.Stage is null)
         {
-            return "There is no stage here. Scenes exist only inside a house or on its yard.";
+            return "You are not in a house. Scenes can be built only inside a house or in its yard.";
         }
 
         if (objects.LocalPlayer is null)
@@ -167,7 +197,7 @@ internal sealed class Workbench(
         if (needed is { } capability && !capabilities.IsUsable(capability))
         {
             var status = capabilities.StatusOf(capability);
-            return $"Unavailable in this game version ({status.State}{(status.Detail is null ? string.Empty : $": {status.Detail}")}).";
+            return $"Not available in this game version ({PlainWords.Of(status.State)}{(status.Detail is null ? string.Empty : $": {status.Detail}")}).";
         }
 
         return null;
@@ -185,6 +215,11 @@ internal sealed class Workbench(
         if (!applied)
         {
             Say(OverTheLimit, isBad: true);
+        }
+        else if (Editor.LockedLeftAlone is > 0 and var skipped)
+        {
+            Say(LockedItems.Skipped(skipped));
+            lockedSkipped = (skipped, ImGui.GetFrameCount());
         }
 
         return applied;
@@ -214,8 +249,11 @@ internal sealed class Workbench(
         }
 
         var ids = selection.All.ToHashSet();
-        Apply(scene => scene.Without(ids));
-        Say(ids.Count == 1 ? "Deleted 1 item. Undo brings it back." : $"Deleted {ids.Count} items. Undo brings them back.");
+        var before = Scene.ItemCount();
+        if (Apply(scene => scene.Without(ids)) && before - Scene.ItemCount() is > 0 and var deleted)
+        {
+            Say(deleted == 1 ? "Deleted 1 item." : $"Deleted {deleted} items.");
+        }
     }
 
     public void DuplicateSelection()
@@ -298,9 +336,15 @@ internal sealed class Workbench(
     public void MoveSelectionToMyFeet()
     {
         var ids = selection.Movable.ToHashSet();
+        var locked = selection.All.Count - ids.Count;
         if (PlayerPosition is { } feet && Scene.FootingOf(ids) is { } footing)
         {
             Apply(scene => scene.Moved(ids, feet - footing));
+        }
+
+        if (locked > 0)
+        {
+            Say(LockedItems.Skipped(locked));
         }
     }
 
@@ -308,9 +352,47 @@ internal sealed class Workbench(
     public void StartPlacing(Brush brush)
     {
         Brush = brush;
-        if (!IsClosed)
+        if (IsClosed)
         {
-            placement.Arm(brush.Owner, brush.Label, brush.PlaceAt);
+            return;
+        }
+
+        if (brush.WhyNoRoom?.Invoke(Scene) is { } whyNot)
+        {
+            placement.Disarm();
+            Say(whyNot, isBad: true);
+            return;
+        }
+
+        placement.Arm(brush.Owner, brush.Label, brush.PlaceAt);
+    }
+
+    public string? WhyNoZone => WhyNoEditing(CapabilityId.EnvironmentOverride) ?? SceneBudget.WhyNoRoomForAZone(Scene);
+
+    public void AddZoneAtMyFeet()
+    {
+        if (PlayerPosition is { } feet)
+        {
+            AddZoneOn(feet);
+        }
+    }
+
+    public void PlaceAZone() => StartPlacing(new Brush(ZoneBrush, "a zone", (ground, _) => AddZoneOn(ground), SceneBudget.WhyNoRoomForAZone));
+
+    // A new zone is a sphere with nothing switched on, selected so the inspector shows what it can change.
+    private void AddZoneOn(Vector3 ground)
+    {
+        if (WhyNoZone is { } whyNot)
+        {
+            Say(whyNot, isBad: true);
+            return;
+        }
+
+        var zone = Zone.At(Guid.NewGuid(), ground + Vector3.UnitY * ZoneMiddleAboveTheGround);
+        if (Apply(scene => scene.WithZone(zone)))
+        {
+            selection.Selected = zone.Id;
+            Say("Zone added. Pick what it changes in the inspector.");
         }
     }
 
@@ -346,15 +428,18 @@ internal sealed class Workbench(
 
     public void DistributeSelection() => Arrange(Arranging.Distributed, "Spaced evenly.");
 
-    // There is no way to ask the game for the ground under a spot, so several items come down to the lowest of them,
-    // and one alone to the height the player stands at.
+    // Each item comes down to the game's ground under it, as one step to undo. One with no ground under it stays where it is.
     public void DropSelection()
     {
-        var floor = selection.Movable.Count == 1 ? PlayerPosition?.Y : null;
-        Arrange(items => Arranging.Dropped(items, floor), "Dropped to the floor.");
+        Drop? drop = null;
+        Arrange(items => (drop = Arranging.Dropped(items, GroundUnder)).Moves, () => drop!.Said, () => drop!.Said);
     }
 
-    private void Arrange(Func<IReadOnlyList<(Guid Id, Vector3 Position)>, IReadOnlyDictionary<Guid, Vector3>> arranged, string done)
+    private void Arrange(Func<IReadOnlyList<(Guid Id, Vector3 Position)>, IReadOnlyDictionary<Guid, Vector3>> arranged, string done) =>
+        Arrange(arranged, () => done, () => "Nothing had to move.");
+
+    // Locked items are left out of the arranging, and the status line says how many were.
+    private void Arrange(Func<IReadOnlyList<(Guid Id, Vector3 Position)>, IReadOnlyDictionary<Guid, Vector3>> arranged, Func<string> done, Func<string> nothingMoved)
     {
         var scene = Scene;
         var items = selection.Movable
@@ -362,30 +447,34 @@ internal sealed class Workbench(
             .Where(item => item.Placement is not null)
             .Select(item => (item.Id, item.Placement!.Value.Position))
             .ToArray();
+        var locked = selection.All.Count - selection.Movable.Count;
         var moves = arranged(items);
         if (moves.Count == 0)
         {
-            Say("Nothing had to move.");
+            Say(LockedItems.With(nothingMoved(), locked));
             return;
         }
 
         var from = items.ToDictionary(item => item.Id, item => item.Position);
         if (Apply(before => moves.Aggregate(before, (moved, move) => moved.Moved(new HashSet<Guid> { move.Key }, move.Value - from[move.Key]))))
         {
-            Say(done);
+            Say(LockedItems.With(done(), locked));
         }
     }
 
+    // The selection lets go of what has left the scene even while no panel that lists it is on screen.
+    public void FollowTheSceneEvenWithNoPanelDrawn() => FollowTheScene();
+
     private void FollowTheScene()
     {
-        var (scene, forAGuest) = (Scene, IsClosed);
-        if (ReferenceEquals(outlinedScene, scene) && outlinedForAGuest == forAGuest)
+        var (scene, forAGuest, effectNames) = (Scene, IsClosed, Effects?.Revision ?? 0);
+        if (ReferenceEquals(outlinedScene, scene) && outlinedForAGuest == forAGuest && outlinedEffectNames == effectNames)
         {
             return;
         }
 
-        (outlinedScene, outlinedForAGuest) = (scene, forAGuest);
-        outline = Core.Studio.Outline.ItemsOf(scene, furnishings.NameOf, withWhatHostsWrote: !forAGuest);
+        (outlinedScene, outlinedForAGuest, outlinedEffectNames) = (scene, forAGuest, effectNames);
+        outline = Core.Studio.Outline.ItemsOf(scene, furnishings.NameOf, withWhatHostsWrote: !forAGuest, nameOfEffect: Effects is null ? null : Effects.NameOf);
         onStage = scene.Ids();
         selection.Forget(id => !onStage.Contains(id));
         soloed.IntersectWith(onStage);

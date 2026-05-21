@@ -15,6 +15,9 @@ public sealed record Play(Guid CueId, long StartedAtMs, long? ReleasedAtMs = nul
 
         return ReleaseMs <= 0 ? 0f : Math.Clamp(1f - (timeMs - released) / (float)ReleaseMs, 0f, 1f);
     }
+
+    // When what switches rather than blends is handed back: halfway through the release.
+    public long? GivesWayAtMs() => ReleasedAtMs is { } released ? released + ReleaseMs / 2 : null;
 }
 
 public enum PlayState

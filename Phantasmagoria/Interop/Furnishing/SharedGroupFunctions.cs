@@ -4,6 +4,7 @@ using System.Text;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.LayoutEngine.Group;
 using Phantasmagoria.Core.Capabilities;
+using Phantasmagoria.Core.Furnishings;
 using LayoutTransform = FFXIVClientStructs.FFXIV.Client.LayoutEngine.Transform;
 
 namespace Phantasmagoria.Interop.Furnishing;
@@ -59,6 +60,26 @@ internal sealed unsafe class SharedGroupFunctions
     {
         instance->Deinit();
         destroy(&instance, 0);
+    }
+
+    // Plays the animation the furnishing keeps for a state, starting as far into it as the state has already been held.
+    public static bool Play(SharedGroupLayoutInstance* instance, int state, uint heldForMs) =>
+        instance != null && state is >= 0 and < SharedGroupFile.Places && instance->IsTimelineIndexValid((uint)state) && instance->PlayTimeline((uint)state, heldForMs);
+
+    // Whether the furnishing, once loaded, lists the same animation for each state as its file was read to.
+    public static bool Lists(SharedGroupLayoutInstance* instance, FurnishingStates states)
+    {
+        var listed = instance->TimelineIndices;
+        for (var place = 0; place < listed.Length; place++)
+        {
+            var read = states.All.FirstOrDefault(state => state.Index == place).Timeline;
+            if (listed[place] != read)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public static bool IsLoaded(SharedGroupLayoutInstance* instance)

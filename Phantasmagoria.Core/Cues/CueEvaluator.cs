@@ -13,6 +13,7 @@ namespace Phantasmagoria.Core.Cues;
 // from wherever the target stood when the play started, runs through its keyframes, and then holds the last for
 // as long as the play is remembered. A play that is released fades back to whatever lies beneath it.
 // Skies, weathers, textures and visibility do not blend: they change at the keyframe, and at half of a release.
+// A furnishing's state does the same, and a furnishing no cue holds is left as the game made it.
 public static class CueEvaluator
 {
     public static Scene Evaluate(Scene scene, Performance performance, long timeMs, RealEnvironment real = default) =>
@@ -45,7 +46,7 @@ public static class CueEvaluator
 }
 
 // The plays that speak for each target, worked out once for a set of cues and a performance and used every frame.
-public sealed class CuePlan
+public sealed class CuePlan : IPerformedLook
 {
     private const int MostTurnsKeptOnTheStack = 64;
 
@@ -59,6 +60,7 @@ public sealed class CuePlan
     private readonly Dictionary<CueTarget, Turn[]> turns = [];
     private readonly List<Showing> showings = [];
     private readonly bool touchesLights;
+    private readonly bool touchesStates;
 
     private CuePlan(ImmutableList<Cue> cues, Performance performance)
     {
@@ -110,7 +112,9 @@ public sealed class CuePlan
             turns[target] = [.. said];
         }
 
-        touchesLights = turns.Keys.Any(target => target.Kind != CueTargetKind.Environment);
+        touchesLights = turns.Keys.Any(target => target.Kind is CueTargetKind.LightIntensity or CueTargetKind.LightColour or CueTargetKind.HouseLights);
+        touchesStates = turns.Keys.Any(target => target.Kind == CueTargetKind.FurnishingState);
+        PerformsTheEnvironment = turns.Keys.Any(target => target.Kind == CueTargetKind.Environment);
     }
 
     public ImmutableList<Cue> Cues { get; }
@@ -118,6 +122,8 @@ public sealed class CuePlan
     public Performance Performance { get; }
 
     public bool ChangesNothing => turns.Count == 0 && showings.Count == 0;
+
+    public bool PerformsTheEnvironment { get; private init; }
 
     public static CuePlan For(ImmutableList<Cue> cues, Performance performance) => new(cues, performance);
 
@@ -139,7 +145,7 @@ public sealed class CuePlan
         }
 
         var lights = touchesLights ? Lit(scene.Lights, timeMs) : scene.Lights;
-        var furnishings = scene.Furnishings;
+        var furnishings = touchesStates ? Posed(scene.Furnishings, timeMs) : scene.Furnishings;
         var effects = scene.Effects;
         if (showings.Count > 0)
         {
@@ -153,6 +159,29 @@ public sealed class CuePlan
             && ReferenceEquals(furnishings, scene.Furnishings)
             && ReferenceEquals(effects, scene.Effects);
         return unchanged ? scene : scene with { Environment = environment, Lights = lights, Furnishings = furnishings, Effects = effects };
+    }
+
+    // The environment tracks alone, laid over a look already staged for one player. Nothing is made on the way,
+    // so it can be asked every frame for a player who is walking through zones.
+    public StagedLook Over(StagedLook beneath, long timeMs)
+    {
+        if (!PerformsTheEnvironment)
+        {
+            return beneath;
+        }
+
+        var standing = new RealEnvironment(beneath.Look, beneath.DayTimeSeconds);
+        var staged = beneath;
+        foreach (var (target, said) in turns)
+        {
+            if (target.Kind == CueTargetKind.Environment
+                && Standing(target, said, EnvironmentChannels.Read(EnvironmentOverride.Nothing, standing, target.Channel), timeMs) is { } value)
+            {
+                staged = StagedChannels.Write(staged, target.Channel, value);
+            }
+        }
+
+        return staged;
     }
 
     // Whether anything is still on its way at this moment. Once nothing is, the performed look stays as it is.
@@ -207,6 +236,45 @@ public sealed class CuePlan
         return lit;
     }
 
+    // Only so many furnishings are held in a state at once: the first in the scene's order, the same for everyone.
+    private ImmutableList<SceneFurnishing> Posed(ImmutableList<SceneFurnishing> furnishings, long timeMs)
+    {
+        var posed = furnishings;
+        var held = 0;
+        for (var index = 0; index < furnishings.Count && held < CueLimits.FurnishingsHeldInAState; index++)
+        {
+            var furnishing = furnishings[index];
+            if (turns.TryGetValue(CueTarget.StateOf(furnishing.Id), out var said) && Held(said, timeMs) is { } state)
+            {
+                held++;
+                posed = posed.SetItem(index, furnishing with { State = state });
+            }
+        }
+
+        return posed;
+    }
+
+    // The latest play in effect holds the furnishing, from its keyframe or from when a later play let go of it.
+    private static HeldState? Held(Turn[] said, long timeMs)
+    {
+        var sinceALaterPlayLetGo = long.MinValue;
+        for (var index = said.Length - 1; index >= 0; index--)
+        {
+            var turn = said[index];
+            if (LatestKeyframe(turn, timeMs) is { } keyframe)
+            {
+                return new HeldState(keyframe.Value.AsState, Math.Max(turn.Play.StartedAtMs + keyframe.AtMs, sinceALaterPlayLetGo));
+            }
+
+            if (turn.Play.GivesWayAtMs() is { } gaveWay && gaveWay <= timeMs)
+            {
+                sinceALaterPlayLetGo = Math.Max(sinceALaterPlayLetGo, gaveWay);
+            }
+        }
+
+        return null;
+    }
+
     // Of the plays that speak for an item, by its own track or else its group's, the latest in effect is heard.
     private bool IsShown(Guid id, string? group, long timeMs)
     {
@@ -243,7 +311,9 @@ public sealed class CuePlan
         return beneath is { } resting ? Blended(said, resting, timeMs, wraps: target.Channel == EnvironmentChannel.DayTime) : null;
     }
 
-    private static CueValue? Switched(Turn turn, long timeMs)
+    private static CueValue? Switched(Turn turn, long timeMs) => LatestKeyframe(turn, timeMs)?.Value;
+
+    private static Keyframe? LatestKeyframe(Turn turn, long timeMs)
     {
         var elapsed = timeMs - turn.Play.StartedAtMs;
         if (elapsed < turn.FirstKeyframeAtMs || turn.Play.WeightAt(timeMs) < 0.5f)
@@ -258,7 +328,7 @@ public sealed class CuePlan
             latest--;
         }
 
-        return keyframes[latest].Value;
+        return keyframes[latest];
     }
 
     private static CueValue Blended(Turn[] said, CueValue beneath, long timeMs, bool wraps)

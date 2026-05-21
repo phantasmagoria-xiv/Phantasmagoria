@@ -17,6 +17,7 @@ internal static class Palette
     public static readonly Vector4 Good = Rgb(0x5fd39a);
     public static readonly Vector4 Bad = Rgb(0xff7a85);
     public static readonly Vector4 Caution = Rgb(0xffcf6b);
+    public static readonly Vector4 Cool = Rgb(0x6fb1ff);
     public static readonly Vector4 Clear = Vector4.Zero;
 
     public static Vector4 Faded(Vector4 colour, float opacity) => colour with { W = opacity };

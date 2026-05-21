@@ -10,7 +10,7 @@ using Phantasmagoria.Ui.Widgets;
 namespace Phantasmagoria.Ui.Panels.Timeline;
 
 // The menu that gives a cue a new track: from what is selected in the studio, or from everything the stage holds.
-internal sealed class TrackMenu(Workbench bench, CueDeck deck)
+internal sealed class TrackMenu(Workbench bench, CueDeck deck, CueWords words)
 {
     public const string Id = "add-track";
 
@@ -45,7 +45,7 @@ internal sealed class TrackMenu(Workbench bench, CueDeck deck)
         Kit.Heading("From the selection");
         if (chosen.Count == 0)
         {
-            Kit.Muted("Select lights or furnishings in the outliner to offer them here.");
+            Kit.Muted("Select lights or furnishings in the outliner to list them here.");
             return;
         }
 
@@ -57,11 +57,23 @@ internal sealed class TrackMenu(Workbench bench, CueDeck deck)
             Offer(cue, playheadMs, $"Colour of {whose}", [.. lights.Select(CueTarget.ColourOf)], room);
         }
 
-        var items = scene.Ids().Where(chosen.Contains).ToArray();
-        Offer(cue, playheadMs, items.Length == 1 ? "Show or hide the selected item" : $"Show or hide the {items.Length} selected items, each on its own track", [.. items.Select(CueTarget.Showing)], room);
+        var items = scene.Ids().Where(id => chosen.Contains(id) && scene.ZoneWith(id) is null).ToArray();
+        if (items.Length > 0)
+        {
+            Offer(cue, playheadMs, items.Length == 1 ? "Show or hide the selected item" : $"Show or hide the {items.Length} selected items", [.. items.Select(CueTarget.Showing)], room);
+        }
+
         if (bench.Facts.SharedGroup is { } group)
         {
             Offer(cue, playheadMs, $"Show or hide group {group}", [CueTarget.ShowingGroup(group)], room);
+        }
+
+        var switchable = scene.Furnishings.Where(furnishing => chosen.Contains(furnishing.Id) && words.StatesOf(furnishing.Id).CanBeSwitched).Select(furnishing => furnishing.Id).ToArray();
+        if (switchable.Length > 0)
+        {
+            var whose = switchable.Length == 1 ? "State of the selected furnishing" : $"State of the {switchable.Length} selected furnishings";
+            Offer(cue, playheadMs, whose, [.. switchable.Select(CueTarget.StateOf)], room);
+            Kit.Tip("Switch a furnishing on cue: a lamp lit or dark, a lid open or closed. It goes back to how it stood when the cue is stopped.");
         }
     }
 
@@ -110,6 +122,18 @@ internal sealed class TrackMenu(Workbench bench, CueDeck deck)
                 foreach (var light in lights)
                 {
                     Offer(cue, playheadMs, $"{light.Label}##{light.Id}", [CueTarget.ColourOf(light.Id)], room);
+                }
+            }
+        }
+
+        var switchable = outline.Where(item => item.Kind == OutlineKind.Furnishing && words.StatesOf(item.Id).CanBeSwitched).ToArray();
+        using (var state = ImRaii.Menu("Furnishing state", switchable.Length > 0))
+        {
+            if (state)
+            {
+                foreach (var furnishing in switchable)
+                {
+                    Offer(cue, playheadMs, $"{furnishing.Label}##{furnishing.Id}", [CueTarget.StateOf(furnishing.Id)], room);
                 }
             }
         }

@@ -1,6 +1,7 @@
 using Dalamud.Bindings.ImGui;
 using Dalamud.Plugin.Services;
 using Phantasmagoria.Core.Studio;
+using Phantasmagoria.Ui.Widgets;
 
 namespace Phantasmagoria.Ui.Studio;
 
@@ -11,11 +12,11 @@ internal sealed class StudioShortcuts(IKeyState keys, Workbench bench)
 
     public void Listen(bool studioHasFocus)
     {
-        var listening = studioHasFocus && !ImGui.GetIO().WantTextInput;
+        var listening = studioHasFocus && !ImGui.GetIO().WantTextInput && !Kit.APopupIsOpen;
         var mayEdit = bench.Stage is not null && !bench.IsClosed;
         foreach (var command in listener.Heard(IsDown, listening))
         {
-            if (!RunAnywhere(command) && mayEdit)
+            if (!RunAnywhere(command) && mayEdit && Shortcuts.WorksIn(bench.Workspace, command))
             {
                 Run(command);
             }
@@ -28,6 +29,7 @@ internal sealed class StudioShortcuts(IKeyState keys, Workbench bench)
     {
         Shortcuts.ControlKey => ImGui.GetIO().KeyCtrl,
         Shortcuts.ShiftKey => ImGui.GetIO().KeyShift,
+        Shortcuts.AltKey => ImGui.GetIO().KeyAlt,
         _ => keys.IsVirtualKeyValid(key) && keys[key],
     };
 

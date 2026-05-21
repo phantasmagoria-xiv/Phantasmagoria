@@ -5,6 +5,9 @@ namespace Phantasmagoria.Core.Scenes;
 // The small changes sent while a stage is edited live: what differs between two scenes, and a scene with such changes applied.
 public static class SceneOps
 {
+    // The most changes Lantern takes in one live edit.
+    public const int MostInOneLiveEdit = 512;
+
     public static IReadOnlyList<Wire.Op> Between(Scene before, Scene after)
     {
         var from = TableauWire.ToWire(before);
@@ -33,7 +36,25 @@ public static class SceneOps
             .Where(entity => !held.TryGetValue(entity.Id, out var earlier) || !earlier.Equals(entity))
             .Select(entity => new Wire.Op { PutEntity = entity }));
         ops.AddRange(Cues.CueOps.Between(from, to));
+        ops.AddRange(ZonesBetween(from, to));
         return ops;
+    }
+
+    // A zone is replaced where it lies and a new one is laid over the others, so an edit that leaves them in another
+    // order than that takes every zone away and lays them again in the order wanted.
+    private static IEnumerable<Wire.Op> ZonesBetween(Wire.Tableau from, Wire.Tableau to)
+    {
+        var wanted = to.Zones.Select(zone => zone.Id).ToList();
+        var kept = wanted.ToHashSet();
+        var held = from.Zones.ToDictionary(zone => zone.Id);
+        var asLaid = from.Zones.Select(zone => zone.Id).Where(kept.Contains).Concat(wanted.Where(id => !held.ContainsKey(id)));
+        if (!asLaid.SequenceEqual(wanted))
+        {
+            return from.Zones.Select(zone => new Wire.Op { RemoveZone = zone.Id }).Concat(to.Zones.Select(zone => new Wire.Op { PutZone = zone }));
+        }
+
+        return from.Zones.Where(zone => !kept.Contains(zone.Id)).Select(zone => new Wire.Op { RemoveZone = zone.Id })
+            .Concat(to.Zones.Where(zone => !held.TryGetValue(zone.Id, out var earlier) || !earlier.Equals(zone)).Select(zone => new Wire.Op { PutZone = zone }));
     }
 
     public static Scene Apply(Scene scene, IEnumerable<Wire.Op> ops) => ops.Aggregate(scene, Apply);
@@ -49,6 +70,10 @@ public static class SceneOps
             Wire.Op.KindOneofCase.ClearReach => scene with { Reach = null },
             Wire.Op.KindOneofCase.SetTempo => scene with { Tempo = PerformanceWire.TempoFrom(op.SetTempo) },
             Wire.Op.KindOneofCase.PutCue or Wire.Op.KindOneofCase.RemoveCue => Cues.CueOps.Apply(scene, op),
+            Wire.Op.KindOneofCase.PutZone when TableauWire.ZoneFrom(op.PutZone) is { } zone =>
+                (scene.ZoneWith(zone.Id) is null ? scene.Without(zone.Id) : scene).WithZone(zone),
+            Wire.Op.KindOneofCase.RemoveZone when op.RemoveZone.Length == 16 =>
+                scene with { Zones = scene.Zones.RemoveAll(zone => zone.Id == new Guid(op.RemoveZone.Span, bigEndian: true)) },
             _ => scene,
         };
 

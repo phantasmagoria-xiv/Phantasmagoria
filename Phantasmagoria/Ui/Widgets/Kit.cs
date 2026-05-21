@@ -17,6 +17,9 @@ internal static class Kit
 
     public static float Scaled(float pixels) => pixels * Scale;
 
+    // A menu, a combo's list, a confirmation or any other popup, of any window.
+    public static bool APopupIsOpen => ImGui.IsPopupOpen(string.Empty, ImGuiPopupFlags.AnyPopupId | ImGuiPopupFlags.AnyPopupLevel);
+
     public static void Tip(string? text)
     {
         if (string.IsNullOrEmpty(text) || !ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))

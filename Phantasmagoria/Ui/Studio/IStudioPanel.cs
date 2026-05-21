@@ -23,6 +23,12 @@ internal interface IStudioPanel
     void Draw();
 }
 
+// A panel that wants to know when its tab is clicked.
+internal interface IHearsItsTab
+{
+    void TabWasClicked();
+}
+
 internal sealed record Placeable(string Name, Action Arm);
 
 // A panel whose entries can be put on the pointer by name, for the command box.

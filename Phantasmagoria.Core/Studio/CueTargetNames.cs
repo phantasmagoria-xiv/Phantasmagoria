@@ -96,6 +96,7 @@ public static class CueTargetNames
         CueTargetKind.ItemShown => $"{labelOfItem(target.Item) ?? "An item no longer here"} · shown",
         CueTargetKind.GroupShown => $"Group {target.Group} · shown",
         CueTargetKind.HouseLights => HouseLights,
+        CueTargetKind.FurnishingState => $"{labelOfItem(target.Item) ?? "A furnishing no longer here"} � state",
         _ => "Unknown track",
     };
 
@@ -115,7 +116,7 @@ public static class CueTargetNames
         Easing.EaseIn => "Ease in: slow, then fast",
         Easing.EaseOut => "Ease out: fast, then slow",
         Easing.EaseInOut => "Ease in and out",
-        Easing.Step => "Step: jump on arrival",
+        Easing.Step => "Step: jump at the keyframe",
         _ => "Linear",
     };
 
@@ -123,6 +124,7 @@ public static class CueTargetNames
     {
         CueValueKind.Shown => value.IsShown ? "shown" : "hidden",
         CueValueKind.Choice => $"number {value.Choice}",
+        CueValueKind.State => $"State {value.AsState + 1}",
         CueValueKind.Colour => $"#{Byte(value.Amount.X):x2}{Byte(value.Amount.Y):x2}{Byte(value.Amount.Z):x2}",
         _ when target.Channel == EnvironmentChannel.DayTime => StageTitle.ClockOf(value.AsNumber),
         _ when target.Kind == CueTargetKind.HouseLights => $"{value.AsNumber * 100f:0}%",

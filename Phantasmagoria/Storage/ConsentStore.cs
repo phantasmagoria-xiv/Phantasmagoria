@@ -14,7 +14,7 @@ internal sealed class ConsentStore(string path, IPluginLog log)
         }
         catch (Exception failure) when (failure is IOException or JsonException)
         {
-            log.Warning(failure, "Could not read the consent choices; every troupe will ask again");
+            log.Warning(failure, "Could not read the consent choices. Every group will ask again");
             return ConsentBook.Empty;
         }
     }

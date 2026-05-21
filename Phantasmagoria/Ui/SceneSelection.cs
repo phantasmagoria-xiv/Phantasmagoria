@@ -35,7 +35,7 @@ internal sealed class SceneSelection
     // Hidden items stay in the scene and are only kept out of sight on this client while editing.
     public HashSet<Guid> Hidden { get; } = [];
 
-    // Locked items stay where they stand on this client: the gizmo leaves them be.
+    // Locked items stay as they are on this client: no edit made here changes them, and the gizmo leaves them be.
     public IReadOnlySet<Guid> Locked { get; private set; } = new HashSet<Guid>();
 
     // What the gizmo may move: the selection without what is locked.

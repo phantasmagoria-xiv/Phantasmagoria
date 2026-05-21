@@ -9,6 +9,7 @@ public static class SceneGroups
         .. scene.Furnishings.Select(item => item.Group)
             .Concat(scene.Lights.Select(item => item.Group))
             .Concat(scene.Effects.Select(item => item.Group))
+            .Concat(scene.Zones.Select(item => item.Group))
             .OfType<string>()
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.OrdinalIgnoreCase),
@@ -17,7 +18,8 @@ public static class SceneGroups
     public static string? GroupOf(this Scene scene, Guid id) =>
         scene.Furnishings.Find(item => item.Id == id)?.Group
         ?? scene.Lights.Find(item => item.Id == id)?.Group
-        ?? scene.Effects.Find(item => item.Id == id)?.Group;
+        ?? scene.Effects.Find(item => item.Id == id)?.Group
+        ?? scene.Zones.Find(item => item.Id == id)?.Group;
 
     // The one group all of these items are in, when there is one.
     public static string? GroupSharedBy(this Scene scene, IReadOnlySet<Guid> ids)
@@ -26,6 +28,7 @@ public static class SceneGroups
         var groups = chosen.Furnishings.Select(item => item.Group)
             .Concat(chosen.Lights.Select(item => item.Group))
             .Concat(chosen.Effects.Select(item => item.Group))
+            .Concat(chosen.Zones.Select(item => item.Group))
             .Distinct()
             .Take(2)
             .ToArray();
@@ -36,6 +39,7 @@ public static class SceneGroups
         scene.Furnishings.Where(item => item.Group == group).Select(item => item.Id)
             .Concat(scene.Lights.Where(item => item.Group == group).Select(item => item.Id))
             .Concat(scene.Effects.Where(item => item.Group == group).Select(item => item.Id))
+            .Concat(scene.Zones.Where(item => item.Group == group).Select(item => item.Id))
             .ToHashSet();
 
     public static Scene Grouped(this Scene scene, IReadOnlySet<Guid> ids, string? group)
@@ -46,6 +50,7 @@ public static class SceneGroups
             Furnishings = scene.Furnishings.ConvertAll(item => ids.Contains(item.Id) ? item with { Group = label } : item),
             Lights = scene.Lights.ConvertAll(item => ids.Contains(item.Id) ? item with { Group = label } : item),
             Effects = scene.Effects.ConvertAll(item => ids.Contains(item.Id) ? item with { Group = label } : item),
+            Zones = scene.Zones.ConvertAll(item => ids.Contains(item.Id) ? item with { Group = label } : item),
         };
     }
 
@@ -75,6 +80,7 @@ public static class SceneGroups
             ids.Contains(item.Id) ? item with { Placement = item.Placement with { Position = item.Placement.Position + offset } } : item),
         Lights = scene.Lights.ConvertAll(item => ids.Contains(item.Id) ? item with { Position = item.Position + offset } : item),
         Effects = scene.Effects.ConvertAll(item => ids.Contains(item.Id) ? item with { Position = item.Position + offset } : item),
+        Zones = scene.Zones.ConvertAll(item => ids.Contains(item.Id) ? item with { Centre = item.Centre + offset } : item),
     };
 
     public static Scene Turned(this Scene scene, IReadOnlySet<Guid> ids, Vector3 pivot, Quaternion turn)
@@ -91,6 +97,9 @@ public static class SceneGroups
                 ? item with { Position = Swung(item.Position), Rotation = Facing(item.Aim), Motion = item.Motion?.Turned(turn) }
                 : item),
             Effects = scene.Effects.ConvertAll(item => ids.Contains(item.Id) ? item with { Position = Swung(item.Position), Motion = item.Motion?.Turned(turn) } : item),
+            Zones = scene.Zones.ConvertAll(item => ids.Contains(item.Id)
+                ? item with { Centre = Swung(item.Centre), TurnRadians = Environment.Zone.TurnOf(Facing(item.Turn)) }
+                : item),
         };
     }
 
@@ -99,5 +108,6 @@ public static class SceneGroups
         .. scene.Furnishings.Where(item => ids.Contains(item.Id)).Select(item => item.Placement.Position),
         .. scene.Lights.Where(item => ids.Contains(item.Id)).Select(item => item.Position),
         .. scene.Effects.Where(item => ids.Contains(item.Id)).Select(item => item.Position),
+        .. scene.Zones.Where(item => ids.Contains(item.Id)).Select(item => item.Centre),
     ];
 }

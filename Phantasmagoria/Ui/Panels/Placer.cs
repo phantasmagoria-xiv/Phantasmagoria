@@ -8,7 +8,7 @@ using Phantasmagoria.Ui.Widgets;
 namespace Phantasmagoria.Ui.Panels;
 
 // The controls every asset browser ends with. Choosing an entry already puts it on the pointer. These are for more at once, and for the other ways to put it down.
-internal sealed class Placer(Workbench bench, object owner, string plural, int largestBatch, float leastSpacing, float mostSpacing, float spacing, string addLabel = "Add at my feet")
+internal sealed class Placer(Workbench bench, object owner, string plural, int largestBatch, float leastSpacing, float mostSpacing, float spacing, string addLabel = "Add at my feet", Func<Scene, string?>? whyNoRoom = null)
 {
     private int count = 1;
     private float spacing = spacing;
@@ -23,9 +23,9 @@ internal sealed class Placer(Workbench bench, object owner, string plural, int l
         {
             if (grid.Shown)
             {
-                PropertyGrid.Row("Count", "How many to put down at once, in a square.");
+                PropertyGrid.Row("Count", "Placed at once, in a square.");
                 ImGui.SliderInt("##count", ref count, 1, largestBatch);
-                PropertyGrid.Row("Spacing", "How far apart they stand.");
+                PropertyGrid.Row("Spacing");
                 ImGui.SliderFloat("##spacing", ref spacing, leastSpacing, mostSpacing, "%.2f");
             }
         }
@@ -45,12 +45,13 @@ internal sealed class Placer(Workbench bench, object owner, string plural, int l
                 bench.StopPlacing();
             }
         }
-        else if (Kit.Button("Place in the world", Shortcuts.WithShortcut("Put it on the pointer again; click in the world to set it down", StudioCommand.PlaceAgain), whyNotPlace))
+        else if (Kit.Button("Place in the world", Shortcuts.WithShortcut("Pick it up again", StudioCommand.PlaceAgain), whyNotPlace))
         {
-            bench.StartPlacing(new Brush(owner, chosen ?? plural, addAround));
+            bench.StartPlacing(new Brush(owner, chosen ?? plural, addAround, whyNoRoom));
         }
 
-        if (Confirm.Button($"Remove all {plural}", $"All {inTheScene} {plural} on this stage will be removed. Undo brings them back.", "Remove them", whyNot: whyNot ?? (inTheScene == 0 ? $"There are no {plural} on this stage." : null)))
+        var allOfThem = inTheScene == 1 ? $"The 1 {plural.TrimEnd('s')} in this scene will be removed. Undo brings it back." : $"All {inTheScene} {plural} in this scene will be removed. Undo brings them back.";
+        if (Confirm.Button($"Remove all {plural}", allOfThem, "Remove them", whyNot: whyNot ?? (inTheScene == 0 ? $"There are no {plural} in this scene." : null)))
         {
             bench.Apply(withoutAll);
         }

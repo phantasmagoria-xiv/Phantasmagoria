@@ -27,7 +27,7 @@ internal sealed class TitleBar(
         var room = ImGui.GetContentRegionAvail().X;
         var start = ImGui.GetCursorPosX();
         var name = Name();
-        var panicLabel = realWorld.ScenesAreHeldBack ? "Allow scenes" : "Real world";
+        var panicLabel = realWorld.ScenesAreHeldBack ? "Allow scenes" : "Hide all";
 
         var workspaces = Workspaces.All.Sum(arrangement => Kit.PillWidth(arrangement.Name)) + spacing * 0.5f * (Workspaces.All.Count - 1);
         var roomyButtons = CommandBox.FullWidth
@@ -70,7 +70,7 @@ internal sealed class TitleBar(
         ImGui.SetCursorPosX(MathF.Max(buttonsAt, ImGui.GetCursorPosX()));
         commandBox.Draw(withLabel: roomy);
         ImGui.SameLine();
-        if (Kit.IconTextOrIconButton(roomy, FontAwesomeIcon.TicketAlt, "Playbill", "What the audience sees and agrees to."))
+        if (Kit.IconTextOrIconButton(roomy, FontAwesomeIcon.TicketAlt, "Playbill", "What is being changed here, and what you allow venues to show you."))
         {
             openPlaybill();
         }
@@ -89,7 +89,7 @@ internal sealed class TitleBar(
     {
         if (bench.Stage is not { } stage)
         {
-            return "No stage here";
+            return "Not in a house";
         }
 
         var where = StageTitle.Of(stage.Location);
@@ -119,12 +119,12 @@ internal sealed class TitleBar(
     {
         if (realWorld.ScenesAreHeldBack)
         {
-            if (Kit.IconTextOrIconButton(withLabel, FontAwesomeIcon.Play, label, "Scenes are held back. Click to show them again. Also: /phantasm on", colour: Palette.Base, fill: Palette.Good))
+            if (Kit.IconTextOrIconButton(withLabel, FontAwesomeIcon.Play, label, "Scenes are off. Also: /phantasm on", colour: Palette.Base, fill: Palette.Good))
             {
                 realWorld.AllowScenesAgain();
             }
         }
-        else if (Kit.IconTextOrIconButton(withLabel, FontAwesomeIcon.PowerOff, label, "Restore the real world: removes everything Phantasmagoria shows you, at once. Your scene is kept. Also: /phantasm off", colour: Palette.Base, fill: Palette.Bad))
+        else if (Kit.IconTextOrIconButton(withLabel, FontAwesomeIcon.PowerOff, label, "Hide everything at once. Your scene is kept. Also: /phantasm off", colour: Palette.Base, fill: Palette.Bad))
         {
             realWorld.Restore();
         }

@@ -10,7 +10,7 @@ namespace Phantasmagoria.Ui;
 // armed for more. A right click or Esc stops. Ctrl with the mouse wheel turns what is about to be placed.
 internal sealed partial class PlacementTool(IGameGui gameGui)
 {
-    public const string HowToStop = "Shift+click keeps placing · Ctrl+scroll turns it · right-click or Esc stops";
+    public const string HowToStop = "Shift+click to keep placing · Ctrl+scroll to turn · right-click or Esc to stop";
 
     private const float MarkerRadius = 12f;
     private const float HeadingLength = 0.7f;

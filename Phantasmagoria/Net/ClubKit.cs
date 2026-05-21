@@ -3,6 +3,7 @@ using Phantasmagoria.Core.Beat;
 using Phantasmagoria.Core.Lights;
 using Phantasmagoria.Core.Safety;
 using Phantasmagoria.Core.Scenes;
+using Phantasmagoria.Core.Studio;
 using Phantasmagoria.Interop.Effects;
 using Phantasmagoria.Interop.Lighting;
 using Phantasmagoria.Interop.Staging;
@@ -13,7 +14,7 @@ namespace Phantasmagoria.Net;
 // panel and a safety readout work through. Every change is an edit to the tableau like any other and can be undone.
 internal sealed class ClubKit(SceneRealiser realiser, TableauSharing sharing, ConsentGate consent, ShowTime show, LightStage lights, EffectStage effects)
 {
-    private const string TapGesture = "tap tempo";
+    private static readonly string TapGesture = Gesture.AcrossActions("tap tempo");
 
     private readonly TapTempo taps = new();
 
@@ -33,11 +34,14 @@ internal sealed class ClubKit(SceneRealiser realiser, TableauSharing sharing, Co
     public int Taps => taps.Taps;
 
     public string? WhyNotEdit =>
-        realiser.Stage is null ? "There is no stage here to keep a beat."
-        : sharing.Stage is { MayPublish: false } ? "Only the venue's hosts can change its beat and its animations."
+        realiser.Stage is null ? "You are not in a house, so there is no scene to set a tempo for."
+        : sharing.IsClosedHere ? "Only the venue's hosts can change its tempo and animations."
         : null;
 
     public bool CanEdit => WhyNotEdit is null;
+
+    // Where an edit is explained, and whether it is bad news. The studio sets it to its status line.
+    public Action<string, bool> Say { get; set; } = (_, _) => { };
 
     // The viewer's own choice. Without it strobes hold steady and hard edges fade, whatever the tableau says.
     public bool FlashingGranted => consent.Book.Grants.Flashing;
@@ -87,7 +91,7 @@ internal sealed class ClubKit(SceneRealiser realiser, TableauSharing sharing, Co
     public bool Clear()
     {
         taps.Reset();
-        return CanEdit && realiser.Editor.Apply(scene => scene with { Tempo = null });
+        return Change(scene => scene with { Tempo = null }, null);
     }
 
     public LightAnimation? AnimationOf(Guid lightId) => realiser.Editor.Current.Lights.Find(light => light.Id == lightId)?.Animation;
@@ -122,5 +126,26 @@ internal sealed class ClubKit(SceneRealiser realiser, TableauSharing sharing, Co
 
     private bool Keep(Tempo tempo, string? gesture) => Change(scene => scene with { Tempo = tempo }, gesture);
 
-    private bool Change(Func<Scene, Scene> change, string? gesture) => CanEdit && realiser.Editor.Apply(change, gesture);
+    // An edit made here is said to have been refused, or to have left locked items alone, as one made through the studio's other panels is.
+    private bool Change(Func<Scene, Scene> change, string? gesture)
+    {
+        if (!CanEdit)
+        {
+            return false;
+        }
+
+        var editor = realiser.Editor;
+        if (!editor.Apply(change, gesture))
+        {
+            Say(SceneBudget.WhyNotAdmitted(change(editor.Current)) ?? SceneBudget.OverTheLimit, true);
+            return false;
+        }
+
+        if (editor.LockedLeftAlone is > 0 and var skipped)
+        {
+            Say(LockedItems.Skipped(skipped), false);
+        }
+
+        return true;
+    }
 }
