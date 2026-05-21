@@ -3,5 +3,6 @@
   "Name": "Phantasmagoria",
   "Punchline": "It's like Moon, but your house gets the glow-up.",
   "Description": "Hosts change the lighting, furniture, effects and weather of a house, and guests who choose to join see it together. This is an early testing build.",
+  "IconUrl": "https://raw.githubusercontent.com/Liquidize/PhantasmagoriaPlugin/main/icon.png",
   "Tags": ["housing", "environment", "roleplay", "venue"]
 }
