@@ -1,14 +1,15 @@
+using System.Numerics;
 using Phantasmagoria.Core.Environment;
 
 namespace Phantasmagoria.Interop.Atmosphere;
 
 internal static class EnvStateSampling
 {
-    public static EnvironmentSample Sample(in EnvState state) => new(
-        new FogLook(state.Fog.Color, state.Fog.Distance, state.Fog.Thickness, state.Fog.FogOpacity),
-        new AmbientLook(state.Lighting.AmbientColor, state.Lighting.AmbientSaturation),
+    public static EnvironmentSample Sample(in EnvironmentLayout state) => new(
+        new FogLook(state.Fog.Color, state.Fog.Distance, state.Fog.Thickness, state.Fog.Opacity),
+        new AmbientLook(state.AmbientColors[0], state.AmbientSaturation),
         state.SkyTextureId,
-        new SunLook(state.Lighting.SunlightColor, state.Lighting.MoonlightColor),
+        new SunLook(state.SunlightColor, state.MoonlightColor),
         new StarLook(
             state.Stars.ConstellationIntensity,
             state.Stars.ConstellationCount,
@@ -43,19 +44,19 @@ internal static class EnvStateSampling
             state.Particles.TextureId),
         new WindLook(state.Wind.Direction, state.Wind.Angle, state.Wind.Speed));
 
-    public static void Apply(ref EnvState state, EnvironmentSample sample)
+    public static void Apply(ref EnvironmentLayout state, EnvironmentSample sample)
     {
         state.SkyTextureId = sample.SkyTextureId;
+        state.SunlightColor = sample.Sun.SunlightColor;
+        state.MoonlightColor = sample.Sun.MoonlightColor;
+
+        ((Span<Vector3>)state.AmbientColors).Fill(sample.Ambient.Color);
+        state.AmbientSaturation = sample.Ambient.Saturation;
 
         state.Fog.Color = sample.Fog.Color;
         state.Fog.Distance = sample.Fog.Distance;
         state.Fog.Thickness = sample.Fog.Thickness;
-        state.Fog.FogOpacity = sample.Fog.Opacity;
-
-        state.Lighting.AmbientColor = sample.Ambient.Color;
-        state.Lighting.AmbientSaturation = sample.Ambient.Saturation;
-        state.Lighting.SunlightColor = sample.Sun.SunlightColor;
-        state.Lighting.MoonlightColor = sample.Sun.MoonlightColor;
+        state.Fog.Opacity = sample.Fog.Opacity;
 
         state.Stars.ConstellationIntensity = sample.Stars.ConstellationIntensity;
         state.Stars.ConstellationCount = sample.Stars.ConstellationCount;
