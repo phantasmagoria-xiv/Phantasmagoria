@@ -74,7 +74,7 @@ internal sealed class CommandBox(Workbench bench, StudioCommands commands)
         }
 
         ImGui.SetNextItemWidth(-float.Epsilon);
-        var entered = ImGui.InputTextWithHint("##typed", "Place, fire, select, apply, open…", ref typed, 64, ImGuiInputTextFlags.EnterReturnsTrue);
+        var entered = ImGui.InputTextWithHint("##typed", "Place, fire, select, use, open…", ref typed, 64, ImGuiInputTextFlags.EnterReturnsTrue);
         if (typed != searched)
         {
             (searched, chosen, chosenWantsToBeSeen) = (typed, 0, true);
@@ -90,7 +90,7 @@ internal sealed class CommandBox(Workbench bench, StudioCommands commands)
         StepWithTheArrowKeys();
         if (found.Count == 0)
         {
-            Kit.MutedWrapped("Nothing matches. Try fewer letters: a furnishing's name, a cue, an item on the stage, or a word like workspace or look.");
+            Kit.MutedWrapped("Nothing matches. Try fewer letters.");
             return;
         }
 
@@ -104,7 +104,7 @@ internal sealed class CommandBox(Workbench bench, StudioCommands commands)
         }
 
         ImGui.Separator();
-        Kit.Muted(all.Count > found.Count ? $"Up and Down choose · Enter runs · Esc closes · {all.Count} in all" : "Up and Down choose · Enter runs · Esc closes");
+        Kit.Muted(all.Count > found.Count ? $"Up/Down to choose · Enter to run · {all.Count} in all" : "Up/Down to choose · Enter to run");
     }
 
     private void StepWithTheArrowKeys()

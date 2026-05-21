@@ -16,14 +16,14 @@ internal sealed class SafetyPage(CapabilityRegistry capabilities, LiveStateContr
 
     public void Draw()
     {
-        Kit.Heading("The real world");
+        Kit.Heading("Turn everything off");
         if (panic.IsEngaged || crashMarker.PreviousSessionEndedWhileLive)
         {
             Kit.Notice(
                 FontAwesomeIcon.PowerOff,
                 crashMarker.PreviousSessionEndedWhileLive && !panic.IsEngaged
-                    ? "The game ended last time while a scene was showing, so scenes are held back until you allow them."
-                    : "Scenes are held back: you see the game as it really is.",
+                    ? "The game closed last time while a scene was showing, so scenes stay off until you allow them."
+                    : "Scenes are off: you see the game as it normally looks.",
                 Palette.Caution);
             if (Kit.IconTextButton(FontAwesomeIcon.Play, "Allow scenes again", "Also: /phantasm on", colour: Palette.Base, fill: Palette.Good))
             {
@@ -31,7 +31,7 @@ internal sealed class SafetyPage(CapabilityRegistry capabilities, LiveStateContr
                 crashMarker.AcknowledgeCrash();
             }
         }
-        else if (Kit.IconTextButton(FontAwesomeIcon.PowerOff, "Restore the real world now", "Removes everything Phantasmagoria shows you, at once. Also: /phantasm off", colour: Palette.Base, fill: Palette.Bad))
+        else if (Kit.IconTextButton(FontAwesomeIcon.PowerOff, "Hide everything now", "Also: /phantasm off", colour: Palette.Base, fill: Palette.Bad))
         {
             panic.Engage();
         }
@@ -41,10 +41,10 @@ internal sealed class SafetyPage(CapabilityRegistry capabilities, LiveStateContr
         {
             if (grid.Shown)
             {
-                PropertyGrid.Row("Scene weight", "How strongly the scene shows right now: it fades in and out rather than snapping.");
+                PropertyGrid.Row("Scene strength", "Scenes fade in and out rather than switch.");
                 ImGui.AlignTextToFramePadding();
                 ImGui.TextUnformatted($"{liveState.Weight * liveState.YardWeight:P0}");
-                PropertyGrid.Row("Suspended", "Scenes are never shown in combat, duties, cutscenes, PvP, group pose or while arranging housing.");
+                PropertyGrid.Row("Paused", "Off in combat, duties, cutscenes, PvP, group pose and while arranging housing.");
                 ImGui.AlignTextToFramePadding();
                 if (liveState.SuspendReasons == SuspendReasons.None)
                 {
@@ -52,18 +52,18 @@ internal sealed class SafetyPage(CapabilityRegistry capabilities, LiveStateContr
                 }
                 else
                 {
-                    ImGui.TextColored(Palette.Caution, liveState.SuspendReasons.ToString());
+                    ImGui.TextColored(Palette.Caution, PlainWords.Of(liveState.SuspendReasons));
                 }
             }
         }
 
         ImGui.Spacing();
-        Kit.Heading("What a venue you have joined may change for you");
+        Kit.Heading("What venues you join may change for you");
         ConsentChoices.DrawGrants(consent);
         ImGui.Spacing();
         Kit.Heading("Venues open to everyone");
         ConsentChoices.DrawPublicVenues(consent);
-        Kit.MutedWrapped("These choices are kept on this computer. What you chose at one venue is changed on its playbill.");
+        Kit.MutedWrapped("These choices are saved on this computer. To change what you chose for one venue, use the Playbill while you are there.");
 
         ImGui.Spacing();
         Kit.Heading("What works in this game version");
@@ -73,7 +73,7 @@ internal sealed class SafetyPage(CapabilityRegistry capabilities, LiveStateContr
             return;
         }
 
-        ImGui.TableSetupColumn("Capability", ImGuiTableColumnFlags.WidthStretch, 2f);
+        ImGui.TableSetupColumn("Feature", ImGuiTableColumnFlags.WidthStretch, 2f);
         ImGui.TableSetupColumn("State", ImGuiTableColumnFlags.WidthStretch, 1.4f);
         ImGui.TableSetupColumn("Detail", ImGuiTableColumnFlags.WidthStretch, 2f);
         ImGui.TableHeadersRow();
@@ -81,9 +81,9 @@ internal sealed class SafetyPage(CapabilityRegistry capabilities, LiveStateContr
         {
             ImGui.TableNextRow();
             ImGui.TableNextColumn();
-            ImGui.TextUnformatted(status.Id.ToString());
+            ImGui.TextUnformatted(PlainWords.Of(status.Id));
             ImGui.TableNextColumn();
-            ImGui.TextColored(ColourOf(status.State), status.State.ToString());
+            ImGui.TextColored(ColourOf(status.State), PlainWords.Of(status.State));
             ImGui.TableNextColumn();
             ImGui.TextWrapped(status.Detail ?? string.Empty);
         }

@@ -38,7 +38,7 @@ internal sealed class DiagnosticsPage(
                 Fact("Plot", Numbered(location.Plot));
                 Fact("Room", Numbered(location.Room));
                 Fact("Division", location.Division.ToString());
-                Fact("Stage", realiser.Stage?.Key ?? "none");
+                Fact("Scene key", realiser.Stage?.Key ?? "none");
                 Fact("Zone changes seen", liveState.ZoneChangesSeen.ToString());
             }
         }
@@ -66,19 +66,20 @@ internal sealed class DiagnosticsPage(
         }
 
         ImGui.Spacing();
-        Kit.Heading("What is staged");
+        Kit.Heading("What is shown");
         DrawStages();
-        Kit.MutedWrapped($"Furnishings loaded {furnishings.LoadedCount}, kept out by the allowlist {furnishings.KeptOutByTheAllowlist}. Effect loop refreshes {effects.LoopRefreshes}. Catalogue: {catalogue.AllowedCount} furnishings allowed, {catalogue.KeptOut.Count} kept out for having no in-game source.");
+        Kit.MutedWrapped($"Furnishings loaded {furnishings.LoadedCount}, blocked by the allowlist {furnishings.KeptOutByTheAllowlist}. Effect loop refreshes {effects.LoopRefreshes}. Catalogue: {catalogue.AllowedCount} furnishings allowed, {catalogue.KeptOut.Count} left out because players cannot get them in the game.");
 
         ImGui.Spacing();
-        Kit.Heading("Teardown log");
-        Kit.MutedWrapped("Newest last. Alive is what that trigger found still in the world.");
+        Kit.Heading("Removal log");
+        Kit.MutedWrapped("Newest last. Alive is how many objects were still in the world when that event ran.");
         DrawTeardownLog();
     }
 
     private void DrawStages()
     {
-        var scene = realiser.Editor.Current;
+        // What is shown, so the kinds a guest has not allowed are not counted for them.
+        var scene = realiser.Shown;
         using var table = ImRaii.Table("stages", 6, ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersInnerH | ImGuiTableFlags.NoSavedSettings);
         if (!table)
         {

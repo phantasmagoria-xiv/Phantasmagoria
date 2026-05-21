@@ -19,6 +19,7 @@ internal sealed class StatusBar(Workbench bench, TableauSharing sharing, LiveSta
         ("Furnishings", FontAwesomeIcon.Couch),
         ("Lights", FontAwesomeIcon.Lightbulb),
         ("Effects", FontAwesomeIcon.Magic),
+        ("Zones", FontAwesomeIcon.Bullseye),
     ];
 
     public static float Height => ImGui.GetFrameHeight() + ImGui.GetStyle().CellPadding.Y * 2f;
@@ -55,6 +56,7 @@ internal sealed class StatusBar(Workbench bench, TableauSharing sharing, LiveSta
         (Budgets[0].Noun, Budgets[0].Icon, new BudgetGauge(scene.Furnishings.Count, SceneBudget.Furnishings)),
         (Budgets[1].Noun, Budgets[1].Icon, new BudgetGauge(scene.Lights.Count, SceneBudget.Lights)),
         (Budgets[2].Noun, Budgets[2].Icon, new BudgetGauge(scene.Effects.Count, SceneBudget.Effects)),
+        (Budgets[3].Noun, Budgets[3].Icon, new BudgetGauge(scene.Zones.Count, SceneBudget.Zones)),
     ];
 
     private static string Worded(string noun, BudgetGauge gauge) => $"{noun} {gauge.Used}/{gauge.Limit}";
@@ -64,32 +66,34 @@ internal sealed class StatusBar(Workbench bench, TableauSharing sharing, LiveSta
         ImGui.AlignTextToFramePadding();
         if (bench.Stage is null)
         {
-            Kit.Muted("No stage here");
+            Kit.Muted("Not in a house");
             return;
         }
 
         if (liveState.SuspendReasons != SuspendReasons.None)
         {
-            ImGui.TextColored(Palette.Caution, $"Suspended: {liveState.SuspendReasons}");
-            Kit.Tip("Nothing of Phantasmagoria is shown while this lasts. Your scene is kept.");
+            ImGui.TextColored(Palette.Caution, $"Paused: {PlainWords.Of(liveState.SuspendReasons)}");
+            Kit.Tip("Phantasmagoria shows nothing while this lasts. Your scene is kept.");
             Dot();
         }
 
         if (bench.IsClosed)
         {
-            Kit.Muted("Closed to guests");
+            Kit.Muted("Only hosts can edit here");
             return;
         }
 
         ImGui.TextColored(bench.HasUnsavedChanges ? Palette.Muted : Palette.Good, bench.HasUnsavedChanges ? "Saving…" : "Saved");
-        Kit.Tip("Your work on this stage is kept on this computer as you go.");
+        Kit.Tip("Your work on this scene is saved on this computer as you go.");
         Dot();
         DrawPublished();
 
         if (bench.Notice is { } notice)
         {
             Dot();
-            ImGui.TextColored(notice.IsBad ? Palette.Bad : Palette.Accent, notice.Text);
+            var fitted = Kit.Fitted(notice.Text, ImGui.GetContentRegionAvail().X);
+            ImGui.TextColored(notice.IsBad ? Palette.Bad : Palette.Accent, fitted);
+            Kit.Tip(fitted == notice.Text ? null : notice.Text);
         }
     }
 
@@ -98,7 +102,7 @@ internal sealed class StatusBar(Workbench bench, TableauSharing sharing, LiveSta
         if (sharing.Stage is not { } shared)
         {
             Kit.Muted("Local only");
-            Kit.Tip("This stage is not a venue of one of your groups, so only you see it. Register it in Settings, on the Lantern tab, to share it.");
+            Kit.Tip("This house is not a venue of one of your groups, so only you see it. To share it, register it in Settings, on the Lantern tab.");
             return;
         }
 
@@ -135,7 +139,7 @@ internal sealed class StatusBar(Workbench bench, TableauSharing sharing, LiveSta
         }
     }
 
-    private string LimiterText() => club.Limiter is { IsSmoothing: false, LightsHeldBack: 0 } ? "Flash limiter: passing" : "Flash limiter: smoothing";
+    private string LimiterText() => club.Limiter is { IsSmoothing: false, LightsHeldBack: 0 } ? "Flash limiter: idle" : "Flash limiter: active";
 
     private void DrawLimiter(string text)
     {
@@ -145,7 +149,7 @@ internal sealed class StatusBar(Workbench bench, TableauSharing sharing, LiveSta
         Kit.Icon(FontAwesomeIcon.ShieldAlt, colour);
         ImGui.SameLine(0f, ImGui.GetStyle().ItemInnerSpacing.X);
         ImGui.TextColored(colour, text);
-        Kit.Tip($"Phantasmagoria never shows more than {FlashLimiter.MostFlashesPerSecond} flashes a second, whatever a stage asks for. Just now it is {club.LimiterSays}.");
+        Kit.Tip($"Phantasmagoria never shows more than {FlashLimiter.MostFlashesPerSecond} flashes a second, whatever a scene asks for. This limit cannot be turned off. Right now: {club.LimiterSays}.");
     }
 
     private static void Dot()
