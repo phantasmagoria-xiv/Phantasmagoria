@@ -164,11 +164,11 @@ internal sealed class LanternLink : IDisposable
     }
 
     // Lightbox is served from Lantern's own address: signing in, verifying on the Lodestone and adding characters happen there.
-    public void OpenLightbox()
+    public void OpenLightbox(string page = "")
     {
-        if (WebPageOrNothing(Settings.ServerAddress) is { } page)
+        if (WebPageOrNothing($"{Settings.ServerAddress.TrimEnd('/')}/{page}") is { } address)
         {
-            openInBrowser(page);
+            openInBrowser(address);
         }
     }
 
@@ -300,7 +300,7 @@ internal sealed class LanternLink : IDisposable
                 return;
             }
 
-            throw new LanternException("The link code expired before it was approved.");
+            throw new LanternException("The code expired before you approved it in the browser. Link again to get a new one.");
         }
         catch
         {
@@ -370,7 +370,7 @@ internal sealed class LanternLink : IDisposable
         catch (NotLinkedException)
         {
             ForgetTheLink();
-            LastProblem = "Lantern no longer recognises this plugin. Link it again.";
+            LastProblem = "Lantern no longer recognises this device. Link it again in Settings, on the Lantern tab.";
         }
         catch (Exception failure) when (failure is LanternException or HttpRequestException)
         {
@@ -379,7 +379,7 @@ internal sealed class LanternLink : IDisposable
         }
         catch (Exception failure)
         {
-            LastProblem = "Something went wrong talking to Lantern; the plugin log has the details.";
+            LastProblem = "Something went wrong while talking to Lantern. The details are in the plugin log (/xllog).";
             log.Error(failure, "Lantern work failed unexpectedly");
         }
     });

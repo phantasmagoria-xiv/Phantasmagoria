@@ -3,6 +3,7 @@ using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using Phantasmagoria.Commands;
 using Phantasmagoria.Core.Capabilities;
+using Phantasmagoria.Core.Cues;
 using Phantasmagoria.Core.Diagnostics;
 using Phantasmagoria.Diagnostics;
 using Phantasmagoria.Core.Environment;
@@ -132,8 +133,9 @@ public sealed class Plugin : IDalamudPlugin
             realiser,
             new SharedCopyStore(Path.Combine(pluginInterface.ConfigDirectory.FullName, TableauFolderName), log),
             consent);
-        cueDeck = new CueDeck(realiser, sharing, director);
+        cueDeck = new CueDeck(realiser, sharing, director) { RestingStateOf = model => furnishingCatalogue.StatesOf(model).Resting };
         realiser.Perform = cueDeck.Perform;
+        realiser.Performed = () => cueDeck.PerformedLook;
         var showTime = new ShowTime { ServerMs = () => sharing.ServerTimeMs };
         furnishings.Show = lights.Show = effects.Show = showTime;
         lights.FlashingGranted = () => consent.Book.Grants.Flashing;
@@ -147,6 +149,7 @@ public sealed class Plugin : IDalamudPlugin
             gameGui,
             textures,
             objects,
+            playerState,
             data,
             capabilities,
             director,
@@ -188,18 +191,29 @@ public sealed class Plugin : IDalamudPlugin
 
     private PhantasmShow ShowForMacros()
     {
+        // A guest is not told which cues a venue has, even by a command that fails.
         string? Named(string label, Func<Guid, bool> act)
         {
-            var cue = cueDeck.Cues.FirstOrDefault(cue => string.Equals(cue.Label, label, StringComparison.OrdinalIgnoreCase));
-            return cue is null ? $"there is no cue called \"{label}\" on this stage." : Done(act(cue.Id));
+            if (sharing.IsClosedHere)
+            {
+                return cueDeck.WhyNotFire;
+            }
+
+            var cue = Core.Macros.CueCommand.Named(cueDeck.Cues.ThatHaveNames(), label);
+            return cue is null ? $"there is no cue called \"{label}\" in this scene." : Done(act(cue.Id));
         }
 
-        string? Done(bool done) => done ? null : cueDeck.WhyNotFire ?? "that could not be done just now.";
+        string? Done(bool done) => done ? null : cueDeck.WhyNotFire ?? "that cannot be done right now.";
 
         string? Blackout()
         {
+            if (sharing.IsClosedHere)
+            {
+                return cueDeck.WhyNotFire;
+            }
+
             var cue = Core.Studio.Blackout.In(cueDeck.Cues);
-            return cue is null ? "this stage has no Blackout cue yet; press Blackout on the cue pad once to make it." : Done(cueDeck.Fire(cue.Id));
+            return cue is null ? "this scene has no Blackout cue yet. Press Blackout on the cue pad once to make it." : Done(cueDeck.Fire(cue.Id));
         }
 
         return new PhantasmShow(
@@ -215,6 +229,7 @@ public sealed class Plugin : IDalamudPlugin
         lantern.Notice(liveState.Location, playerState.ContentId);
         VouchForTheHousesOfThisCharacter();
         suite.Setup.OfferOnFirstRun();
+        suite.MacroIconKeeper.Look();
     }
 
     // Once for each login, and again every so often until the game has the estates to hand.

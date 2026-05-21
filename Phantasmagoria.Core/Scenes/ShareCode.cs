@@ -8,7 +8,7 @@ public sealed record ShareCodeReading(Scene? Scene, string? Refusal);
 public static class ShareCode
 {
     public const string Prefix = "PHM1:";
-    public const int LargestTableau = 256 * 1024;
+    public const int LargestTableau = 1024 * 1024;
     public const int LongestCode = 360_000;
 
     public static string? Of(Scene scene)
@@ -54,13 +54,13 @@ public static class ShareCode
 
         if (Unpacked(packed.AsSpan(0, packedLength)) is not { } tableau)
         {
-            return Refused("The share code is damaged, incomplete, or holds more than a tableau may.");
+            return Refused("The share code is damaged, incomplete, or too big for a scene.");
         }
 
         return TableauWire.FromBytes(tableau) switch
         {
-            null => Refused("The share code holds more than a stage allows, or is not a tableau."),
-            { IsEmpty: true } => Refused("The share code holds an empty stage."),
+            null => Refused("The share code holds more than a scene allows, or is not a scene."),
+            { IsEmpty: true } => Refused("The share code holds an empty scene."),
             var scene => new ShareCodeReading(scene, null),
         };
     }

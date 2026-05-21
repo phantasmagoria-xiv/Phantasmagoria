@@ -156,7 +156,7 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
         await ThrowIfRefusedAsync(response, cancellation);
         var published = response.Headers.TryGetValues(RevisionHeader, out var values) && long.TryParse(values.FirstOrDefault(), out var number)
             ? number
-            : throw new LanternException("Lantern sent a tableau without its revision.");
+            : throw new LanternException("Lantern sent a scene without its revision number.");
         return new TableauAnswer(TableauNews.Published, published, await response.Content.ReadAsByteArrayAsync(cancellation));
     }
 
@@ -174,7 +174,7 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
 
         await ThrowIfRefusedAsync(response, cancellation);
         var published = await response.Content.ReadFromJsonAsync<Published>(Wire, cancellation)
-            ?? throw new LanternException("Lantern sent an empty answer.");
+            ?? throw new LanternException("Lantern sent an empty reply.");
         return published.Revision;
     }
 
@@ -200,7 +200,7 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
 
         await ThrowIfRefusedAsync(response, cancellation);
         return await response.Content.ReadFromJsonAsync<T>(Wire, cancellation)
-            ?? throw new LanternException("Lantern sent an empty answer.");
+            ?? throw new LanternException("Lantern sent an empty reply.");
     }
 
     // A token Lantern no longer accepts, after a restart for instance, is replaced once before the link is given up as lost.
@@ -269,7 +269,7 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
 
         await ThrowIfRefusedAsync(response, cancellation);
         var granted = await response.Content.ReadFromJsonAsync<AccessGranted>(Wire, cancellation)
-            ?? throw new LanternException("Lantern sent an empty answer.");
+            ?? throw new LanternException("Lantern sent an empty reply.");
         held.Expires = now() + TimeSpan.FromSeconds(granted.ExpiresInSeconds);
         return held.Value = granted.AccessToken;
     }
@@ -282,7 +282,7 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
         }
 
         var reason = await ReadRefusalAsync(response, cancellation);
-        throw new LanternException(reason ?? $"Lantern answered {(int)response.StatusCode}.");
+        throw new LanternException(reason ?? $"Lantern replied with error {(int)response.StatusCode}.");
     }
 
     private static async Task<string?> ReadRefusalAsync(HttpResponseMessage response, CancellationToken cancellation)
