@@ -48,7 +48,7 @@ internal sealed class LabelEditor(Workbench bench)
             name = label.Name ?? string.Empty;
         }
 
-        PropertyGrid.Row("Name", "Your own name for this item, shown wherever hosts see it. Leave it empty to go by what the item is.");
+        PropertyGrid.Row("Name", "Only hosts see it.");
         var workedOut = bench.Outline.FirstOrDefault(item => item.Id == id)?.Label ?? string.Empty;
         if (ImGui.InputTextWithHint("##name", workedOut, ref name, NameBytes))
         {
@@ -69,7 +69,7 @@ internal sealed class LabelEditor(Workbench bench)
             note = label.Note ?? string.Empty;
         }
 
-        PropertyGrid.Row("Notes", "A reminder for you and your co-hosts. Guests are never shown it.");
+        PropertyGrid.Row("Notes", "Only hosts see it.");
         if (ImGui.InputTextMultiline("##note", ref note, NoteBytes, new Vector2(-float.Epsilon, ImGui.GetTextLineHeight() * 3.5f)))
         {
             var typed = note;
@@ -92,7 +92,7 @@ internal sealed class LabelEditor(Workbench bench)
         ImGui.SetNextItemWidth(MathF.Max(ImGui.GetContentRegionAvail().X - Kit.ButtonWidth(button) - ImGui.GetStyle().ItemSpacing.X, Kit.Scaled(60f)));
         ImGui.InputTextWithHint("##pattern", "Candle #", ref pattern, NameBytes);
         ImGui.SameLine();
-        if (Kit.Button(button, clearing ? "Take the names off the selected items, so each goes by what it is." : $"{SceneLabels.Numbered(pattern, 1)}, {SceneLabels.Numbered(pattern, 2)} and so on."))
+        if (Kit.Button(button, clearing ? "Each goes back to its usual name." : $"{SceneLabels.Numbered(pattern, 1)}, {SceneLabels.Numbered(pattern, 2)} and so on."))
         {
             var inOrder = Outline.Rows(bench.Outline, OutlineFilter.Nothing, NothingFolded)
                 .Where(row => !row.IsGroup && ids.Contains(row.Id))

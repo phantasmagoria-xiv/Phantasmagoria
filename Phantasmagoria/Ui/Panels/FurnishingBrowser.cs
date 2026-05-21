@@ -36,7 +36,7 @@ internal sealed class FurnishingBrowser : IStudioPanel, IPlaceableSource
         this.bench = bench;
         this.catalogue = catalogue;
         this.icons = icons;
-        placer = new Placer(bench, this, "furnishings", LargestBatch, 0.2f, 3f, 0.6f);
+        placer = new Placer(bench, this, "furnishings", LargestBatch, 0.2f, 3f, 0.6f, whyNoRoom: WhyNoRoom);
         drawListRow = DrawListRow;
         drawTileRow = DrawTileRow;
     }
@@ -102,14 +102,14 @@ internal sealed class FurnishingBrowser : IStudioPanel, IPlaceableSource
         ImGui.SameLine();
         ImGui.AlignTextToFramePadding();
         Kit.Muted($"{found.Length} of {catalogue.AllowedCount}");
-        Kit.Tip($"Only furnishings with a source in the game are listed. {catalogue.KeptOut.Count} others are kept out.");
+        Kit.Tip($"Only furnishings that players can get in the game are listed. {catalogue.KeptOut.Count} others are left out.");
     }
 
     private void DrawCatalogue()
     {
         if (found.Length == 0)
         {
-            Kit.EmptyState(FontAwesomeIcon.Search, "Nothing matches", "Try fewer letters. Only furnishings that can be had in the game are listed.");
+            Kit.EmptyState(FontAwesomeIcon.Search, "Nothing matches", "Try fewer letters. Only furnishings that players can get in the game are listed.");
             return;
         }
 
@@ -190,14 +190,14 @@ internal sealed class FurnishingBrowser : IStudioPanel, IPlaceableSource
             return;
         }
 
-        bench.StartPlacing(new Brush(this, entry.Name, AddAround));
+        bench.StartPlacing(new Brush(this, entry.Name, AddAround, WhyNoRoom));
     }
 
     private void DrawChosen()
     {
         if (chosen is null)
         {
-            Kit.MutedWrapped("Click a furnishing to put it on the pointer, then click in the world to set it down.");
+            Kit.MutedWrapped("Click a furnishing to pick it up, then click in the world to place it.");
             return;
         }
 
@@ -207,6 +207,8 @@ internal sealed class FurnishingBrowser : IStudioPanel, IPlaceableSource
         ImGui.TextUnformatted(chosen.Name);
         Kit.Muted(chosen.Model.Kind == FurnishingKind.Outdoor ? $"Outdoor {chosen.Model.ModelKey}" : $"Indoor {chosen.Model.ModelKey}");
     }
+
+    private static string? WhyNoRoom(Scene scene) => SceneBudget.WhyNoRoomFor(scene, furnishings: 1);
 
     private void AddAround(Vector3 centre, float headingDegrees)
     {
@@ -225,7 +227,7 @@ internal sealed class FurnishingBrowser : IStudioPanel, IPlaceableSource
         }
         else
         {
-            bench.Say($"Not added: a stage holds at most {SceneBudget.Furnishings} furnishings.", isBad: true);
+            bench.Say($"Not added: a scene holds at most {SceneBudget.Furnishings} furnishings.", isBad: true);
         }
     }
 }

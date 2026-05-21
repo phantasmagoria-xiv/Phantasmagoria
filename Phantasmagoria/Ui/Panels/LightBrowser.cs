@@ -30,7 +30,7 @@ internal sealed class LightBrowser : IStudioPanel, IPlaceableSource
     public LightBrowser(Workbench bench)
     {
         this.bench = bench;
-        placer = new Placer(bench, this, "lights", SceneBudget.Lights, 0.5f, 6f, 2f, "Add above me");
+        placer = new Placer(bench, this, "lights", SceneBudget.Lights, 0.5f, 6f, 2f, "Add above me", WhyNoRoom);
     }
 
     public string Title => "Lights";
@@ -68,8 +68,8 @@ internal sealed class LightBrowser : IStudioPanel, IPlaceableSource
         using var options = ImRaii.Group();
         DrawTheNewLight();
         placer.Draw("light", whyNot, AddAround, scene => scene with { Lights = [] }, bench.Scene.Lights.Count);
-        var none = bench.Scene.Lights.IsEmpty ? "There are no lights on this stage." : null;
-        if (Kit.Button("Give every light this look", "Every light on the stage takes this colour, strength and animation. To change only some, select them and use the inspector.", whyNot ?? none))
+        var none = bench.Scene.Lights.IsEmpty ? "No lights in the scene." : null;
+        if (Kit.Button("Give every light this look", "Colour, strength and animation.", whyNot ?? none))
         {
             var (givenLook, givenAnimation) = (look, animation);
             bench.Apply(scene => scene.RelitThroughout(light => light with { Look = givenLook, Animation = givenAnimation }));
@@ -107,7 +107,7 @@ internal sealed class LightBrowser : IStudioPanel, IPlaceableSource
             return;
         }
 
-        bench.StartPlacing(new Brush(this, $"{preset.Name} light", AddAround));
+        bench.StartPlacing(new Brush(this, $"{preset.Name} light", AddAround, WhyNoRoom));
     }
 
     private void DrawTheNewLight()
@@ -129,6 +129,8 @@ internal sealed class LightBrowser : IStudioPanel, IPlaceableSource
         animation = LightControls.Animation(animation);
     }
 
+    private static string? WhyNoRoom(Scene scene) => SceneBudget.WhyNoRoomFor(scene, lights: 1);
+
     private void AddAround(Vector3 ground, float headingDegrees)
     {
         Quaternion? aim = headingDegrees == 0f ? null : new Orientation(headingDegrees, 0f, 0f).ToQuaternion();
@@ -141,7 +143,7 @@ internal sealed class LightBrowser : IStudioPanel, IPlaceableSource
         }
         else
         {
-            bench.Say($"Not added: a stage holds at most {SceneBudget.Lights} lights.", isBad: true);
+            bench.Say($"Not added: a scene holds at most {SceneBudget.Lights} lights.", isBad: true);
         }
     }
 }
