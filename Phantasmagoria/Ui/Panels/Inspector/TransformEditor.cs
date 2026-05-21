@@ -10,7 +10,10 @@ namespace Phantasmagoria.Ui.Panels.Inspector;
 
 internal sealed class TransformEditor(Workbench bench)
 {
+    private const float EvenWithin = 0.0005f;
+
     private bool scaleEvenly = true;
+    private Guid? evenlyDecidedFor;
 
     public void Draw(SelectionFacts facts)
     {
@@ -42,7 +45,7 @@ internal sealed class TransformEditor(Workbench bench)
         ImGui.DragFloat3("##position", ref position, 0.02f, 0f, 0f, "%.2f");
         var edited = placement with { Position = position };
 
-        if (facts.CanTurn)
+        if (facts.CanTurn && facts.Zones == 0)
         {
             var orientation = Orientation.From(placement.Rotation);
             var degrees = new Vector3(orientation.Yaw, orientation.Pitch, orientation.Roll);
@@ -53,9 +56,9 @@ internal sealed class TransformEditor(Workbench bench)
             }
         }
 
-        if (facts.CanScale)
+        if (facts.CanScale && facts.Zones == 0)
         {
-            edited = edited with { Scale = DrawScale(placement.Scale) };
+            edited = edited with { Scale = DrawScale(id, placement.Scale) };
         }
 
         if (edited != placement)
@@ -64,16 +67,24 @@ internal sealed class TransformEditor(Workbench bench)
         }
     }
 
-    private Vector3 DrawScale(Vector3 scale)
+    // An item stretched more one way than another keeps its shape until its scale is dragged.
+    private Vector3 DrawScale(Guid id, Vector3 scale)
     {
+        if (evenlyDecidedFor != id)
+        {
+            (evenlyDecidedFor, scaleEvenly) = (id, MathF.Abs(scale.X - scale.Y) <= EvenWithin && MathF.Abs(scale.X - scale.Z) <= EvenWithin);
+        }
+
         PropertyGrid.Row("Scale");
         var checkboxWidth = ImGui.GetFrameHeight() + ImGui.GetStyle().ItemInnerSpacing.X;
         ImGui.SetNextItemWidth(MathF.Max(ImGui.GetContentRegionAvail().X - checkboxWidth, 1f));
         if (scaleEvenly)
         {
             var size = scale.X;
-            ImGui.DragFloat("##scale", ref size, 0.01f, 0.05f, 20f, "%.2f");
-            scale = new Vector3(size);
+            if (ImGui.DragFloat("##scale", ref size, 0.01f, 0.05f, 20f, "%.2f"))
+            {
+                scale = new Vector3(size);
+            }
         }
         else
         {
@@ -82,7 +93,7 @@ internal sealed class TransformEditor(Workbench bench)
 
         ImGui.SameLine(0f, ImGui.GetStyle().ItemInnerSpacing.X);
         ImGui.Checkbox("##evenly", ref scaleEvenly);
-        Kit.Tip("Scale evenly in every direction.");
+        Kit.Tip("Scale evenly in every direction. An item that is not even yet becomes even when you next drag its scale.");
         return scale;
     }
 
@@ -105,7 +116,7 @@ internal sealed class TransformEditor(Workbench bench)
         }
 
         var degrees = 0f;
-        PropertyGrid.Row("Turn together", "Drag to swing the whole selection about its centre.");
+        PropertyGrid.Row("Turn together", "Turns the selection around its centre.");
         if (ImGui.DragFloat("##turn", ref degrees, 0.5f, -180f, 180f, "drag to turn") && degrees != 0f)
         {
             var chosen = ids.ToHashSet();
