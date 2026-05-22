@@ -5,6 +5,7 @@ using Phantasmagoria.Core.Diagnostics;
 using Phantasmagoria.Core.Lights;
 using Phantasmagoria.Core.Scenes;
 using Phantasmagoria.Interop.Staging;
+using GameLight = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Light;
 
 namespace Phantasmagoria.Interop.Lighting;
 
