@@ -1,5 +1,3 @@
-// Call sequence ported from Brio (GPL-3.0, https://github.com/Etheirys/Brio).
-
 using System.Numerics;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
@@ -14,16 +12,15 @@ namespace Phantasmagoria.Interop.Effects;
 
 internal sealed unsafe class EffectStage : ISceneStage
 {
-    private const byte HiddenUntilPlayedFlag = 0x08;
-    private const uint PlayWholeEffect = 0xFFFFFFFF;
+    private const string Pool = "Client.System.Scheduler.Instance.VfxObject";
+    private const byte WaitingToPlay = 0x08;
+    private const uint WholeEffect = uint.MaxValue;
 
-    private sealed record PlacedEffect(Guid Id, string Path)
+    private sealed class Playing(SceneEffect effect, long turn)
     {
-        public Vector3 Position { get; set; }
+        public SceneEffect Effect { get; set; } = effect;
 
-        public Motion? Motion { get; set; }
-
-        public long Turn { get; set; }
+        public long Turn { get; set; } = turn;
 
         public nint Address { get; set; }
     }
@@ -31,28 +28,22 @@ internal sealed unsafe class EffectStage : ISceneStage
     private readonly CapabilityRegistry capabilities;
     private readonly TransitionLog transitions;
     private readonly IDataManager data;
-    private readonly IPluginLog log;
     private readonly CharacterEffectDetacher detacher;
+    private readonly IPluginLog log;
     private readonly delegate* unmanaged<VfxObject*, float, uint, VfxObject*> play;
-    private readonly List<PlacedEffect> effects = [];
+    private readonly Dictionary<Guid, Playing> effects = [];
     private readonly HashSet<Guid> refused = [];
-    private IReadOnlyList<SceneEffect>? realised;
+    private readonly HashSet<Guid> stillWanted = [];
+    private IReadOnlyList<SceneEffect> lastSeen = [];
     private bool visible = true;
 
-    public EffectStage(
-        ISigScanner scanner,
-        CapabilityRegistry capabilities,
-        TransitionLog transitions,
-        IDataManager data,
-        CharacterEffectDetacher detacher,
-        IPluginLog log)
+    public EffectStage(ISigScanner scanner, CapabilityRegistry capabilities, TransitionLog transitions, IDataManager data, CharacterEffectDetacher detacher, IPluginLog log)
     {
         this.capabilities = capabilities;
         this.transitions = transitions;
         this.data = data;
-        this.log = log;
         this.detacher = detacher;
-
+        this.log = log;
         if (!scanner.TryScanText(Signatures.StaticEffectPlay, out var address))
         {
             capabilities.Report(CapabilityId.Effect, CapabilityState.SignatureMissing);
@@ -65,7 +56,6 @@ internal sealed unsafe class EffectStage : ISceneStage
 
     public ShowTime Show { get; set; } = new();
 
-    // Off, every effect is played again every fifteen seconds. On, one whose own length is known is played again as it ends.
     public bool FollowsEffectLengths { get; set; }
 
     public int LiveCount => effects.Count;
@@ -76,84 +66,102 @@ internal sealed unsafe class EffectStage : ISceneStage
 
     public int LoopRefreshes { get; private set; }
 
-    public bool Exists(string path) => path.EndsWith(".avfx", StringComparison.OrdinalIgnoreCase) && data.FileExists(path);
+    private bool IsUsable => play != null && capabilities.IsUsable(CapabilityId.Effect);
+
+    public bool Exists(string path) =>
+        path.EndsWith(".avfx", StringComparison.OrdinalIgnoreCase) && data.FileExists(path);
+
+    public TimeSpan PeriodOf(string path) =>
+        FollowsEffectLengths ? EffectLoop.PeriodOf(detacher.EndFrameOf(path)) : EffectLoop.UsualPeriod;
+
+    public int? TimelineEndFrameOf(string path) => detacher.EndFrameOf(path);
 
     public void Reconcile(IReadOnlyList<SceneEffect> wanted)
     {
-        if (ReferenceEquals(wanted, realised) || !capabilities.IsUsable(CapabilityId.Effect))
+        if (ReferenceEquals(wanted, lastSeen) || !IsUsable)
         {
             return;
         }
 
-        realised = wanted;
-        var wantedById = wanted.ToDictionary(item => item.Id);
-
-        foreach (var effect in effects.ToArray())
+        lastSeen = wanted;
+        stillWanted.Clear();
+        foreach (var effect in wanted)
         {
-            if (!wantedById.TryGetValue(effect.Id, out var item) || item.Path != effect.Path)
+            stillWanted.Add(effect.Id);
+        }
+
+        foreach (var (id, playing) in effects.ToArray())
+        {
+            if (!stillWanted.Contains(id))
             {
-                Stop(effect);
-                effects.Remove(effect);
-                TotalDestroyed++;
-            }
-            else
-            {
-                effect.Motion = item.Motion;
-                if (item.Position != effect.Position)
-                {
-                    Move(effect, item.Position);
-                }
+                Drop(id, playing);
             }
         }
 
-        var alreadyPlaying = effects.Select(effect => effect.Id).ToHashSet();
-        foreach (var item in wanted)
+        foreach (var effect in wanted)
         {
-            if (!alreadyPlaying.Contains(item.Id) && !refused.Contains(item.Id))
+            if (!effects.TryGetValue(effect.Id, out var playing))
             {
-                Begin(item);
+                if (!refused.Contains(effect.Id))
+                {
+                    Begin(effect);
+                }
+
+                continue;
+            }
+
+            if (!string.Equals(playing.Effect.Path, effect.Path, StringComparison.Ordinal))
+            {
+                Drop(effect.Id, playing);
+                if (!refused.Contains(effect.Id))
+                {
+                    Begin(effect);
+                }
+
+                continue;
+            }
+
+            var moved = playing.Effect.Position != effect.Position;
+            playing.Effect = effect;
+            if (moved && visible)
+            {
+                Restart(playing);
             }
         }
     }
 
     public void Tend(TimeSpan elapsed)
     {
-        if (!visible)
+        if (!visible || effects.Count == 0 || !IsUsable)
         {
             return;
         }
 
         var seconds = Show.Seconds;
-        var refreshed = false;
-        foreach (var effect in effects)
+        var restarted = false;
+        foreach (var playing in effects.Values)
         {
-            var turn = EffectLoop.TurnAt(seconds, PeriodOf(effect));
-            if (turn != effect.Turn)
+            var turn = EffectLoop.TurnAt(seconds, PeriodOf(playing.Effect.Path));
+            if (turn != playing.Turn)
             {
-                effect.Turn = turn;
-                Stop(effect);
-                Start(effect);
-                refreshed = true;
+                playing.Turn = turn;
+                Restart(playing);
+                restarted = true;
             }
-            else if (effect.Address != 0 && effect.Motion is { Moves: true })
+            else if (playing.Address != 0 && playing.Effect.Motion is { Moves: true } motion)
             {
-                var stands = Standing(effect);
-                var instance = (VfxObject*)effect.Address;
-                instance->Position = stands.Position;
-                instance->Rotation = stands.Rotation;
+                var standing = motion.At(Placement.At(playing.Effect.Position), Show.Tempo, seconds);
+                var effect = (VfxObject*)playing.Address;
+                effect->Position = standing.Position;
+                effect->Rotation = standing.Rotation;
             }
         }
 
-        if (refreshed)
+        if (restarted)
         {
             LoopRefreshes++;
         }
     }
-
-    public TimeSpan PeriodOf(string path) =>
-        FollowsEffectLengths ? EffectLoop.PeriodOf(detacher.EndFrameOf(path)) : EffectLoop.UsualPeriod;
-
-    public int? TimelineEndFrameOf(string path) => detacher.EndFrameOf(path);
 
     public void SetVisible(bool shouldBeVisible)
     {
@@ -163,15 +171,16 @@ internal sealed unsafe class EffectStage : ISceneStage
         }
 
         visible = shouldBeVisible;
-        foreach (var effect in effects)
+        foreach (var playing in effects.Values)
         {
             if (shouldBeVisible)
             {
-                Start(effect);
+                playing.Turn = TurnNow(playing.Effect.Path);
+                Start(playing);
             }
             else
             {
-                Stop(effect);
+                Stop(playing);
             }
         }
     }
@@ -179,95 +188,113 @@ internal sealed unsafe class EffectStage : ISceneStage
     public void DestroyAll(string cause)
     {
         transitions.Record($"effects — {cause}", LiveCount);
-        foreach (var effect in effects)
+        if (effects.Count > 0)
         {
-            Stop(effect);
+            log.Information("Destroying {Count} effects: {Cause}", effects.Count, cause);
+        }
+
+        foreach (var playing in effects.Values)
+        {
+            Stop(playing);
             TotalDestroyed++;
         }
 
         effects.Clear();
         refused.Clear();
-        realised = null;
+        lastSeen = [];
         detacher.ForgetAll();
         visible = true;
     }
 
-    private void Begin(SceneEffect item)
+    private void Begin(SceneEffect effect)
     {
-        var effect = new PlacedEffect(item.Id, item.Path) { Position = item.Position, Motion = item.Motion };
-        effect.Turn = EffectLoop.TurnAt(Show.Seconds, PeriodOf(effect));
-        if (!Exists(item.Path))
+        if (!Exists(effect.Path))
         {
-            refused.Add(item.Id);
+            refused.Add(effect.Id);
             return;
         }
 
-        detacher.Track(item.Path);
-        if (!visible)
+        detacher.Track(effect.Path);
+        var playing = new Playing(effect, TurnNow(effect.Path));
+        if (visible)
         {
-            effects.Add(effect);
-            return;
+            Start(playing);
+            if (playing.Address == 0)
+            {
+                refused.Add(effect.Id);
+                return;
+            }
+
+            TotalSpawned++;
+            capabilities.ConfirmSelfTest(CapabilityId.Effect);
         }
 
-        if (!Start(effect))
-        {
-            refused.Add(item.Id);
-            return;
-        }
-
-        effects.Add(effect);
-        TotalSpawned++;
-        capabilities.ConfirmSelfTest(CapabilityId.Effect);
+        effects[effect.Id] = playing;
     }
 
-    private bool Start(PlacedEffect effect)
+    private long TurnNow(string path) => EffectLoop.TurnAt(Show.Seconds, PeriodOf(path));
+
+    private void Drop(Guid id, Playing playing)
     {
-        var instance = VfxObject.Create(effect.Path, string.Empty);
-        if (instance == null)
-        {
-            return false;
-        }
-
-        instance->SomeFlags &= unchecked((byte)~HiddenUntilPlayedFlag);
-        instance->Update(0f);
-        var stands = Standing(effect);
-        instance->Position = stands.Position;
-        instance->Rotation = stands.Rotation;
-        instance->Scale = Vector3.One;
-        play(instance, 0f, PlayWholeEffect);
-
-        effect.Address = (nint)instance;
-        return true;
+        Stop(playing);
+        effects.Remove(id);
+        TotalDestroyed++;
     }
 
-    private TimeSpan PeriodOf(PlacedEffect effect) => PeriodOf(effect.Path);
-
-    private Placement Standing(PlacedEffect effect)
+    private void Restart(Playing playing)
     {
-        var rest = new Placement(effect.Position, Quaternion.Identity, Vector3.One);
+        Stop(playing);
+        Start(playing);
+    }
+
+    private void Start(Playing playing)
+    {
+        if (playing.Address != 0 || play == null)
+        {
+            return;
+        }
+
+        var effect = VfxObject.Create(playing.Effect.Path, Pool);
+        if (effect == null)
+        {
+            return;
+        }
+
+        effect->Update(0f);
+        var standing = Standing(playing.Effect);
+        effect->Position = standing.Position;
+        effect->Rotation = standing.Rotation;
+        effect->Scale = Vector3.One;
+        effect->SomeFlags &= unchecked((byte)~WaitingToPlay);
+        if (play(effect, 0f, WholeEffect) == null)
+        {
+            Release(effect);
+            return;
+        }
+
+        playing.Address = (nint)effect;
+    }
+
+    private void Stop(Playing playing)
+    {
+        if (playing.Address == 0)
+        {
+            return;
+        }
+
+        Release((VfxObject*)playing.Address);
+        playing.Address = 0;
+    }
+
+    private Placement Standing(SceneEffect effect)
+    {
+        var rest = Placement.At(effect.Position);
         return effect.Motion is { Moves: true } motion ? motion.At(rest, Show.Tempo, Show.Seconds) : rest;
     }
 
-    private void Move(PlacedEffect effect, Vector3 position)
+    private static void Release(VfxObject* effect)
     {
-        effect.Position = position;
-        if (effect.Address != 0)
-        {
-            Stop(effect);
-            Start(effect);
-        }
-    }
-
-    private static void Stop(PlacedEffect effect)
-    {
-        if (effect.Address == 0)
-        {
-            return;
-        }
-
-        var instance = (VfxObject*)effect.Address;
-        instance->CleanupRender();
-        instance->Dtor(1);
-        effect.Address = 0;
+        effect->CleanupRender();
+        effect->Dtor(1);
     }
 }
