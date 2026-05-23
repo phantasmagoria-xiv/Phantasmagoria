@@ -58,11 +58,12 @@ internal sealed unsafe class EnvironmentStateHook : IDisposable
         try
         {
             Probe.ObserveReal(destination);
-            var real = EnvStateSampling.Sample(in *destination);
+            ref var layout = ref *(EnvironmentLayout*)destination;
+            var real = EnvStateSampling.Sample(in layout);
             var directed = director.Direct(real);
             if (directed != real)
             {
-                EnvStateSampling.Apply(ref *destination, directed);
+                EnvStateSampling.Apply(ref layout, directed);
             }
 
             Probe.PokeAndObserveDirected(destination);

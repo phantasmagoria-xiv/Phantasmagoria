@@ -1,7 +1,5 @@
-// Matrix corrections ported from Ktisis (GPL-3.0, https://github.com/ktisis-tools/Ktisis).
-
 using System.Numerics;
-using FFXIVClientStructs.FFXIV.Client.Game.Control;
+using SceneCameraManager = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CameraManager;
 
 namespace Phantasmagoria.Interop.Cameras;
 
@@ -9,24 +7,56 @@ internal readonly record struct CameraMatrices(Matrix4x4 View, Matrix4x4 Project
 
 internal static unsafe class GameCamera
 {
+    private const float UsualNear = 0.1f;
+    private const float UsualFar = 10_000f;
+    private const float UsualFieldOfView = MathF.PI / 4f;
+
     public static CameraMatrices? Read()
     {
-        var manager = CameraManager.Instance();
-        var camera = manager == null ? null : manager->GetActiveCamera();
-        if (camera == null || camera->CameraBase.SceneCamera.RenderCamera == null)
+        var manager = SceneCameraManager.Instance();
+        if (manager == null || manager->CameraIndex < 0 || manager->CameraIndex >= manager->Cameras.Length)
         {
             return null;
         }
 
-        var view = camera->CameraBase.SceneCamera.ViewMatrix;
-        view.M44 = 1f;
+        var camera = manager->CurrentCamera;
+        if (camera == null || camera->RenderCamera == null)
+        {
+            return null;
+        }
 
-        var lens = camera->CameraBase.SceneCamera.RenderCamera;
-        var projection = lens->ProjectionMatrix;
-        var (near, far) = (lens->NearPlane, lens->FarPlane);
-        projection.M33 = -((far + near) / (far - near));
-        projection.M43 = -(far / (far - near) * near);
-
-        return new CameraMatrices(view, projection);
+        return new CameraMatrices(Affine(camera->ViewMatrix), Projection(camera->RenderCamera));
     }
+
+    private static Matrix4x4 Affine(Matrix4x4 view)
+    {
+        view.M14 = 0f;
+        view.M24 = 0f;
+        view.M34 = 0f;
+        view.M44 = 1f;
+        return view;
+    }
+
+    // The game's own matrix is reversed or infinite in depth, so only its screen scale is kept. Depth is rebuilt
+    // as a standard finite perspective that maps near to 0 and far to 1.
+    private static Matrix4x4 Projection(FFXIVClientStructs.FFXIV.Client.Graphics.Render.Camera* render)
+    {
+        var near = IsPositive(render->NearPlane) ? render->NearPlane : UsualNear;
+        var far = render->FiniteFarPlane && IsPositive(render->FarPlane) && render->FarPlane > near ? render->FarPlane : MathF.Max(UsualFar, near * 1000f);
+        var fieldOfView = IsPositive(render->FoV) && render->FoV < MathF.PI ? render->FoV : UsualFieldOfView;
+        var aspect = IsPositive(render->AspectRatio) ? render->AspectRatio : 16f / 9f;
+
+        var projection = Matrix4x4.CreatePerspectiveFieldOfView(fieldOfView, aspect, near, far);
+
+        Matrix4x4 game = render->ProjectionMatrix;
+        if (IsPositive(game.M11) && IsPositive(game.M22))
+        {
+            projection.M11 = game.M11;
+            projection.M22 = game.M22;
+        }
+
+        return projection;
+    }
+
+    private static bool IsPositive(float value) => float.IsFinite(value) && value > 0f;
 }

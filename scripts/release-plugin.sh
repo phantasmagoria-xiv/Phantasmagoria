@@ -33,7 +33,7 @@ GIT_COMMITTER_NAME=Kaliya GIT_COMMITTER_EMAIL="$author" \
   git -C "$checkout" commit --quiet -m "Release $version"
 git -C "$checkout" push --quiet origin HEAD
 
-gh release create "$tag" "$root/dist/plugin/Phantasmagoria.zip" --repo "$repository" --title "Phantasmagoria $version" --notes "Testing build $version."
+gh release create "$tag" "$root/dist/plugin/Phantasmagoria.zip" --repo "$repository" --title "Phantasmagoria $version" --notes "${RELEASE_NOTES:-New beta build.}"
 
 echo "Released $version"
 echo "Custom repository address: https://raw.githubusercontent.com/$repository/main/repo.json"
