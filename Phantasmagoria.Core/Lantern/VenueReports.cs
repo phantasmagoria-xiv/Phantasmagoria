@@ -28,7 +28,7 @@ public static class VenueReports
     {
         if (refusal.Length == 0)
         {
-            return "Lantern would not take the report.";
+            return "Lantern did not accept the report.";
         }
 
         var sentence = $"{char.ToUpperInvariant(refusal[0])}{refusal[1..]}";

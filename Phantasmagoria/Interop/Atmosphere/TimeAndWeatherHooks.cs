@@ -1,5 +1,3 @@
-// Hook shapes ported from Ktisis (GPL-3.0, https://github.com/ktisis-tools/Ktisis).
-
 using Dalamud.Hooking;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Game;
@@ -12,19 +10,20 @@ namespace Phantasmagoria.Interop.Atmosphere;
 internal sealed unsafe class TimeAndWeatherHooks : IDisposable
 {
     private const CapabilityId Capability = CapabilityId.TimeAndWeather;
-    private const byte NoWeather = 0;
 
-    private delegate void UpdateEnvironmentTime(nint context);
+    private delegate void TimeUpdate(nint environment);
 
-    private delegate nint UpdateEnvironment(EnvManager* environment, float unknown1, float unknown2);
+    private delegate nint EnvironmentUpdate(EnvManager* environment, float first, float second);
 
     private readonly CapabilityRegistry capabilities;
     private readonly EnvironmentDirector director;
     private readonly IPluginLog log;
-    private readonly Hook<UpdateEnvironmentTime>? timeHook;
-    private readonly Hook<UpdateEnvironment>? environmentHook;
+    private readonly Hook<TimeUpdate>? timeHook;
+    private readonly Hook<EnvironmentUpdate>? updateHook;
     private float directedDayTime;
-    private bool weatherWasDirected;
+    private bool hasDirectedDayTime;
+    private bool showingDirectedWeather;
+    private bool confirmed;
     private bool faulted;
 
     public TimeAndWeatherHooks(
@@ -38,19 +37,17 @@ internal sealed unsafe class TimeAndWeatherHooks : IDisposable
         this.director = director;
         this.log = log;
 
-        var resolved =
-            scanner.TryScanText(Signatures.EnvironmentTimeUpdate, out var timeAddress)
-            & scanner.TryScanText(Signatures.EnvironmentUpdate, out var environmentAddress);
-        if (!resolved)
+        if (!scanner.TryScanText(Signatures.EnvironmentTimeUpdate, out var timeAddress)
+            || !scanner.TryScanText(Signatures.EnvironmentUpdate, out var updateAddress))
         {
             capabilities.Report(Capability, CapabilityState.SignatureMissing);
             return;
         }
 
-        timeHook = interop.HookFromAddress<UpdateEnvironmentTime>(timeAddress, DirectTimeAfterGameUpdate);
-        environmentHook = interop.HookFromAddress<UpdateEnvironment>(environmentAddress, DirectBeforeEnvironmentUpdate);
+        timeHook = interop.HookFromAddress<TimeUpdate>(timeAddress, AfterTimeUpdate);
+        updateHook = interop.HookFromAddress<EnvironmentUpdate>(updateAddress, BeforeEnvironmentUpdate);
         timeHook.Enable();
-        environmentHook.Enable();
+        updateHook.Enable();
         capabilities.Report(Capability, CapabilityState.AwaitingSelfTest);
     }
 
@@ -66,79 +63,23 @@ internal sealed unsafe class TimeAndWeatherHooks : IDisposable
     public void Dispose()
     {
         timeHook?.Dispose();
-        environmentHook?.Dispose();
-        RestoreRealWeather();
-    }
+        updateHook?.Dispose();
 
-    private void DirectTimeAfterGameUpdate(nint context)
-    {
-        timeHook!.Original(context);
-        Guarded(() =>
+        if (showingDirectedWeather)
         {
             var environment = EnvManager.Instance();
-            if (environment == null)
+            if (environment != null)
             {
-                return;
+                environment->ActiveWeather = RealWeather;
             }
 
-            directedDayTime = director.DirectDayTime(environment->DayTimeSeconds);
-            environment->DayTimeSeconds = directedDayTime;
-        });
-    }
-
-    private nint DirectBeforeEnvironmentUpdate(EnvManager* environment, float unknown1, float unknown2)
-    {
-        Guarded(() =>
-        {
-            if (director.Target.DayTimeSeconds is not null)
-            {
-                environment->DayTimeSeconds = directedDayTime;
-            }
-
-            DirectWeather(environment);
-            capabilities.ConfirmSelfTest(Capability);
-        });
-
-        return environmentHook!.Original(environment, unknown1, unknown2);
-    }
-
-    private void DirectWeather(EnvManager* environment)
-    {
-        var real = RealWeather;
-        var directed = director.DirectWeather(real);
-        var isDirected = directed != real && ZoneOffers(environment, directed);
-
-        if (isDirected)
-        {
-            environment->ActiveWeather = directed;
-        }
-        else if (weatherWasDirected || WasLeftBlank(environment, real))
-        {
-            environment->ActiveWeather = real;
-        }
-
-        weatherWasDirected = isDirected;
-    }
-
-    private static bool WasLeftBlank(EnvManager* environment, byte real) =>
-        environment->ActiveWeather == NoWeather && ZoneOffers(environment, real);
-
-    private static bool ZoneOffers(EnvManager* environment, byte weather) =>
-        weather != NoWeather
-        && environment->EnvScene != null
-        && environment->EnvScene->WeatherIds.Contains(weather);
-
-    private void RestoreRealWeather()
-    {
-        var environment = EnvManager.Instance();
-        if (weatherWasDirected && environment != null)
-        {
-            environment->ActiveWeather = RealWeather;
+            showingDirectedWeather = false;
         }
     }
 
-    private void Guarded(Action directing)
+    private void AfterTimeUpdate(nint environment)
     {
+        timeHook!.Original(environment);
         if (faulted)
         {
             return;
@@ -146,13 +87,95 @@ internal sealed unsafe class TimeAndWeatherHooks : IDisposable
 
         try
         {
-            directing();
+            DirectTime();
         }
         catch (Exception failure)
         {
-            faulted = true;
-            capabilities.Report(Capability, CapabilityState.Faulted, failure.Message);
-            log.Error(failure, "Time and weather override disabled after a failure inside a hook");
+            Fault(failure);
         }
+    }
+
+    private nint BeforeEnvironmentUpdate(EnvManager* environment, float first, float second)
+    {
+        if (!faulted)
+        {
+            try
+            {
+                SettleBeforeUpdate(environment);
+            }
+            catch (Exception failure)
+            {
+                Fault(failure);
+            }
+        }
+
+        return updateHook!.Original(environment, first, second);
+    }
+
+    private void DirectTime()
+    {
+        var environment = EnvManager.Instance();
+        if (environment == null)
+        {
+            return;
+        }
+
+        directedDayTime = director.DirectDayTime(environment->DayTimeSeconds);
+        hasDirectedDayTime = true;
+        environment->DayTimeSeconds = directedDayTime;
+    }
+
+    private void SettleBeforeUpdate(EnvManager* environment)
+    {
+        if (environment == null)
+        {
+            return;
+        }
+
+        if (director.DirectsTheHour && hasDirectedDayTime)
+        {
+            environment->DayTimeSeconds = directedDayTime;
+        }
+
+        SettleWeather(environment);
+
+        if (!confirmed)
+        {
+            confirmed = true;
+            capabilities.ConfirmSelfTest(Capability);
+        }
+    }
+
+    private void SettleWeather(EnvManager* environment)
+    {
+        var real = RealWeather;
+        var wanted = director.DirectWeather(real);
+
+        if (wanted != real && SceneOffers(environment, wanted))
+        {
+            environment->ActiveWeather = wanted;
+            showingDirectedWeather = true;
+            return;
+        }
+
+        if (showingDirectedWeather || (environment->ActiveWeather == 0 && SceneOffers(environment, real)))
+        {
+            environment->ActiveWeather = real;
+        }
+
+        showingDirectedWeather = false;
+    }
+
+    private static bool SceneOffers(EnvManager* environment, byte weather)
+    {
+        var scene = environment->EnvScene;
+        return weather != 0 && scene != null && scene->WeatherIds.Contains(weather);
+    }
+
+    private void Fault(Exception failure)
+    {
+        faulted = true;
+        capabilities.Report(Capability, CapabilityState.Faulted, failure.Message);
+        log.Error(failure, "Time and weather direction disabled after a failure inside the hook");
     }
 }

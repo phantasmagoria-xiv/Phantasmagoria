@@ -25,7 +25,7 @@ internal sealed class EffectBrowser : IStudioPanel, IPlaceableSource
 
     private int sourceIndex = Array.IndexOf(Sources, EffectSource.GroundMarker);
     private string search = string.Empty;
-    private (int Source, string Search)? searched;
+    private (int Source, string Search, int Names)? searched;
     private EffectEntry[] found = [];
     private EffectEntry? chosen;
 
@@ -33,7 +33,7 @@ internal sealed class EffectBrowser : IStudioPanel, IPlaceableSource
     {
         this.bench = bench;
         this.catalogue = catalogue;
-        placer = new Placer(bench, this, "effects", SceneBudget.Effects, 0.5f, 6f, 1.5f);
+        placer = new Placer(bench, this, "effects", SceneBudget.Effects, 0.5f, 6f, 1.5f, whyNoRoom: WhyNoRoom);
         sourceLabels = [.. Sources.Select(source => $"{Describe(source)} ({catalogue.CountFrom(source)})")];
         drawRow = DrawRow;
     }
@@ -76,12 +76,13 @@ internal sealed class EffectBrowser : IStudioPanel, IPlaceableSource
         using var options = ImRaii.Group();
         if (chosen is null)
         {
-            Kit.MutedWrapped("Click an effect to put it on the pointer, then click in the world to set it down.");
+            Kit.MutedWrapped("Click an effect to pick it up, then click in the world to place it.");
         }
         else
         {
-            ImGui.TextUnformatted(chosen.Name);
-            Kit.Muted(chosen.Path);
+            ImGui.TextWrapped(chosen.Name);
+            Kit.MutedWrapped(chosen.Path);
+            Kit.Tip(chosen.Label.Details);
         }
 
         placer.Draw(chosen?.Name, whyNot, AddAround, scene => scene with { Effects = [] }, bench.Scene.Effects.Count);
@@ -98,26 +99,27 @@ internal sealed class EffectBrowser : IStudioPanel, IPlaceableSource
     {
         ImGui.SetNextItemWidth(Kit.Scaled(190f));
         ImGui.Combo("##source", ref sourceIndex, sourceLabels, sourceLabels.Length);
-        Kit.Tip("Where in the game the effect comes from.");
+        Kit.Tip("The kind of game effect to list.");
         ImGui.SameLine();
-        Kit.Search("##search", "Search effects by name", ref search, ImGui.GetContentRegionAvail().X - Kit.Scaled(130f));
-        if (searched != (sourceIndex, search))
+        Kit.Search("##search", "Search by name, ability or file", ref search, ImGui.GetContentRegionAvail().X - Kit.Scaled(130f));
+        if (searched != (sourceIndex, search, catalogue.Revision))
         {
-            searched = (sourceIndex, search);
+            searched = (sourceIndex, search, catalogue.Revision);
             found = [.. catalogue.Search(Sources[sourceIndex], search.Trim(), MostShown)];
+            chosen = chosen is null ? null : catalogue.Current(chosen);
         }
 
         ImGui.SameLine();
         ImGui.AlignTextToFramePadding();
         Kit.Muted(found.Length == MostShown ? $"first {MostShown}" : $"{found.Length} found");
-        Kit.Tip(found.Length == MostShown ? "There are more: type some of the name to narrow them down." : null);
+        Kit.Tip(found.Length == MostShown ? "There are more. Type part of the name to narrow the list." : null);
     }
 
     private void DrawCatalogue()
     {
         if (found.Length == 0)
         {
-            Kit.EmptyState(FontAwesomeIcon.Search, "Nothing matches", "Try fewer letters, or another source.");
+            Kit.EmptyState(FontAwesomeIcon.Search, "Nothing matches", "Try fewer letters, or another kind of effect.");
             return;
         }
 
@@ -132,6 +134,11 @@ internal sealed class EffectBrowser : IStudioPanel, IPlaceableSource
         {
             Choose(entry);
         }
+
+        if (ImGui.IsItemHovered())
+        {
+            Kit.Tip(entry.Label.Details);
+        }
     }
 
     private void Choose(EffectEntry entry)
@@ -143,8 +150,10 @@ internal sealed class EffectBrowser : IStudioPanel, IPlaceableSource
             return;
         }
 
-        bench.StartPlacing(new Brush(this, entry.Name, AddAround));
+        bench.StartPlacing(new Brush(this, entry.Name, AddAround, WhyNoRoom));
     }
+
+    private static string? WhyNoRoom(Scene scene) => SceneBudget.WhyNoRoomFor(scene, effects: 1);
 
     private void AddAround(Vector3 centre, float headingDegrees)
     {
@@ -162,7 +171,7 @@ internal sealed class EffectBrowser : IStudioPanel, IPlaceableSource
         }
         else
         {
-            bench.Say($"Not added: a stage holds at most {SceneBudget.Effects} effects.", isBad: true);
+            bench.Say($"Not added: a scene holds at most {SceneBudget.Effects} effects.", isBad: true);
         }
     }
 }

@@ -33,7 +33,7 @@ public sealed record Motion(
     public const float FastestCyclesPerSecond = 2f;
     public const float FarthestFromRest = 40f;
     public const int MostPoints = 16;
-    public const int MostMovingFurnishings = 32;
+    public const int MostMovingFurnishings = 64;
 
     [JsonIgnore]
     public bool Moves => Kind switch

@@ -2,11 +2,9 @@ namespace Phantasmagoria.Core.Onboarding;
 
 public enum SetupStep
 {
-    Welcome,
     Link,
     Character,
-    Consent,
-    Hosting,
+    Choices,
     Done,
 }
 
@@ -27,15 +25,18 @@ public enum SetupOffer
 }
 
 // What setup can see of the player's standing with Lantern. Null is what Lantern has not answered yet.
-public sealed record SetupFacts(bool IsLinked, bool? IsVerified, bool? CharacterIsAdded)
+// A linked device says the account is verified: the website asks for proof of a character on the Lodestone before it approves a link.
+public sealed record SetupFacts(bool IsLinked, bool? CharacterIsAdded)
 {
-    public static readonly SetupFacts Unlinked = new(false, null, null);
+    public static readonly SetupFacts Unlinked = new(false, null);
+
+    public bool HasTheEssentials => IsLinked && CharacterIsAdded == true;
 }
 
-// Kept on this computer: once setup was finished or put off, it is not shown again unless asked for.
-public sealed record SetupRecord(bool IsFinished = false);
+// Kept on this computer: whether setup was finished, and the game session it was last put off in.
+public sealed record SetupRecord(bool IsFinished = false, string? PutOffDuring = null);
 
-// Only linking and the character can be left undone: the other steps are things to read or choices that already have a safe answer.
+// Only linking and the character can be left undone: the choices already have a safe answer.
 public static class SetupGuide
 {
     public static readonly IReadOnlyList<SetupStep> Steps = Enum.GetValues<SetupStep>();
@@ -43,17 +44,15 @@ public static class SetupGuide
     public static bool IsComplete(SetupStep step, SetupFacts facts) => step switch
     {
         SetupStep.Link => facts.IsLinked,
-        SetupStep.Character => facts is { IsLinked: true, IsVerified: true, CharacterIsAdded: true },
+        SetupStep.Character => facts.HasTheEssentials,
         _ => true,
     };
 
     public static IReadOnlyList<SetupStep> Missing(SetupFacts facts) => [.. Steps.Where(step => !IsComplete(step, facts))];
 
-    public static SetupStep FirstIncomplete(SetupFacts facts) => Missing(facts) is [var first, ..] ? first : SetupStep.Done;
-
-    // A first run starts at the welcome; someone coming back is taken to what is still undone.
+    // Whatever is already done is passed over. A first run then stops at the choices, a return at the summary.
     public static SetupStep StartingStep(SetupRecord record, SetupFacts facts) =>
-        record.IsFinished && FirstIncomplete(facts) is var undone and not SetupStep.Done ? undone : SetupStep.Welcome;
+        Missing(facts) is [var undone, ..] ? undone : record.IsFinished ? SetupStep.Done : SetupStep.Choices;
 
     public static StepStanding StandingOf(SetupStep step, SetupStep current, SetupFacts facts)
     {
@@ -70,14 +69,22 @@ public static class SetupGuide
         return IsComplete(step, facts) ? StepStanding.Complete : StepStanding.Missing;
     }
 
-    public static SetupStep After(SetupStep step) => step == SetupStep.Done ? step : step + 1;
+    public static SetupStep After(SetupStep step, SetupFacts facts)
+    {
+        var next = step == SetupStep.Done ? step : step + 1;
+        return next == SetupStep.Character && IsComplete(next, facts) ? SetupStep.Choices : next;
+    }
 
-    public static SetupStep Before(SetupStep step) => step == SetupStep.Welcome ? step : step - 1;
+    public static SetupStep Before(SetupStep step) => step == SetupStep.Link ? step : step - 1;
+
+    // A step moves on by itself the moment what it waits for comes true, never because it already was.
+    public static SetupStep Following(SetupStep step, SetupFacts was, SetupFacts now) =>
+        !IsComplete(step, was) && IsComplete(step, now) ? After(step, now) : step;
 
     // Someone who linked and added this character before setup existed has nothing to be walked through.
-    public static SetupOffer Offer(SetupRecord record, SetupFacts facts)
+    public static SetupOffer Offer(SetupRecord record, SetupFacts facts, string gameSession)
     {
-        if (record.IsFinished)
+        if (record.IsFinished || record.PutOffDuring == gameSession)
         {
             return SetupOffer.Leave;
         }
@@ -93,5 +100,32 @@ public static class SetupGuide
             false => SetupOffer.Open,
             null => SetupOffer.Wait,
         };
+    }
+
+    // Setup is finished once the essentials are done. Left before then, it is only put off for the rest of this game session.
+    public static SetupRecord AfterLeaving(SetupRecord record, SetupFacts facts, string gameSession)
+    {
+        if (record.IsFinished)
+        {
+            return record;
+        }
+
+        return facts.HasTheEssentials ? new SetupRecord(IsFinished: true) : record with { PutOffDuring = gameSession };
+    }
+
+    // The quiet nudge shown elsewhere while setup is unfinished. Silent until Lantern has answered.
+    public static string? Reminder(SetupRecord record, SetupFacts facts)
+    {
+        if (record.IsFinished)
+        {
+            return null;
+        }
+
+        if (!facts.IsLinked)
+        {
+            return "Setup is not finished: this device is not linked yet.";
+        }
+
+        return facts.CharacterIsAdded == false ? "Setup is not finished: this character is not added to your account yet." : null;
     }
 }

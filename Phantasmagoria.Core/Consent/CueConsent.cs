@@ -12,6 +12,7 @@ public static class CueConsent
     {
         CueTargetKind.Environment => EnvironmentChannels.IsTimeOrWeather(target.Channel) ? SceneKind.TimeAndWeather : SceneKind.Environment,
         CueTargetKind.LightIntensity or CueTargetKind.LightColour or CueTargetKind.HouseLights => SceneKind.Lights,
+        CueTargetKind.FurnishingState => SceneKind.Furnishings,
         CueTargetKind.ItemShown when scene.Furnishings.Any(item => item.Id == target.Item) => SceneKind.Furnishings,
         CueTargetKind.ItemShown when scene.Lights.Any(item => item.Id == target.Item) => SceneKind.Lights,
         CueTargetKind.ItemShown when scene.Effects.Any(item => item.Id == target.Item) => SceneKind.Effects,

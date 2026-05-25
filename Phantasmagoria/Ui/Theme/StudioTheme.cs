@@ -7,6 +7,10 @@ namespace Phantasmagoria.Ui.Theme;
 // Pushed before one of our windows begins and popped after it ends, so no other plugin's window is touched.
 internal sealed class StudioTheme
 {
+    // A slider's value is written over its grab, so the grab is slim and lets the number show through.
+    private const float SliderGrabOpacity = 0.45f;
+    private const float SliderGrabOpacityWhileHeld = 0.65f;
+
     private static readonly (ImGuiCol Slot, Vector4 Colour)[] Colours =
     [
         (ImGuiCol.Text, Palette.Text),
@@ -28,8 +32,8 @@ internal sealed class StudioTheme
         (ImGuiCol.ScrollbarGrabHovered, Palette.Pressed),
         (ImGuiCol.ScrollbarGrabActive, Palette.Muted),
         (ImGuiCol.CheckMark, Palette.Accent),
-        (ImGuiCol.SliderGrab, Palette.Accent),
-        (ImGuiCol.SliderGrabActive, Palette.Text),
+        (ImGuiCol.SliderGrab, Palette.Faded(Palette.Accent, SliderGrabOpacity)),
+        (ImGuiCol.SliderGrabActive, Palette.Faded(Palette.Accent, SliderGrabOpacityWhileHeld)),
         (ImGuiCol.Button, Palette.Lifted),
         (ImGuiCol.ButtonHovered, Palette.Pressed),
         (ImGuiCol.ButtonActive, Palette.Faded(Palette.Accent, 0.45f)),
@@ -65,6 +69,7 @@ internal sealed class StudioTheme
         (ImGuiStyleVar.FrameRounding, 4f),
         (ImGuiStyleVar.PopupRounding, 4f),
         (ImGuiStyleVar.GrabRounding, 3f),
+        (ImGuiStyleVar.GrabMinSize, 8f),
         (ImGuiStyleVar.TabRounding, 4f),
         (ImGuiStyleVar.ScrollbarRounding, 6f),
         (ImGuiStyleVar.ScrollbarSize, 12f),

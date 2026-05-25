@@ -78,7 +78,7 @@ internal sealed class TimelinePanel(
             Kit.EmptyState(
                 FontAwesomeIcon.Film,
                 "No cue to show",
-                "A cue is a timed change fired for everyone here at once. Make one with the plus above, then add tracks for the lights, furnishings and sky it should change.");
+                "A cue is a timed change that plays for everyone here at once. Make one with the plus button above, then add tracks for the lights, furnishings and sky it should change.");
             return;
         }
 
@@ -143,8 +143,8 @@ internal sealed class TimelinePanel(
         }
 
         ImGui.SameLine();
-        var whyNotAdd = deck.WhyNotEdit ?? (deck.Cues.Count >= CueLimits.Cues ? $"A stage holds at most {CueLimits.Cues} cues." : null);
-        if (Kit.IconButton(FontAwesomeIcon.Plus, "Add an empty cue", whyNotAdd) && deck.Add($"Cue {deck.Cues.Count + 1}") is { } added)
+        var whyNotAdd = deck.WhyNotEdit ?? (deck.Cues.Count >= CueLimits.Cues ? $"A scene holds at most {CueLimits.Cues} cues." : null);
+        if (Kit.IconButton(FontAwesomeIcon.Plus, "Add an empty cue", whyNotAdd) && deck.Add(deck.Cues.FreshLabel()) is { } added)
         {
             focus.Cue = added;
         }
@@ -183,7 +183,7 @@ internal sealed class TimelinePanel(
             deck.Rename(cue.Id, labelDraft);
         }
 
-        Kit.Tip(deck.WhyNotEdit ?? "The cue's name, as its pad shows it.");
+        Kit.Tip(deck.WhyNotEdit ?? "Shown on its pad.");
         Kit.NextInRow(Kit.Scaled(86f));
         ImGui.SetNextItemWidth(Kit.Scaled(86f));
         ImGui.InputFloat("##length", ref durationDraft, 0f, 0f, "%.2f s");
@@ -193,7 +193,7 @@ internal sealed class TimelinePanel(
             deck.SetDuration(cue.Id, (int)Math.Clamp(MathF.Round(durationDraft * 1000f), 0f, CueLimits.LongestMs));
         }
 
-        Kit.Tip(deck.WhyNotEdit ?? "How long the cue runs before it holds its last values. Keyframes past a shorter end are brought back to it.");
+        Kit.Tip(deck.WhyNotEdit ?? "How long the cue runs. After that it keeps its last values. If you shorten it, keyframes past the end move back to the end.");
     }
 
     private void DrawTransport(Cue cue)
@@ -201,12 +201,12 @@ internal sealed class TimelinePanel(
         Kit.NextInRow(Kit.IconButtonWidth);
         if (deck.IsRehearsing)
         {
-            if (Kit.IconButton(FontAwesomeIcon.EyeSlash, "End the rehearsal", lit: true, colour: Palette.Caution))
+            if (Kit.IconButton(FontAwesomeIcon.EyeSlash, "End preview", lit: true, colour: Palette.Caution))
             {
                 deck.EndRehearsal();
             }
         }
-        else if (Kit.IconButton(FontAwesomeIcon.Play, "Rehearse from the start: the cue plays for you alone, over whatever is being performed", deck.WhyNotEdit))
+        else if (Kit.IconButton(FontAwesomeIcon.Play, "Preview from the start: the cue plays for you only, on top of whatever is playing", deck.WhyNotEdit))
         {
             deck.Rehearse(cue.Id);
         }
@@ -219,7 +219,7 @@ internal sealed class TimelinePanel(
 
         ImGui.SameLine();
         var isPerformed = deck.Playing.Any(playing => playing.CueId == cue.Id);
-        if (Kit.IconButton(FontAwesomeIcon.Stop, "Stop this cue: the stage cuts back to what lies beneath it", deck.WhyNotFire ?? (isPerformed ? null : "This cue is not being performed.")))
+        if (Kit.IconButton(FontAwesomeIcon.Stop, "Stop this cue: the scene goes straight back to what was showing under it", deck.WhyNotFire ?? (isPerformed ? null : "This cue is not playing.")))
         {
             deck.Stop(cue.Id);
         }
@@ -234,10 +234,10 @@ internal sealed class TimelinePanel(
         }
 
         ImGui.SameLine();
-        var whyNoBeat = club.Tempo is null ? "The stage keeps no beat. Set one in the Beat panel." : null;
+        var whyNoBeat = club.Tempo is null ? "No tempo is set. Set one in the Beat panel." : null;
         if (Kit.IconButton(
                 FontAwesomeIcon.Music,
-                onTheBeat ? "Ruled in beats, counted from the start of the cue, with bars drawn stronger. Click to rule in seconds." : "Ruled in seconds. Click to rule in beats.",
+                onTheBeat ? "The ruler shows beats, counted from the start of the cue, with bars drawn stronger. Click to show seconds." : "The ruler shows seconds. Click to show beats.",
                 whyNoBeat,
                 lit: onTheBeat && whyNoBeat is null))
         {
@@ -283,11 +283,11 @@ internal sealed class TimelinePanel(
         Kit.Icon(FontAwesomeIcon.Eye, Palette.Caution);
         ImGui.SameLine();
         ImGui.AlignTextToFramePadding();
-        var what = deck.Rehearsing is { } rehearsed ? $"Rehearsing {rehearsed.Label}: only you see this." : "Rehearsing: only you see this.";
-        ImGui.TextColored(Palette.Caution, $"{what} Your guests still see the stage as it is performed.");
+        var what = deck.Rehearsing is { } rehearsed ? $"Previewing {rehearsed.Label}: only you see this." : "Previewing: only you see this.";
+        ImGui.TextColored(Palette.Caution, what);
         ImGui.SameLine();
-        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + MathF.Max(0f, ImGui.GetContentRegionAvail().X - Kit.ButtonWidth("End rehearsal")));
-        if (ImGui.Button("End rehearsal"))
+        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + MathF.Max(0f, ImGui.GetContentRegionAvail().X - Kit.ButtonWidth("End preview")));
+        if (ImGui.Button("End preview"))
         {
             deck.EndRehearsal();
         }
@@ -341,7 +341,7 @@ internal sealed class TimelinePanel(
             pressed = ImGui.Button("##add-track", size);
         }
 
-        Kit.Tip(whyNot ?? "Give this cue a track: something it changes over its run.");
+        Kit.Tip(whyNot ?? "One thing the cue changes.");
         var canvas = ImGui.GetWindowDrawList();
         var ink = Palette.Packed(whyNot is null ? Palette.Text : Palette.Muted);
         var textTop = corner.Y + (size.Y - ImGui.GetFontSize()) / 2f;
@@ -371,7 +371,7 @@ internal sealed class TimelinePanel(
         }
         else if (ImGui.IsItemHovered())
         {
-            Kit.Tip(deck.WhyNotEdit ?? "Drag to scrub: the cue is shown at that moment to you alone, as a rehearsal.");
+            Kit.Tip(deck.WhyNotEdit ?? "Drag to move through the cue. Only you see it, as a preview.");
         }
 
         var canvas = ImGui.GetWindowDrawList();
@@ -416,7 +416,7 @@ internal sealed class TimelinePanel(
         if (cue.Tracks.Count == 0)
         {
             ImGui.Spacing();
-            Kit.MutedWrapped("This cue changes nothing yet. Add a track for each thing it should change: a light's intensity or colour, a furnishing or group to show or hide, the house lights, or a channel of the sky and weather.");
+            Kit.MutedWrapped("This cue changes nothing yet. Add a track for each thing it should change: a light's intensity or colour, a furnishing or group to show or hide, the house lights, or a sky or weather setting.");
             return;
         }
 
@@ -459,7 +459,7 @@ internal sealed class TimelinePanel(
         var hovered = ImGui.IsItemHovered();
         if (hovered)
         {
-            Kit.Tip(target.Kind is CueTargetKind.Environment or CueTargetKind.HouseLights ? name : $"{name}\nClick to select it on the stage.");
+            Kit.Tip(target.Kind is CueTargetKind.Environment or CueTargetKind.HouseLights ? name : $"{name}\nClick to select it.");
         }
 
         var canvas = ImGui.GetWindowDrawList();
@@ -483,8 +483,8 @@ internal sealed class TimelinePanel(
         ImGui.SetCursorPosY(ImGui.GetCursorPosY() + (rowHeight - ImGui.GetFrameHeight()) / 2f);
         var whyNotCapture = deck.WhyNotEdit
             ?? (track.Keyframes.Count >= CueLimits.KeyframesInATrack ? $"A track holds at most {CueLimits.KeyframesInATrack} keyframes." : null)
-            ?? (deck.BaseValueOf(target) is null ? "The stage sets nothing of its own here to capture." : null);
-        if (Kit.IconButton(FontAwesomeIcon.Camera, "Capture: put a keyframe at the playhead holding the value the stage itself has here", whyNotCapture, bare: true))
+            ?? (deck.BaseValueOf(target) is null ? "The scene has no value of its own here to capture." : null);
+        if (Kit.IconButton(FontAwesomeIcon.Camera, "Capture: add a keyframe at the playhead with the value the scene itself has here", whyNotCapture, bare: true))
         {
             Capture(cue, target, playheadMs);
         }
@@ -624,7 +624,7 @@ internal sealed class TimelinePanel(
                 AddKeyframe(cue, track, menuAt.AtMs);
             }
 
-            if (ImGui.MenuItem("Capture the stage's own value here", string.Empty, false, deck.CanEdit && hasRoom && deck.BaseValueOf(target) is not null))
+            if (ImGui.MenuItem("Capture the scene's value here", string.Empty, false, deck.CanEdit && hasRoom && deck.BaseValueOf(target) is not null))
             {
                 Capture(cue, target, menuAt.AtMs);
             }
@@ -707,8 +707,8 @@ internal sealed class TimelinePanel(
             return;
         }
 
-        Kit.MutedWrapped("Double-click a lane to add a keyframe, and click one to choose it. Drag it along its lane to move it: it snaps to the lines unless you hold Alt. Right-click a lane for more.");
-        Kit.MutedWrapped("Drag the ruler to scrub the cue for yourself alone. Ctrl+wheel zooms; Shift+wheel or a middle-button drag scrolls.");
+        Kit.MutedWrapped("Double-click a row to add a keyframe. Click a keyframe to select it. Drag it along its row to move it: it snaps to the lines unless you hold Alt. Right-click a row for more.");
+        Kit.MutedWrapped("Drag the ruler to move through the cue, for yourself only. Ctrl+wheel zooms. Shift+wheel or a middle-button drag scrolls.");
     }
 
     // Where the cue is, when it is being rehearsed or is running for everyone. Otherwise where the playhead was last put.
@@ -753,7 +753,7 @@ internal sealed class TimelinePanel(
     }
 
     // A new keyframe takes the value the lane already has there, so adding one changes nothing until it is edited.
-    // On a visibility lane it takes the other, since a keyframe that repeats the one before it would never do anything.
+    // On a visibility lane it takes the other, and on a furnishing's the next state, since a keyframe that repeats the one before it would never do anything.
     private void AddKeyframe(Cue cue, CueTrack track, int atMs)
     {
         if (!deck.CanEdit || track.Keyframes.Count >= CueLimits.KeyframesInATrack)
@@ -766,6 +766,7 @@ internal sealed class TimelinePanel(
         var value = target.ValueKind switch
         {
             CueValueKind.Shown => CueValue.Shown(!(standing?.IsShown ?? true)),
+            CueValueKind.State => CueValue.InState(words.StatesOf(target.Item).After(standing?.AsState)),
             CueValueKind.Colour => standing ?? CueValue.Colour(Vector3.One),
             _ => standing ?? default,
         };

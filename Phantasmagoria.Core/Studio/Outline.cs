@@ -9,6 +9,7 @@ public enum OutlineKind
     Furnishing,
     Light,
     Effect,
+    Zone,
 }
 
 // The label is the name worked out from what the item is. The name is the host's own, where they gave one.
@@ -72,8 +73,13 @@ public sealed record OutlineFilter(string? Words = null, OutlineKind? Kind = nul
 public static class Outline
 {
     // Names and notes are what hosts wrote for one another. The outline of a guest's studio is made without them.
-    public static IReadOnlyList<OutlineItem> ItemsOf(Scene scene, Func<FurnishingModel, string> nameOfFurnishing, bool withWhatHostsWrote = true)
+    public static IReadOnlyList<OutlineItem> ItemsOf(
+        Scene scene,
+        Func<FurnishingModel, string> nameOfFurnishing,
+        bool withWhatHostsWrote = true,
+        Func<string, string>? nameOfEffect = null)
     {
+        nameOfEffect ??= path => Path.GetFileNameWithoutExtension(path);
         string? Written(string? text) => withWhatHostsWrote ? text : null;
         return
         [
@@ -82,7 +88,9 @@ public static class Outline
             .. scene.Lights.Select((item, index) =>
                 new OutlineItem(OutlineKind.Light, item.Id, $"Light {index + 1} ({item.Shape}, {item.Animation.Kind})", item.Group, null, Written(item.Name), item.Tag, Written(item.Note))),
             .. scene.Effects.Select(item =>
-                new OutlineItem(OutlineKind.Effect, item.Id, Path.GetFileNameWithoutExtension(item.Path), item.Group, null, Written(item.Name), item.Tag, Written(item.Note))),
+                new OutlineItem(OutlineKind.Effect, item.Id, nameOfEffect(item.Path), item.Group, null, Written(item.Name), item.Tag, Written(item.Note))),
+            .. scene.Zones.Select((item, index) =>
+                new OutlineItem(OutlineKind.Zone, item.Id, $"Zone {index + 1} ({item.Shape})", item.Group, null, Written(item.Name), item.Tag, Written(item.Note))),
         ];
     }
 

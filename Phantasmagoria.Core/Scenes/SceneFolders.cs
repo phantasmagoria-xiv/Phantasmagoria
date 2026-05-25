@@ -13,6 +13,7 @@ public static class SceneFolders
         scene.Furnishings.Where(item => GroupPath.IsWithin(item.Group, folder)).Select(item => item.Id)
             .Concat(scene.Lights.Where(item => GroupPath.IsWithin(item.Group, folder)).Select(item => item.Id))
             .Concat(scene.Effects.Where(item => GroupPath.IsWithin(item.Group, folder)).Select(item => item.Id))
+            .Concat(scene.Zones.Where(item => GroupPath.IsWithin(item.Group, folder)).Select(item => item.Id))
             .ToHashSet();
 
     // The folder and all beneath it take a new path, and the cues that show or hide those groups follow them there.
@@ -37,6 +38,7 @@ public static class SceneFolders
             Furnishings = scene.Furnishings.ConvertAll(item => item with { Group = Now(item.Group) }),
             Lights = scene.Lights.ConvertAll(item => item with { Group = Now(item.Group) }),
             Effects = scene.Effects.ConvertAll(item => item with { Group = Now(item.Group) }),
+            Zones = scene.Zones.ConvertAll(item => item with { Group = Now(item.Group) }),
             Cues = cues,
         };
     }

@@ -11,9 +11,12 @@ internal sealed class FurnishingCatalogue
     private readonly CatalogueEntry[] allowed;
     private readonly CatalogueEntry[] keptOut;
     private readonly Dictionary<FurnishingModel, CatalogueEntry> allowedByModel;
+    private readonly Dictionary<FurnishingModel, FurnishingStates> statesByModel = [];
+    private readonly IDataManager data;
 
     public FurnishingCatalogue(IDataManager data)
     {
+        this.data = data;
         var crafted = data.GetExcelSheet<Recipe>().Select(recipe => recipe.ItemResult.RowId)
             .Concat(data.GetExcelSheet<CompanyCraftSequence>().Select(project => project.ResultItem.RowId))
             .ToHashSet();
@@ -55,6 +58,29 @@ internal sealed class FurnishingCatalogue
 
     public uint? IconOf(FurnishingModel model) =>
         allowedByModel.TryGetValue(model, out var entry) ? entry.IconId : null;
+
+    // The states the model's own file says it can be switched between: lit and dark, open and closed.
+    public FurnishingStates StatesOf(FurnishingModel model)
+    {
+        if (!statesByModel.TryGetValue(model, out var states))
+        {
+            statesByModel[model] = states = ReadStatesOf(model);
+        }
+
+        return states;
+    }
+
+    private FurnishingStates ReadStatesOf(FurnishingModel model)
+    {
+        try
+        {
+            return data.GetFile(model.SharedGroupPath) is { } file ? SharedGroupFile.StatesIn(file.Data) : FurnishingStates.None;
+        }
+        catch (Exception)
+        {
+            return FurnishingStates.None;
+        }
+    }
 
     public IEnumerable<CatalogueEntry> Search(string text, int limit) =>
         allowed.Where(entry => entry.Name.Contains(text, StringComparison.OrdinalIgnoreCase)).Take(limit);

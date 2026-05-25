@@ -49,10 +49,10 @@ public sealed record TableauAnswer(TableauNews News, long Revision, byte[] Docum
     public static readonly TableauAnswer NothingPublished = new(TableauNews.NothingPublished, 0, []);
 }
 
-public sealed class StaleTableauException() : Exception("Someone published a newer version of this stage first.");
+public sealed class StaleTableauException() : Exception("Someone else published a newer version of this scene first.");
 
 public sealed class LanternException(string message) : Exception(message);
 
 public sealed class CharacterNotAddedException() : Exception("This character has not been added to your Lantern account.");
 
-public sealed class NotLinkedException() : Exception("This plugin is not linked to a Lantern account.");
+public sealed class NotLinkedException() : Exception("This device is not linked to a Lantern account.");

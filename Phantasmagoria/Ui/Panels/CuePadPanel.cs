@@ -4,8 +4,10 @@ using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Plugin.Services;
 using Phantasmagoria.Core.Cues;
+using Phantasmagoria.Core.Macros;
 using Phantasmagoria.Core.Studio;
 using Phantasmagoria.Net;
+using Phantasmagoria.Storage;
 using Phantasmagoria.Ui.Studio;
 using Phantasmagoria.Ui.Theme;
 using Phantasmagoria.Ui.Widgets;
@@ -13,7 +15,7 @@ using Phantasmagoria.Ui.Widgets;
 namespace Phantasmagoria.Ui.Panels;
 
 // The cues of the stage as pads to fire, with the controls that bring the whole stage back.
-internal sealed class CuePadPanel(CueDeck deck, ShowMaster master, CueFocus focus, IKeyState keys, Func<bool> studioHasFocus, Action showTimeline) : IStudioPanel
+internal sealed class CuePadPanel(CueDeck deck, ShowMaster master, CueFocus focus, StudioLayoutStore layouts, MacroMaker macroMaker, Action openKeySettings, Action showTimeline) : IStudioPanel
 {
     private const float SmallestPad = 132f;
     private const float LargestPad = 236f;
@@ -21,11 +23,10 @@ internal sealed class CuePadPanel(CueDeck deck, ShowMaster master, CueFocus focu
     private const float PadGap = 8f;
     private const int LabelBytes = CueLimits.LongestLabel * 4;
     private const string PadMenu = "pad-menu";
+    private const string MacroMenu = "macro-menu";
 
-    private readonly PadKeyListener padKeys = new();
-    private bool numberKeysFire = true;
-    private int lastHeardOnFrame;
     private string newLabel = string.Empty;
+    private (Guid Cue, int InFrame)? naming;
 
     public string Title => "Cue pad";
 
@@ -37,7 +38,7 @@ internal sealed class CuePadPanel(CueDeck deck, ShowMaster master, CueFocus focu
     {
         var cues = deck.Cues;
         var playing = deck.Playing;
-        HearNumberKeys(cues);
+        macroMaker.Draw();
         DrawMaster(cues);
         DrawStanding();
 
@@ -46,7 +47,7 @@ internal sealed class CuePadPanel(CueDeck deck, ShowMaster master, CueFocus focu
             Kit.EmptyState(
                 FontAwesomeIcon.Th,
                 "No cues yet",
-                "A cue is a timed change to the lights, the furnishings and the sky, fired for everyone here at the same moment. Make one with New cue, then give it tracks in the Timeline panel.");
+                "A cue is a timed change to the lights, furnishings and sky that plays for everyone here at the same moment. Make one with New cue, then add tracks to it in the Timeline panel.");
             return;
         }
 
@@ -55,45 +56,45 @@ internal sealed class CuePadPanel(CueDeck deck, ShowMaster master, CueFocus focu
         {
             DrawPads(cues, playing);
         }
+
+        KeepTheNameLeftBehind();
     }
 
-    private void HearNumberKeys(IReadOnlyList<Cue> cues)
+    // Clicking away closes a pad's menu before its name box can say it was left, so a name that was typed is kept here. Escape gives the old one back.
+    private void KeepTheNameLeftBehind()
     {
-        var wasShownLastFrame = ImGui.GetFrameCount() - lastHeardOnFrame <= 1;
-        lastHeardOnFrame = ImGui.GetFrameCount();
-        var listening = wasShownLastFrame && numberKeysFire && deck.CanFire && studioHasFocus() && !ImGui.GetIO().WantTextInput;
-        foreach (var pad in padKeys.Heard(IsDown, listening))
+        if (naming is not { } named || named.InFrame == ImGui.GetFrameCount())
         {
-            if (pad < cues.Count)
-            {
-                deck.Fire(cues[pad].Id);
-            }
+            return;
+        }
+
+        naming = null;
+        if (!ImGui.IsKeyPressed(ImGuiKey.Escape) && deck.Find(named.Cue) is { } cue && cue.Label != newLabel)
+        {
+            deck.Rename(named.Cue, newLabel);
         }
     }
-
-    private bool IsDown(int key) => key switch
-    {
-        Shortcuts.ControlKey => ImGui.GetIO().KeyCtrl,
-        Shortcuts.ShiftKey => ImGui.GetIO().KeyShift,
-        PadKeys.AltKey => ImGui.GetIO().KeyAlt,
-        _ => keys.IsVirtualKeyValid(key) && keys[key],
-    };
 
     private void DrawMaster(IReadOnlyList<Cue> cues)
     {
-        var whyNotRelease = master.WhyNotRelease;
-        if (Kit.IconTextButton(FontAwesomeIcon.Stop, "Stop all", "Cut straight back to the stage as it is dressed, for everyone.", whyNotRelease, Palette.Bad))
+        var theToolRowHasThem = layouts.Layout.Workspace == Workspace.Perform && !layouts.Layout.IsFloating(Title);
+        if (!theToolRowHasThem)
         {
-            master.StopAll();
+            var whyNotRelease = master.WhyNotRelease;
+            if (Kit.IconTextButton(FontAwesomeIcon.Stop, "Stop all", "Stops every cue at once, for everyone. The scene goes straight back to how it was built.", whyNotRelease, Palette.Bad))
+            {
+                master.StopAll();
+            }
+
+            Kit.NextInRow(Kit.IconTextButtonWidth(FontAwesomeIcon.History, "Reset to base") + Kit.Scaled(70f));
+            if (Kit.IconTextButton(FontAwesomeIcon.History, "Reset to base", "Stops every cue and fades the scene back to how it was built, over the time set next to this button.", whyNotRelease))
+            {
+                master.ResetToBase();
+            }
+
+            ImGui.SameLine();
         }
 
-        Kit.NextInRow(Kit.IconTextButtonWidth(FontAwesomeIcon.History, "Reset to base") + Kit.Scaled(70f));
-        if (Kit.IconTextButton(FontAwesomeIcon.History, "Reset to base", "Every cue lets go, and the stage fades back to how it is dressed over the time beside this.", whyNotRelease))
-        {
-            master.ResetToBase();
-        }
-
-        ImGui.SameLine();
         ImGui.SetNextItemWidth(Kit.Scaled(62f));
         var fade = master.FadeSeconds;
         if (ImGui.DragFloat("##fade", ref fade, 0.05f, 0f, ShowMaster.LongestFadeSeconds, "%.1f s"))
@@ -101,35 +102,71 @@ internal sealed class CuePadPanel(CueDeck deck, ShowMaster master, CueFocus focu
             master.FadeSeconds = fade;
         }
 
-        Kit.Tip("The fade used by Reset to base and by a pad's Stop with fade.");
+        Kit.Tip("Fade time for Reset to base and Stop with fade.");
 
         Kit.RowDivider();
-        DrawBlackout();
-        Kit.RowDivider();
+        if (!theToolRowHasThem)
+        {
+            DrawBlackout();
+            Kit.RowDivider();
+        }
 
         Kit.NextInRow(Kit.IconTextButtonWidth(FontAwesomeIcon.Plus, "New cue"));
-        var whyNotAdd = deck.WhyNotEdit ?? (cues.Count >= CueLimits.Cues ? $"A stage holds at most {CueLimits.Cues} cues." : null);
-        if (Kit.IconTextButton(FontAwesomeIcon.Plus, "New cue", "Add an empty cue and open it in the timeline.", whyNotAdd) && deck.Add($"Cue {cues.Count + 1}") is { } added)
+        var whyNotAdd = deck.WhyNotEdit ?? (cues.Count >= CueLimits.Cues ? $"A scene holds at most {CueLimits.Cues} cues." : null);
+        if (Kit.IconTextButton(FontAwesomeIcon.Plus, "New cue", "Add an empty cue and open it in the timeline.", whyNotAdd) && deck.Add(cues.FreshLabel()) is { } added)
         {
             EditInTimeline(added);
         }
 
         Kit.NextInRow(Kit.IconButtonWidth);
+        var cueKeys = layouts.Layout.KeysForCues;
         if (Kit.IconButton(
                 FontAwesomeIcon.Keyboard,
-                numberKeysFire
-                    ? "The number keys fire the first ten pads while the studio has focus and nothing is being typed. Click to switch that off."
-                    : "The number keys do not fire pads. Click to let 1 to 9 and 0 fire the first ten.",
-                lit: numberKeysFire))
+                cueKeys.Enabled
+                    ? "Keys fire the first ten pads"
+                    : "Pad keys are off",
+                lit: cueKeys.Enabled))
         {
-            numberKeysFire = !numberKeysFire;
+            openKeySettings();
+        }
+
+        Kit.NextInRow(Kit.IconButtonWidth);
+        if (Kit.IconButton(FontAwesomeIcon.Terminal, "Make a game macro for Blackout, Stop all or Reset to base, to put on a hotbar. Right-click a pad for one that fires its cue."))
+        {
+            ImGui.OpenPopup(MacroMenu);
+        }
+
+        DrawMacroMenu();
+    }
+
+    private void DrawMacroMenu()
+    {
+        using var menu = ImRaii.Popup(MacroMenu);
+        if (!menu)
+        {
+            return;
+        }
+
+        if (ImGui.MenuItem("Macro for Blackout…"))
+        {
+            macroMaker.Offer(MacroDeed.Blackout);
+        }
+
+        if (ImGui.MenuItem("Macro for Stop all…"))
+        {
+            macroMaker.Offer(MacroDeed.StopAll);
+        }
+
+        if (ImGui.MenuItem("Macro for Reset to base…"))
+        {
+            macroMaker.Offer(MacroDeed.Reset);
         }
     }
 
     private void DrawBlackout()
     {
         var isDark = master.IsDark;
-        var label = isDark ? "Lights up" : "Blackout";
+        var label = isDark ? "Lights on" : "Blackout";
         Kit.NextInRow(Kit.IconTextButtonWidth(FontAwesomeIcon.Moon, label));
         if (Kit.IconTextButton(isDark ? FontAwesomeIcon.Sun : FontAwesomeIcon.Moon, label, ShowMaster.BlackoutTip(isDark), master.WhyNoBlackout, fill: Palette.Faded(isDark ? Palette.Caution : Palette.Bad, 0.5f)))
         {
@@ -144,9 +181,9 @@ internal sealed class CuePadPanel(CueDeck deck, ShowMaster master, CueFocus focu
             Kit.Icon(FontAwesomeIcon.Eye, Palette.Caution);
             ImGui.SameLine();
             ImGui.AlignTextToFramePadding();
-            ImGui.TextColored(Palette.Caution, "Rehearsing: only you see this.");
+            ImGui.TextColored(Palette.Caution, "Previewing: only you see this.");
             ImGui.SameLine();
-            if (ImGui.SmallButton("End rehearsal"))
+            if (ImGui.SmallButton("End preview"))
             {
                 deck.EndRehearsal();
             }
@@ -154,7 +191,7 @@ internal sealed class CuePadPanel(CueDeck deck, ShowMaster master, CueFocus focu
 
         if (deck.WhyNotFire is { } whyNot)
         {
-            Kit.Notice(FontAwesomeIcon.InfoCircle, deck.CanEdit ? $"{whyNot} Right-click a pad to rehearse it for yourself." : whyNot, Palette.Caution);
+            Kit.Notice(FontAwesomeIcon.InfoCircle, deck.CanEdit ? $"{whyNot} Right-click a pad to preview it privately." : whyNot, Palette.Caution);
         }
         else if (deck.Notice is { } notice)
         {
@@ -194,7 +231,7 @@ internal sealed class CuePadPanel(CueDeck deck, ShowMaster master, CueFocus focu
         }
 
         PaintPad(index, cue, state, corner, size, hovered, held, canFire: whyNot is null);
-        DrawPadMenu(cue, state);
+        DrawPadMenu(index, cue, state);
     }
 
     private void PaintPad(int index, Cue cue, PlayingCue? state, Vector2 corner, Vector2 size, bool hovered, bool held, bool canFire)
@@ -231,9 +268,9 @@ internal sealed class CuePadPanel(CueDeck deck, ShowMaster master, CueFocus focu
         var padding = new Vector2(Kit.Scaled(8f), Kit.Scaled(6f));
         var ink = canFire ? Palette.Text : Palette.Muted;
         var left = corner.X + padding.X;
-        if (numberKeysFire && PadKeys.NameFor(index) is { } key)
+        if (layouts.Layout.KeysForCues.NameFor(index) is { } key)
         {
-            var box = new Vector2(ImGui.GetFontSize() * 1.15f, ImGui.GetFontSize() * 1.15f);
+            var box = new Vector2(MathF.Max(ImGui.GetFontSize() * 1.15f, ImGui.CalcTextSize(key).X + Kit.Scaled(8f)), ImGui.GetFontSize() * 1.15f);
             canvas.AddRectFilled(corner + padding, corner + padding + box, Palette.Packed(Palette.Pressed), Kit.Scaled(3f));
             canvas.AddText(corner + padding + (box - ImGui.CalcTextSize(key)) / 2f, Palette.Packed(Palette.Muted), key);
             left += box.X + Kit.Scaled(6f);
@@ -248,7 +285,7 @@ internal sealed class CuePadPanel(CueDeck deck, ShowMaster master, CueFocus focu
             { State: PlayState.Waiting } => "WAITING",
             { State: PlayState.Running } running => $"RUNNING  {running.ElapsedMs / 1000f:0.0} / {running.DurationMs / 1000f:0.0} s",
             { State: PlayState.Holding } => "HOLDING",
-            { State: PlayState.Releasing } => "RELEASING",
+            { State: PlayState.Releasing } => "FADING OUT",
             _ => string.Empty,
         };
         canvas.AddText(new Vector2(corner.X + padding.X, far.Y - padding.Y - ImGui.GetFontSize()), Palette.Packed(state is null ? Palette.Muted : tint), standing);
@@ -262,7 +299,7 @@ internal sealed class CuePadPanel(CueDeck deck, ShowMaster master, CueFocus focu
         }
     }
 
-    private void DrawPadMenu(Cue cue, PlayingCue? state)
+    private void DrawPadMenu(int index, Cue cue, PlayingCue? state)
     {
         using var menu = ImRaii.ContextPopupItem(PadMenu);
         if (!menu)
@@ -272,13 +309,15 @@ internal sealed class CuePadPanel(CueDeck deck, ShowMaster master, CueFocus focu
 
         if (ImGui.IsWindowAppearing())
         {
-            newLabel = cue.Label;
+            (newLabel, naming) = (cue.Label, null);
         }
 
         using (ImRaii.Disabled(!deck.CanEdit))
         {
             ImGui.SetNextItemWidth(Kit.Scaled(200f));
             var entered = ImGui.InputText("##label", ref newLabel, LabelBytes, ImGuiInputTextFlags.EnterReturnsTrue);
+            var typedInto = ImGui.IsItemEdited() || naming?.Cue == cue.Id;
+            naming = typedInto && deck.CanEdit && !entered ? (cue.Id, ImGui.GetFrameCount()) : null;
             if (entered || ImGui.IsItemDeactivatedAfterEdit())
             {
                 deck.Rename(cue.Id, newLabel);
@@ -290,7 +329,7 @@ internal sealed class CuePadPanel(CueDeck deck, ShowMaster master, CueFocus focu
             }
         }
 
-        Kit.Tip(deck.WhyNotEdit ?? "The name on the pad. Enter keeps it.");
+        Kit.Tip(deck.WhyNotEdit ?? "Pad name. Enter saves.");
         ImGui.Separator();
 
         if (ImGui.MenuItem("Fire", string.Empty, false, deck.CanFire))
@@ -309,9 +348,14 @@ internal sealed class CuePadPanel(CueDeck deck, ShowMaster master, CueFocus focu
             deck.Stop(cue.Id, master.FadeMs);
         }
 
-        if (ImGui.MenuItem("Rehearse: only you see it", string.Empty, false, deck.CanEdit))
+        if (ImGui.MenuItem("Preview (only you)", string.Empty, false, deck.CanEdit))
         {
             deck.Rehearse(cue.Id);
+        }
+
+        if (ImGui.MenuItem("Make a macro…"))
+        {
+            macroMaker.Offer(MacroDeed.FireCue, cue);
         }
 
         ImGui.Separator();
@@ -320,9 +364,22 @@ internal sealed class CuePadPanel(CueDeck deck, ShowMaster master, CueFocus focu
             EditInTimeline(cue.Id);
         }
 
-        if (ImGui.MenuItem("Duplicate", string.Empty, false, deck.CanEdit && deck.Cues.Count < CueLimits.Cues) && deck.Duplicate(cue.Id) is { } copy)
+        var isFull = deck.Cues.Count >= CueLimits.Cues;
+        if (ImGui.MenuItem("Duplicate", string.Empty, false, deck.CanEdit && !isFull) && deck.Duplicate(cue.Id) is { } copy)
         {
             focus.Cue = copy;
+        }
+
+        Kit.Tip(isFull ? $"A scene holds at most {CueLimits.Cues} cues." : null);
+        if (ImGui.MenuItem("Move earlier", string.Empty, false, deck.CanEdit && index > 0))
+        {
+            deck.Move(cue.Id, -1);
+        }
+
+        Kit.Tip("Pads, and the keys that fire them, follow the order of the cues.");
+        if (ImGui.MenuItem("Move later", string.Empty, false, deck.CanEdit && index < deck.Cues.Count - 1))
+        {
+            deck.Move(cue.Id, 1);
         }
 
         using var delete = ImRaii.Menu("Delete…", deck.CanEdit);

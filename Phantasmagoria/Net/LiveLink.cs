@@ -12,7 +12,7 @@ namespace Phantasmagoria.Net;
 // The open line to Lantern while the player stands on a shared stage. It exists only then, and watches one stage.
 internal sealed class LiveLink : IDisposable
 {
-    private const int LargestFrame = 256 * 1024;
+    private const int LargestFrame = 1024 * 1024;
     private static readonly TimeSpan FirstRetry = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan LongestRetry = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan BetweenFirstTimeChecks = TimeSpan.FromSeconds(2);
@@ -186,13 +186,13 @@ internal sealed class LiveLink : IDisposable
                 part = await socket.ReceiveAsync(buffer.AsMemory(length), cancellation);
                 if (part.MessageType == WebSocketMessageType.Close)
                 {
-                    throw new WebSocketException("Lantern closed the line.");
+                    throw new WebSocketException("Lantern closed the connection.");
                 }
 
                 length += part.Count;
                 if (length == buffer.Length && !part.EndOfMessage)
                 {
-                    throw new WebSocketException("Lantern sent more than a frame may hold.");
+                    throw new WebSocketException("Lantern sent a message that is too large.");
                 }
             }
             while (!part.EndOfMessage);

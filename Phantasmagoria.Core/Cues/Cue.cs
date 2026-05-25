@@ -21,6 +21,7 @@ public enum CueTargetKind
     ItemShown,
     GroupShown,
     HouseLights,
+    FurnishingState,
 }
 
 public enum CueValueKind
@@ -29,6 +30,7 @@ public enum CueValueKind
     Colour,
     Choice,
     Shown,
+    State,
 }
 
 // What a track changes. An item or group it names need not exist; the track is then ignored.
@@ -50,21 +52,25 @@ public readonly record struct CueTarget(
 
     public static CueTarget ShowingGroup(string group) => new(CueTargetKind.GroupShown, Group: group);
 
+    public static CueTarget StateOf(Guid furnishing) => new(CueTargetKind.FurnishingState, Item: furnishing);
+
     [JsonIgnore]
     public CueValueKind ValueKind => Kind switch
     {
         CueTargetKind.Environment => EnvironmentChannels.ValueKindOf(Channel),
         CueTargetKind.LightColour => CueValueKind.Colour,
         CueTargetKind.ItemShown or CueTargetKind.GroupShown => CueValueKind.Shown,
+        CueTargetKind.FurnishingState => CueValueKind.State,
         _ => CueValueKind.Number,
     };
 
-    // Skies, weathers, textures and visibility change at the keyframe; everything else is blended on the way to it.
+    // Skies, weathers, textures, visibility and a furnishing's state change at the keyframe. Everything else is blended on the way to it.
     [JsonIgnore]
-    public bool Switches => ValueKind is CueValueKind.Choice or CueValueKind.Shown;
+    public bool Switches => ValueKind is CueValueKind.Choice or CueValueKind.Shown or CueValueKind.State;
 }
 
-// A number sits in the first part of the amount, a colour fills it, a choice of sky, weather or texture is an id.
+// A number sits in the first part of the amount, a colour fills it, a choice of sky, weather or texture is an id,
+// and a furnishing's state is counted from 0 in the same place.
 public readonly record struct CueValue(Vector4 Amount, uint Choice = 0)
 {
     public static CueValue Number(float number) => new(new Vector4(number, 0f, 0f, 0f));
@@ -77,6 +83,8 @@ public readonly record struct CueValue(Vector4 Amount, uint Choice = 0)
 
     public static CueValue Shown(bool shown) => Number(shown ? 1f : 0f);
 
+    public static CueValue InState(int state) => Chosen((uint)Math.Max(state, 0));
+
     [JsonIgnore]
     public float AsNumber => Amount.X;
 
@@ -85,7 +93,13 @@ public readonly record struct CueValue(Vector4 Amount, uint Choice = 0)
 
     [JsonIgnore]
     public bool IsShown => Amount.X >= 0.5f;
+
+    [JsonIgnore]
+    public int AsState => (int)Math.Min(Choice, int.MaxValue);
 }
+
+// The state a cue holds a furnishing in, and the moment on Lantern's clock from which it has held it.
+public readonly record struct HeldState(int Index, long SinceMs);
 
 // The easing says how this value is approached from the keyframe before it.
 public readonly record struct Keyframe(int AtMs, CueValue Value, Easing Easing = Easing.Linear);

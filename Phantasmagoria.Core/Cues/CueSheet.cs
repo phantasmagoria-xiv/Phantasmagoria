@@ -8,16 +8,42 @@ public static class CueSheet
 {
     public static Cue? CueWith(this Scene scene, Guid id) => scene.Cues.Find(cue => cue.Id == id);
 
-    public static Scene WithCue(this Scene scene, Cue cue)
-    {
-        var tidied = cue.Tidied();
-        return scene.Cues.FindIndex(held => held.Id == cue.Id) is >= 0 and var index
+    public static Scene WithCue(this Scene scene, Cue cue) => scene.Holding(cue.Tidied());
+
+    // A cue Lantern sent takes its place as it came, named or not.
+    public static Scene WithCueAsReceived(this Scene scene, Cue cue) => scene.Holding(cue.TidiedAsReceived());
+
+    // Only cues with a name can be asked for by name.
+    public static IReadOnlyList<Cue> ThatHaveNames(this IReadOnlyList<Cue> cues) => [.. cues.Where(cue => cue.Label.Length > 0)];
+
+    private static Scene Holding(this Scene scene, Cue tidied) =>
+        scene.Cues.FindIndex(held => held.Id == tidied.Id) is >= 0 and var index
             ? scene.Cues[index].Equals(tidied) ? scene : scene with { Cues = scene.Cues.SetItem(index, tidied) }
             : scene with { Cues = scene.Cues.Add(tidied) };
-    }
 
     public static Scene WithoutCue(this Scene scene, Guid id) =>
         scene.CueWith(id) is null ? scene : scene with { Cues = scene.Cues.RemoveAll(cue => cue.Id == id) };
+
+    // The cue pad and the keys that fire cues follow the order of the cues, so a cue can be moved earlier or later in it.
+    public static Scene WithCueMoved(this Scene scene, Guid id, int by)
+    {
+        var from = scene.Cues.FindIndex(cue => cue.Id == id);
+        var to = from < 0 ? from : Math.Clamp(from + by, 0, scene.Cues.Count - 1);
+        return to == from ? scene : scene with { Cues = scene.Cues.RemoveAt(from).Insert(to, scene.Cues[from]) };
+    }
+
+    // The first "Cue 1", "Cue 2" and so on that no cue here is called yet.
+    public static string FreshLabel(this IReadOnlyList<Cue> cues)
+    {
+        var taken = cues.Select(cue => cue.Label).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var number = 1;
+        while (taken.Contains($"{CueLimits.UnnamedLabel} {number}"))
+        {
+            number++;
+        }
+
+        return $"{CueLimits.UnnamedLabel} {number}";
+    }
 
     public static Cue Named(this Cue cue, string label) => (cue with { Label = label }).Tidied();
 

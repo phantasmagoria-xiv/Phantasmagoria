@@ -15,6 +15,7 @@ internal sealed class StudioCommands(
     ShowMaster master,
     CueDeck deck,
     LookShelf looks,
+    SnapshotShelf snapshots,
     IReadOnlyList<IStudioPanel> panels,
     Action openSettings,
     Action openPlaybill,
@@ -31,6 +32,7 @@ internal sealed class StudioCommands(
         all.AddRange(Edits());
         all.AddRange(Show());
         all.AddRange(Looks());
+        all.AddRange(Snapshots());
         all.AddRange(Panels());
         all.AddRange(OnStage());
         all.AddRange(Placeables());
@@ -49,7 +51,7 @@ internal sealed class StudioCommands(
         yield return new StudioAction("Open Setup", "window", openSetup);
         yield return realWorld.ScenesAreHeldBack
             ? new StudioAction("Allow scenes again", "safety", realWorld.AllowScenesAgain)
-            : new StudioAction("Restore the real world", "safety", realWorld.Restore);
+            : new StudioAction("Hide everything", "safety", realWorld.Restore);
     }
 
     private IEnumerable<StudioAction> Edits()
@@ -69,6 +71,8 @@ internal sealed class StudioCommands(
                 bench.PlaceAgain,
                 Shortcuts.LabelOf(StudioCommand.PlaceAgain),
                 bench.Brush is null ? "Nothing has been placed yet." : null);
+        yield return new StudioAction("Add a zone at my feet", "zone", bench.AddZoneAtMyFeet, WhyNot: bench.WhyNoZone);
+        yield return new StudioAction("Place a zone in the world", "zone", bench.PlaceAZone, WhyNot: bench.WhyNoZone);
         yield return new StudioAction(
             sharing.EditsLive ? "Turn live editing off" : "Turn live editing on",
             "sharing",
@@ -92,7 +96,8 @@ internal sealed class StudioCommands(
     private IEnumerable<StudioAction> Show()
     {
         yield return new StudioAction("Stop all cues", "cue", master.StopAll, WhyNot: master.WhyNotRelease);
-        yield return new StudioAction(master.IsDark ? "Lights up" : "Blackout", "cue", master.BlackoutOrLightsUp, WhyNot: master.WhyNoBlackout);
+        yield return new StudioAction("Reset to base", "cue", master.ResetToBase, WhyNot: master.WhyNotRelease);
+        yield return new StudioAction(master.IsDark ? "Lights on" : "Blackout", "cue", master.BlackoutOrLightsUp, WhyNot: master.WhyNoBlackout);
 
         var playing = deck.Playing.Select(play => play.CueId).ToHashSet();
         foreach (var cue in deck.Cues)
@@ -110,14 +115,18 @@ internal sealed class StudioCommands(
         var whyNot = looks.WhyNot;
         foreach (var look in looks.Saved)
         {
-            yield return new StudioAction($"Apply look: {look.Name}", "look", () => looks.Wear(look), WhyNot: whyNot);
+            yield return new StudioAction($"Use look: {look.Name}", "look", () => looks.Wear(look), WhyNot: whyNot);
         }
 
         foreach (var starter in StarterLooks.All)
         {
-            yield return new StudioAction($"Apply look: {starter.Name}", "starter look", () => looks.Wear(starter), WhyNot: whyNot);
+            yield return new StudioAction($"Use look: {starter.Name}", "starter look", () => looks.Wear(starter), WhyNot: whyNot);
         }
     }
+
+    private IEnumerable<StudioAction> Snapshots() =>
+        snapshots.Library.Snapshots.Select(snapshot =>
+            new StudioAction($"Restore snapshot: {snapshot.Name}", "whole scene", () => snapshots.Restore(snapshot), WhyNot: snapshots.WhyNot));
 
     private IEnumerable<StudioAction> Panels() =>
         panels.Select(panel => new StudioAction($"Show the {panel.Title} panel", "panel", () => bench.ShowPanel(panel.Title)));
@@ -143,8 +152,9 @@ internal sealed class StudioCommands(
 
     private static string KindOf(OutlineKind kind) => kind switch
     {
-        OutlineKind.Light => "light on stage",
-        OutlineKind.Effect => "effect on stage",
-        _ => "furnishing on stage",
+        OutlineKind.Light => "light in scene",
+        OutlineKind.Effect => "effect in scene",
+        OutlineKind.Zone => "zone in scene",
+        _ => "furnishing in scene",
     };
 }

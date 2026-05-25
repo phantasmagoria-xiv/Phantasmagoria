@@ -3,6 +3,7 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using Phantasmagoria.Core.Environment;
+using Phantasmagoria.Core.Scenes;
 using Phantasmagoria.Core.Studio;
 using Phantasmagoria.Ui.Theme;
 using Phantasmagoria.Ui.Widgets;
@@ -11,11 +12,10 @@ namespace Phantasmagoria.Ui.Studio;
 
 // The studio's second row: history, the handles, placing, lining things up, and on the right publishing and the stage's look.
 // In the Perform workspace the tools for building give way to the controls that bring the whole stage back.
-internal sealed class ToolRow(Workbench bench, SharingControls sharing, LookShelf looks, ShowMaster master)
+internal sealed class ToolRow(Workbench bench, SharingControls sharing, LookShelf looks, SnapshotShelf snapshots, ShowMaster master)
 {
     private const string SnapMenu = "snapping";
     private const string SnapshotMenu = "snapshot";
-    private const int LookNameLength = 48;
     private const float LookPickerWidth = 180f;
     private const float NarrowLookPickerWidth = 110f;
 
@@ -67,7 +67,7 @@ internal sealed class ToolRow(Workbench bench, SharingControls sharing, LookShel
 
         DrawHandle(FontAwesomeIcon.ArrowsAlt, "Move the selection with a handle in the world", GizmoAction.Move);
         DrawHandle(FontAwesomeIcon.SyncAlt, "Turn the selection with a handle in the world", GizmoAction.Turn);
-        DrawHandle(FontAwesomeIcon.ExpandArrowsAlt, "Scale a furnishing with a handle in the world", GizmoAction.Scale);
+        DrawHandle(FontAwesomeIcon.ExpandArrowsAlt, "Scale a furnishing or size a zone with a handle in the world", GizmoAction.Scale);
 
         Kit.NextInRow(Kit.IconButtonWidth);
         var tip = selection.AlongWorldAxes ? "World axes. Click for the item's own." : "Item's own axes. Click for world axes.";
@@ -99,12 +99,12 @@ internal sealed class ToolRow(Workbench bench, SharingControls sharing, LookShel
         }
         else if (bench.Brush is { } brush)
         {
-            if (Kit.IconTextButton(FontAwesomeIcon.Crosshairs, "Place", Shortcuts.WithShortcut($"Place {brush.Label} again: click in the world to set it down", StudioCommand.PlaceAgain), whyNot))
+            if (Kit.IconTextButton(FontAwesomeIcon.Crosshairs, "Place", Shortcuts.WithShortcut($"Place {brush.Label} again: click in the world to place it", StudioCommand.PlaceAgain), whyNot))
             {
                 bench.PlaceAgain();
             }
         }
-        else if (Kit.IconTextButton(FontAwesomeIcon.Crosshairs, "Place", "Choose what to place: opens the furnishings. Click any entry there and it goes on the pointer.", whyNot))
+        else if (Kit.IconTextButton(FontAwesomeIcon.Crosshairs, "Place", "Choose what to place: opens the Furnishings panel. Click an entry there to pick it up.", whyNot))
         {
             bench.ShowPanel(Workspaces.Furnishings);
         }
@@ -118,28 +118,25 @@ internal sealed class ToolRow(Workbench bench, SharingControls sharing, LookShel
         var none = whyNot ?? (movable == 0 ? "Select something that is not locked." : null);
 
         Kit.NextInRow(Kit.IconButtonWidth);
-        if (Kit.IconButton(FontAwesomeIcon.GripLinesVertical, "Align on X: every selected item takes the first-selected item's place from side to side", fewerThanTwo))
+        if (Kit.IconButton(FontAwesomeIcon.GripLinesVertical, "Align on X: moves every selected item to the side-to-side position of the first one selected", fewerThanTwo))
         {
             bench.AlignSelection(AlignAxis.X);
         }
 
         Kit.NextInRow(Kit.IconButtonWidth);
-        if (Kit.IconButton(FontAwesomeIcon.GripLines, "Align on Z: every selected item takes the first-selected item's place from front to back", fewerThanTwo))
+        if (Kit.IconButton(FontAwesomeIcon.GripLines, "Align on Z: moves every selected item to the front-to-back position of the first one selected", fewerThanTwo))
         {
             bench.AlignSelection(AlignAxis.Z);
         }
 
         Kit.NextInRow(Kit.IconButtonWidth);
-        if (Kit.IconButton(FontAwesomeIcon.EllipsisH, "Distribute: space the selected items evenly between the two furthest apart", fewerThanThree))
+        if (Kit.IconButton(FontAwesomeIcon.EllipsisH, "Distribute: spaces the selected items evenly between the two that are furthest apart", fewerThanThree))
         {
             bench.DistributeSelection();
         }
 
         Kit.NextInRow(Kit.IconButtonWidth);
-        var dropTip = movable == 1
-            ? "Drop to the floor: sets the item down at the height you are standing at"
-            : "Drop to the floor: sets every selected item down at the height of the lowest of them";
-        if (Kit.IconButton(FontAwesomeIcon.LevelDownAlt, dropTip, none))
+        if (Kit.IconButton(FontAwesomeIcon.LevelDownAlt, "Drop to the floor: moves each selected item down onto the ground under it", none))
         {
             bench.DropSelection();
         }
@@ -214,13 +211,13 @@ internal sealed class ToolRow(Workbench bench, SharingControls sharing, LookShel
     {
         var whyNotRelease = master.WhyNotRelease;
         Kit.NextInRow(Kit.IconTextButtonWidth(FontAwesomeIcon.Stop, "Stop all"));
-        if (Kit.IconTextButton(FontAwesomeIcon.Stop, "Stop all", "Cut straight back to the stage as it is dressed, for everyone.", whyNotRelease, colour: Palette.Base, fill: Palette.Bad))
+        if (Kit.IconTextButton(FontAwesomeIcon.Stop, "Stop all", "Stops every cue at once, for everyone. The scene goes straight back to how it was built.", whyNotRelease, colour: Palette.Base, fill: Palette.Bad))
         {
             master.StopAll();
         }
 
         var isDark = master.IsDark;
-        var label = isDark ? "Lights up" : "Blackout";
+        var label = isDark ? "Lights on" : "Blackout";
         Kit.NextInRow(Kit.IconTextButtonWidth(FontAwesomeIcon.Moon, label));
         if (Kit.IconTextButton(isDark ? FontAwesomeIcon.Sun : FontAwesomeIcon.Moon, label, ShowMaster.BlackoutTip(isDark), master.WhyNoBlackout, fill: Palette.Faded(isDark ? Palette.Caution : Palette.Bad, 0.5f)))
         {
@@ -228,7 +225,7 @@ internal sealed class ToolRow(Workbench bench, SharingControls sharing, LookShel
         }
 
         Kit.NextInRow(Kit.IconTextButtonWidth(FontAwesomeIcon.History, "Reset to base"));
-        if (Kit.IconTextButton(FontAwesomeIcon.History, "Reset to base", $"Every cue lets go, and the stage fades back to how it is dressed over {master.FadeSeconds:0.0} s. The fade is set on the cue pad.", whyNotRelease))
+        if (Kit.IconTextButton(FontAwesomeIcon.History, "Reset to base", $"Stops every cue and fades the scene back to how it was built over {master.FadeSeconds:0.0} s. The fade time is set on the cue pad.", whyNotRelease))
         {
             master.ResetToBase();
         }
@@ -278,7 +275,7 @@ internal sealed class ToolRow(Workbench bench, SharingControls sharing, LookShel
         var worn = looks.WornName;
         ImGui.SetNextItemWidth(Kit.Scaled(roomy ? LookPickerWidth : NarrowLookPickerWidth));
         using (ImRaii.Disabled(whyNot is not null))
-        using (var picker = ImRaii.Combo("##look", worn ?? (bench.IsClosed ? "Closed" : bench.Scene.Environment.IsEmpty ? "The real world" : "Unsaved look"), ImGuiComboFlags.HeightLarge))
+        using (var picker = ImRaii.Combo("##look", worn ?? (bench.IsClosed ? "Closed" : bench.Scene.Environment.IsEmpty ? "Game default" : "Unsaved look"), ImGuiComboFlags.HeightLarge))
         {
             if (picker)
             {
@@ -286,11 +283,11 @@ internal sealed class ToolRow(Workbench bench, SharingControls sharing, LookShel
             }
         }
 
-        Kit.Tip(whyNot ?? "The look the stage wears: its fog, sky, light and weather. Choose a saved look or a starter to put it on.");
+        Kit.Tip(whyNot ?? "The look the scene uses: its fog, sky, light and weather. Choose a saved look or a starter to use it.");
         ImGui.SameLine();
-        if (Kit.IconTextOrIconButton(roomy, FontAwesomeIcon.Camera, "Snapshot", "Save the stage's environment as it stands as a new look, to switch back to from here.", whyNot))
+        if (Kit.IconTextOrIconButton(roomy, FontAwesomeIcon.Camera, "Snapshot", "Save the whole scene to come back to, or restore one saved earlier. A look keeps only the environment.", snapshots.WhyNot))
         {
-            snapshotName = looks.NextSnapshotName();
+            snapshotName = snapshots.Library.NextName();
             ImGui.OpenPopup(SnapshotMenu);
         }
 
@@ -299,10 +296,10 @@ internal sealed class ToolRow(Workbench bench, SharingControls sharing, LookShel
 
     private void DrawLookChoices(string? worn)
     {
-        Kit.Heading("Saved");
+        Kit.Heading("Saved looks: environment only");
         if (looks.Saved.Count == 0)
         {
-            Kit.Muted("None yet. Snapshot saves the first.");
+            Kit.Muted("None yet. Save one in the Looks panel.");
         }
 
         foreach (var look in looks.Saved)
@@ -332,23 +329,50 @@ internal sealed class ToolRow(Workbench bench, SharingControls sharing, LookShel
             return;
         }
 
-        Kit.Heading("Save this look");
+        var library = snapshots.Library;
+        Kit.Heading("Save a snapshot of the whole scene");
         if (ImGui.IsWindowAppearing())
         {
             ImGui.SetKeyboardFocusHere();
         }
 
         ImGui.SetNextItemWidth(Kit.Scaled(220f));
-        var entered = ImGui.InputTextWithHint("##snapshot-name", "a name, e.g. Friday haze", ref snapshotName, LookNameLength, ImGuiInputTextFlags.EnterReturnsTrue | ImGuiInputTextFlags.AutoSelectAll);
-        var name = snapshotName.Trim();
-        var replaces = looks.Saved.Any(look => string.Equals(look.Name, name, StringComparison.OrdinalIgnoreCase));
+        var entered = ImGui.InputTextWithHint("##snapshot-name", "a name, e.g. Friday night", ref snapshotName, SceneSnapshot.LongestName, ImGuiInputTextFlags.EnterReturnsTrue | ImGuiInputTextFlags.AutoSelectAll);
+        var whyNotSaved = library.WhyNotSaved(snapshotName);
+        var replaces = whyNotSaved is null && library.Named(snapshotName) is not null;
         ImGui.SameLine();
-        var saved = Kit.Button(replaces ? "Replace" : "Save", whyNot: name.Length == 0 ? "Give the look a name." : null);
-        Kit.Muted(replaces ? "A look of this name exists and will be replaced." : "Saves the environment only; lights and furnishings go in prefabs.");
-        if ((saved || entered) && name.Length > 0)
+        var saved = Kit.Button(replaces ? "Replace" : "Save", whyNot: whyNotSaved);
+        Kit.Muted(replaces
+            ? "A snapshot with this name exists and will be replaced."
+            : "Keeps everything: items, lights, effects, environment, cues and tempo.");
+        if ((saved || entered) && whyNotSaved is null)
         {
-            looks.Snapshot(name);
+            snapshots.Save(snapshotName);
             ImGui.CloseCurrentPopup();
+        }
+
+        ImGui.Spacing();
+        Kit.Heading("Restore a snapshot");
+        if (library.Snapshots.Count == 0)
+        {
+            Kit.Muted("None saved for this scene yet.");
+        }
+
+        foreach (var snapshot in library.Snapshots.ToArray())
+        {
+            using var id = ImRaii.PushId(snapshot.Name);
+            if (Confirm.IconButton(FontAwesomeIcon.Trash, "Delete this snapshot", $"The snapshot {snapshot.Name} will be deleted. This cannot be undone. The scene itself stays as it is.", "Delete it"))
+            {
+                snapshots.Delete(snapshot);
+            }
+
+            ImGui.SameLine();
+            if (ImGui.Selectable(snapshot.Name))
+            {
+                snapshots.Restore(snapshot);
+            }
+
+            Kit.Tip($"Replace the scene with this snapshot: {snapshot.Scene.ItemCount()} items and {snapshot.Scene.Cues.Count} cues. Undo brings back what is here now.");
         }
     }
 }

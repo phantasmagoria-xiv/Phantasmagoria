@@ -1,6 +1,7 @@
-using Dalamud.Plugin.Services;
+using Phantasmagoria.Storage;
 using Phantasmagoria.Core.Environment;
 using Phantasmagoria.Interop.Atmosphere;
+using Phantasmagoria.Interop.Furnishing;
 using Phantasmagoria.Net;
 using Phantasmagoria.Ui.Panels;
 using Phantasmagoria.Ui.Panels.Beat;
@@ -19,16 +20,18 @@ internal static class ShowPanels
         EnvironmentDirector director,
         SkyCatalogue skies,
         WeatherCatalogue weathers,
-        IKeyState keys,
-        Func<bool> studioHasFocus,
+        FurnishingCatalogue furnishings,
+        StudioLayoutStore layouts,
+        MacroMaker macroMaker,
+        Action openKeySettings,
         Action<IStudioPanel> bringForward)
     {
         var focus = new CueFocus();
-        var words = new CueWords(bench, weathers);
-        var timeline = new TimelinePanel(bench, deck, club, focus, words, new KeyframeEditor(deck, words, skies, weathers), new TrackMenu(bench, deck), director);
+        var words = new CueWords(bench, weathers, furnishings);
+        var timeline = new TimelinePanel(bench, deck, club, focus, words, new KeyframeEditor(deck, words, skies, weathers), new TrackMenu(bench, deck, words), director);
         return
         [
-            new CuePadPanel(deck, master, focus, keys, studioHasFocus, () => bringForward(timeline)),
+            new CuePadPanel(deck, master, focus, layouts, macroMaker, openKeySettings, () => bringForward(timeline)),
             timeline,
             new BeatPanel(bench, club, new AnimatorEditor(bench, club), new MotionEditor(bench, club)),
         ];

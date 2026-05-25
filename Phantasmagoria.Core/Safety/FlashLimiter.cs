@@ -6,8 +6,8 @@ namespace Phantasmagoria.Core.Safety;
 public readonly record struct FlashReport(bool IsSmoothing, float RequestedFlashesPerSecond, float ShownFlashesPerSecond, int LightsHeldBack)
 {
     public string Describe() => IsSmoothing || LightsHeldBack > 0
-        ? $"smoothing: {RequestedFlashesPerSecond:0.#} flashes/s requested"
-        : $"passing: {RequestedFlashesPerSecond:0.#} flashes/s requested";
+        ? $"slowing flashes ({RequestedFlashesPerSecond:0.#} a second asked for)"
+        : $"idle ({RequestedFlashesPerSecond:0.#} a second asked for)";
 }
 
 // One watched quantity: where it last turned, which way it is heading, and when it lately made a large opposing change.

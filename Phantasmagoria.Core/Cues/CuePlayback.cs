@@ -9,6 +9,9 @@ public sealed class CuePlayback
     private CuePlan? plan;
     private Scene? lastShown;
 
+    // The plan last evaluated, for whoever lays its environment tracks over a look of their own.
+    public CuePlan? Plan => plan;
+
     public Scene Shown(Scene scene, Performance performance, long timeMs, RealEnvironment real = default)
     {
         if (plan is null || !ReferenceEquals(plan.Cues, scene.Cues) || !ReferenceEquals(plan.Performance, performance))

@@ -41,13 +41,13 @@ internal sealed class ArrayEditor(Workbench bench, IGameGui gameGui)
 
             PropertyGrid.Row("Shape");
             ImGui.Combo("##shape", ref shapeIndex, ShapeNames, ShapeNames.Length);
-            PropertyGrid.Row("Count", "How many there will be, counting this one.");
+            PropertyGrid.Row("Count", "Including this one.");
             ImGui.SliderInt("##count", ref count, 2, most);
             if ((ArrayShape)shapeIndex == ArrayShape.Circle)
             {
                 PropertyGrid.Row("Radius");
                 ImGui.SliderFloat("##radius", ref radius, 0.3f, 20f, "%.2f");
-                PropertyGrid.Row("Face along", "Turn each copy with the ring.");
+                PropertyGrid.Row("Face along", "Turn each copy to follow the ring.");
                 ImGui.Checkbox("##turns", ref turns);
             }
             else
@@ -68,7 +68,7 @@ internal sealed class ArrayEditor(Workbench bench, IGameGui gameGui)
         }
 
         MarkSpots();
-        if (Kit.Button("Make array", "The rings in the world show where the copies will go."))
+        if (Kit.Button("Make array", "Markers in the world show where the copies go."))
         {
             var copies = spots.Select(spot => (Id: Guid.NewGuid(), Spot: spot)).ToArray();
             if (bench.Apply(scene => scene.WithCopiesAt(id, copies)))

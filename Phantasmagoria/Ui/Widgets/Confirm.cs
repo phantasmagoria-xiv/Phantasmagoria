@@ -58,7 +58,7 @@ internal static class Confirm
         }
 
         ImGui.SameLine();
-        if (ImGui.Button("Keep as it is"))
+        if (ImGui.Button("Cancel"))
         {
             ImGui.CloseCurrentPopup();
         }

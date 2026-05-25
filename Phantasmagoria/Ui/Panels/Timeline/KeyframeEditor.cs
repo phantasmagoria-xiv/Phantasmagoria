@@ -54,7 +54,7 @@ internal sealed class KeyframeEditor(CueDeck deck, CueWords words, SkyCatalogue 
     private int DrawTime(Cue cue, CueTrack track, Keyframe keyframe, int serial)
     {
         var seconds = keyframe.AtMs / 1000f;
-        PropertyGrid.Row("At", "When in the cue this keyframe falls. Dragging it along its lane does the same.");
+        PropertyGrid.Row("At", "Or drag it along its row.");
         if (!ImGui.DragFloat("##at", ref seconds, 0.01f, 0f, cue.DurationMs / 1000f, "%.2f s"))
         {
             return keyframe.AtMs;
@@ -77,6 +77,8 @@ internal sealed class KeyframeEditor(CueDeck deck, CueWords words, SkyCatalogue 
                 return DrawShown(value);
             case CueValueKind.Choice:
                 return DrawChoice(target, value);
+            case CueValueKind.State:
+                return DrawState(target, value);
             default:
                 return DrawNumber(target, value);
         }
@@ -89,8 +91,10 @@ internal sealed class KeyframeEditor(CueDeck deck, CueWords words, SkyCatalogue 
         if (target.Channel == EnvironmentChannel.DayTime)
         {
             var hour = number / SecondsPerHour;
-            ImGui.SliderFloat("##value", ref hour, 0f, 24f, StageTitle.ClockOf(number));
-            number = Math.Clamp(hour * SecondsPerHour, 0f, MathF.BitDecrement(TimeOfDay.SecondsPerDay));
+            if (ImGui.SliderFloat("##value", ref hour, 0f, 24f, StageTitle.ClockOf(number)))
+            {
+                number = Math.Clamp(hour * SecondsPerHour, 0f, MathF.BitDecrement(TimeOfDay.SecondsPerDay));
+            }
         }
         else if (target.Channel == EnvironmentChannel.WindDirection)
         {
@@ -127,7 +131,7 @@ internal sealed class KeyframeEditor(CueDeck deck, CueWords words, SkyCatalogue 
     private static CueValue DrawShown(CueValue value)
     {
         var shown = value.IsShown;
-        PropertyGrid.Row("From here", "Whether the item is on the stage from this keyframe until the next.");
+        PropertyGrid.Row("From here", "Until the next keyframe.");
         if (ImGui.RadioButton("Shown", shown))
         {
             shown = true;
@@ -140,6 +144,26 @@ internal sealed class KeyframeEditor(CueDeck deck, CueWords words, SkyCatalogue 
         }
 
         return shown != value.IsShown ? CueValue.Shown(shown) : value;
+    }
+
+    private CueValue DrawState(CueTarget target, CueValue value)
+    {
+        var states = words.StatesOf(target.Item);
+        var chosen = value.AsState;
+        PropertyGrid.Row("State", "The state the furnishing is switched to at this keyframe. It stays in it until the next keyframe, or until the cue is stopped.");
+        using var combo = ImRaii.Combo("##value", states.NameOf(chosen));
+        if (combo)
+        {
+            foreach (var state in states.All)
+            {
+                if (ImGui.Selectable($"{states.NameOf(state.Index)}##{state.Index}", state.Index == chosen))
+                {
+                    chosen = state.Index;
+                }
+            }
+        }
+
+        return chosen != value.AsState ? CueValue.InState(chosen) : value;
     }
 
     private CueValue DrawChoice(CueTarget target, CueValue value)
@@ -201,14 +225,14 @@ internal sealed class KeyframeEditor(CueDeck deck, CueWords words, SkyCatalogue 
     {
         if (target.Switches)
         {
-            PropertyGrid.Row("Arrival");
+            PropertyGrid.Row("Change");
             ImGui.AlignTextToFramePadding();
             Kit.Muted("Changes at the keyframe");
-            Kit.Tip("Skies, weathers, textures and visibility are not blended: they change when the keyframe is reached.");
+            Kit.Tip("Skies, weathers, textures, visibility and a furnishing's state do not blend. They change when the keyframe is reached.");
             return easing;
         }
 
-        PropertyGrid.Row("Easing", "How this value is approached from the keyframe before it, or from where the stage stood when the cue fired.");
+        PropertyGrid.Row("Easing", "How the value moves here from the keyframe before.");
         using var combo = ImRaii.Combo("##easing", CueTargetNames.Of(easing));
         if (!combo)
         {

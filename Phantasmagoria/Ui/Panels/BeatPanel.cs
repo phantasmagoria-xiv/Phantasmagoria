@@ -109,18 +109,18 @@ internal sealed class BeatPanel(Workbench bench, ClubKit club, AnimatorEditor an
         Kit.Icon(FontAwesomeIcon.ShieldAlt, working ? Palette.Caution : Palette.Good);
         ImGui.SameLine();
         ImGui.TextColored(working ? Palette.Caution : Palette.Muted, $"Flash limiter, always on: {club.LimiterSays}");
-        Kit.Tip("On every viewer's own computer, changes of brightness are watched and held to a rate that is safe to look at, whatever a scene asks for. This shows what it is doing on yours.");
+        Kit.Tip("On each viewer's own computer, the plugin keeps changes in brightness to a rate that is safe to look at, whatever a scene asks for. This shows what it is doing on yours.");
 
         if (club.IsSoftenedHere)
         {
             Kit.Notice(
                 FontAwesomeIcon.EyeSlash,
-                "This scene uses strobes or hard-edged chases, and you have not allowed flashing, so you are seeing the softened version: strobes hold steady and hard edges fade. Guests who allow flashing see them as written, within the limiter. Your own choice is among your viewing choices in the playbill.",
+                "This scene uses strobes or hard-edged chases, and you have not allowed flashing, so you see the softened version: strobes stay steady and hard edges fade. Guests who allow flashing see them as made, within the flash limiter. You can change your own choice in the Playbill.",
                 Palette.Caution);
         }
         else if (club.UsesFlashing)
         {
-            Kit.Muted("This scene uses flashing, which you have allowed. Guests who have not see it softened.");
+            Kit.Muted("This scene uses flashing, which you have allowed. Guests who have not allowed it see it softened.");
         }
     }
 
@@ -141,7 +141,7 @@ internal sealed class BeatPanel(Workbench bench, ClubKit club, AnimatorEditor an
             }
         }
 
-        Kit.Tip($"Tap along with the music. The first tap is the downbeat, and from tap {TapTempo.FewestTaps} on the tempo follows your taps. A long pause starts a new count.");
+        Kit.Tip($"Tap along with the music. The first tap marks the first beat of the bar. From tap {TapTempo.FewestTaps} on, the tempo follows your taps. After a long pause, the count starts again.");
 
         using (var grid = new PropertyGrid("tempo"))
         {
@@ -151,14 +151,14 @@ internal sealed class BeatPanel(Workbench bench, ClubKit club, AnimatorEditor an
             }
         }
 
-        var none = tempo is null ? "The stage keeps no beat yet." : null;
-        if (Kit.Button("Downbeat now", "The bar starts on the beat now sounding.", none))
+        var none = tempo is null ? "No tempo set." : null;
+        if (Kit.Button("Start bar", "Makes this beat the first of the bar.", none))
         {
             club.DownbeatNow();
         }
 
         ImGui.SameLine();
-        if (Kit.Button("Clear", "The stage keeps no beat: everything counted on it runs at its own rate. Undo brings the beat back.", none))
+        if (Kit.Button("Clear", "Removes the tempo. Everything that follows the beat runs at its own rate. Undo brings the tempo back.", none))
         {
             club.Clear();
         }
@@ -166,7 +166,7 @@ internal sealed class BeatPanel(Workbench bench, ClubKit club, AnimatorEditor an
         if (club.Taps > 0)
         {
             ImGui.SameLine();
-            if (Kit.Button("Forget taps", "Start the count of taps again."))
+            if (Kit.Button("Reset taps"))
             {
                 club.ForgetTaps();
             }
@@ -187,8 +187,8 @@ internal sealed class BeatPanel(Workbench bench, ClubKit club, AnimatorEditor an
         }
 
         Kit.Tip(club.BeatIsShared
-            ? "Counted on Lantern's clock, so the beat falls at the same moment for everyone here."
-            : "Counted on this computer's clock until the live line to Lantern is open.");
+            ? "Timed by Lantern's clock, so the beat lands at the same moment for everyone here."
+            : "Timed by this computer's clock until the live connection to Lantern is open.");
     }
 
     // A line sweeps across the bar and the beat now sounding glows and fades: nothing here blinks.
@@ -222,7 +222,7 @@ internal sealed class BeatPanel(Workbench bench, ClubKit club, AnimatorEditor an
     private void DrawNumbers(Tempo? tempo)
     {
         var bpm = tempo?.BeatsPerMinute ?? StartingBpm;
-        PropertyGrid.Row("BPM", "Beats a minute. Typing a new speed keeps the bar starting where it last did.");
+        PropertyGrid.Row("BPM", "Beats per minute. Typing a new speed keeps the start of the bar where it was.");
         var width = ImGui.GetContentRegionAvail().X - (Kit.ButtonWidth("/2") + Kit.ButtonWidth("x2") + ImGui.GetStyle().ItemSpacing.X * 2f);
         ImGui.SetNextItemWidth(MathF.Max(width, Kit.Scaled(50f)));
         if (ImGui.DragFloat("##bpm", ref bpm, 0.1f, Tempo.Slowest, Tempo.Fastest, "%.1f"))
@@ -231,13 +231,13 @@ internal sealed class BeatPanel(Workbench bench, ClubKit club, AnimatorEditor an
         }
 
         ImGui.SameLine();
-        if (Kit.Button("/2", "Half the speed.", tempo is null ? "The stage keeps no beat yet." : null))
+        if (Kit.Button("/2", "Half speed.", tempo is null ? "No tempo set." : null))
         {
             club.SetBpm(bpm / 2f);
         }
 
         ImGui.SameLine();
-        if (Kit.Button("x2", "Twice the speed.", tempo is null ? "The stage keeps no beat yet." : null))
+        if (Kit.Button("x2", "Double speed.", tempo is null ? "No tempo set." : null))
         {
             club.SetBpm(bpm * 2f);
         }
@@ -253,19 +253,19 @@ internal sealed class BeatPanel(Workbench bench, ClubKit club, AnimatorEditor an
     private void DrawDiscoBall()
     {
         Kit.Heading(DiscoBall.Name);
-        Kit.MutedWrapped("A ring of coloured spots hung at one point, turning together once every two bars. Nothing in it flashes.");
+        Kit.MutedWrapped("A ring of coloured spot lights around one point, turning together once every two bars. Nothing in it flashes.");
         ImGui.SetNextItemWidth(-float.Epsilon);
         ImGui.SliderInt("##spots", ref spots, DiscoBall.FewestSpots, DiscoBall.MostSpots, "%d spots");
 
         var whyNot = club.WhyNotEdit;
         var player = bench.PlayerPosition;
-        if (Kit.Button("Hang one above me", "A disco ball a little above your head.", whyNot ?? (player is null ? "Log in to a character first." : null)) && player is { } feet)
+        if (Kit.Button("Add above me", "Just above your head.", whyNot ?? (player is null ? "Log in to a character first." : null)) && player is { } feet)
         {
             Hang(feet + Vector3.UnitY * AboveThePlayer);
         }
 
         var selected = bench.Scene.CentreOf(bench.Selection.All);
-        if (Kit.Button("Hang one at the selection", "A disco ball at the middle of what is selected.", whyNot ?? (selected is null ? "Nothing is selected." : null)) && selected is { } middle)
+        if (Kit.Button("Add at selection", "At the middle of the selection.", whyNot ?? (selected is null ? "Nothing selected." : null)) && selected is { } middle)
         {
             Hang(middle);
         }
@@ -276,11 +276,11 @@ internal sealed class BeatPanel(Workbench bench, ClubKit club, AnimatorEditor an
         var hung = club.StampDiscoBall(centre, spots);
         if (hung.Count == 0)
         {
-            bench.Say($"Not added: a stage holds at most {SceneBudget.Lights} lights.", isBad: true);
+            bench.Say($"Not added: a scene holds at most {SceneBudget.Lights} lights.", isBad: true);
             return;
         }
 
         bench.Selection.Select(hung);
-        bench.Say($"Hung a disco ball of {hung.Count} spots, as the group {DiscoBall.Name}. Undo takes it down.");
+        bench.Say($"Added a disco ball ({hung.Count} spots), group {DiscoBall.Name}.");
     }
 }

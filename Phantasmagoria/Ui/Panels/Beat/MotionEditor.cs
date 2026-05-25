@@ -14,7 +14,7 @@ namespace Phantasmagoria.Ui.Panels.Beat;
 internal sealed class MotionEditor(Workbench bench, ClubKit club)
 {
     private static readonly MotionKind[] Kinds = Enum.GetValues<MotionKind>();
-    private static readonly string[] KindNames = ["Still", "Orbit: circle a point", "Bob: rise and fall", "Spin: turn on the spot", "Path: walk a route and back"];
+    private static readonly string[] KindNames = ["Still", "Orbit: circle a point", "Bob: rise and fall", "Spin: turn on the spot", "Path: follow a route and back"];
     private static readonly Vector3 UsualReach = new(2f, 0f, 0f);
 
     public void Draw()
@@ -28,7 +28,7 @@ internal sealed class MotionEditor(Workbench bench, ClubKit club)
             .ToArray();
         if (ids.Length == 0)
         {
-            Kit.MutedWrapped("Select furnishings, lights or effects in the outliner to set them moving.");
+            Kit.MutedWrapped("Select furnishings, lights or effects in the outliner.");
             return;
         }
 
@@ -74,16 +74,16 @@ internal sealed class MotionEditor(Workbench bench, ClubKit club)
         }
 
         var (rate, every) = (moving.CyclesPerSecond, moving.Every);
-        changed = Cadences.Draw(ref rate, ref every, Motion.FastestCyclesPerSecond, "it goes once round", club.Tempo is not null) ?? changed;
+        changed = Cadences.Draw(ref rate, ref every, Motion.FastestCyclesPerSecond, "the item completes one cycle", club.Tempo is not null) ?? changed;
 
         var (phase, reversed) = (moving.Phase, moving.Reversed);
-        PropertyGrid.Row("Phase", "How far through its cycle the item starts. Spread along their motion sets this for several items at once.");
+        PropertyGrid.Row("Phase", "How far through its cycle the item starts. The Spread evenly button sets this for several items at once.");
         if (ImGui.SliderFloat("##phase", ref phase, 0f, 0.999f, "%.2f"))
         {
             changed = "phase";
         }
 
-        PropertyGrid.Row("Reversed", "Runs the other way round.");
+        PropertyGrid.Row("Reversed");
         if (ImGui.Checkbox("##reversed", ref reversed))
         {
             changed = "reversed";
@@ -94,7 +94,7 @@ internal sealed class MotionEditor(Workbench bench, ClubKit club)
         {
             case MotionKind.Orbit:
                 var centre = moving.Centre;
-                PropertyGrid.Row("Centre", "The point circled, measured from each item's resting place: east, up, south.");
+                PropertyGrid.Row("Centre", "The point each item circles, measured from where the item was placed: east, up, south.");
                 if (ImGui.DragFloat3("##centre", ref centre, 0.05f, -Motion.FarthestFromRest, Motion.FarthestFromRest, "%.2f"))
                 {
                     changed = "centre";
@@ -105,7 +105,7 @@ internal sealed class MotionEditor(Workbench bench, ClubKit club)
 
             case MotionKind.Bob:
                 var height = moving.Height;
-                PropertyGrid.Row("Height", "How far it rises above, and falls below, its resting place.");
+                PropertyGrid.Row("Height", "Above and below where it was placed.");
                 if (ImGui.DragFloat("##height", ref height, 0.01f, -Motion.FarthestFromRest, Motion.FarthestFromRest, "%.2f"))
                 {
                     changed = "height";
@@ -131,7 +131,7 @@ internal sealed class MotionEditor(Workbench bench, ClubKit club)
         {
             using var id = ImRaii.PushId(index);
             var point = points[index];
-            PropertyGrid.Row($"Point {index + 1}", "A place the item walks through, measured from its resting place: east, up, south.");
+            PropertyGrid.Row($"Point {index + 1}", "From where it was placed: east, up, south.");
             ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X - Kit.IconButtonWidth - ImGui.GetStyle().ItemSpacing.X);
             if (ImGui.DragFloat3("##point", ref point, 0.05f, -Motion.FarthestFromRest, Motion.FarthestFromRest, "%.2f"))
             {
@@ -140,7 +140,7 @@ internal sealed class MotionEditor(Workbench bench, ClubKit club)
             }
 
             ImGui.SameLine();
-            if (Kit.IconButton(FontAwesomeIcon.Times, "Take this point out of the path", points.Count > 1 ? null : "A path needs at least one point.", bare: true))
+            if (Kit.IconButton(FontAwesomeIcon.Times, "Remove point", points.Count > 1 ? null : "A path needs at least one point.", bare: true))
             {
                 points = points.RemoveAt(index);
                 changed = "points";
@@ -149,8 +149,8 @@ internal sealed class MotionEditor(Workbench bench, ClubKit club)
         }
 
         PropertyGrid.Row(string.Empty);
-        var whyNoMore = points.Count >= Motion.MostPoints ? $"A path has at most {Motion.MostPoints} points." : null;
-        if (Kit.Button("Add point", "Another point, a little beyond the last.", whyNoMore))
+        var whyNoMore = points.Count >= Motion.MostPoints ? $"At most {Motion.MostPoints} points." : null;
+        if (Kit.Button("Add point", "Just past the last one.", whyNoMore))
         {
             points = points.Add((points.Count > 0 ? points[^1] : Vector3.Zero) + UsualReach);
             changed = "points";
@@ -158,7 +158,7 @@ internal sealed class MotionEditor(Workbench bench, ClubKit club)
 
         ImGui.SameLine();
         var whyNotHere = whyNoMore ?? (bench.PlayerPosition is null ? "Log in to a character first." : null);
-        if (Kit.Button("Add point at me", "Another point, where you stand now, measured from the first selected item.", whyNotHere)
+        if (Kit.Button("Add point at me", "Adds a point where you are standing, measured from the first selected item.", whyNotHere)
             && bench.PlayerPosition is { } here
             && PositionOf(scene, first) is { } rest)
         {
@@ -179,22 +179,22 @@ internal sealed class MotionEditor(Workbench bench, ClubKit club)
 
         if (motion.Kind == MotionKind.Orbit)
         {
-            if (Kit.Button("Orbit their middle", "Each item circles the middle of the selection, so together they turn as one ring.", ids.Length > 1 ? null : "Select more than one item.")
+            if (Kit.Button("Orbit the middle", "Each item circles the middle of the selection, so they turn together as one ring.", ids.Length > 1 ? null : "Select more than one item.")
                 && scene.CentreOf(ids.ToHashSet()) is { } middle)
             {
                 OrbitAbout(scene, ids, motion, middle);
             }
 
             ImGui.SameLine();
-            if (Kit.Button("Orbit me", "Each item circles the place where you stand now.", bench.PlayerPosition is null ? "Log in to a character first." : null)
+            if (Kit.Button("Orbit me", "Each item circles the spot where you are standing.", bench.PlayerPosition is null ? "Log in to a character first." : null)
                 && bench.PlayerPosition is { } here)
             {
                 OrbitAbout(scene, ids, motion, here);
             }
         }
 
-        var whyNotSpread = ids.Length < 2 ? "Select more than one item." : ids.Any(id => club.MotionOf(id) is null) ? "Some of the selection is still." : null;
-        if (Kit.Button("Spread along their motion", "The items are spaced evenly through the cycle, in the order they were added to the stage, so a ring of lanterns circles evenly.", whyNotSpread))
+        var whyNotSpread = ids.Length < 2 ? "Select more than one item." : ids.Any(id => club.MotionOf(id) is null) ? "Some selected items have no motion." : null;
+        if (Kit.Button("Spread evenly", "Spaces the items evenly through the cycle, in the order they were added to the scene, so a ring of lamps circles evenly.", whyNotSpread))
         {
             club.SpreadAlongTheirMotion(ids);
         }
@@ -218,7 +218,7 @@ internal sealed class MotionEditor(Workbench bench, ClubKit club)
         var gesture = named ? $"motion {changed} {bench.Selection.Changes}" : changed;
         if (!club.Move(ids, motion, gesture))
         {
-            bench.Say($"Not set moving: a stage lets at most {Motion.MostMovingFurnishings} furnishings move.", isBad: true);
+            bench.Say($"Motion not set: at most {Motion.MostMovingFurnishings} furnishings in a scene can move.", isBad: true);
         }
     }
 

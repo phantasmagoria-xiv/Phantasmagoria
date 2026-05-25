@@ -1,5 +1,6 @@
 using Dalamud.Game.Command;
 using Dalamud.Plugin.Services;
+using Phantasmagoria.Core.Macros;
 using Phantasmagoria.Core.Safety;
 
 namespace Phantasmagoria.Commands;
@@ -12,7 +13,7 @@ internal sealed record PhantasmShow(Func<string, string?> Fire, Func<string, str
 internal sealed class PhantasmCommand : IDisposable
 {
     private const string Name = "/phantasm";
-    private const string Help = "Open Phantasmagoria: the studio for hosts, the playbill for guests. \"/phantasm off\" restores the real world at once; \"/phantasm on\" allows scenes again; \"/phantasm playbill\" shows who is changing what here; \"/phantasm leave\" leaves the venue you are in; \"/phantasm studio\" opens the studio; \"/phantasm settings\" opens settings and your Lantern account; \"/phantasm setup\" walks through setting the plugin up. Hosts, for macros: \"/phantasm cue <name>\" fires a cue, \"/phantasm cue stop <name>\" stops it, \"/phantasm blackout\", \"/phantasm stopall\" and \"/phantasm reset\".";
+    private const string Help = "Opens Phantasmagoria: the Studio for hosts, the Playbill for guests. \"/phantasm off\" hides everything Phantasmagoria shows you at once; \"/phantasm on\" allows scenes again; \"/phantasm playbill\" shows who is changing what you see here; \"/phantasm leave\" leaves the venue you are in; \"/phantasm studio\" opens the Studio; \"/phantasm settings\" opens Settings and your Lantern account; \"/phantasm setup\" helps you link this device and add your character. For hosts, to use in macros: \"/phantasm cue <name>\" fires a cue and \"/phantasm cue stop <name>\" stops it; there are also \"/phantasm blackout\", \"/phantasm stopall\" and \"/phantasm reset\".";
 
     private readonly ICommandManager commands;
     private readonly PanicLatch panic;
@@ -55,10 +56,9 @@ internal sealed class PhantasmCommand : IDisposable
     private void Handle(string command, string arguments)
     {
         var asked = arguments.Trim();
-        if (asked.StartsWith("cue ", StringComparison.OrdinalIgnoreCase))
+        if (CueCommand.Read(asked) is { } cue)
         {
-            var named = asked[4..].Trim().Trim('"');
-            Say(named.StartsWith("stop ", StringComparison.OrdinalIgnoreCase) ? show.Stop(named[5..].Trim().Trim('"')) : show.Fire(named));
+            Say(cue.Stops ? show.Stop(cue.Label) : show.Fire(cue.Label));
             return;
         }
 

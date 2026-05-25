@@ -5,6 +5,7 @@ using Phantasmagoria.Core.Consent;
 using Phantasmagoria.Core.Cues;
 using Phantasmagoria.Core.Lantern;
 using Phantasmagoria.Core.Scenes;
+using Phantasmagoria.Core.Studio;
 using Phantasmagoria.Interop.Staging;
 using Phantasmagoria.Storage;
 using Wire = Phantasmagoria.V1;
@@ -38,6 +39,7 @@ internal sealed class TableauSharing : IDisposable
     private bool wasLiveThisVisit;
     private Scene? roomWhenTheLineDropped;
     private Wire.SceneKinds accepting = new();
+    private (string? StageKey, Holding Holding) held;
 
     public TableauSharing(IFramework framework, LanternLink link, LiveLink live, SceneRealiser realiser, SharedCopyStore copies, ConsentGate consent)
     {
@@ -51,6 +53,11 @@ internal sealed class TableauSharing : IDisposable
     }
 
     public SharedStage? Stage { get; private set; }
+
+    // The venue whose stage the player stands on, joined or not. Who may edit here is asked of this, never of Stage.
+    public SharedStage? VenueHere { get; private set; }
+
+    public bool IsClosedHere => StudioAccess.IsClosedTo(VenueHere);
 
     public bool IsBusy { get; private set; }
 
@@ -144,6 +151,8 @@ internal sealed class TableauSharing : IDisposable
 
         var venueHere = SharedStage.Of(realiser.Stage, link.Here, link.Me);
         consent.Notice(venueHere, realiser.IsOnThePremises);
+        VenueHere = venueHere;
+        HoldOnlyWhatThePlayerMay(venueHere);
         var standingOn = consent.IsJoined ? venueHere : null;
         if (standingOn != Stage)
         {
@@ -179,6 +188,45 @@ internal sealed class TableauSharing : IDisposable
 
         SendLiveEditsWhenDue();
         NoticeTheLine();
+    }
+
+    // The editor is emptied before a closed stage is shown, on leaving it, and when consent is withdrawn; nothing of it stays on this computer.
+    private void HoldOnlyWhatThePlayerMay(SharedStage? venueHere)
+    {
+        var now = (StageKey: realiser.Stage?.Key, Holding: StudioAccess.HoldingAt(venueHere, consent.IsJoined));
+        if (now == held)
+        {
+            return;
+        }
+
+        var before = held.StageKey == now.StageKey ? held.Holding : Holding.ThePlayersOwnScene;
+        held = now;
+        switch (StudioAccess.HandoverTo(before, now.Holding, venueHere is { MayPublish: true }))
+        {
+            case Handover.EmptyAndForgetWhatTheVenueLeft:
+                ForgetWhatTheVenueLeft(venueHere);
+                realiser.Borrow(Scene.Empty);
+                break;
+            case Handover.Empty:
+                realiser.Borrow(Scene.Empty);
+                break;
+            case Handover.ReopenThePlayersOwn:
+                realiser.ReopenThePlayersOwn();
+                break;
+            case Handover.KeepAsThePlayersOwn:
+                realiser.KeepAsThePlayersOwn();
+                break;
+        }
+    }
+
+    // A sharing record of this venue beside a stored scene means the scene was taken from the venue, by an older version of the plugin.
+    private void ForgetWhatTheVenueLeft(SharedStage? venueHere)
+    {
+        if (venueHere is { } venue && copies.Load(venue.StageKey)?.VenueId == venue.VenueId)
+        {
+            realiser.ForgetWhatIsStoredHere();
+            copies.Save(venue.StageKey, null);
+        }
     }
 
     private void NoticeTheLine()
@@ -238,7 +286,7 @@ internal sealed class TableauSharing : IDisposable
 
         realiser.Editor.Receive(merged);
         (heldByTheRoom, latestOnLantern, publishedMeanwhile) = (shown, revision, null);
-        Notice = waiting.Count == 1 ? "Sent the change made while the line was down." : $"Sent the {waiting.Count} changes made while the line was down.";
+        Notice = waiting.Count == 1 ? "Sent the change you made while disconnected." : $"Sent the {waiting.Count} changes you made while disconnected.";
         return true;
     }
 
@@ -321,7 +369,7 @@ internal sealed class TableauSharing : IDisposable
 
         if (TableauWire.FromBytes(answer.Document) is not { } published)
         {
-            Notice = "The published version of this stage could not be read by this version of the plugin.";
+            Notice = "This version of the plugin cannot read the published version of this scene. Check for a plugin update.";
             return;
         }
 
@@ -363,7 +411,7 @@ internal sealed class TableauSharing : IDisposable
                 var shown = TableauWire.FromWire(envelope.Snapshot.Tableau ?? new Wire.Tableau());
                 if (!SceneBudget.Admits(shown))
                 {
-                    Notice = "What is being shown here could not be read by this version of the plugin.";
+                    Notice = "This version of the plugin cannot read what is being shown here. Check for a plugin update.";
                     return;
                 }
 
@@ -398,7 +446,7 @@ internal sealed class TableauSharing : IDisposable
                 if (heldByTheRoom is { } stored)
                 {
                     copy = SharedCopy.Of(stage.VenueId, envelope.Saved.Revision, stored);
-                    copies.Save(stage.StageKey, copy);
+                    Record(stage);
                     (copyIsUnsaved, comparedRevision) = (false, -1);
                 }
 
@@ -409,7 +457,7 @@ internal sealed class TableauSharing : IDisposable
                 break;
 
             case Wire.Envelope.BodyOneofCase.Refused:
-                Notice = $"Lantern refused a change: {envelope.Refused.Reason}.";
+                Notice = $"Lantern did not accept a change: {envelope.Refused.Reason}.";
                 break;
         }
     }
@@ -456,7 +504,15 @@ internal sealed class TableauSharing : IDisposable
             return;
         }
 
-        realiser.Editor.Open(published);
+        if (stage.MayPublish)
+        {
+            realiser.Editor.Open(published);
+        }
+        else
+        {
+            realiser.Borrow(published);
+        }
+
         Remember(stage, revision, published);
         Notice = $"Showing revision {revision} from Lantern.";
     }
@@ -464,7 +520,7 @@ internal sealed class TableauSharing : IDisposable
     private void Remember(SharedStage stage, long revision, Scene scene)
     {
         copy = SharedCopy.Of(stage.VenueId, revision, scene);
-        copies.Save(stage.StageKey, copy);
+        Record(stage);
         (latestOnLantern, publishedMeanwhile, comparedRevision, copyIsUnsaved) = (revision, null, -1, false);
         if (IsLive)
         {
@@ -476,8 +532,17 @@ internal sealed class TableauSharing : IDisposable
     {
         if (copyIsUnsaved && Stage is { } stage)
         {
-            copies.Save(stage.StageKey, copy);
+            Record(stage);
             copyIsUnsaved = false;
+        }
+    }
+
+    // Only a host's sharing record is written down: a guest's would say a venue's scene had been on this computer.
+    private void Record(SharedStage stage)
+    {
+        if (stage.MayPublish)
+        {
+            copies.Save(stage.StageKey, copy);
         }
     }
 }

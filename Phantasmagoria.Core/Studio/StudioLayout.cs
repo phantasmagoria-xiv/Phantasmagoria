@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Phantasmagoria.Core.Macros;
 
 namespace Phantasmagoria.Core.Studio;
 
@@ -11,11 +12,17 @@ public sealed record StudioLayout(
     Snapping Snapping,
     ImmutableSortedDictionary<string, StageOutline>? Outlines = null,
     Workspace Workspace = Workspace.Build,
-    ImmutableSortedDictionary<string, WorkspaceSplits>? Splits = null)
+    ImmutableSortedDictionary<string, WorkspaceSplits>? Splits = null,
+    CueKeys? CueKeys = null,
+    ImmutableList<MacroIconPick>? RecentMacroIcons = null)
 {
+    public CueKeys KeysForCues => (CueKeys ?? Studio.CueKeys.Default).Sound();
+
     private static readonly JsonSerializerOptions Format = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
 
     public static readonly StudioLayout Default = new([], Snapping.Default);
+
+    private static readonly IReadOnlyDictionary<string, string> PanelsSinceRenamed = new Dictionary<string, string> { ["Looks"] = "Environment" };
 
     public WorkspaceArrangement Arrangement => Workspaces.Of(Workspace);
 
@@ -31,6 +38,10 @@ public sealed record StudioLayout(
 
     public StudioLayout Floated(string panel, bool floating) =>
         this with { Floating = floating ? Floating.Add(panel) : Floating.Remove(panel) };
+
+    // A panel that is no more cannot be put back from its window, so it is not kept floating.
+    public StudioLayout FloatingOnly(IReadOnlyCollection<string> panels) =>
+        Floating.All(panels.Contains) ? this : this with { Floating = Floating.Intersect(panels) };
 
     public StageOutline OutlineOf(string stage) => Outlines?.GetValueOrDefault(stage) ?? StageOutline.Nothing;
 
@@ -61,12 +72,20 @@ public sealed record StudioLayout(
     }
 
     // A layout saved before there were workspaces has neither a workspace nor their splits, and opens in Build with the usual ones.
-    private StudioLayout Sound() => new(
-        Floating ?? [],
-        Snapping.Sound(),
-        Outlines?.Where(pair => pair.Value is not null).ToImmutableSortedDictionary(pair => pair.Key, pair => pair.Value.Sound(), StringComparer.Ordinal),
-        Enum.IsDefined(Workspace) ? Workspace : Workspace.Build,
-        Splits?
+    private StudioLayout Sound() => this with
+    {
+        Floating = (Floating ?? []).Where(panel => panel is not null).Select(panel => PanelsSinceRenamed.GetValueOrDefault(panel, panel)).ToImmutableSortedSet(),
+        Snapping = Snapping.Sound(),
+        Outlines = Outlines?.Where(pair => pair.Value is not null).ToImmutableSortedDictionary(pair => pair.Key, pair => pair.Value.Sound(), StringComparer.Ordinal),
+        Workspace = Enum.IsDefined(Workspace) ? Workspace : Workspace.Build,
+        Splits = Splits?
             .Where(pair => Enum.TryParse<Workspace>(pair.Key, out _))
-            .ToImmutableSortedDictionary(pair => pair.Key, pair => pair.Value.Sound(Workspaces.Of(Enum.Parse<Workspace>(pair.Key)).Splits), StringComparer.Ordinal));
+            .ToImmutableSortedDictionary(pair => pair.Key, pair => pair.Value.Sound(Workspaces.Of(Enum.Parse<Workspace>(pair.Key)).Splits), StringComparer.Ordinal),
+        RecentMacroIcons = RecentMacroIcons is null ? null : IconShelves.SoundRecents(RecentMacroIcons),
+    };
+
+    [JsonIgnore]
+    public ImmutableList<MacroIconPick> MacroIconsUsedLately => IconShelves.SoundRecents(RecentMacroIcons);
+
+    public StudioLayout WithMacroIconUsed(MacroIconPick pick) => this with { RecentMacroIcons = IconShelves.Remembering(RecentMacroIcons, pick) };
 }

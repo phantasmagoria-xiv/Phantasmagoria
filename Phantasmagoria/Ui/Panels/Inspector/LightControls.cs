@@ -14,7 +14,7 @@ internal static class LightControls
     public static LightShape Shape(LightShape shape)
     {
         var index = (int)shape;
-        PropertyGrid.Row("Shape", "Point shines all round, Spot is a cone, Flat is a soft panel.");
+        PropertyGrid.Row("Shape", "Point: every way. Spot: a cone. Flat: a soft panel.");
         ImGui.Combo("##shape", ref index, ShapeNames, ShapeNames.Length);
         return (LightShape)index;
     }
@@ -41,7 +41,7 @@ internal static class LightControls
         var (cyclesPerSecond, depth) = (animation.CyclesPerSecond, animation.Depth);
         PropertyGrid.Row("Animation");
         ImGui.Combo("##animation", ref index, AnimationNames, AnimationNames.Length);
-        PropertyGrid.Row("Speed", $"Cycles per second. Changes of brightness are held to {LightAnimator.MaximumBrightnessCyclesPerSecond:0} a second, for the comfort and safety of the audience.");
+        PropertyGrid.Row("Speed", $"Cycles per second. Changes in brightness are limited to {LightAnimator.MaximumBrightnessCyclesPerSecond:0} a second, for the comfort and safety of viewers.");
         ImGui.SliderFloat("##speed", ref cyclesPerSecond, 0.05f, 6f, "%.2f /s");
         PropertyGrid.Row("Depth", "How strongly the animation shows.");
         ImGui.SliderFloat("##depth", ref depth, 0f, 1f, "%.2f");

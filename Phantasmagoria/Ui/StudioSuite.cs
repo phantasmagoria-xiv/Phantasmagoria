@@ -1,3 +1,4 @@
+using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Windowing;
 using Dalamud.Plugin.Services;
 using Phantasmagoria.Core.Capabilities;
@@ -7,9 +8,11 @@ using Phantasmagoria.Core.Safety;
 using Phantasmagoria.Core.Studio;
 using Phantasmagoria.Diagnostics;
 using Phantasmagoria.Interop.Atmosphere;
+using Phantasmagoria.Interop.Collision;
 using Phantasmagoria.Interop.Effects;
 using Phantasmagoria.Interop.Furnishing;
 using Phantasmagoria.Interop.Lighting;
+using Phantasmagoria.Interop.Macros;
 using Phantasmagoria.Interop.Staging;
 using Phantasmagoria.Net;
 using Phantasmagoria.Safety;
@@ -26,10 +29,13 @@ namespace Phantasmagoria.Ui;
 internal sealed class StudioSuite
 {
     private const string LookLibraryFileName = "looks.json";
+    private const string SnapshotFolderName = "snapshots";
     private const string PrefabLibraryFileName = "prefabs.json";
     private const string ShareCodeFolderName = "share-codes";
     private const string LayoutFileName = "studio.json";
     private const string SetupFileName = "setup.json";
+    private const string MacroIconsFileName = "macro-icons.json";
+    private const string ShowingLimitsFileName = "showing.json";
 
     private readonly IPluginLog log;
     private readonly LanternLink lantern;
@@ -49,6 +55,7 @@ internal sealed class StudioSuite
         IGameGui gameGui,
         ITextureProvider textures,
         IObjectTable objects,
+        IPlayerState player,
         IDataManager data,
         CapabilityRegistry capabilities,
         EnvironmentDirector director,
@@ -78,15 +85,30 @@ internal sealed class StudioSuite
         this.placement = placement;
 
         var layouts = new StudioLayoutStore(Path.Combine(configDirectory, LayoutFileName), log);
+        cueHotkeys = new CueHotkeys(cueDeck, keys, layouts);
+        var effectCatalogue = new EffectCatalogue(data, log);
         bench = new Workbench(realiser, selection, placement, objects, capabilities, furnishingCatalogue, layouts)
         {
-            Shared = () => sharing.Stage,
+            Effects = effectCatalogue,
+            Shared = () => sharing.VenueHere,
+            GroundUnder = new GroundProbe(log).HeightUnder,
         };
+        realiser.Editor.Locked = () => bench.Kept.Locked;
+        cueDeck.SayWhyNot = whyNot => bench.Say(whyNot, isBad: true);
+        clubKit.Say = bench.Say;
         var board = new EnvironmentBoard(bench, director, remote);
+        var zoneBoard = new EnvironmentBoard(bench, director, remote);
         var looks = new LookStore(Path.Combine(configDirectory, LookLibraryFileName), log);
         var master = new ShowMaster(bench, cueDeck);
         var icons = new GameIcon(textures);
         var skies = new SkyCatalogue(data);
+        var macroIcons = new MacroIcons(data);
+        var gameMacros = new GameMacros(player, gameGui, log);
+        MacroIconKeeper = new MacroIconKeeper(gameMacros, macroIcons, new RememberedIconStore(Path.Combine(configDirectory, MacroIconsFileName), log), player, log);
+        var macroMaker = new MacroMaker(cueDeck, gameMacros, macroIcons, icons, new MacroIconPicker(new IconCatalogue(data, macroIcons, log), icons, layouts, MacroIconKeeper), MacroIconKeeper)
+        {
+            CentreOn = () => Studio?.Centre,
+        };
         PanelHost? host = null;
 
         // The studio's panels. A new one (a timeline, a cue pad, a beat clock) is one more line here.
@@ -99,26 +121,32 @@ internal sealed class StudioSuite
                 new GroupingEditor(bench),
                 new ArrayEditor(bench, gameGui),
                 new EnvironmentEditor(bench, board, skies, weathers, timeAndWeather),
-                new ReachEditor(bench, liveState)),
+                new ReachEditor(bench, liveState),
+                new StateEditor(bench, furnishingCatalogue, furnishings),
+                new ZoneEditor(bench, zoneBoard, new EnvironmentEditor(bench, zoneBoard, skies, weathers, timeAndWeather))),
             new FurnishingBrowser(bench, furnishingCatalogue, icons),
             new LightBrowser(bench),
-            new EffectBrowser(bench, new EffectCatalogue(data)),
+            new EffectBrowser(bench, effectCatalogue),
             new PrefabBrowser(bench, furnishingCatalogue, new PrefabStore(Path.Combine(configDirectory, PrefabLibraryFileName), log)),
             new LookBrowser(bench, board, looks),
             new ShareCodePanel(bench, furnishingCatalogue, new ShareFileStore(Path.Combine(configDirectory, ShareCodeFolderName), log)),
-            .. ShowPanels.For(bench, cueDeck, clubKit, master, director, skies, weathers, keys, () => Studio!.HasFocus, panel => host!.BringForward(panel)),
+            .. ShowPanels.For(bench, cueDeck, clubKit, master, director, skies, weathers, furnishingCatalogue, layouts, macroMaker, () => Settings!.Show<KeysPage>(), panel => host!.BringForward(panel)),
         ];
 
+        var showingLimits = new ShowingLimitsStore(Path.Combine(configDirectory, ShowingLimitsFileName), log);
+        realiser.Limiter.Limits = showingLimits.Load();
         var vouching = new HouseVouching(lantern, data);
-        Setup = new SetupWindow(new SetupStore(Path.Combine(configDirectory, SetupFileName), log), lantern, consent, vouching, log, () => Studio!.IsOpen = true);
+        Setup = new SetupWindow(new SetupStore(Path.Combine(configDirectory, SetupFileName), log), lantern, consent, vouching, log, () => Studio!.IsOpen = true, () => Playbill!.IsOpen = true);
         Settings = new SettingsWindow(
             log,
             () => Studio!.IsOpen = true,
-            () => Setup.IsOpen = true,
+            Setup,
             new LanternPage(lantern, sharing, liveState, realiser, vouching),
             new SafetyPage(capabilities, liveState, panic, crashMarker, consent),
+            new ShowingPage(realiser.Limiter, showingLimits),
+            new KeysPage(layouts, cueHotkeys, cueDeck, new RememberedIconList(MacroIconKeeper, icons)),
             new DiagnosticsPage(liveState, realiser, objects, furnishingCatalogue, furnishings, lights, effects, transitions));
-        Playbill = new PlaybillWindow(consent, realiser, lantern, log, () => Settings.IsOpen = true);
+        Playbill = new PlaybillWindow(consent, realiser, lantern, Setup, log, () => Settings.IsOpen = true);
 
         host = new PanelHost(panels, bench, layouts, log);
         Action openSettings = () => Settings.IsOpen = true;
@@ -126,13 +154,14 @@ internal sealed class StudioSuite
         var sharingControls = new SharingControls(bench, sharing, lantern, openSettings);
         var realWorld = new RealWorldSwitch(panic, crashMarker);
         var shelf = new LookShelf(bench, board, looks);
+        var snapshots = new SnapshotShelf(bench, new SnapshotStore(Path.Combine(configDirectory, SnapshotFolderName), log), () => sharing.IsEditingLive);
         var commandBox = new CommandBox(
             bench,
-            new StudioCommands(bench, sharingControls, realWorld, master, cueDeck, shelf, panels, openSettings, openPlaybill, () => Setup.IsOpen = true));
+            new StudioCommands(bench, sharingControls, realWorld, master, cueDeck, shelf, snapshots, panels, openSettings, openPlaybill, () => Setup.IsOpen = true));
         Studio = new StudioWindow(
             bench,
             new TitleBar(bench, sharing, sharingControls, commandBox, realWorld, openSettings, openPlaybill),
-            new ToolRow(bench, sharingControls, shelf, master),
+            new ToolRow(bench, sharingControls, shelf, snapshots, master),
             new StatusBar(bench, sharing, liveState, clubKit),
             sharingControls,
             commandBox,
@@ -141,7 +170,7 @@ internal sealed class StudioSuite
             openPlaybill,
             log);
 
-        gizmo = new GizmoOverlay(realiser, selection, layouts);
+        gizmo = new GizmoOverlay(bench, selection, layouts);
         markers = new SelectionMarkers(bench, gameGui);
         shortcuts = new StudioShortcuts(keys, bench);
 
@@ -161,9 +190,13 @@ internal sealed class StudioSuite
 
     public PlaybillWindow Playbill { get; }
 
+    private readonly CueHotkeys cueHotkeys;
+
     public SettingsWindow Settings { get; }
 
     public SetupWindow Setup { get; }
+
+    public MacroIconKeeper MacroIconKeeper { get; }
 
     // Asked for Phantasmagoria without saying which window: hosts get the studio, guests the playbill, and the unlinked the way to link.
     public void ToggleTheRightWindow()
@@ -177,9 +210,25 @@ internal sealed class StudioSuite
         door.Toggle();
     }
 
+    // A drag, or typing in one box, is one step to undo. Once the mouse and keys are let go the next edit is another.
+    private void EndTheGestureOnceLetGo()
+    {
+        if (!ImGui.IsAnyItemActive() && !ImGui.IsMouseDown(ImGuiMouseButton.Left))
+        {
+            bench.Editor.LetGo();
+        }
+    }
+
     // What the studio draws over the game itself while it is open, and the keys it listens for.
     public void DrawInTheWorld()
     {
+        cueHotkeys.Hear(Studio.IsOpen && Studio.HasFocus);
+        EndTheGestureOnceLetGo();
+        if (!Studio.WasDrawnThisFrame)
+        {
+            bench.CommandBoxIsWanted = false;
+        }
+
         if (!Studio.IsOpen)
         {
             placement.Disarm();
@@ -189,6 +238,8 @@ internal sealed class StudioSuite
 
         try
         {
+            bench.FollowTheSceneEvenWithNoPanelDrawn();
+
             // Nothing of a stage closed to the player is drawn over the world either.
             if (bench.IsClosed)
             {
@@ -196,7 +247,12 @@ internal sealed class StudioSuite
             }
             else
             {
-                gizmo.Draw();
+                // Perform shows nothing of the selection, so its handle is not left in the world to be dragged unseen.
+                if (bench.Workspace != Workspace.Perform)
+                {
+                    gizmo.Draw();
+                }
+
                 placement.Draw(bench.Layouts.Layout.Snapping.TurnDegrees);
                 markers.Draw();
             }

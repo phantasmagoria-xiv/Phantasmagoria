@@ -22,7 +22,7 @@ internal sealed class ShowMaster(Workbench bench, CueDeck deck)
 
     public string? WhyNotRelease =>
         (deck.CanFire || deck.IsRehearsing ? null : deck.WhyNotFire)
-        ?? (deck.Playing.Count == 0 && !deck.IsRehearsing ? "Nothing is being performed." : null);
+        ?? (deck.Playing.Count == 0 && !deck.IsRehearsing ? "No cue is playing." : null);
 
     public string? WhyNoBlackout => deck.WhyNotFire ?? (TheBlackout is null ? deck.WhyNotEdit : null);
 
@@ -51,8 +51,8 @@ internal sealed class ShowMaster(Workbench bench, CueDeck deck)
     private Cue? TheBlackout => Blackout.In(deck.Cues);
 
     public static string BlackoutTip(bool isDark) => isDark
-        ? "Let the blackout go: the house lights return over the fade beside Reset to base."
-        : "Take every light on the stage down to nothing and hold it there. The first press adds a Blackout cue to this stage, which you can retime in the timeline.";
+        ? "End the blackout. The lights come back over the fade time set next to Reset to base."
+        : "Fades every light in the scene to dark and keeps it dark. The first press adds a Blackout cue to this scene. You can change its timing in the timeline.";
 
     public void StopAll() => deck.StopAll();
 
@@ -79,7 +79,7 @@ internal sealed class ShowMaster(Workbench bench, CueDeck deck)
             }
             else
             {
-                bench.Say($"No blackout cue was added: a stage holds at most {CueLimits.Cues} cues.", isBad: true);
+                bench.Say($"No Blackout cue was added: a scene holds at most {CueLimits.Cues} cues.", isBad: true);
             }
         }
     }

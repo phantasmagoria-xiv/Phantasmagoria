@@ -15,7 +15,7 @@ internal static class Cadences
     {
         string? changed = null;
         var way = every.IsCounted ? 1 : 0;
-        PropertyGrid.Row("Runs", "On the beat, it keeps time with the stage's tempo for everyone. Without a tempo it falls back to its own rate.");
+        PropertyGrid.Row("Runs", "On the beat follows the scene's tempo, once one is set.");
         if (ImGui.Combo("##way", ref way, Ways, Ways.Length))
         {
             every = way == 1 ? BeatSpan.EveryBeat : default;
@@ -53,7 +53,7 @@ internal static class Cadences
         if (!stageKeepsABeat)
         {
             PropertyGrid.Row(string.Empty);
-            Kit.MutedWrapped("The stage keeps no beat yet, so this runs at its own rate until one is set.");
+            Kit.MutedWrapped("No tempo set: runs at its own rate.");
         }
 
         return changed;

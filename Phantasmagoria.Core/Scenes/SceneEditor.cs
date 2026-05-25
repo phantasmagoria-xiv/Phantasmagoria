@@ -1,4 +1,17 @@
+using System.Collections.Immutable;
+
 namespace Phantasmagoria.Core.Scenes;
+
+// A gesture names the edits that make one undo step. Most end when the mouse and keys are let go;
+// one that is several separate actions (a new folder then named, a tempo tapped out) says so.
+public static class Gesture
+{
+    private const string Lasting = "across actions: ";
+
+    public static string AcrossActions(string name) => Lasting + name;
+
+    public static bool OutlastsBeingLetGo(string? gesture) => gesture is not null && gesture.StartsWith(Lasting, StringComparison.Ordinal);
+}
 
 public sealed class SceneEditor
 {
@@ -16,9 +29,16 @@ public sealed class SceneEditor
 
     public bool CanRedo => redoable.Count > 0;
 
+    // The items the host has locked on this stage. No edit made here moves, changes, regroups or removes them;
+    // undo, redo and what other hosts send are not edits made here.
+    public Func<IReadOnlySet<Guid>> Locked { get; set; } = () => ImmutableHashSet<Guid>.Empty;
+
+    // How many locked items the last edit would have changed, had they not been locked.
+    public int LockedLeftAlone { get; private set; }
+
     public bool Apply(Func<Scene, Scene> change, string? gesture = null)
     {
-        var changed = change(Current);
+        (var changed, LockedLeftAlone) = Current.KeepingLocked(change(Current), Locked());
         if (changed == Current)
         {
             return true;
@@ -75,11 +95,26 @@ public sealed class SceneEditor
     }
 
     // A change made by someone else: shown at once, and never an undo step of this editor's.
+    // Every step remembered here is a whole scene from before it, so undoing one would take their change back too: the steps are let go.
     public void Receive(Scene scene)
     {
-        if (scene != Current)
+        if (scene == Current)
         {
-            Show(scene);
+            return;
+        }
+
+        undoable.Clear();
+        redoable.Clear();
+        lastGesture = null;
+        Show(scene);
+    }
+
+    // Nothing is held any longer: the next edit starts a new undo step even when it names the gesture of the last one.
+    public void LetGo()
+    {
+        if (!Gesture.OutlastsBeingLetGo(lastGesture))
+        {
+            lastGesture = null;
         }
     }
 
