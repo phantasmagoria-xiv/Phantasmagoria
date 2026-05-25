@@ -53,6 +53,11 @@ internal sealed class InspectorPanel(
             transform.Draw(facts);
         }
 
+        if (facts.Furnishings > 0 && ImGui.CollapsingHeader(facts.Furnishings == 1 ? "Furnishing" : $"Furnishings ({facts.Furnishings})###furnishings", ImGuiTreeNodeFlags.DefaultOpen))
+        {
+            DrawFurnishings();
+        }
+
         if (facts.Lights > 0 && ImGui.CollapsingHeader(facts.Lights == 1 ? "Light" : $"Lights ({facts.Lights})###lights", ImGuiTreeNodeFlags.DefaultOpen))
         {
             DrawLights();
@@ -187,6 +192,35 @@ internal sealed class InspectorPanel(
         if (animation != light.Animation)
         {
             bench.Apply(scene => scene.Relit(ids, each => each with { Animation = each.Animation.Carrying(light.Animation, animation) }), gesture: $"light animation {selection.Changes}");
+        }
+    }
+
+    private void DrawFurnishings()
+    {
+        var selection = bench.Selection;
+        if (bench.Scene.SolidityOf(selection.All) is not { } solidity)
+        {
+            return;
+        }
+
+        using var grid = new PropertyGrid("furnishing");
+        if (!grid.Shown)
+        {
+            return;
+        }
+
+        PropertyGrid.Row(
+            "Solid",
+            "Off, people walk through it. On, it blocks movement for guests who allow it. "
+            + "Only you and your guests see it, so other players may see someone standing on nothing.");
+        var solid = solidity == Solidity.All;
+        ImGuiP.PushItemFlag(ImGuiItemFlags.MixedValue, solidity == Solidity.Some);
+        var clicked = ImGui.Checkbox("##solid", ref solid);
+        ImGuiP.PopItemFlag();
+        if (clicked)
+        {
+            var ids = selection.All.ToHashSet();
+            bench.Apply(scene => scene.MadeSolid(ids, solid));
         }
     }
 
