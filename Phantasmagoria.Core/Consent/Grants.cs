@@ -12,19 +12,21 @@ public enum SceneKind
     Furnishings,
     Lights,
     Effects,
+    Blocking,
     Flashing,
 }
 
 // What the player lets a troupe change for them. A kind that is not granted is never realised, whoever sends it.
 // Flashing is the one kind withheld until the player asks for it: without it strobes hold steady and hard-edged
-// chases and patterns fade instead of snapping.
+// chases and patterns fade instead of snapping. Without Blocking every furnishing can be walked through.
 public sealed record Grants(
     bool Environment = true,
     bool TimeAndWeather = true,
     bool Furnishings = true,
     bool Lights = true,
     bool Effects = true,
-    bool Flashing = false)
+    bool Flashing = false,
+    bool Blocking = true)
 {
     public static readonly Grants Everything = new();
 
@@ -37,6 +39,7 @@ public sealed record Grants(
         SceneKind.Furnishings => Furnishings,
         SceneKind.Lights => Lights,
         SceneKind.Effects => Effects,
+        SceneKind.Blocking => Blocking,
         SceneKind.Flashing => Flashing,
         _ => false,
     };
@@ -48,6 +51,7 @@ public sealed record Grants(
         SceneKind.Furnishings => this with { Furnishings = allowed },
         SceneKind.Lights => this with { Lights = allowed },
         SceneKind.Effects => this with { Effects = allowed },
+        SceneKind.Blocking => this with { Blocking = allowed },
         SceneKind.Flashing => this with { Flashing = allowed },
         _ => this,
     };
@@ -74,7 +78,7 @@ public sealed record Grants(
         {
             Environment = environment,
             Reach = Environment ? scene.Reach : null,
-            Furnishings = Furnishings ? scene.Furnishings : [],
+            Furnishings = !Furnishings ? [] : Blocking ? scene.Furnishings : Walkable(scene.Furnishings),
             Lights = Lights ? scene.Lights : [],
             Effects = Effects ? scene.Effects : [],
             Cues = this.CuesUnder(scene),
@@ -91,6 +95,13 @@ public sealed record Grants(
             ? Thinned.GetValue(zones, held => held.ConvertAll(zone => zone with { Look = zone.Look with { DayTimeSeconds = null, WeatherId = null } }))
             : zones;
 
+    private static readonly ConditionalWeakTable<ImmutableList<SceneFurnishing>, ImmutableList<SceneFurnishing>> Unblocked = [];
+
+    private static ImmutableList<SceneFurnishing> Walkable(ImmutableList<SceneFurnishing> furnishings) =>
+        furnishings.Exists(item => item.Collides)
+            ? Unblocked.GetValue(furnishings, held => held.ConvertAll(item => item.Collides ? item with { Collides = false } : item))
+            : furnishings;
+
     public IReadOnlyList<SceneKind> WithheldFrom(Scene scene) =>
         [.. Kinds.Where(kind => !Allows(kind) && Uses(scene, kind))];
 
@@ -103,6 +114,7 @@ public sealed record Grants(
         SceneKind.Furnishings => !scene.Furnishings.IsEmpty,
         SceneKind.Lights => !scene.Lights.IsEmpty,
         SceneKind.Effects => !scene.Effects.IsEmpty,
+        SceneKind.Blocking => scene.Furnishings.Exists(item => item.Collides),
         SceneKind.Flashing => scene.UsesFlashing(),
         _ => false,
     };

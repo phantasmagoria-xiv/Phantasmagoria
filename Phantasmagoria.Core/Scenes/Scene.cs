@@ -24,6 +24,9 @@ public sealed record SceneFurnishing(Guid Id, FurnishingModel Model, Placement P
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Note { get; init; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Collides { get; init; }
+
     // Set only while a cue holds the furnishing in one of its states. Never stored or sent.
     [JsonIgnore]
     public HeldState? State { get; init; }

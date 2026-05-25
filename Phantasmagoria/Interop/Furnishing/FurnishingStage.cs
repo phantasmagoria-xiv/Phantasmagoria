@@ -120,7 +120,7 @@ internal sealed unsafe class FurnishingStage(
             }
 
             loaded++;
-            instance->Instances.SetCollidersActive(false);
+            instance->Instances.SetCollidersActive(visible && furnishing.Item.Collides);
 
             var wanted = StateWantedOf(furnishing);
             if (wanted?.Index != furnishing.StateShown)
