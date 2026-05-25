@@ -16,6 +16,15 @@ internal static class ReleaseNotes
     // Newest first, and only what someone using the plugin would notice.
     public static readonly Release[] All =
     [
+        new("0.7",
+        [
+            Highlight("Added zones: one part of a house can have its own look."),
+            Highlight("Added game macros that fire cues, with their own icons."),
+            Entry("Added furnishing states and scene snapshots."),
+            Entry("Added limits on how much a venue may show you, on the new Showing page in settings."),
+            Entry("Reworked the setup window and the Keys page."),
+            Entry("Fixed a number of problems in the outliner, the timeline and the look browser."),
+        ]),
         new("0.6",
         [
             Highlight("Reworked the whole interface into the Studio."),
