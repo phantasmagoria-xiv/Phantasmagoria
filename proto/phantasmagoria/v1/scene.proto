@@ -190,6 +190,8 @@ enum FurnishingKind {
 message Furnishing {
   FurnishingKind kind = 1;
   uint32 model_key = 2;
+  // Blocks movement for those who let scenes do so. Unset, people walk through it.
+  bool collides = 3;
 }
 
 enum LightShape {

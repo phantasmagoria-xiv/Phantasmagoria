@@ -153,6 +153,7 @@ public static class TableauWire
         {
             Kind = furnishing.Model.Kind == FurnishingKind.Outdoor ? Wire.FurnishingKind.Outdoor : Wire.FurnishingKind.Indoor,
             ModelKey = furnishing.Model.ModelKey,
+            Collides = furnishing.Collides,
         },
     })));
 
@@ -178,6 +179,7 @@ public static class TableauWire
             Name = NameOf(entity),
             Tag = TagOf(entity),
             Note = NoteOf(entity),
+            Collides = furnishing.Collides,
         };
     }
 
