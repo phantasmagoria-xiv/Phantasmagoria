@@ -122,7 +122,6 @@ public sealed class Plugin : IDalamudPlugin
             new LanternSettingsStore(Path.Combine(pluginInterface.ConfigDirectory.FullName, LanternSettingsFileName), log),
             Dalamud.Utility.Util.OpenLink,
             log);
-        framework.Update += TellLanternWhereWeAre;
         liveLink = new LiveLink(lantern, log);
         var consent = new ConsentGate(new ConsentStore(Path.Combine(pluginInterface.ConfigDirectory.FullName, ConsentFileName), log));
         realiser.Admit = scene => consent.Admit(scene).Without(selection.Hidden);
@@ -172,6 +171,7 @@ public sealed class Plugin : IDalamudPlugin
             consent,
             cueDeck,
             clubKit);
+        framework.Update += TellLanternWhereWeAre;
         playbillEntry = new PlaybillEntry(dtrBar, framework, consent, suite.Playbill.Toggle);
         command = new PhantasmCommand(
             commands,
