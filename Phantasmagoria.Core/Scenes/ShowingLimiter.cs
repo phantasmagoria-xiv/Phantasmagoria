@@ -21,6 +21,9 @@ public sealed class ShowingLimiter
 
     public SkippedByLimits Skipped { get; private set; }
 
+    // How many of the skipped were left out for being too far away rather than for being too many.
+    public int SkippedForDistance { get; private set; }
+
     public bool AppliesTo(bool isSomeoneElses) => (isSomeoneElses || Limits.AlsoForMyOwnScenes) && !Limits.ChangesNothing;
 
     public float LightStrength(bool isSomeoneElses) => AppliesTo(isSomeoneElses) ? Limits.LightStrength : 1f;
@@ -30,7 +33,7 @@ public sealed class ShowingLimiter
     {
         if (!AppliesTo(isSomeoneElses))
         {
-            (lastChoice, skipped, Skipped) = (null, [], default);
+            (lastChoice, skipped, Skipped, SkippedForDistance) = (null, [], default, 0);
             return performed;
         }
 
@@ -75,6 +78,9 @@ public sealed class ShowingLimiter
         var effects = Beyond(admitted.Effects, item => item.Id, item => item.Position, Limits.Effects, viewer);
         skipped = [.. furnishings, .. lights, .. effects];
         Skipped = new SkippedByLimits(furnishings.Count, lights.Count, effects.Count);
+        SkippedForDistance = PastTheDistance(admitted.Furnishings, item => item.Placement.Position, viewer)
+            + PastTheDistance(admitted.Lights, item => item.Position, viewer)
+            + PastTheDistance(admitted.Effects, item => item.Position, viewer);
     }
 
     // The items past the distance limit, then the farthest of the rest beyond the most allowed.
@@ -89,6 +95,9 @@ public sealed class ShowingLimiter
         var byNearness = items.Select(item => (Id: id(item), Away: Vector3.DistanceSquared(at(item), from))).OrderBy(item => item.Away).ToList();
         return [.. byNearness.Where((item, index) => item.Away > farthest || index >= most).Select(item => item.Id)];
     }
+
+    private int PastTheDistance<T>(ImmutableList<T> items, Func<T, Vector3> at, Vector3? viewer) =>
+        viewer is { } from && Limits.Distance is { } distance ? items.Count(item => Vector3.DistanceSquared(at(item), from) > distance * distance) : 0;
 
     private static bool HasWalked(Vector3? from, Vector3? to) => (from, to) switch
     {

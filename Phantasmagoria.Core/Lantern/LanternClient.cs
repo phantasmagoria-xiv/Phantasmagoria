@@ -190,6 +190,18 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
         await ThrowIfRefusedAsync(response, cancellation);
     }
 
+    public async Task ReportWhatIsShownAsync(Guid venueId, ClientReport report, CancellationToken cancellation)
+    {
+        var body = new { report.Stage, report.PluginVersion, report.GameVersion, report.Joined, report.Capabilities, report.Skipped };
+        using var response = await SendWithACurrentTokenAsync(HttpMethod.Post, $"venues/{venueId}/client-report", () => JsonContent.Create(body, options: Wire), Speaking.AsTheCharacter, cancellation);
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            throw new NotLinkedException();
+        }
+
+        await ThrowIfRefusedAsync(response, cancellation);
+    }
+
     private async Task<T> SendAsync<T>(HttpMethod method, string path, object? body, Speaking speaking, CancellationToken cancellation)
     {
         using var response = await SendWithACurrentTokenAsync(method, path, () => body is null ? null : JsonContent.Create(body, options: Wire), speaking, cancellation);
