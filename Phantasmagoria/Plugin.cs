@@ -45,6 +45,7 @@ public sealed class Plugin : IDalamudPlugin
     private bool hasVouched;
     private DateTime? lookedForEstatesAt;
     private readonly TableauSharing sharing;
+    private readonly ClientReporter reporter;
     private readonly CueDeck cueDeck;
     private readonly ClubKit clubKit;
     private readonly PlaybillEntry playbillEntry;
@@ -132,6 +133,7 @@ public sealed class Plugin : IDalamudPlugin
             realiser,
             new SharedCopyStore(Path.Combine(pluginInterface.ConfigDirectory.FullName, TableauFolderName), log),
             consent);
+        reporter = new ClientReporter(framework, lantern, sharing, consent, realiser, capabilities);
         cueDeck = new CueDeck(realiser, sharing, director) { RestingStateOf = model => furnishingCatalogue.StatesOf(model).Resting };
         realiser.Perform = cueDeck.Perform;
         realiser.Performed = () => cueDeck.PerformedLook;
@@ -264,6 +266,7 @@ public sealed class Plugin : IDalamudPlugin
 
         framework.Update -= TellLanternWhereWeAre;
         playbillEntry.Dispose();
+        reporter.Dispose();
         sharing.Dispose();
         liveLink.Dispose();
         lantern.Dispose();

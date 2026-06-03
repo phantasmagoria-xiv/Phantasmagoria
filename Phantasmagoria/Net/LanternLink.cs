@@ -215,6 +215,26 @@ internal sealed class LanternLink : IDisposable
         Run(() => work(asked, disposal.Token));
     }
 
+    // Work the player did not ask for: a failure is written to the log and never shown to them.
+    public void DoQuietly(Func<LanternClient, CancellationToken, Task> work)
+    {
+        var asked = client;
+        Task.Run(async () =>
+        {
+            try
+            {
+                await work(asked, disposal.Token);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception failure)
+            {
+                log.Debug("Lantern, unasked: {Problem}", failure.Message);
+            }
+        });
+    }
+
     // Lantern hears about a place only when the player enters a house or a ward, and nothing when they leave.
     public void Notice(StageLocation location, ulong contentId)
     {
