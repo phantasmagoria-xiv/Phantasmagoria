@@ -21,6 +21,7 @@ internal sealed class PlaybillWindow : ThemedWindow
     private readonly SceneRealiser realiser;
     private readonly VenueReport report;
     private readonly SetupWindow setup;
+    private readonly LanternLink lantern;
 
     public PlaybillWindow(ConsentGate consent, SceneRealiser realiser, LanternLink link, SetupWindow setup, IPluginLog log, Action openSettings)
         : base("Phantasmagoria — playbill###phantasmagoria-playbill", log)
@@ -28,6 +29,7 @@ internal sealed class PlaybillWindow : ThemedWindow
         this.consent = consent;
         this.realiser = realiser;
         this.setup = setup;
+        lantern = link;
         report = new VenueReport(link);
         Size = new Vector2(440f, 420f);
         SizeCondition = ImGuiCond.FirstUseEver;
@@ -47,6 +49,7 @@ internal sealed class PlaybillWindow : ThemedWindow
 
     protected override void DrawContents()
     {
+        AnnouncementBanner.Draw(lantern);
         setup.DrawReminder();
         switch (consent.Visit)
         {

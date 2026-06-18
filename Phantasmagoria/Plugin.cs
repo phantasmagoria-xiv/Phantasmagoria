@@ -17,6 +17,7 @@ using Phantasmagoria.Interop.Housing;
 using Phantasmagoria.Interop.Lighting;
 using Phantasmagoria.Interop.Staging;
 using Phantasmagoria.Net;
+using Phantasmagoria.Ui.Widgets;
 using Phantasmagoria.Safety;
 using Phantasmagoria.Storage;
 using Phantasmagoria.Ui;
@@ -51,6 +52,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly PlaybillEntry playbillEntry;
     private readonly LiveLink liveLink;
     private readonly IFramework framework;
+    private readonly IChatGui chat;
     private readonly EnvironmentStateHook environmentHook;
     private readonly TimeAndWeatherHooks timeAndWeatherHooks;
     private readonly CharacterEffectDetacher effectDetacher;
@@ -76,6 +78,7 @@ public sealed class Plugin : IDalamudPlugin
     {
         this.pluginInterface = pluginInterface;
         this.framework = framework;
+        this.chat = chat;
         this.playerState = playerState;
 
         var capabilities = new CapabilityRegistry();
@@ -229,6 +232,7 @@ public sealed class Plugin : IDalamudPlugin
     private void TellLanternWhereWeAre(IFramework _)
     {
         lantern.Notice(liveState.Location, playerState.ContentId);
+        lantern.KeepAnnouncementsCurrent(announcement => chat.Print(AnnouncementBanner.ChatLine(announcement)));
         VouchForTheHousesOfThisCharacter();
         suite.Setup.OfferOnFirstRun();
         suite.MacroIconKeeper.Look();

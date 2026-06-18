@@ -164,6 +164,7 @@ internal sealed class StudioSuite
             new ToolRow(bench, sharingControls, shelf, snapshots, master),
             new StatusBar(bench, sharing, liveState, clubKit),
             sharingControls,
+            lantern,
             commandBox,
             host,
             openSettings,

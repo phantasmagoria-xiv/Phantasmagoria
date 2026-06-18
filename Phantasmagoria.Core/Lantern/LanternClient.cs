@@ -132,6 +132,16 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
             ?? throw new LanternException("Lantern sent a list of public venues that could not be read.");
     }
 
+    // Asked without a token, so a plugin that has not linked yet still hears of maintenance and outages.
+    public async Task<IReadOnlyList<Announcement>> FetchAnnouncementsAsync(CancellationToken cancellation)
+    {
+        using var response = await http.GetAsync("v1/api/announcements?for=plugin", cancellation);
+        await ThrowIfRefusedAsync(response, cancellation);
+        var answer = await response.Content.ReadFromJsonAsync<AnnouncementsOnTheWire>(Wire, cancellation)
+            ?? throw new LanternException("Lantern sent announcements that could not be read.");
+        return answer.Announcements.Select(announcement => announcement.Read(now())).ToList();
+    }
+
     // Vouches that the game says this character owns these houses.
     public async Task<IReadOnlyList<AttestedEstate>> AttestEstatesAsync(IReadOnlyList<OwnedEstate> owned, CancellationToken cancellation)
     {
