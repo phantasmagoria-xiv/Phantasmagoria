@@ -33,6 +33,8 @@ internal sealed unsafe class LightStage(
 
     public int LiveCount => placed.Count;
 
+    public nint AddressOf(Guid id) => placed.TryGetValue(id, out var light) ? light.Address : 0;
+
     public float Presence { get; set; } = 1f;
 
     public int TotalSpawned { get; private set; }
