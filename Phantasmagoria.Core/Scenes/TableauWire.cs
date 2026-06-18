@@ -217,6 +217,7 @@ public static class TableauWire
                 },
                 CyclesPerSecond = light.Animation.CyclesPerSecond,
                 AnimationDepth = light.Animation.Depth,
+                Gobo = (uint)light.Gobo,
             },
         });
         PerformanceWire.Write(light.Animation, entity.Light);
@@ -258,6 +259,7 @@ public static class TableauWire
             Name = NameOf(entity),
             Tag = TagOf(entity),
             Note = NoteOf(entity),
+            Gobo = GoboCatalogue.Known((int)Math.Min(light.Gobo, int.MaxValue)),
         };
     }
 
