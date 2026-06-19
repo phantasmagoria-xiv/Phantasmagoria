@@ -56,6 +56,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly EnvironmentStateHook environmentHook;
     private readonly TimeAndWeatherHooks timeAndWeatherHooks;
     private readonly CharacterEffectDetacher effectDetacher;
+    private readonly GoboProjector gobos;
     private readonly PhantasmCommand command;
 
     public Plugin(
@@ -88,7 +89,8 @@ public sealed class Plugin : IDalamudPlugin
         var transitions = new TransitionLog(TransitionLogCapacity, () => DateTimeOffset.UtcNow);
         var furnishingCatalogue = new FurnishingCatalogue(data);
         var furnishings = new FurnishingStage(new SharedGroupFunctions(scanner, capabilities), furnishingCatalogue, capabilities, transitions, log);
-        var lights = new LightStage(new LightFunctions(scanner, capabilities), capabilities, transitions, log);
+        gobos = new GoboProjector(textures, data, log);
+        var lights = new LightStage(new LightFunctions(scanner, capabilities), gobos, capabilities, transitions, log);
         effectDetacher = new CharacterEffectDetacher(scanner, interop, capabilities, log);
         var effects = new EffectStage(scanner, capabilities, transitions, data, effectDetacher, log);
 
@@ -281,5 +283,6 @@ public sealed class Plugin : IDalamudPlugin
         environmentHook.Dispose();
         timeAndWeatherHooks.Dispose();
         effectDetacher.Dispose();
+        gobos.Dispose();
     }
 }

@@ -55,6 +55,12 @@ public sealed record SceneLight(
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Note { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Gobo { get; init; }
+
+    [JsonIgnore]
+    public Gobo? Pattern => GoboCatalogue.Takes(Shape) ? GoboCatalogue.Find(Gobo) : null;
 }
 
 public sealed record SceneEffect(Guid Id, string Path, Vector3 Position, string? Group = null)

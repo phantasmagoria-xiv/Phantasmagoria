@@ -12,14 +12,16 @@ namespace Phantasmagoria.Interop.Lighting;
 // Every look a light is given comes from the desk, whose last word is the flash limiter.
 internal sealed unsafe class LightStage(
     LightFunctions functions,
+    GoboProjector gobos,
     CapabilityRegistry capabilities,
     TransitionLog transitions,
     IPluginLog log) : ISceneStage
 {
-    private sealed record Placed(nint Address, LightShape Shape, Vector3 Position, Quaternion Aim);
+    private sealed record Placed(nint Address, LightShape Shape, Vector3 Position, Quaternion Aim, Gobo? Pattern = null);
 
     private readonly Dictionary<Guid, Placed> placed = [];
     private readonly Dictionary<Guid, LightShape> shapes = [];
+    private readonly Dictionary<Guid, Gobo> patterns = [];
     private readonly HashSet<Guid> refused = [];
     private readonly HashSet<Guid> shown = [];
     private IReadOnlyList<SceneLight> realised = [];
@@ -52,9 +54,14 @@ internal sealed unsafe class LightStage(
 
         realised = wanted;
         shapes.Clear();
+        patterns.Clear();
         foreach (var light in wanted)
         {
             shapes[light.Id] = light.Shape;
+            if (light.Pattern is { } pattern)
+            {
+                patterns[light.Id] = pattern;
+            }
         }
     }
 
@@ -109,6 +116,7 @@ internal sealed unsafe class LightStage(
         transitions.Record($"lights — {cause}", LiveCount);
         realised = [];
         shapes.Clear();
+        patterns.Clear();
         refused.Clear();
         Desk.Blackout();
         if (placed.Count == 0)
@@ -153,6 +161,17 @@ internal sealed unsafe class LightStage(
         }
 
         LightFunctions.Apply(light, frame.Look);
+        Pattern(frame.Id, placed[frame.Id]);
+    }
+
+    private void Pattern(Guid id, Placed existing)
+    {
+        var wanted = patterns.GetValueOrDefault(id);
+        if (wanted != existing.Pattern)
+        {
+            gobos.Project((GameLight*)existing.Address, wanted);
+            placed[id] = existing with { Pattern = wanted };
+        }
     }
 
     private void Create(LightFrame frame, LightShape shape)
@@ -166,6 +185,7 @@ internal sealed unsafe class LightStage(
         }
 
         placed[frame.Id] = new Placed((nint)light, shape, frame.Position, frame.Aim);
+        Pattern(frame.Id, placed[frame.Id]);
         TotalSpawned++;
         capabilities.ConfirmSelfTest(CapabilityId.Light);
     }

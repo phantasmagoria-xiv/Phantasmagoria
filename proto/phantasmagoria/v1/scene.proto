@@ -231,6 +231,8 @@ message Light {
   LightPattern pattern = 18;
   uint32 seed = 19;
   float duty = 20;
+  // One of the plugin's catalogue of the game's light masks, projected by a spot or flat light. 0 is none.
+  uint32 gobo = 21;
 }
 
 // Chase and pattern run over the lights that share a group. One cycle is one step.

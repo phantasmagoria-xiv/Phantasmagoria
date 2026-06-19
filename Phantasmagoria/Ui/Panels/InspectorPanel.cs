@@ -19,7 +19,8 @@ internal sealed class InspectorPanel(
     EnvironmentEditor environment,
     ReachEditor reach,
     StateEditor states,
-    ZoneEditor zones) : IStudioPanel
+    ZoneEditor zones,
+    GoboPicker gobos) : IStudioPanel
 {
     private readonly LabelEditor labels = new(bench);
     private (Scene? Scene, int Changes) lightsFor;
@@ -192,6 +193,15 @@ internal sealed class InspectorPanel(
         if (animation != light.Animation)
         {
             bench.Apply(scene => scene.Relit(ids, each => each with { Animation = each.Animation.Carrying(light.Animation, animation) }), gesture: $"light animation {selection.Changes}");
+        }
+
+        if (GoboCatalogue.Takes(light.Shape))
+        {
+            PropertyGrid.Row("Pattern", "A mask the light projects onto floors and walls, such as a stained glass window or dappled leaves. Spot and flat lights only.");
+            if (gobos.Draw(light.Gobo) is { } gobo)
+            {
+                bench.Apply(scene => scene.Relit(ids, each => GoboCatalogue.Takes(each.Shape) ? each with { Gobo = gobo } : each));
+            }
         }
     }
 
