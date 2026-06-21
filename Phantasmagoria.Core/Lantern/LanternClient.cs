@@ -132,6 +132,16 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
             ?? throw new LanternException("Lantern sent a list of public venues that could not be read.");
     }
 
+    public async Task<byte[]> FetchPictureAsync(Guid venueId, string digest, CancellationToken cancellation)
+    {
+        using var response = await SendWithACurrentTokenAsync(HttpMethod.Get, $"venues/{venueId}/images/{digest}", () => null, Speaking.AsTheCharacter, cancellation);
+        await ThrowIfRefusedAsync(response, cancellation);
+        return await response.Content.ReadAsByteArrayAsync(cancellation);
+    }
+
+    public async Task<IReadOnlyList<GroupPicture>> ListPicturesAsync(Guid troupeId, CancellationToken cancellation) =>
+        (await SendAsync<PictureLibrary>(HttpMethod.Get, $"troupes/{troupeId}/images", null, Speaking.AsTheCharacter, cancellation)).Images;
+
     // Asked without a token, so a plugin that has not linked yet still hears of maintenance and outages.
     public async Task<IReadOnlyList<Announcement>> FetchAnnouncementsAsync(CancellationToken cancellation)
     {

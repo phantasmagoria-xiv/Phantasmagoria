@@ -13,12 +13,15 @@ public enum SceneKind
     Lights,
     Effects,
     Blocking,
+    Pictures,
     Flashing,
 }
 
 // What the player lets a troupe change for them. A kind that is not granted is never realised, whoever sends it.
 // Flashing is the one kind withheld until the player asks for it: without it strobes hold steady and hard-edged
 // chases and patterns fade instead of snapping. Without Blocking every furnishing can be walked through.
+// Pictures, the images a venue's hosts uploaded themselves, also wait until the player turns them on; without them a light
+// that would project one is still shown, plain or with its game pattern.
 public sealed record Grants(
     bool Environment = true,
     bool TimeAndWeather = true,
@@ -26,9 +29,12 @@ public sealed record Grants(
     bool Lights = true,
     bool Effects = true,
     bool Flashing = false,
-    bool Blocking = true)
+    bool Blocking = true,
+    bool Pictures = false)
 {
     public static readonly Grants Everything = new();
+
+    private static readonly Grants AllButFlashing = new(Pictures: true);
 
     public static readonly IReadOnlyList<SceneKind> Kinds = Enum.GetValues<SceneKind>();
 
@@ -40,6 +46,7 @@ public sealed record Grants(
         SceneKind.Lights => Lights,
         SceneKind.Effects => Effects,
         SceneKind.Blocking => Blocking,
+        SceneKind.Pictures => Pictures,
         SceneKind.Flashing => Flashing,
         _ => false,
     };
@@ -52,13 +59,14 @@ public sealed record Grants(
         SceneKind.Lights => this with { Lights = allowed },
         SceneKind.Effects => this with { Effects = allowed },
         SceneKind.Blocking => this with { Blocking = allowed },
+        SceneKind.Pictures => this with { Pictures = allowed },
         SceneKind.Flashing => this with { Flashing = allowed },
         _ => this,
     };
 
     public Scene Admit(Scene scene)
     {
-        if (this with { Flashing = false } == Everything)
+        if (this with { Flashing = false, Pictures = true } == AllButFlashing && (Pictures || !scene.Lights.Exists(light => light.Picture is not null)))
         {
             return scene;
         }
@@ -79,7 +87,7 @@ public sealed record Grants(
             Environment = environment,
             Reach = Environment ? scene.Reach : null,
             Furnishings = !Furnishings ? [] : Blocking ? scene.Furnishings : Walkable(scene.Furnishings),
-            Lights = Lights ? scene.Lights : [],
+            Lights = !Lights ? [] : Pictures ? scene.Lights : Unpictured(scene.Lights),
             Effects = Effects ? scene.Effects : [],
             Cues = this.CuesUnder(scene),
             Zones = !Environment ? [] : TimeAndWeather ? scene.Zones : ZonesWithoutTimeOrWeather(scene.Zones),
@@ -102,6 +110,13 @@ public sealed record Grants(
             ? Unblocked.GetValue(furnishings, held => held.ConvertAll(item => item.Collides ? item with { Collides = false } : item))
             : furnishings;
 
+    private static readonly ConditionalWeakTable<ImmutableList<SceneLight>, ImmutableList<SceneLight>> Plain = [];
+
+    private static ImmutableList<SceneLight> Unpictured(ImmutableList<SceneLight> lights) =>
+        lights.Exists(light => light.Picture is not null)
+            ? Plain.GetValue(lights, held => held.ConvertAll(light => light.Picture is null ? light : light with { Picture = null }))
+            : lights;
+
     public IReadOnlyList<SceneKind> WithheldFrom(Scene scene) =>
         [.. Kinds.Where(kind => !Allows(kind) && Uses(scene, kind))];
 
@@ -115,6 +130,7 @@ public sealed record Grants(
         SceneKind.Lights => !scene.Lights.IsEmpty,
         SceneKind.Effects => !scene.Effects.IsEmpty,
         SceneKind.Blocking => scene.Furnishings.Exists(item => item.Collides),
+        SceneKind.Pictures => scene.Lights.Exists(light => light.Picture is not null),
         SceneKind.Flashing => scene.UsesFlashing(),
         _ => false,
     };
