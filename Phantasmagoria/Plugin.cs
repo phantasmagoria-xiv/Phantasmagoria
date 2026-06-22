@@ -27,6 +27,7 @@ namespace Phantasmagoria;
 public sealed class Plugin : IDalamudPlugin
 {
     private const string CrashMarkerFileName = "live.marker";
+    private const string ReleaseNotesSeenFileName = "release-notes.txt";
     private const string PictureFolderName = "pictures";
     private const string TableauFolderName = "tableaux";
     private const string LanternSettingsFileName = "lantern.json";
@@ -130,10 +131,6 @@ public sealed class Plugin : IDalamudPlugin
 
         placement = new PlacementTool(gameGui);
 
-        lantern = new LanternLink(
-            new LanternSettingsStore(Path.Combine(pluginInterface.ConfigDirectory.FullName, LanternSettingsFileName), log),
-            Dalamud.Utility.Util.OpenLink,
-            log);
         liveLink = new LiveLink(lantern, log);
         var consent = new ConsentGate(new ConsentStore(Path.Combine(pluginInterface.ConfigDirectory.FullName, ConsentFileName), log));
         realiser.Admit = scene => consent.Admit(scene).Without(selection.Hidden);
@@ -196,6 +193,7 @@ public sealed class Plugin : IDalamudPlugin
             ShowForMacros(),
             chat);
 
+        windows.AddWindow(new ReleaseNotesWindow(Path.Combine(pluginInterface.ConfigDirectory.FullName, ReleaseNotesSeenFileName), log));
         pluginInterface.UiBuilder.Draw += windows.Draw;
         pluginInterface.UiBuilder.Draw += suite.DrawInTheWorld;
         pluginInterface.UiBuilder.OpenMainUi += suite.ToggleTheRightWindow;
