@@ -77,7 +77,8 @@ internal sealed class StudioSuite
         TableauSharing sharing,
         ConsentGate consent,
         CueDeck cueDeck,
-        ClubKit clubKit)
+        ClubKit clubKit,
+        PictureCache pictures)
     {
         this.log = log;
         this.lantern = lantern;
@@ -124,7 +125,7 @@ internal sealed class StudioSuite
                 new ReachEditor(bench, liveState),
                 new StateEditor(bench, furnishingCatalogue, furnishings),
                 new ZoneEditor(bench, zoneBoard, new EnvironmentEditor(bench, zoneBoard, skies, weathers, timeAndWeather)),
-                new GoboPicker(textures)),
+                new GoboPicker(textures, pictures, () => sharing.VenueHere?.TroupeId is { } troupe && troupe != Guid.Empty ? troupe : null)),
             new FurnishingBrowser(bench, furnishingCatalogue, icons),
             new LightBrowser(bench),
             new EffectBrowser(bench, effectCatalogue),

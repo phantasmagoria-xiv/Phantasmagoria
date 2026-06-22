@@ -17,11 +17,11 @@ internal sealed unsafe class LightStage(
     TransitionLog transitions,
     IPluginLog log) : ISceneStage
 {
-    private sealed record Placed(nint Address, LightShape Shape, Vector3 Position, Quaternion Aim, Gobo? Pattern = null);
+    private sealed record Placed(nint Address, LightShape Shape, Vector3 Position, Quaternion Aim, LightPattern? Pattern = null);
 
     private readonly Dictionary<Guid, Placed> placed = [];
     private readonly Dictionary<Guid, LightShape> shapes = [];
-    private readonly Dictionary<Guid, Gobo> patterns = [];
+    private readonly Dictionary<Guid, LightPattern> patterns = [];
     private readonly HashSet<Guid> refused = [];
     private readonly HashSet<Guid> shown = [];
     private IReadOnlyList<SceneLight> realised = [];
@@ -58,9 +58,9 @@ internal sealed unsafe class LightStage(
         foreach (var light in wanted)
         {
             shapes[light.Id] = light.Shape;
-            if (light.Pattern is { } pattern)
+            if (light.Pattern is not null || light.ProjectedPicture is not null)
             {
-                patterns[light.Id] = pattern;
+                patterns[light.Id] = new LightPattern(light.Pattern, light.ProjectedPicture);
             }
         }
     }
@@ -169,8 +169,7 @@ internal sealed unsafe class LightStage(
         var wanted = patterns.GetValueOrDefault(id);
         if (wanted != existing.Pattern)
         {
-            gobos.Project((GameLight*)existing.Address, wanted);
-            placed[id] = existing with { Pattern = wanted };
+            placed[id] = existing with { Pattern = gobos.Project((GameLight*)existing.Address, wanted, existing.Pattern) };
         }
     }
 

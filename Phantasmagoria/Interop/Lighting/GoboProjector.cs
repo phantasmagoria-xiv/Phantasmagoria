@@ -2,32 +2,48 @@ using Dalamud.Interface.Textures.TextureWraps;
 using Dalamud.Plugin.Services;
 using Lumina.Data.Files;
 using Phantasmagoria.Core.Lights;
+using Phantasmagoria.Net;
 using GameLight = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Light;
 using KernelTexture = FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.Texture;
 
 namespace Phantasmagoria.Interop.Lighting;
 
+internal sealed record LightPattern(Gobo? Gobo, string? Picture);
+
 // The pattern goes into the render light alone: the scene light's own texture handle, which the game may share, stays empty.
 // The render light owns what it is given and releases it when the light is destroyed.
-internal sealed unsafe class GoboProjector(ITextureProvider textures, IDataManager data, IPluginLog log) : IDisposable
+// A picture still on its way shows the light's game pattern, if it has one, until it arrives.
+internal sealed unsafe class GoboProjector(ITextureProvider textures, IDataManager data, PictureCache pictures, IPluginLog log) : IDisposable
 {
     private readonly Dictionary<int, IDalamudTextureWrap?> loaded = [];
+    private readonly Dictionary<string, Task<IDalamudTextureWrap>> pictured = [];
 
-    public void Project(GameLight* light, Gobo? gobo)
+    // Gives what the light now shows, which is what was asked for once any picture has arrived.
+    public LightPattern? Project(GameLight* light, LightPattern? wanted, LightPattern? showing)
     {
         var render = light->RenderLight;
         if (render == null)
         {
-            return;
+            return showing;
         }
 
-        var texture = gobo is null || WrapOf(gobo) is not { } wrap ? null : (KernelTexture*)textures.ConvertToKernelTexture(wrap, true);
+        var picture = wanted?.Picture is { } digest ? PictureOf(digest) : null;
+        var shown = wanted is null ? null : picture is null ? wanted with { Picture = null } : wanted;
+        if (shown == showing)
+        {
+            return showing;
+        }
+
+        var wrap = picture ?? (shown?.Gobo is { } gobo ? WrapOf(gobo) : null);
+        var texture = wrap is null ? null : (KernelTexture*)textures.ConvertToKernelTexture(wrap, true);
         var previous = render->ProjectedTexture;
         render->ProjectedTexture = texture;
         if (previous != null)
         {
             previous->DecRef();
         }
+
+        return shown;
     }
 
     public void Dispose()
@@ -37,7 +53,30 @@ internal sealed unsafe class GoboProjector(ITextureProvider textures, IDataManag
             wrap?.Dispose();
         }
 
+        foreach (var loading in pictured.Values.Where(loading => loading.IsCompletedSuccessfully))
+        {
+            loading.Result.Dispose();
+        }
+
         loaded.Clear();
+        pictured.Clear();
+    }
+
+    private IDalamudTextureWrap? PictureOf(string digest)
+    {
+        if (!pictured.TryGetValue(digest, out var loading))
+        {
+            if (pictures.PathOf(digest) is not { } path)
+            {
+                return null;
+            }
+
+            loading = PictureCache.ReadAsync(textures, path);
+            loading.ContinueWith(failed => log.Warning(failed.Exception, "The picture {Digest} could not be read", digest), TaskContinuationOptions.OnlyOnFaulted);
+            pictured[digest] = loading;
+        }
+
+        return loading.IsCompletedSuccessfully ? loading.Result : null;
     }
 
     private IDalamudTextureWrap? WrapOf(Gobo gobo)
