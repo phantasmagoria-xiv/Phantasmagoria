@@ -1,0 +1,89 @@
+using System.Collections.Concurrent;
+using System.Security.Cryptography;
+using Dalamud.Interface.Textures.TextureWraps;
+using Dalamud.Plugin.Services;
+using Phantasmagoria.Core.Lantern;
+using Phantasmagoria.Core.Scenes;
+
+namespace Phantasmagoria.Net;
+
+// Pictures are kept on disk under their own digest and only once the bytes are seen to match it, so what is projected
+// is exactly what Lantern rebuilt, whoever asked for it.
+internal sealed class PictureCache(string folder, LanternLink lantern, Func<Guid?> venueHere, IPluginLog log)
+{
+    private static readonly TimeSpan AskAgainAfter = TimeSpan.FromMinutes(2);
+
+    private static readonly TimeSpan LibraryKeptFor = TimeSpan.FromMinutes(1);
+
+    private readonly ConcurrentDictionary<string, DateTimeOffset> asked = new();
+    private Shelf shelf = new(default, default, []);
+
+    private sealed record Shelf(Guid Troupe, DateTimeOffset At, IReadOnlyList<GroupPicture> Images);
+
+    public static async Task<IDalamudTextureWrap> ReadAsync(ITextureProvider textures, string path) =>
+        await textures.CreateFromImageAsync(await File.ReadAllBytesAsync(path));
+
+    // The group's own list, asked for again now and then while someone is looking at it.
+    public IReadOnlyList<GroupPicture> LibraryOf(Guid troupe)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var current = shelf;
+        if (current.Troupe != troupe || now - current.At > LibraryKeptFor)
+        {
+            shelf = current = new Shelf(troupe, now, current.Troupe == troupe ? current.Images : []);
+            lantern.DoQuietly(async (client, cancellation) =>
+            {
+                var library = await client.ListPicturesAsync(troupe, cancellation);
+                if (shelf.Troupe == troupe)
+                {
+                    shelf = shelf with { Images = library };
+                }
+            });
+        }
+
+        return current.Images;
+    }
+
+    public string? PathOf(string digest)
+    {
+        if (!PictureDigest.IsOne(digest))
+        {
+            return null;
+        }
+
+        var path = Path.Combine(folder, $"{digest}.png");
+        if (File.Exists(path))
+        {
+            return path;
+        }
+
+        Fetch(digest, path);
+        return null;
+    }
+
+    private void Fetch(string digest, string path)
+    {
+        var now = DateTimeOffset.UtcNow;
+        if (venueHere() is not { } venue || (asked.TryGetValue(digest, out var when) && now - when < AskAgainAfter))
+        {
+            return;
+        }
+
+        asked[digest] = now;
+        lantern.DoQuietly(async (client, cancellation) =>
+        {
+            var png = await client.FetchPictureAsync(venue, digest, cancellation);
+            if (!Convert.ToHexStringLower(SHA256.HashData(png)).Equals(digest, StringComparison.Ordinal))
+            {
+                log.Warning("A picture from Lantern did not match its name {Digest} and was not kept", digest);
+                return;
+            }
+
+            Directory.CreateDirectory(folder);
+            var partial = path + ".part";
+            await File.WriteAllBytesAsync(partial, png, cancellation);
+            File.Move(partial, path, overwrite: true);
+            asked.TryRemove(digest, out _);
+        });
+    }
+}

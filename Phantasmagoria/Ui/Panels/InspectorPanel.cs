@@ -197,10 +197,10 @@ internal sealed class InspectorPanel(
 
         if (GoboCatalogue.Takes(light.Shape))
         {
-            PropertyGrid.Row("Pattern", "A mask the light projects onto floors and walls, such as a stained glass window or dappled leaves. Spot and flat lights only.");
-            if (gobos.Draw(light.Gobo) is { } gobo)
+            PropertyGrid.Row("Pattern", "A mask the light projects onto floors and walls, such as a stained glass window or dappled leaves, or a picture your group uploaded on the website. Spot and flat lights only.");
+            if (gobos.Draw(light.Gobo, light.Picture) is { } pattern)
             {
-                bench.Apply(scene => scene.Relit(ids, each => GoboCatalogue.Takes(each.Shape) ? each with { Gobo = gobo } : each));
+                bench.Apply(scene => scene.Relit(ids, each => GoboCatalogue.Takes(each.Shape) ? each with { Gobo = pattern.Gobo, Picture = pattern.Picture } : each));
             }
         }
     }

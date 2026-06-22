@@ -28,6 +28,7 @@ public sealed class Plugin : IDalamudPlugin
 {
     private const string CrashMarkerFileName = "live.marker";
     private const string ReleaseNotesSeenFileName = "release-notes.txt";
+    private const string PictureFolderName = "pictures";
     private const string TableauFolderName = "tableaux";
     private const string LanternSettingsFileName = "lantern.json";
     private const string ConsentFileName = "consent.json";
@@ -57,6 +58,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly TimeAndWeatherHooks timeAndWeatherHooks;
     private readonly CharacterEffectDetacher effectDetacher;
     private readonly GoboProjector gobos;
+    private readonly PictureCache pictures;
     private readonly PhantasmCommand command;
 
     public Plugin(
@@ -89,7 +91,12 @@ public sealed class Plugin : IDalamudPlugin
         var transitions = new TransitionLog(TransitionLogCapacity, () => DateTimeOffset.UtcNow);
         var furnishingCatalogue = new FurnishingCatalogue(data);
         var furnishings = new FurnishingStage(new SharedGroupFunctions(scanner, capabilities), furnishingCatalogue, capabilities, transitions, log);
-        gobos = new GoboProjector(textures, data, log);
+        lantern = new LanternLink(
+            new LanternSettingsStore(Path.Combine(pluginInterface.ConfigDirectory.FullName, LanternSettingsFileName), log),
+            Dalamud.Utility.Util.OpenLink,
+            log);
+        pictures = new PictureCache(Path.Combine(pluginInterface.ConfigDirectory.FullName, PictureFolderName), lantern, () => sharing?.VenueHere?.VenueId, log);
+        gobos = new GoboProjector(textures, data, pictures, log);
         var lights = new LightStage(new LightFunctions(scanner, capabilities), gobos, capabilities, transitions, log);
         effectDetacher = new CharacterEffectDetacher(scanner, interop, capabilities, log);
         var effects = new EffectStage(scanner, capabilities, transitions, data, effectDetacher, log);
@@ -124,10 +131,6 @@ public sealed class Plugin : IDalamudPlugin
 
         placement = new PlacementTool(gameGui);
 
-        lantern = new LanternLink(
-            new LanternSettingsStore(Path.Combine(pluginInterface.ConfigDirectory.FullName, LanternSettingsFileName), log),
-            Dalamud.Utility.Util.OpenLink,
-            log);
         liveLink = new LiveLink(lantern, log);
         var consent = new ConsentGate(new ConsentStore(Path.Combine(pluginInterface.ConfigDirectory.FullName, ConsentFileName), log));
         realiser.Admit = scene => consent.Admit(scene).Without(selection.Hidden);
@@ -177,7 +180,8 @@ public sealed class Plugin : IDalamudPlugin
             sharing,
             consent,
             cueDeck,
-            clubKit);
+            clubKit,
+            pictures);
         framework.Update += TellLanternWhereWeAre;
         playbillEntry = new PlaybillEntry(dtrBar, framework, consent, suite.Playbill.Toggle);
         command = new PhantasmCommand(

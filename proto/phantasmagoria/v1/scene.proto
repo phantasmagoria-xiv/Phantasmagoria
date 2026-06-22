@@ -233,6 +233,8 @@ message Light {
   float duty = 20;
   // One of the plugin's catalogue of the game's light masks, projected by a spot or flat light. 0 is none.
   uint32 gobo = 21;
+  // A picture the venue's group uploaded to Lantern, named by the SHA-256 of the PNG Lantern holds. Projected in place of gobo.
+  bytes picture = 22;
 }
 
 // Chase and pattern run over the lights that share a group. One cycle is one step.

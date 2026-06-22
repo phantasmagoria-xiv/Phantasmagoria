@@ -1,79 +1,101 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Textures.TextureWraps;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Plugin.Services;
 using Phantasmagoria.Core.Lights;
+using Phantasmagoria.Net;
 using Phantasmagoria.Ui.Widgets;
 
 namespace Phantasmagoria.Ui.Panels.Inspector;
 
-// The game's own masks, shown as they look so a host picks by eye.
-internal sealed class GoboPicker(ITextureProvider textures)
+internal sealed record PatternChoice(int Gobo, string? Picture);
+
+// The game's own masks and the group's uploaded pictures, shown as they look so a host picks by eye.
+internal sealed class GoboPicker(ITextureProvider textures, PictureCache pictures, Func<Guid?> troupeHere)
 {
     private const float PreviewSide = 96f;
     private const float TileSide = 64f;
     private string search = string.Empty;
 
-    // Gives the chosen id, 0 for none, or null when nothing was chosen this frame.
-    public int? Draw(int current)
+    // Gives what was chosen this frame, or null when nothing was.
+    public PatternChoice? Draw(int gobo, string? picture)
     {
-        var chosen = GoboCatalogue.Find(current);
-        int? picked = null;
+        var chosen = GoboCatalogue.Find(gobo);
+        var library = troupeHere() is { } troupe ? pictures.LibraryOf(troupe) : [];
+        var label = picture is null ? chosen?.Name ?? "None" : library.FirstOrDefault(each => each.Digest == picture)?.Name ?? "A group picture";
+        PatternChoice? picked = null;
         ImGui.SetNextItemWidth(-1f);
-        using (var combo = ImRaii.Combo("##gobo", chosen?.Name ?? "None", ImGuiComboFlags.HeightLargest))
+        using (var combo = ImRaii.Combo("##gobo", label, ImGuiComboFlags.HeightLargest))
         {
             if (combo)
             {
-                picked = DrawChoices(current);
+                picked = DrawChoices(gobo, picture, library);
             }
         }
 
-        if (chosen is not null)
+        var preview = picture is not null ? PictureWrap(picture) : chosen is not null ? GameWrap(chosen) : null;
+        if (preview is not null)
         {
-            Preview(chosen, Kit.Scaled(PreviewSide));
+            ImGui.Image(preview.Handle, new Vector2(Kit.Scaled(PreviewSide)));
         }
 
         return picked;
     }
 
-    private int? DrawChoices(int current)
+    private PatternChoice? DrawChoices(int gobo, string? picture, IReadOnlyList<Core.Lantern.GroupPicture> library)
     {
         Kit.Search("##gobo-search", "Search patterns", ref search, -1f);
-        if (ImGui.Selectable("None", current == 0))
+        if (ImGui.Selectable("None", gobo == 0 && picture is null))
         {
-            return 0;
+            return new PatternChoice(0, null);
         }
 
-        var side = Kit.Scaled(TileSide);
-        var perRow = Math.Max(1, (int)((ImGui.GetContentRegionAvail().X + ImGui.GetStyle().ItemSpacing.X) / (side + ImGui.GetStyle().ItemSpacing.X)));
-        var shown = 0;
-        int? picked = null;
-        foreach (var gobo in GoboCatalogue.All.Where(gobo => gobo.Name.Contains(search, StringComparison.OrdinalIgnoreCase)))
+        PatternChoice? picked = null;
+        var shownPictures = library.Where(each => each.Name.Contains(search, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (shownPictures.Count > 0)
         {
-            if (shown++ % perRow != 0)
+            Kit.Heading("Your group's pictures");
+            Tiles(shownPictures, each => each.Digest.GetHashCode(), each => PictureWrap(each.Digest), each => each.Digest == picture, each => each.Name, each => picked = new PatternChoice(0, each.Digest));
+            Kit.Heading("Game patterns");
+        }
+
+        var games = GoboCatalogue.All.Where(each => each.Name.Contains(search, StringComparison.OrdinalIgnoreCase)).ToList();
+        Tiles(games, each => each.Id, GameWrap, each => picture is null && each.Id == gobo, each => each.Name, each => picked = new PatternChoice(each.Id, null));
+        return picked;
+    }
+
+    private static void Tiles<T>(IReadOnlyList<T> items, Func<T, int> idOf, Func<T, IDalamudTextureWrap?> wrapOf, Func<T, bool> isCurrent, Func<T, string> nameOf, Action<T> pick)
+    {
+        var side = Kit.Scaled(TileSide);
+        var spacing = ImGui.GetStyle().ItemSpacing.X;
+        var perRow = Math.Max(1, (int)((ImGui.GetContentRegionAvail().X + spacing) / (side + spacing)));
+        for (var index = 0; index < items.Count; index++)
+        {
+            var item = items[index];
+            if (index % perRow != 0)
             {
                 ImGui.SameLine();
             }
 
-            using var id = ImRaii.PushId(gobo.Id);
-            var wrap = textures.GetFromGame(gobo.TexturePath).GetWrapOrEmpty();
-            using (ImRaii.PushColor(ImGuiCol.Button, ImGui.GetColorU32(ImGuiCol.ButtonActive), gobo.Id == current))
+            using var id = ImRaii.PushId(idOf(item));
+            using (ImRaii.PushColor(ImGuiCol.Button, ImGui.GetColorU32(ImGuiCol.ButtonActive), isCurrent(item)))
             {
-                if (ImGui.ImageButton(wrap.Handle, new Vector2(side, side)))
+                var clicked = wrapOf(item) is { } wrap
+                    ? ImGui.ImageButton(wrap.Handle, new Vector2(side, side))
+                    : ImGui.Button("…", new Vector2(side + (ImGui.GetStyle().FramePadding.X * 2), side + (ImGui.GetStyle().FramePadding.Y * 2)));
+                if (clicked)
                 {
-                    picked = gobo.Id;
+                    pick(item);
                 }
             }
 
-            Kit.Tip(gobo.Name);
+            Kit.Tip(nameOf(item));
         }
-
-        return picked;
     }
 
-    private void Preview(Gobo gobo, float side)
-    {
-        var wrap = textures.GetFromGame(gobo.TexturePath).GetWrapOrEmpty();
-        ImGui.Image(wrap.Handle, new Vector2(side, side));
-    }
+    private IDalamudTextureWrap GameWrap(Gobo gobo) => textures.GetFromGame(gobo.TexturePath).GetWrapOrEmpty();
+
+    private IDalamudTextureWrap? PictureWrap(string digest) =>
+        pictures.PathOf(digest) is { } path ? textures.GetFromFile(path).GetWrapOrDefault() : null;
 }
