@@ -17,6 +17,7 @@ internal sealed unsafe class GoboProjector(ITextureProvider textures, IDataManag
 {
     private readonly Dictionary<int, IDalamudTextureWrap?> loaded = [];
     private readonly Dictionary<string, Task<IDalamudTextureWrap>> pictured = [];
+    private readonly List<Task<IDalamudTextureWrap>> leaving = [];
 
     // Gives what the light now shows, which is what was asked for once any picture has arrived.
     public LightPattern? Project(GameLight* light, LightPattern? wanted, LightPattern? showing)
@@ -44,6 +45,31 @@ internal sealed unsafe class GoboProjector(ITextureProvider textures, IDataManag
         }
 
         return shown;
+    }
+
+    // Gives the pictures that were taken down: lights showing them are projected again, then Release lets their textures go.
+    public IReadOnlyList<string> Forgotten()
+    {
+        var gone = pictures.DropTakenDown();
+        foreach (var digest in gone)
+        {
+            if (pictured.Remove(digest, out var loading))
+            {
+                leaving.Add(loading);
+            }
+        }
+
+        return gone;
+    }
+
+    public void Release()
+    {
+        foreach (var loading in leaving.Where(loading => loading.IsCompletedSuccessfully))
+        {
+            loading.Result.Dispose();
+        }
+
+        leaving.Clear();
     }
 
     public void Dispose()
