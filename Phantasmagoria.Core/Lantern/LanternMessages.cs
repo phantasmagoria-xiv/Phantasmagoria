@@ -15,6 +15,8 @@ public sealed record GroupPicture(string Digest, string Name, int Width, int Hei
 
 public sealed record PictureLibrary(IReadOnlyList<GroupPicture> Images);
 
+public sealed record RefusedPictures(IReadOnlyList<string> Digests);
+
 public sealed record HouseAddress(int WorldId, int TerritoryType, int Ward, int Plot);
 
 public sealed record VenueYard(float[] Anchor, float Radius);

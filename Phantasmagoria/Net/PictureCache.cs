@@ -14,9 +14,13 @@ internal sealed class PictureCache(string folder, LanternLink lantern, Func<Guid
     private static readonly TimeSpan AskAgainAfter = TimeSpan.FromMinutes(2);
 
     private static readonly TimeSpan LibraryKeptFor = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan RefusalsCheckedEvery = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan RefusalsAskedAgainAfter = TimeSpan.FromSeconds(30);
 
     private readonly ConcurrentDictionary<string, DateTimeOffset> asked = new();
+    private readonly ConcurrentQueue<string> dropped = new();
     private Shelf shelf = new(default, default, []);
+    private DateTimeOffset refusalsChecked;
 
     private sealed record Shelf(Guid Troupe, DateTimeOffset At, IReadOnlyList<GroupPicture> Images);
 
@@ -42,6 +46,52 @@ internal sealed class PictureCache(string folder, LanternLink lantern, Func<Guid
         }
 
         return current.Images;
+    }
+
+    // Pictures an operator took down since they were saved here are deleted, and named once so their textures can go too.
+    public IReadOnlyList<string> DropTakenDown()
+    {
+        var now = DateTimeOffset.UtcNow;
+        if (now - refusalsChecked > RefusalsCheckedEvery && Directory.Exists(folder))
+        {
+            refusalsChecked = now;
+            lantern.DoQuietly(async (client, cancellation) =>
+            {
+                IReadOnlyList<string> refused;
+                try
+                {
+                    refused = await client.RefusedPicturesAsync(cancellation);
+                }
+                catch
+                {
+                    refusalsChecked = now - RefusalsCheckedEvery + RefusalsAskedAgainAfter;
+                    throw;
+                }
+
+                foreach (var digest in refused.Where(PictureDigest.IsOne))
+                {
+                    var path = Path.Combine(folder, $"{digest}.png");
+                    if (File.Exists(path))
+                    {
+                        File.Delete(path);
+                        dropped.Enqueue(digest);
+                    }
+                }
+            });
+        }
+
+        if (dropped.IsEmpty)
+        {
+            return [];
+        }
+
+        var gone = new List<string>();
+        while (dropped.TryDequeue(out var digest))
+        {
+            gone.Add(digest);
+        }
+
+        return gone;
     }
 
     public string? PathOf(string digest)

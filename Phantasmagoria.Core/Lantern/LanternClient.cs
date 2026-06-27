@@ -139,6 +139,9 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
         return await response.Content.ReadAsByteArrayAsync(cancellation);
     }
 
+    public async Task<IReadOnlyList<string>> RefusedPicturesAsync(CancellationToken cancellation) =>
+        (await SendAsync<RefusedPictures>(HttpMethod.Get, "images/refused", null, Speaking.AsTheCharacter, cancellation)).Digests;
+
     public async Task<IReadOnlyList<GroupPicture>> ListPicturesAsync(Guid troupeId, CancellationToken cancellation) =>
         (await SendAsync<PictureLibrary>(HttpMethod.Get, $"troupes/{troupeId}/images", null, Speaking.AsTheCharacter, cancellation)).Images;
 

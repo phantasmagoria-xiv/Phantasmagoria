@@ -73,6 +73,7 @@ internal sealed unsafe class LightStage(
             return;
         }
 
+        Unpicture(gobos.Forgotten());
         var frames = Desk.Frame(realised, Show.Tempo, Show.Seconds, Presence, elapsed, FlashingGranted());
         shown.Clear();
         foreach (var frame in frames)
@@ -171,6 +172,24 @@ internal sealed unsafe class LightStage(
         {
             placed[id] = existing with { Pattern = gobos.Project((GameLight*)existing.Address, wanted, existing.Pattern) };
         }
+    }
+
+    private void Unpicture(IReadOnlyList<string> gone)
+    {
+        if (gone.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var (id, existing) in placed.ToArray())
+        {
+            if (existing.Pattern?.Picture is { } picture && gone.Contains(picture))
+            {
+                placed[id] = existing with { Pattern = gobos.Project((GameLight*)existing.Address, patterns.GetValueOrDefault(id), existing.Pattern) };
+            }
+        }
+
+        gobos.Release();
     }
 
     private void Create(LightFrame frame, LightShape shape)
