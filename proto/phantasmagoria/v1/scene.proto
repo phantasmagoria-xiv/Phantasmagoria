@@ -185,6 +185,8 @@ enum FurnishingKind {
   FURNISHING_KIND_UNSPECIFIED = 0;
   FURNISHING_KIND_INDOOR = 1;
   FURNISHING_KIND_OUTDOOR = 2;
+  // A model from the game's own zones, named by model_path.
+  FURNISHING_KIND_SCENERY = 3;
 }
 
 message Furnishing {
@@ -192,6 +194,8 @@ message Furnishing {
   uint32 model_key = 2;
   // Blocks movement for those who let scenes do so. Unset, people walk through it.
   bool collides = 3;
+  // For scenery: the game path of the model, such as bg/ffxiv/sea_s1/fld/common/bgparts/s1f0_a3_bed1.mdl.
+  string model_path = 4;
 }
 
 enum LightShape {
