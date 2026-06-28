@@ -151,35 +151,47 @@ public static class TableauWire
         },
         Furnishing = new Wire.Furnishing
         {
-            Kind = furnishing.Model.Kind == FurnishingKind.Outdoor ? Wire.FurnishingKind.Outdoor : Wire.FurnishingKind.Indoor,
+            Kind = furnishing.Model.Kind switch
+            {
+                FurnishingKind.Outdoor => Wire.FurnishingKind.Outdoor,
+                FurnishingKind.Scenery => Wire.FurnishingKind.Scenery,
+                _ => Wire.FurnishingKind.Indoor,
+            },
             ModelKey = furnishing.Model.ModelKey,
-            Collides = furnishing.Collides,
+            ModelPath = furnishing.Model.ScenePath ?? string.Empty,
+            Collides = furnishing.Collides && !furnishing.Model.IsScenery,
         },
     })));
 
     private static SceneFurnishing? FurnishingFrom(Wire.Entity entity)
     {
         if (entity.Furnishing is not { } furnishing
-            || furnishing.Kind is not (Wire.FurnishingKind.Indoor or Wire.FurnishingKind.Outdoor)
-            || furnishing.ModelKey > ushort.MaxValue)
+            || furnishing.Kind is not (Wire.FurnishingKind.Indoor or Wire.FurnishingKind.Outdoor or Wire.FurnishingKind.Scenery)
+            || furnishing.ModelKey > ushort.MaxValue
+            || (furnishing.Kind == Wire.FurnishingKind.Scenery && !FurnishingModel.IsAScenePath(furnishing.ModelPath)))
         {
             return null;
         }
 
-        var kind = furnishing.Kind == Wire.FurnishingKind.Outdoor ? FurnishingKind.Outdoor : FurnishingKind.Indoor;
+        var model = furnishing.Kind switch
+        {
+            Wire.FurnishingKind.Scenery => FurnishingModel.Scenery(furnishing.ModelPath),
+            Wire.FurnishingKind.Outdoor => new FurnishingModel(FurnishingKind.Outdoor, (ushort)furnishing.ModelKey),
+            _ => new FurnishingModel(FurnishingKind.Indoor, (ushort)furnishing.ModelKey),
+        };
         var placement = new Placement(
             FromWire(entity.Transform.Position),
             RotationFrom(entity.Transform) ?? Quaternion.Identity,
             entity.Transform.Scale is { } scale && IsFinite(scale)
                 ? Vector3.Clamp(FromWire(scale), new Vector3(-LargestScale), new Vector3(LargestScale))
                 : Vector3.One);
-        return new SceneFurnishing(GuidFrom(entity.Id), new FurnishingModel(kind, (ushort)furnishing.ModelKey), placement, GroupOf(entity))
+        return new SceneFurnishing(GuidFrom(entity.Id), model, placement, GroupOf(entity))
         {
             Motion = PerformanceWire.MotionOf(entity),
             Name = NameOf(entity),
             Tag = TagOf(entity),
             Note = NoteOf(entity),
-            Collides = furnishing.Collides,
+            Collides = furnishing.Collides && !model.IsScenery,
         };
     }
 

@@ -54,11 +54,12 @@ public static class StudioEdits
         scene with { Lights = scene.Lights.ConvertAll(light => ids.Contains(light.Id) ? change(light) : light) };
 
     public static Scene MadeSolid(this Scene scene, IReadOnlySet<Guid> ids, bool solid) =>
-        scene with { Furnishings = scene.Furnishings.ConvertAll(item => ids.Contains(item.Id) && item.Collides != solid ? item with { Collides = solid } : item) };
+        scene with { Furnishings = scene.Furnishings.ConvertAll(item => ids.Contains(item.Id) && !item.Model.IsScenery && item.Collides != solid ? item with { Collides = solid } : item) };
 
     public static Solidity? SolidityOf(this Scene scene, IReadOnlySet<Guid> ids)
     {
-        var chosen = scene.Furnishings.Where(item => ids.Contains(item.Id)).ToArray();
+        // Scenery has no collision to turn on, so it is not offered.
+        var chosen = scene.Furnishings.Where(item => ids.Contains(item.Id) && !item.Model.IsScenery).ToArray();
         return chosen.Length == 0 ? null
             : chosen.All(item => item.Collides) ? Solidity.All
             : chosen.Any(item => item.Collides) ? Solidity.Some
