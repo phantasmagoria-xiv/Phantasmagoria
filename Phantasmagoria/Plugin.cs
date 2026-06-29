@@ -29,6 +29,7 @@ public sealed class Plugin : IDalamudPlugin
     private const string CrashMarkerFileName = "live.marker";
     private const string ReleaseNotesSeenFileName = "release-notes.txt";
     private const string PictureFolderName = "pictures";
+    private const string SceneryCatalogueFileName = "scenery.json";
     private const string TableauFolderName = "tableaux";
     private const string LanternSettingsFileName = "lantern.json";
     private const string ConsentFileName = "consent.json";
@@ -59,6 +60,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly CharacterEffectDetacher effectDetacher;
     private readonly GoboProjector gobos;
     private readonly PictureCache pictures;
+    private readonly SceneryCatalogue sceneryCatalogue;
     private readonly PhantasmCommand command;
 
     public Plugin(
@@ -90,7 +92,9 @@ public sealed class Plugin : IDalamudPlugin
         var crashMarker = new CrashMarker(Path.Combine(pluginInterface.ConfigDirectory.FullName, CrashMarkerFileName));
         var transitions = new TransitionLog(TransitionLogCapacity, () => DateTimeOffset.UtcNow);
         var furnishingCatalogue = new FurnishingCatalogue(data);
+        sceneryCatalogue = new SceneryCatalogue(Path.Combine(pluginInterface.ConfigDirectory.FullName, SceneryCatalogueFileName), data, log);
         var furnishings = new FurnishingStage(new SharedGroupFunctions(scanner, capabilities), furnishingCatalogue, capabilities, transitions, log);
+        var scenery = new SceneryStage(sceneryCatalogue, capabilities, transitions, log);
         lantern = new LanternLink(
             new LanternSettingsStore(Path.Combine(pluginInterface.ConfigDirectory.FullName, LanternSettingsFileName), log),
             Dalamud.Utility.Util.OpenLink,
@@ -108,7 +112,7 @@ public sealed class Plugin : IDalamudPlugin
             panic,
             crashMarker,
             director,
-            [furnishings, lights, effects],
+            [furnishings, scenery, lights, effects],
             new StageLocator(clientState, playerState, data),
             objects);
         environmentHook = new EnvironmentStateHook(scanner, interop, capabilities, director, log);
@@ -126,6 +130,7 @@ public sealed class Plugin : IDalamudPlugin
             new TableauStore(Path.Combine(pluginInterface.ConfigDirectory.FullName, TableauFolderName), log),
             new SceneEditor(),
             furnishings,
+            scenery,
             lights,
             effects);
 
@@ -146,7 +151,7 @@ public sealed class Plugin : IDalamudPlugin
         realiser.Perform = cueDeck.Perform;
         realiser.Performed = () => cueDeck.PerformedLook;
         var showTime = new ShowTime { ServerMs = () => sharing.ServerTimeMs };
-        furnishings.Show = lights.Show = effects.Show = showTime;
+        furnishings.Show = scenery.Show = lights.Show = effects.Show = showTime;
         lights.FlashingGranted = () => consent.Book.Grants.Flashing;
         clubKit = new ClubKit(realiser, sharing, consent, showTime, lights, effects);
 
@@ -181,7 +186,8 @@ public sealed class Plugin : IDalamudPlugin
             consent,
             cueDeck,
             clubKit,
-            pictures);
+            pictures,
+            sceneryCatalogue);
         framework.Update += TellLanternWhereWeAre;
         playbillEntry = new PlaybillEntry(dtrBar, framework, consent, suite.Playbill.Toggle);
         command = new PhantasmCommand(

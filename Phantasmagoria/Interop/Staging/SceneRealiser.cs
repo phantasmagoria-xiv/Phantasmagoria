@@ -28,6 +28,7 @@ internal sealed class SceneRealiser : IDisposable
     private readonly RemoteDirection remote;
     private readonly TableauStore store;
     private readonly FurnishingStage furnishings;
+    private readonly SceneryStage scenery;
     private readonly LightStage lights;
     private readonly EffectStage effects;
     private readonly StageFollower follower = new();
@@ -49,6 +50,7 @@ internal sealed class SceneRealiser : IDisposable
         TableauStore store,
         SceneEditor editor,
         FurnishingStage furnishings,
+        SceneryStage scenery,
         LightStage lights,
         EffectStage effects)
     {
@@ -59,6 +61,7 @@ internal sealed class SceneRealiser : IDisposable
         this.remote = remote;
         this.store = store;
         this.furnishings = furnishings;
+        this.scenery = scenery;
         this.lights = lights;
         this.effects = effects;
         Editor = editor;
@@ -209,6 +212,7 @@ internal sealed class SceneRealiser : IDisposable
         FadeTheDressing(Shown);
         furnishings.Show.Tempo = lights.Show.Tempo = effects.Show.Tempo = dressing.Tempo;
         furnishings.Reconcile(dressing.Furnishings);
+        scenery.Reconcile(dressing.Furnishings);
         lights.Reconcile(dressing.Lights);
         effects.Reconcile(dressing.Effects);
     }
@@ -232,7 +236,7 @@ internal sealed class SceneRealiser : IDisposable
 
         var eased = objectPresence * objectPresence * (3f - 2f * objectPresence);
         var nearness = liveState.YardAnchor is null || liveState.YardWeight <= 0f ? 1f : liveState.YardWeight;
-        furnishings.Presence = eased;
+        furnishings.Presence = scenery.Presence = eased;
         lights.Presence = eased * nearness * Limiter.LightStrength(isOnLoan);
     }
 

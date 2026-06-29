@@ -78,7 +78,8 @@ internal sealed class StudioSuite
         ConsentGate consent,
         CueDeck cueDeck,
         ClubKit clubKit,
-        PictureCache pictures)
+        PictureCache pictures,
+        SceneryCatalogue sceneryCatalogue)
     {
         this.log = log;
         this.lantern = lantern;
@@ -127,6 +128,7 @@ internal sealed class StudioSuite
                 new ZoneEditor(bench, zoneBoard, new EnvironmentEditor(bench, zoneBoard, skies, weathers, timeAndWeather)),
                 new GoboPicker(textures, pictures, () => sharing.VenueHere?.TroupeId is { } troupe && troupe != Guid.Empty ? troupe : null)),
             new FurnishingBrowser(bench, furnishingCatalogue, icons),
+            new SceneryBrowser(bench, sceneryCatalogue),
             new LightBrowser(bench),
             new EffectBrowser(bench, effectCatalogue),
             new PrefabBrowser(bench, furnishingCatalogue, new PrefabStore(Path.Combine(configDirectory, PrefabLibraryFileName), log)),
