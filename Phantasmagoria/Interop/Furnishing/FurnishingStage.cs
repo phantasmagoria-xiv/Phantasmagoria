@@ -189,6 +189,11 @@ internal sealed unsafe class FurnishingStage(
 
     private void Create(SceneFurnishing item)
     {
+        if (item.Model.IsScenery)
+        {
+            return;
+        }
+
         if (!catalogue.Allows(item.Model))
         {
             refused.Add(item.Id);
