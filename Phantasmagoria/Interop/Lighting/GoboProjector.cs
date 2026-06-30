@@ -2,13 +2,14 @@ using Dalamud.Interface.Textures.TextureWraps;
 using Dalamud.Plugin.Services;
 using Lumina.Data.Files;
 using Phantasmagoria.Core.Lights;
+using Phantasmagoria.Core.Scenes;
 using Phantasmagoria.Net;
 using GameLight = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Light;
 using KernelTexture = FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.Texture;
 
 namespace Phantasmagoria.Interop.Lighting;
 
-internal sealed record LightPattern(Gobo? Gobo, string? Picture);
+internal sealed record LightPattern(Gobo? Gobo, string? Picture, int Frame = 0);
 
 // The pattern goes into the render light alone: the scene light's own texture handle, which the game may share, stays empty.
 // The render light owns what it is given and releases it when the light is destroyed.
@@ -16,8 +17,8 @@ internal sealed record LightPattern(Gobo? Gobo, string? Picture);
 internal sealed unsafe class GoboProjector(ITextureProvider textures, IDataManager data, PictureCache pictures, IPluginLog log) : IDisposable
 {
     private readonly Dictionary<int, IDalamudTextureWrap?> loaded = [];
-    private readonly Dictionary<string, Task<IDalamudTextureWrap>> pictured = [];
-    private readonly List<Task<IDalamudTextureWrap>> leaving = [];
+    private readonly Dictionary<string, Task<ProjectedPicture>> pictured = [];
+    private readonly List<Task<ProjectedPicture>> leaving = [];
 
     // Gives what the light now shows, which is what was asked for once any picture has arrived.
     public LightPattern? Project(GameLight* light, LightPattern? wanted, LightPattern? showing)
@@ -29,14 +30,15 @@ internal sealed unsafe class GoboProjector(ITextureProvider textures, IDataManag
         }
 
         var picture = wanted?.Picture is { } digest ? PictureOf(digest) : null;
-        var shown = wanted is null ? null : picture is null ? wanted with { Picture = null } : wanted;
+        var shown = wanted is null ? null : picture is null ? wanted with { Picture = null, Frame = 0 } : wanted;
         if (shown == showing)
         {
             return showing;
         }
 
-        var wrap = picture ?? (shown?.Gobo is { } gobo ? WrapOf(gobo) : null);
-        var texture = wrap is null ? null : (KernelTexture*)textures.ConvertToKernelTexture(wrap, true);
+        var texture = picture is not null
+            ? picture.Take(shown!.Frame)
+            : shown?.Gobo is { } gobo && WrapOf(gobo) is { } wrap ? (KernelTexture*)textures.ConvertToKernelTexture(wrap, true) : null;
         var previous = render->ProjectedTexture;
         render->ProjectedTexture = texture;
         if (previous != null)
@@ -46,6 +48,9 @@ internal sealed unsafe class GoboProjector(ITextureProvider textures, IDataManag
 
         return shown;
     }
+
+    // Null for a still picture, or one not yet read.
+    public PictureSheet? SheetOf(string digest) => PictureOf(digest)?.Sheet;
 
     // Gives the pictures that were taken down: lights showing them are projected again, then Release lets their textures go.
     public IReadOnlyList<string> Forgotten()
@@ -88,7 +93,7 @@ internal sealed unsafe class GoboProjector(ITextureProvider textures, IDataManag
         pictured.Clear();
     }
 
-    private IDalamudTextureWrap? PictureOf(string digest)
+    private ProjectedPicture? PictureOf(string digest)
     {
         if (!pictured.TryGetValue(digest, out var loading))
         {
@@ -97,7 +102,7 @@ internal sealed unsafe class GoboProjector(ITextureProvider textures, IDataManag
                 return null;
             }
 
-            loading = PictureCache.ReadAsync(textures, path);
+            loading = ProjectedPicture.LoadAsync(textures, path);
             loading.ContinueWith(failed => log.Warning(failed.Exception, "The picture {Digest} could not be read", digest), TaskContinuationOptions.OnlyOnFaulted);
             pictured[digest] = loading;
         }
