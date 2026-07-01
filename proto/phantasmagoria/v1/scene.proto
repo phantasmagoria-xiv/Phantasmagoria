@@ -187,6 +187,8 @@ enum FurnishingKind {
   FURNISHING_KIND_OUTDOOR = 2;
   // A model from the game's own zones, named by model_path.
   FURNISHING_KIND_SCENERY = 3;
+  // A picture from the group's library on a flat panel, named by picture.
+  FURNISHING_KIND_POSTER = 4;
 }
 
 message Furnishing {
@@ -196,6 +198,8 @@ message Furnishing {
   bool collides = 3;
   // For scenery: the game path of the model, such as bg/ffxiv/sea_s1/fld/common/bgparts/s1f0_a3_bed1.mdl.
   string model_path = 4;
+  // For a poster: the SHA-256 of the group picture it shows.
+  bytes picture = 5;
 }
 
 enum LightShape {
