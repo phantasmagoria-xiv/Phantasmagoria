@@ -18,7 +18,7 @@ internal sealed class SceneryBrowser : IStudioPanel, IPlaceableSource
 {
     private const int LargestBatch = 60;
     private const int MostListed = 5000;
-    private const float LargeYalms = 12f;
+    private static readonly string[] SizeNames = ["Any size", $"Small, under {SceneryCatalogue.SmallYalms:0} yalms", "Medium", $"Large, over {SceneryCatalogue.LargeYalms:0} yalms"];
 
     private readonly Workbench bench;
     private readonly SceneryCatalogue catalogue;
@@ -27,7 +27,8 @@ internal sealed class SceneryBrowser : IStudioPanel, IPlaceableSource
 
     private string search = string.Empty;
     private string? zone;
-    private (string Search, string? Zone, bool Ready)? searched;
+    private ScenerySize size;
+    private (string Search, string? Zone, ScenerySize Size, int Measured, bool Ready)? searched;
     private SceneryEntry[] found = [];
     private SceneryEntry? chosen;
     private bool scattered;
@@ -109,12 +110,26 @@ internal sealed class SceneryBrowser : IStudioPanel, IPlaceableSource
         }
 
         ImGui.SameLine();
+        ImGui.SetNextItemWidth(Kit.Scaled(150f));
+        var sizeIndex = (int)size;
+        if (ImGui.Combo("##size", ref sizeIndex, SizeNames, SizeNames.Length))
+        {
+            size = (ScenerySize)sizeIndex;
+        }
+
+        if (size != ScenerySize.Any && catalogue.Measured < 1f)
+        {
+            Kit.Tip($"Measuring the models: {catalogue.Measured:P0} so far. Those not yet measured are left out.");
+        }
+
+        ImGui.SameLine();
         Kit.Search("##scenery-search", "Search by name, such as rock, tree or lamp", ref search, ImGui.GetContentRegionAvail().X - Kit.Scaled(110f));
-        var asked = (search.Trim(), zone, catalogue.IsReady);
+        var measured = size == ScenerySize.Any ? 0 : (int)(catalogue.Measured * 50);
+        var asked = (search.Trim(), zone, size, measured, catalogue.IsReady);
         if (asked != searched)
         {
             searched = asked;
-            found = [.. catalogue.Search(asked.Item1, zone, MostListed)];
+            found = [.. catalogue.Search(asked.Item1, zone, size, MostListed)];
         }
 
         ImGui.SameLine();
@@ -176,7 +191,7 @@ internal sealed class SceneryBrowser : IStudioPanel, IPlaceableSource
         if (catalogue.SizeOf(chosen.Path) is { } size)
         {
             Kit.Muted(Describe(size));
-            if (MathF.Max(size.X, MathF.Max(size.Y, size.Z)) > LargeYalms)
+            if (MathF.Max(size.X, MathF.Max(size.Y, size.Z)) > SceneryCatalogue.LargeYalms)
             {
                 Kit.MutedWrapped("This is a large piece, made for a whole zone. Shrink it after placing, or place it away from guests.");
             }

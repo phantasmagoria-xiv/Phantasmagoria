@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
-using Dalamud.Interface.Textures.TextureWraps;
 using Dalamud.Plugin.Services;
 using Phantasmagoria.Core.Lantern;
 using Phantasmagoria.Core.Scenes;
@@ -24,8 +23,7 @@ internal sealed class PictureCache(string folder, LanternLink lantern, Func<Guid
 
     private sealed record Shelf(Guid Troupe, DateTimeOffset At, IReadOnlyList<GroupPicture> Images);
 
-    public static async Task<IDalamudTextureWrap> ReadAsync(ITextureProvider textures, string path) =>
-        await textures.CreateFromImageAsync(await File.ReadAllBytesAsync(path));
+    private readonly ConcurrentDictionary<string, PictureSheet?> sheets = new();
 
     // The group's own list, asked for again now and then while someone is looking at it.
     public IReadOnlyList<GroupPicture> LibraryOf(Guid troupe)
@@ -92,6 +90,24 @@ internal sealed class PictureCache(string folder, LanternLink lantern, Func<Guid
         }
 
         return gone;
+    }
+
+    // How a moving picture's frames lie in its file, read once. Null for a still picture or one not yet here.
+    public PictureSheet? SheetOf(string digest)
+    {
+        if (sheets.TryGetValue(digest, out var sheet))
+        {
+            return sheet;
+        }
+
+        if (PathOf(digest) is not { } path)
+        {
+            return null;
+        }
+
+        sheet = PictureSheet.Read(File.ReadAllBytes(path));
+        sheets[digest] = sheet;
+        return sheet;
     }
 
     public string? PathOf(string digest)

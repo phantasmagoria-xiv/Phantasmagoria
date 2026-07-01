@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Numerics;
 using System.Text;
 using System.Text.Json;
@@ -10,6 +12,14 @@ namespace Phantasmagoria.Interop.Furnishing;
 
 internal sealed record SceneryEntry(string Path, string Zone, string Name);
 
+internal enum ScenerySize
+{
+    Any,
+    Small,
+    Medium,
+    Large,
+}
+
 // Every model the game's own zones place, read once from their level files and kept beside the plugin's settings
 // until the game's data changes. A scene may only name a model listed here.
 internal sealed class SceneryCatalogue
@@ -20,13 +30,20 @@ internal sealed class SceneryCatalogue
     private readonly string cacheFile;
     private readonly IDataManager data;
     private readonly IPluginLog log;
-    private readonly Dictionary<string, Vector3?> sizes = new(StringComparer.Ordinal);
+    public const float SmallYalms = 3f;
+    public const float LargeYalms = 12f;
+
+    private static readonly TimeSpan SavedEvery = TimeSpan.FromSeconds(30);
+
+    private readonly ConcurrentDictionary<string, Vector3?> sizes = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, float> largest = new(StringComparer.Ordinal);
+    private string version = "unknown";
     private Task? reading;
     private Shelf shelf = new([], [], new HashSet<string>(StringComparer.Ordinal));
 
     private sealed record Shelf(IReadOnlyList<SceneryEntry> All, IReadOnlyList<string> Zones, HashSet<string> Known);
 
-    private sealed record Cached(string Version, List<SceneryEntry> Entries);
+    private sealed record Cached(string Version, List<SceneryEntry> Entries, Dictionary<string, float>? Largest = null);
 
     public SceneryCatalogue(string cacheFile, IDataManager data, IPluginLog log)
     {
@@ -38,6 +55,9 @@ internal sealed class SceneryCatalogue
     public bool IsReady { get; private set; }
 
     public IReadOnlyList<SceneryEntry> All => Begin().All;
+
+    // Each model is measured once, after the list is read, and kept with it. Until then a size filter leaves it out.
+    public float Measured => shelf.All.Count == 0 ? 0f : (float)largest.Count / shelf.All.Count;
 
     public IReadOnlyList<string> Zones => Begin().Zones;
 
@@ -54,31 +74,22 @@ internal sealed class SceneryCatalogue
     public SceneryEntry? Find(string path) => Begin().All.FirstOrDefault(entry => entry.Path == path);
 
     // Width, height and depth in yalms, read from the model's own bounds.
-    public Vector3? SizeOf(string path)
+    public Vector3? SizeOf(string path) => sizes.GetOrAdd(path, Measure);
+
+    // A model whose bounds could not be read has a side of -1 and fits only Any.
+    public static bool Fits(float largestSide, ScenerySize size) => size switch
     {
-        if (!sizes.TryGetValue(path, out var size))
-        {
-            try
-            {
-                var bounds = data.GetFile<MdlFile>(path)?.BoundingBoxes;
-                size = bounds is { Min.Length: >= 3, Max.Length: >= 3 } box
-                    ? new Vector3(box.Max[0] - box.Min[0], box.Max[1] - box.Min[1], box.Max[2] - box.Min[2])
-                    : null;
-            }
-            catch (Exception)
-            {
-                size = null;
-            }
+        _ when size != ScenerySize.Any && largestSide < 0 => false,
+        ScenerySize.Small => largestSide < SmallYalms,
+        ScenerySize.Medium => largestSide is >= SmallYalms and <= LargeYalms,
+        ScenerySize.Large => largestSide > LargeYalms,
+        _ => true,
+    };
 
-            sizes[path] = size;
-        }
-
-        return size;
-    }
-
-    public IEnumerable<SceneryEntry> Search(string text, string? zone, int limit) =>
+    public IEnumerable<SceneryEntry> Search(string text, string? zone, ScenerySize size, int limit) =>
         Begin().All
             .Where(entry => zone is null || entry.Zone == zone)
+            .Where(entry => size == ScenerySize.Any || (largest.TryGetValue(entry.Path, out var side) && Fits(side, size)))
             .Where(entry => text.Length == 0 || entry.Name.Contains(text, StringComparison.OrdinalIgnoreCase) || entry.Path.Contains(text, StringComparison.OrdinalIgnoreCase))
             .Take(limit);
 
@@ -92,11 +103,12 @@ internal sealed class SceneryCatalogue
     {
         try
         {
-            var version = data.GameData.Repositories.TryGetValue("ffxiv", out var repository) ? repository.Version : "unknown";
-            var entries = (Cache(version) ?? Scan()).ConvertAll(entry => entry with { Name = PrettyName(entry.Path) });
-            if (entries.Count > 0)
+            version = data.GameData.Repositories.TryGetValue("ffxiv", out var repository) ? repository.Version : "unknown";
+            var cached = Cache(version);
+            var entries = (cached?.Entries ?? Scan()).ConvertAll(entry => entry with { Name = PrettyName(entry.Path) });
+            foreach (var (path, side) in cached?.Largest ?? [])
             {
-                File.WriteAllText(cacheFile, JsonSerializer.Serialize(new Cached(version, entries)));
+                largest[path] = side;
             }
 
             shelf = new Shelf(
@@ -105,6 +117,8 @@ internal sealed class SceneryCatalogue
                 entries.Select(entry => entry.Path).ToHashSet(StringComparer.Ordinal));
             IsReady = true;
             log.Information("The scenery catalogue holds {Count} models from {Zones} zones", entries.Count, shelf.Zones.Count);
+            Save();
+            MeasureEverything(entries);
         }
         catch (Exception failure)
         {
@@ -112,12 +126,60 @@ internal sealed class SceneryCatalogue
         }
     }
 
-    private List<SceneryEntry>? Cache(string version)
+    private void MeasureEverything(List<SceneryEntry> entries)
+    {
+        var started = Stopwatch.StartNew();
+        var saved = Stopwatch.StartNew();
+        var measured = 0;
+        foreach (var entry in entries.Where(entry => !largest.ContainsKey(entry.Path)))
+        {
+            var size = SizeOf(entry.Path);
+            largest[entry.Path] = size is { } bounds ? MathF.Max(bounds.X, MathF.Max(bounds.Y, bounds.Z)) : -1f;
+            sizes.TryRemove(entry.Path, out _);
+            measured++;
+            if (saved.Elapsed > SavedEvery)
+            {
+                Save();
+                saved.Restart();
+            }
+        }
+
+        if (measured > 0)
+        {
+            Save();
+            log.Information("Measured {Count} scenery models in {Seconds:0} s", measured, started.Elapsed.TotalSeconds);
+        }
+    }
+
+    private void Save()
+    {
+        if (shelf.All.Count > 0)
+        {
+            File.WriteAllText(cacheFile, JsonSerializer.Serialize(new Cached(version, [.. shelf.All], new Dictionary<string, float>(largest))));
+        }
+    }
+
+    private Vector3? Measure(string path)
+    {
+        try
+        {
+            var bounds = data.GetFile<MdlFile>(path)?.BoundingBoxes;
+            return bounds is { Min.Length: >= 3, Max.Length: >= 3 } box
+                ? new Vector3(box.Max[0] - box.Min[0], box.Max[1] - box.Min[1], box.Max[2] - box.Min[2])
+                : null;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    private Cached? Cache(string version)
     {
         try
         {
             return File.Exists(cacheFile) && JsonSerializer.Deserialize<Cached>(File.ReadAllText(cacheFile)) is { } cached && cached.Version == version
-                ? cached.Entries
+                ? cached
                 : null;
         }
         catch (Exception)

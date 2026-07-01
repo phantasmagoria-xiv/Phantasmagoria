@@ -4,6 +4,7 @@ using Dalamud.Interface.Textures.TextureWraps;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Plugin.Services;
 using Phantasmagoria.Core.Lights;
+using Phantasmagoria.Core.Scenes;
 using Phantasmagoria.Net;
 using Phantasmagoria.Ui.Widgets;
 
@@ -37,7 +38,13 @@ internal sealed class GoboPicker(ITextureProvider textures, PictureCache picture
         var preview = picture is not null ? PictureWrap(picture) : chosen is not null ? GameWrap(chosen) : null;
         if (preview is not null)
         {
-            ImGui.Image(preview.Handle, new Vector2(Kit.Scaled(PreviewSide)));
+            var sheet = picture is null ? null : pictures.SheetOf(picture);
+            var (uv0, uv1) = Corners(sheet, sheet?.FrameAt(ImGui.GetTime()) ?? 0);
+            ImGui.Image(preview.Handle, new Vector2(Kit.Scaled(PreviewSide)), uv0, uv1);
+            if (sheet is not null)
+            {
+                Kit.Muted($"Moving, {sheet.Frames} frames over {sheet.LengthMs / 1000f:0.#} s");
+            }
         }
 
         return picked;
@@ -56,7 +63,7 @@ internal sealed class GoboPicker(ITextureProvider textures, PictureCache picture
         if (shownPictures.Count > 0)
         {
             Kit.Heading("Your group's pictures");
-            Tiles(shownPictures, each => each.Digest.GetHashCode(), each => PictureWrap(each.Digest), each => each.Digest == picture, each => each.Name, each => picked = new PatternChoice(0, each.Digest));
+            Tiles(shownPictures, each => each.Digest.GetHashCode(), each => PictureWrap(each.Digest), each => each.Digest == picture, NameOf, each => picked = new PatternChoice(0, each.Digest), each => Corners(pictures.SheetOf(each.Digest), 0));
             Kit.Heading("Game patterns");
         }
 
@@ -65,7 +72,20 @@ internal sealed class GoboPicker(ITextureProvider textures, PictureCache picture
         return picked;
     }
 
-    private static void Tiles<T>(IReadOnlyList<T> items, Func<T, int> idOf, Func<T, IDalamudTextureWrap?> wrapOf, Func<T, bool> isCurrent, Func<T, string> nameOf, Action<T> pick)
+    private static string NameOf(Core.Lantern.GroupPicture picture) => picture.Frames > 1 ? $"{picture.Name}\nMoving, {picture.Frames} frames" : picture.Name;
+
+    private static (Vector2 Uv0, Vector2 Uv1) Corners(PictureSheet? sheet, int frame)
+    {
+        if (sheet is null)
+        {
+            return (Vector2.Zero, Vector2.One);
+        }
+
+        var (u0, v0, u1, v1) = sheet.Corners(frame);
+        return (new Vector2(u0, v0), new Vector2(u1, v1));
+    }
+
+    private static void Tiles<T>(IReadOnlyList<T> items, Func<T, int> idOf, Func<T, IDalamudTextureWrap?> wrapOf, Func<T, bool> isCurrent, Func<T, string> nameOf, Action<T> pick, Func<T, (Vector2 Uv0, Vector2 Uv1)>? cornersOf = null)
     {
         var side = Kit.Scaled(TileSide);
         var spacing = ImGui.GetStyle().ItemSpacing.X;
@@ -81,8 +101,9 @@ internal sealed class GoboPicker(ITextureProvider textures, PictureCache picture
             using var id = ImRaii.PushId(idOf(item));
             using (ImRaii.PushColor(ImGuiCol.Button, ImGui.GetColorU32(ImGuiCol.ButtonActive), isCurrent(item)))
             {
+                var (uv0, uv1) = cornersOf?.Invoke(item) ?? (Vector2.Zero, Vector2.One);
                 var clicked = wrapOf(item) is { } wrap
-                    ? ImGui.ImageButton(wrap.Handle, new Vector2(side, side))
+                    ? ImGui.ImageButton(wrap.Handle, new Vector2(side, side), uv0, uv1)
                     : ImGui.Button("…", new Vector2(side + (ImGui.GetStyle().FramePadding.X * 2), side + (ImGui.GetStyle().FramePadding.Y * 2)));
                 if (clicked)
                 {

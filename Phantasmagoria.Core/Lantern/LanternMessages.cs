@@ -11,7 +11,7 @@ public sealed record TroupeMembership(Guid TroupeId, string Name, string Role)
 
 public sealed record Me(AccountSummary Account, IReadOnlyList<TroupeMembership> Troupes);
 
-public sealed record GroupPicture(string Digest, string Name, int Width, int Height);
+public sealed record GroupPicture(string Digest, string Name, int Width, int Height, int Frames = 1);
 
 public sealed record PictureLibrary(IReadOnlyList<GroupPicture> Images);
 
