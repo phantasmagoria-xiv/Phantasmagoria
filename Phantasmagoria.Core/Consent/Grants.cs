@@ -66,7 +66,7 @@ public sealed record Grants(
 
     public Scene Admit(Scene scene)
     {
-        if (this with { Flashing = false, Pictures = true } == AllButFlashing && (Pictures || !scene.Lights.Exists(light => light.Picture is not null)))
+        if (this with { Flashing = false, Pictures = true } == AllButFlashing && (Pictures || !HasPictures(scene)))
         {
             return scene;
         }
@@ -86,7 +86,7 @@ public sealed record Grants(
         {
             Environment = environment,
             Reach = Environment ? scene.Reach : null,
-            Furnishings = !Furnishings ? [] : Blocking ? scene.Furnishings : Walkable(scene.Furnishings),
+            Furnishings = !Furnishings ? [] : Unpostered(Blocking ? scene.Furnishings : Walkable(scene.Furnishings)),
             Lights = !Lights ? [] : Pictures ? scene.Lights : Unpictured(scene.Lights),
             Effects = Effects ? scene.Effects : [],
             Cues = this.CuesUnder(scene),
@@ -110,6 +110,17 @@ public sealed record Grants(
             ? Unblocked.GetValue(furnishings, held => held.ConvertAll(item => item.Collides ? item with { Collides = false } : item))
             : furnishings;
 
+    private static readonly ConditionalWeakTable<ImmutableList<SceneFurnishing>, ImmutableList<SceneFurnishing>> Bare = [];
+
+    // Without leave for uploaded pictures, posters are simply not hung.
+    private ImmutableList<SceneFurnishing> Unpostered(ImmutableList<SceneFurnishing> furnishings) =>
+        Pictures || !furnishings.Exists(item => item.Model.IsPoster)
+            ? furnishings
+            : Bare.GetValue(furnishings, held => held.RemoveAll(item => item.Model.IsPoster));
+
+    private static bool HasPictures(Scene scene) =>
+        scene.Lights.Exists(light => light.Picture is not null) || scene.Furnishings.Exists(item => item.Model.IsPoster);
+
     private static readonly ConditionalWeakTable<ImmutableList<SceneLight>, ImmutableList<SceneLight>> Plain = [];
 
     private static ImmutableList<SceneLight> Unpictured(ImmutableList<SceneLight> lights) =>
@@ -130,7 +141,7 @@ public sealed record Grants(
         SceneKind.Lights => !scene.Lights.IsEmpty,
         SceneKind.Effects => !scene.Effects.IsEmpty,
         SceneKind.Blocking => scene.Furnishings.Exists(item => item.Collides),
-        SceneKind.Pictures => scene.Lights.Exists(light => light.Picture is not null),
+        SceneKind.Pictures => HasPictures(scene),
         SceneKind.Flashing => scene.UsesFlashing(),
         _ => false,
     };

@@ -155,20 +155,23 @@ public static class TableauWire
             {
                 FurnishingKind.Outdoor => Wire.FurnishingKind.Outdoor,
                 FurnishingKind.Scenery => Wire.FurnishingKind.Scenery,
+                FurnishingKind.Poster => Wire.FurnishingKind.Poster,
                 _ => Wire.FurnishingKind.Indoor,
             },
             ModelKey = furnishing.Model.ModelKey,
             ModelPath = furnishing.Model.ScenePath ?? string.Empty,
-            Collides = furnishing.Collides && !furnishing.Model.IsScenery,
+            Picture = PictureDigest.ToWire(furnishing.Model.Picture),
+            Collides = furnishing.Collides && furnishing.Model.IsHousingItem,
         },
     })));
 
     private static SceneFurnishing? FurnishingFrom(Wire.Entity entity)
     {
         if (entity.Furnishing is not { } furnishing
-            || furnishing.Kind is not (Wire.FurnishingKind.Indoor or Wire.FurnishingKind.Outdoor or Wire.FurnishingKind.Scenery)
+            || furnishing.Kind is not (Wire.FurnishingKind.Indoor or Wire.FurnishingKind.Outdoor or Wire.FurnishingKind.Scenery or Wire.FurnishingKind.Poster)
             || furnishing.ModelKey > ushort.MaxValue
-            || (furnishing.Kind == Wire.FurnishingKind.Scenery && !FurnishingModel.IsAScenePath(furnishing.ModelPath)))
+            || (furnishing.Kind == Wire.FurnishingKind.Scenery && !FurnishingModel.IsAScenePath(furnishing.ModelPath))
+            || (furnishing.Kind == Wire.FurnishingKind.Poster && PictureDigest.FromWire(furnishing.Picture) is null))
         {
             return null;
         }
@@ -176,6 +179,7 @@ public static class TableauWire
         var model = furnishing.Kind switch
         {
             Wire.FurnishingKind.Scenery => FurnishingModel.Scenery(furnishing.ModelPath),
+            Wire.FurnishingKind.Poster => FurnishingModel.Poster(PictureDigest.FromWire(furnishing.Picture)!),
             Wire.FurnishingKind.Outdoor => new FurnishingModel(FurnishingKind.Outdoor, (ushort)furnishing.ModelKey),
             _ => new FurnishingModel(FurnishingKind.Indoor, (ushort)furnishing.ModelKey),
         };
@@ -191,7 +195,7 @@ public static class TableauWire
             Name = NameOf(entity),
             Tag = TagOf(entity),
             Note = NoteOf(entity),
-            Collides = furnishing.Collides && !model.IsScenery,
+            Collides = furnishing.Collides && model.IsHousingItem,
         };
     }
 
