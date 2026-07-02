@@ -7,13 +7,26 @@ public readonly partial record struct FurnishingModel(
     FurnishingKind Kind,
     ushort ModelKey,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ScenePath = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Picture = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Picture = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int Surface = 0)
 {
     public const int LongestScenePath = 160;
+
+    // A housing item's surfaces are its models' materials in order. None has more than this.
+    public const int MostSurfaces = 64;
 
     public static FurnishingModel Scenery(string path) => new(FurnishingKind.Scenery, 0, path);
 
     public static FurnishingModel Poster(string picture) => new(FurnishingKind.Poster, 0, Picture: picture);
+
+    // A housing item with a group picture over one of its surfaces, or plain again.
+    public FurnishingModel Covered(string? picture, int surface) => picture is null ? Plain : this with { Picture = picture, Surface = surface };
+
+    [JsonIgnore]
+    public FurnishingModel Plain => IsPoster ? this : this with { Picture = null, Surface = 0 };
+
+    [JsonIgnore]
+    public bool IsCovered => IsHousingItem && Picture is not null;
 
     [JsonIgnore]
     public bool IsScenery => Kind == FurnishingKind.Scenery;

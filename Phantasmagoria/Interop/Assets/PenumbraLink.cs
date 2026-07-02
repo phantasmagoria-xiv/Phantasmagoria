@@ -17,6 +17,7 @@ internal sealed class PenumbraLink(IDalamudPluginInterface plugin, IPluginLog lo
     private readonly ICallGateSubscriber<string, Dictionary<string, string>, string, int, int> add =
         plugin.GetIpcSubscriber<string, Dictionary<string, string>, string, int, int>("Penumbra.AddTemporaryModAll.V5");
     private readonly ICallGateSubscriber<string, int, int> remove = plugin.GetIpcSubscriber<string, int, int>("Penumbra.RemoveTemporaryModAll.V5");
+    private readonly Dictionary<string, IReadOnlyDictionary<string, string>> byOwner = [];
     private Dictionary<string, string> redirected = [];
 
     private static readonly TimeSpan AskedAgainAfter = TimeSpan.FromSeconds(5);
@@ -51,12 +52,24 @@ internal sealed class PenumbraLink(IDalamudPluginInterface plugin, IPluginLog lo
 
     public bool IsServing(string gamePath) => redirected.ContainsKey(gamePath);
 
-    // Game path to file on disk. The whole set is given each time; an empty set takes the mod away.
-    public bool Redirect(IReadOnlyDictionary<string, string> files)
+    // Game path to file on disk. Each owner gives its whole set each time; once every set is empty the mod goes.
+    public void Serve(string owner, IReadOnlyDictionary<string, string> files)
+    {
+        byOwner[owner] = files;
+        var all = new Dictionary<string, string>();
+        foreach (var (gamePath, file) in byOwner.Values.SelectMany(set => set))
+        {
+            all[gamePath] = file;
+        }
+
+        Redirect(all);
+    }
+
+    private void Redirect(Dictionary<string, string> files)
     {
         if (files.Count == redirected.Count && files.All(pair => redirected.GetValueOrDefault(pair.Key) == pair.Value))
         {
-            return true;
+            return;
         }
 
         try
@@ -65,26 +78,27 @@ internal sealed class PenumbraLink(IDalamudPluginInterface plugin, IPluginLog lo
             {
                 remove.InvokeFunc(Tag, Priority);
                 redirected = [];
-                return true;
+                return;
             }
 
-            var wanted = new Dictionary<string, string>(files);
-            var result = add.InvokeFunc(Tag, wanted, string.Empty, Priority);
+            var result = add.InvokeFunc(Tag, files, string.Empty, Priority);
             if (result != Success)
             {
                 log.Warning("Penumbra refused our files with {Result}", result);
-                return false;
+                return;
             }
 
-            redirected = wanted;
-            return true;
+            redirected = files;
         }
         catch (Exception failure)
         {
             log.Warning(failure, "Penumbra could not be asked to serve our files");
-            return false;
         }
     }
 
-    public void Dispose() => Redirect(new Dictionary<string, string>());
+    public void Dispose()
+    {
+        byOwner.Clear();
+        Redirect([]);
+    }
 }

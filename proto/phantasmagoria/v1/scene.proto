@@ -198,8 +198,10 @@ message Furnishing {
   bool collides = 3;
   // For scenery: the game path of the model, such as bg/ffxiv/sea_s1/fld/common/bgparts/s1f0_a3_bed1.mdl.
   string model_path = 4;
-  // For a poster: the SHA-256 of the group picture it shows.
+  // For a poster: the SHA-256 of the group picture it shows. For a housing item: a group picture over one of its surfaces.
   bytes picture = 5;
+  // For a housing item with a picture: which surface it covers, counting its models' materials in order.
+  uint32 surface = 6;
 }
 
 enum LightShape {

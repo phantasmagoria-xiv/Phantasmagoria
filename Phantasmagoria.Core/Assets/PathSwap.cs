@@ -8,25 +8,61 @@ public static class PathSwap
 {
     public static byte[] Swapped(ReadOnlySpan<byte> file, string from, string to)
     {
+        var places = PlacesOf(file, from, to);
+        if (places.Count != 1)
+        {
+            throw new ArgumentException($"{from} is not named exactly once.");
+        }
+
+        return Written(file, places, to);
+    }
+
+    // A shared group may place the same model more than once. Every placing is pointed at ours.
+    public static byte[] SwappedEvery(ReadOnlySpan<byte> file, string from, string to)
+    {
+        var places = PlacesOf(file, from, to);
+        if (places.Count == 0)
+        {
+            throw new ArgumentException($"{from} is not named.");
+        }
+
+        return Written(file, places, to);
+    }
+
+    // Where the name stands whole: ended by a null and not the tail of a longer name.
+    private static List<int> PlacesOf(ReadOnlySpan<byte> file, string from, string to)
+    {
         if (from.Length != to.Length || !to.All(char.IsAscii))
         {
             throw new ArgumentException("A path can only be swapped for another of the same length.");
         }
 
         var named = Encoding.ASCII.GetBytes(from + "\0");
-        var at = file.IndexOf(named);
-        if (at < 0 || file[(at + named.Length)..].IndexOf(named) >= 0)
+        var places = new List<int>();
+        for (var start = 0; file[start..].IndexOf(named) is var found and >= 0; start += found + named.Length)
         {
-            throw new ArgumentException($"{from} is not named exactly once.");
+            var at = start + found;
+            if (at > 0 && file[at - 1] != 0 && IsNameCharacter(file[at - 1]))
+            {
+                throw new ArgumentException($"{from} is part of a longer name.");
+            }
+
+            places.Add(at);
         }
 
-        if (at > 0 && file[at - 1] != 0)
-        {
-            throw new ArgumentException($"{from} is part of a longer name.");
-        }
+        return places;
+    }
 
+    private static bool IsNameCharacter(byte character) => char.IsAsciiLetterOrDigit((char)character) || character is (byte)'/' or (byte)'_' or (byte)'.' or (byte)'-';
+
+    private static byte[] Written(ReadOnlySpan<byte> file, List<int> places, string to)
+    {
         var swapped = file.ToArray();
-        Encoding.ASCII.GetBytes(to).CopyTo(swapped, at);
+        foreach (var at in places)
+        {
+            Encoding.ASCII.GetBytes(to).CopyTo(swapped, at);
+        }
+
         return swapped;
     }
 

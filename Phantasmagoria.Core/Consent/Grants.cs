@@ -112,14 +112,15 @@ public sealed record Grants(
 
     private static readonly ConditionalWeakTable<ImmutableList<SceneFurnishing>, ImmutableList<SceneFurnishing>> Bare = [];
 
-    // Without leave for uploaded pictures, posters are simply not hung.
+    // Without leave for uploaded pictures, posters are simply not hung and covered housing items stand plain.
     private ImmutableList<SceneFurnishing> Unpostered(ImmutableList<SceneFurnishing> furnishings) =>
-        Pictures || !furnishings.Exists(item => item.Model.IsPoster)
+        Pictures || !furnishings.Exists(item => item.Model.Picture is not null)
             ? furnishings
-            : Bare.GetValue(furnishings, held => held.RemoveAll(item => item.Model.IsPoster));
+            : Bare.GetValue(furnishings, held => held.RemoveAll(item => item.Model.IsPoster)
+                .ConvertAll(item => item.Model.IsCovered ? item with { Model = item.Model.Plain } : item));
 
     private static bool HasPictures(Scene scene) =>
-        scene.Lights.Exists(light => light.Picture is not null) || scene.Furnishings.Exists(item => item.Model.IsPoster);
+        scene.Lights.Exists(light => light.Picture is not null) || scene.Furnishings.Exists(item => item.Model.Picture is not null);
 
     private static readonly ConditionalWeakTable<ImmutableList<SceneLight>, ImmutableList<SceneLight>> Plain = [];
 

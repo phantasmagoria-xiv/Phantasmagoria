@@ -55,6 +55,9 @@ internal sealed unsafe class GoboProjector(ITextureProvider textures, IDataManag
     // Null for a still picture, or one not yet read.
     public PictureSheet? SheetOf(string digest) => PictureOf(digest)?.Sheet;
 
+    // The picture's frames as game textures, shared with posters and furnishings that play it. Null until read.
+    public ProjectedPicture? FramesOf(string digest) => PictureOf(digest);
+
     // Gives the pictures that were taken down: lights showing them are projected again, then Release lets their textures go.
     public IReadOnlyList<string> Forgotten()
     {
