@@ -31,7 +31,8 @@ public sealed class Plugin : IDalamudPlugin
     private const string ReleaseNotesSeenFileName = "release-notes.txt";
     private const string PictureFolderName = "pictures";
     private const string SceneryCatalogueFileName = "scenery.json";
-    private const string PosterFolderName = "posters";
+    private const string AssetFolderName = "assets";
+    private const string OldPosterFolderName = "posters";
     private const string TableauFolderName = "tableaux";
     private const string LanternSettingsFileName = "lantern.json";
     private const string ConsentFileName = "consent.json";
@@ -64,6 +65,9 @@ public sealed class Plugin : IDalamudPlugin
     private readonly PictureCache pictures;
     private readonly SceneryCatalogue sceneryCatalogue;
     private readonly PenumbraLink penumbra;
+    private readonly CoveredItems coveredItems;
+    private readonly MovingTextures movingOnPosters;
+    private readonly MovingTextures movingOnFurnishings;
     private readonly PhantasmCommand command;
 
     public Plugin(
@@ -97,7 +101,6 @@ public sealed class Plugin : IDalamudPlugin
         var transitions = new TransitionLog(TransitionLogCapacity, () => DateTimeOffset.UtcNow);
         var furnishingCatalogue = new FurnishingCatalogue(data);
         sceneryCatalogue = new SceneryCatalogue(Path.Combine(pluginInterface.ConfigDirectory.FullName, SceneryCatalogueFileName), data, log);
-        var furnishings = new FurnishingStage(new SharedGroupFunctions(scanner, capabilities), furnishingCatalogue, capabilities, transitions, log);
         var scenery = new SceneryStage(sceneryCatalogue, capabilities, transitions, log);
         lantern = new LanternLink(
             new LanternSettingsStore(Path.Combine(pluginInterface.ConfigDirectory.FullName, LanternSettingsFileName), log),
@@ -106,9 +109,23 @@ public sealed class Plugin : IDalamudPlugin
         pictures = new PictureCache(Path.Combine(pluginInterface.ConfigDirectory.FullName, PictureFolderName), lantern, () => sharing?.VenueHere?.VenueId, log);
         gobos = new GoboProjector(textures, data, pictures, log);
         penumbra = new PenumbraLink(pluginInterface, log);
-        var posterAssets = new PosterAssets(Path.Combine(pluginInterface.ConfigDirectory.FullName, PosterFolderName), data, textures, readback, pictures, penumbra, log);
-        var posters = new PosterStage(posterAssets, capabilities, transitions, log);
-        gobos.Forgot = posters.Unpicture;
+        ForgetOldPosters(Path.Combine(pluginInterface.ConfigDirectory.FullName, OldPosterFolderName));
+        var pictureFiles = new PictureTextures(Path.Combine(pluginInterface.ConfigDirectory.FullName, AssetFolderName), textures, readback, pictures);
+        var posterAssets = new PosterAssets(data, pictureFiles, penumbra, log);
+        coveredItems = new CoveredItems(data, pictureFiles, penumbra, log);
+        movingOnPosters = new MovingTextures(gobos, pictureFiles);
+        movingOnFurnishings = new MovingTextures(gobos, pictureFiles);
+        var furnishings = new FurnishingStage(new SharedGroupFunctions(scanner, capabilities), furnishingCatalogue, coveredItems, movingOnFurnishings, capabilities, transitions, log);
+        var posters = new PosterStage(posterAssets, movingOnPosters, capabilities, transitions, log);
+        gobos.Forgot = gone =>
+        {
+            posters.Unpicture(gone);
+            foreach (var digest in gone)
+            {
+                coveredItems.Forget(digest);
+                pictureFiles.Forget(digest);
+            }
+        };
         var lights = new LightStage(new LightFunctions(scanner, capabilities), gobos, capabilities, transitions, log);
         effectDetacher = new CharacterEffectDetacher(scanner, interop, capabilities, log);
         var effects = new EffectStage(scanner, capabilities, transitions, data, effectDetacher, log);
@@ -161,7 +178,7 @@ public sealed class Plugin : IDalamudPlugin
         realiser.Performed = () => cueDeck.PerformedLook;
         var showTime = new ShowTime { ServerMs = () => sharing.ServerTimeMs };
         furnishings.Show = scenery.Show = posters.Show = lights.Show = effects.Show = showTime;
-        lights.FlashingGranted = () => consent.Book.Grants.Flashing;
+        lights.FlashingGranted = furnishings.FlashingGranted = posters.FlashingGranted = () => consent.Book.Grants.Flashing;
         clubKit = new ClubKit(realiser, sharing, consent, showTime, lights, effects);
 
         suite = new StudioSuite(
@@ -197,7 +214,8 @@ public sealed class Plugin : IDalamudPlugin
             clubKit,
             pictures,
             sceneryCatalogue,
-            () => posterAssets.WhyNot);
+            () => posterAssets.WhyNot,
+            coveredItems);
         framework.Update += TellLanternWhereWeAre;
         playbillEntry = new PlaybillEntry(dtrBar, framework, consent, suite.Playbill.Toggle);
         command = new PhantasmCommand(
@@ -260,6 +278,21 @@ public sealed class Plugin : IDalamudPlugin
         suite.MacroIconKeeper.Look();
     }
 
+    // Posters were once kept in a folder of their own, made from a panel that could not show transparency.
+    private static void ForgetOldPosters(string folder)
+    {
+        try
+        {
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, true);
+            }
+        }
+        catch (IOException)
+        {
+        }
+    }
+
     // Once for each login, and again every so often until the game has the estates to hand.
     private void VouchForTheHousesOfThisCharacter()
     {
@@ -300,6 +333,8 @@ public sealed class Plugin : IDalamudPlugin
         windows.RemoveAllWindows();
         realiser.Dispose();
         liveState.Dispose();
+        movingOnPosters.Dispose();
+        movingOnFurnishings.Dispose();
         penumbra.Dispose();
         environmentHook.Dispose();
         timeAndWeatherHooks.Dispose();

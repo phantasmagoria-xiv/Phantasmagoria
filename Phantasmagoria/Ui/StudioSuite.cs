@@ -10,6 +10,7 @@ using Phantasmagoria.Diagnostics;
 using Phantasmagoria.Interop.Atmosphere;
 using Phantasmagoria.Interop.Collision;
 using Phantasmagoria.Interop.Effects;
+using Phantasmagoria.Interop.Assets;
 using Phantasmagoria.Interop.Furnishing;
 using Phantasmagoria.Interop.Lighting;
 using Phantasmagoria.Interop.Macros;
@@ -80,7 +81,8 @@ internal sealed class StudioSuite
         ClubKit clubKit,
         PictureCache pictures,
         SceneryCatalogue sceneryCatalogue,
-        Func<string?> whyNoPosters)
+        Func<string?> whyNoPosters,
+        CoveredItems coveredItems)
     {
         this.log = log;
         this.lantern = lantern;
@@ -128,7 +130,8 @@ internal sealed class StudioSuite
                 new ReachEditor(bench, liveState),
                 new StateEditor(bench, furnishingCatalogue, furnishings),
                 new ZoneEditor(bench, zoneBoard, new EnvironmentEditor(bench, zoneBoard, skies, weathers, timeAndWeather)),
-                new GoboPicker(textures, pictures, TroupeHere)),
+                new GoboPicker(textures, pictures, TroupeHere),
+                new CoverEditor(bench, textures, pictures, coveredItems, TroupeHere)),
             new FurnishingBrowser(bench, furnishingCatalogue, icons),
             new SceneryBrowser(bench, sceneryCatalogue),
             new PicturesPanel(bench, textures, pictures, TroupeHere, page => lantern.OpenLightbox(page), whyNoPosters),

@@ -12,7 +12,7 @@ namespace Phantasmagoria.Interop.Assets;
 
 // The scene's posters: a picture on a plain panel, its scale the poster's width and height in yalms and its position
 // the middle of its foot. A poster waits until its files are made and served, and goes when the scene drops it.
-internal sealed unsafe class PosterStage(PosterAssets assets, CapabilityRegistry capabilities, TransitionLog transitions, IPluginLog log) : ISceneStage
+internal sealed unsafe class PosterStage(PosterAssets assets, MovingTextures moving, CapabilityRegistry capabilities, TransitionLog transitions, IPluginLog log) : ISceneStage
 {
     private sealed record Placed(nint Address, SceneFurnishing Item);
 
@@ -22,6 +22,8 @@ internal sealed unsafe class PosterStage(PosterAssets assets, CapabilityRegistry
     private float presence = 1f;
 
     public ShowTime Show { get; set; } = new();
+
+    public Func<bool> FlashingGranted { get; set; } = () => false;
 
     public int LiveCount => placed.Count;
 
@@ -80,14 +82,16 @@ internal sealed unsafe class PosterStage(PosterAssets assets, CapabilityRegistry
             }
         }
 
-        var moving = 0;
+        var movingCount = 0;
         foreach (var poster in placed.Values)
         {
-            if (visible && poster.Item.Motion is { Moves: true } && moving++ < Motion.MostMovingFurnishings)
+            if (visible && poster.Item.Motion is { Moves: true } && movingCount++ < Motion.MostMovingFurnishings)
             {
                 Place(poster);
             }
         }
+
+        moving.Play(placed.Values.Select(poster => (poster.Address, 1)), Show.Seconds, FlashingGranted());
     }
 
     public void SetVisible(bool shouldBeVisible)
@@ -117,6 +121,7 @@ internal sealed unsafe class PosterStage(PosterAssets assets, CapabilityRegistry
             }
         }
 
+        moving.Play([], Show.Seconds, false);
         assets.Serve(new HashSet<string>());
         visible = true;
     }
@@ -128,6 +133,8 @@ internal sealed unsafe class PosterStage(PosterAssets assets, CapabilityRegistry
         {
             Destroy(id, existing);
         }
+
+        moving.Play(placed.Values.Select(poster => (poster.Address, 1)), Show.Seconds, FlashingGranted());
 
         foreach (var digest in gone)
         {

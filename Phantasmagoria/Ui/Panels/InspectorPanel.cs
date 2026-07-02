@@ -20,7 +20,8 @@ internal sealed class InspectorPanel(
     ReachEditor reach,
     StateEditor states,
     ZoneEditor zones,
-    GoboPicker gobos) : IStudioPanel
+    GoboPicker gobos,
+    CoverEditor cover) : IStudioPanel
 {
     private readonly LabelEditor labels = new(bench);
     private (Scene? Scene, int Changes) lightsFor;
@@ -57,6 +58,11 @@ internal sealed class InspectorPanel(
         if (facts.Furnishings > 0 && ImGui.CollapsingHeader(facts.Furnishings == 1 ? "Furnishing" : $"Furnishings ({facts.Furnishings})###furnishings", ImGuiTreeNodeFlags.DefaultOpen))
         {
             DrawFurnishings();
+        }
+
+        if (cover.Takes(facts) && ImGui.CollapsingHeader("Picture", ImGuiTreeNodeFlags.DefaultOpen))
+        {
+            cover.Draw();
         }
 
         if (facts.Lights > 0 && ImGui.CollapsingHeader(facts.Lights == 1 ? "Light" : $"Lights ({facts.Lights})###lights", ImGuiTreeNodeFlags.DefaultOpen))
