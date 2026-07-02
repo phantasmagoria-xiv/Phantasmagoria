@@ -55,6 +55,7 @@ internal sealed class FurnishingCatalogue
 
     public string NameOf(FurnishingModel model) =>
         model.IsScenery ? SceneryCatalogue.PrettyName(model.ScenePath ?? "scenery.mdl")
+        : model.IsPoster ? "Poster"
         : allowedByModel.TryGetValue(model, out var entry) ? entry.Name : model.SharedGroupPath;
 
     public uint? IconOf(FurnishingModel model) =>
@@ -63,7 +64,7 @@ internal sealed class FurnishingCatalogue
     // The states the model's own file says it can be switched between: lit and dark, open and closed.
     public FurnishingStates StatesOf(FurnishingModel model)
     {
-        if (model.IsScenery)
+        if (!model.IsHousingItem)
         {
             return FurnishingStates.None;
         }

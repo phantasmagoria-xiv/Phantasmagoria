@@ -79,12 +79,14 @@ internal sealed class StudioSuite
         CueDeck cueDeck,
         ClubKit clubKit,
         PictureCache pictures,
-        SceneryCatalogue sceneryCatalogue)
+        SceneryCatalogue sceneryCatalogue,
+        Func<string?> whyNoPosters)
     {
         this.log = log;
         this.lantern = lantern;
         this.consent = consent;
         this.placement = placement;
+        Guid? TroupeHere() => sharing.VenueHere?.TroupeId is { } troupe && troupe != Guid.Empty ? troupe : null;
 
         var layouts = new StudioLayoutStore(Path.Combine(configDirectory, LayoutFileName), log);
         cueHotkeys = new CueHotkeys(cueDeck, keys, layouts);
@@ -126,9 +128,10 @@ internal sealed class StudioSuite
                 new ReachEditor(bench, liveState),
                 new StateEditor(bench, furnishingCatalogue, furnishings),
                 new ZoneEditor(bench, zoneBoard, new EnvironmentEditor(bench, zoneBoard, skies, weathers, timeAndWeather)),
-                new GoboPicker(textures, pictures, () => sharing.VenueHere?.TroupeId is { } troupe && troupe != Guid.Empty ? troupe : null)),
+                new GoboPicker(textures, pictures, TroupeHere)),
             new FurnishingBrowser(bench, furnishingCatalogue, icons),
             new SceneryBrowser(bench, sceneryCatalogue),
+            new PicturesPanel(bench, textures, pictures, TroupeHere, page => lantern.OpenLightbox(page), whyNoPosters),
             new LightBrowser(bench),
             new EffectBrowser(bench, effectCatalogue),
             new PrefabBrowser(bench, furnishingCatalogue, new PrefabStore(Path.Combine(configDirectory, PrefabLibraryFileName), log)),
