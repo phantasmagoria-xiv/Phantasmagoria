@@ -21,7 +21,6 @@ internal sealed unsafe class LightStage(
 
     private readonly Dictionary<Guid, Placed> placed = [];
     private readonly Dictionary<Guid, LightShape> shapes = [];
-    private const double SafeChangesPerSecond = 3;
 
     private readonly Dictionary<Guid, LightPattern> patterns = [];
     private readonly HashSet<Guid> refused = [];
@@ -167,15 +166,12 @@ internal sealed unsafe class LightStage(
         Pattern(frame.Id, placed[frame.Id]);
     }
 
-    // Without leave to flash, a moving picture changes at most three times a second, the most that is safe to see.
-    private double PictureClock() => FlashingGranted() ? Show.Seconds : Math.Floor(Show.Seconds * SafeChangesPerSecond) / SafeChangesPerSecond;
-
     private void Pattern(Guid id, Placed existing)
     {
         var wanted = patterns.GetValueOrDefault(id);
         if (wanted?.Picture is { } picture && gobos.SheetOf(picture) is { } sheet)
         {
-            wanted = wanted with { Frame = sheet.FrameAt(PictureClock()) };
+            wanted = wanted with { Frame = sheet.FrameAt(Show.Seconds, FlashingGranted()) };
         }
 
         if (wanted != existing.Pattern)
