@@ -161,9 +161,14 @@ public static class TableauWire
             ModelKey = furnishing.Model.ModelKey,
             ModelPath = furnishing.Model.ScenePath ?? string.Empty,
             Picture = PictureDigest.ToWire(furnishing.Model.Picture),
+            Surface = furnishing.Model.IsCovered ? (uint)furnishing.Model.Surface : 0,
             Collides = furnishing.Collides && furnishing.Model.IsHousingItem,
         },
     })));
+
+    // A picture that is no real digest, or a surface past any item's, leaves the item plain.
+    private static FurnishingModel Covered(FurnishingModel item, Wire.Furnishing furnishing) =>
+        furnishing.Surface < FurnishingModel.MostSurfaces ? item.Covered(PictureDigest.FromWire(furnishing.Picture), (int)furnishing.Surface) : item;
 
     private static SceneFurnishing? FurnishingFrom(Wire.Entity entity)
     {
@@ -180,8 +185,8 @@ public static class TableauWire
         {
             Wire.FurnishingKind.Scenery => FurnishingModel.Scenery(furnishing.ModelPath),
             Wire.FurnishingKind.Poster => FurnishingModel.Poster(PictureDigest.FromWire(furnishing.Picture)!),
-            Wire.FurnishingKind.Outdoor => new FurnishingModel(FurnishingKind.Outdoor, (ushort)furnishing.ModelKey),
-            _ => new FurnishingModel(FurnishingKind.Indoor, (ushort)furnishing.ModelKey),
+            Wire.FurnishingKind.Outdoor => Covered(new FurnishingModel(FurnishingKind.Outdoor, (ushort)furnishing.ModelKey), furnishing),
+            _ => Covered(new FurnishingModel(FurnishingKind.Indoor, (ushort)furnishing.ModelKey), furnishing),
         };
         var placement = new Placement(
             FromWire(entity.Transform.Position),
