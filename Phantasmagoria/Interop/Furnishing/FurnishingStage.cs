@@ -189,7 +189,7 @@ internal sealed unsafe class FurnishingStage(
 
     private void Create(SceneFurnishing item)
     {
-        if (item.Model.IsScenery)
+        if (!item.Model.IsHousingItem)
         {
             return;
         }

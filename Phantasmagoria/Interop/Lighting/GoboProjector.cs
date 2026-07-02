@@ -49,6 +49,9 @@ internal sealed unsafe class GoboProjector(ITextureProvider textures, IDataManag
         return shown;
     }
 
+    // Others showing pictures hear of take-downs here, since the list of them is handed out once.
+    public Action<IReadOnlyList<string>> Forgot { get; set; } = _ => { };
+
     // Null for a still picture, or one not yet read.
     public PictureSheet? SheetOf(string digest) => PictureOf(digest)?.Sheet;
 
@@ -56,6 +59,11 @@ internal sealed unsafe class GoboProjector(ITextureProvider textures, IDataManag
     public IReadOnlyList<string> Forgotten()
     {
         var gone = pictures.DropTakenDown();
+        if (gone.Count > 0)
+        {
+            Forgot(gone);
+        }
+
         foreach (var digest in gone)
         {
             if (pictured.Remove(digest, out var loading))

@@ -10,6 +10,7 @@ using Phantasmagoria.Core.Environment;
 using Phantasmagoria.Core.Lantern;
 using Phantasmagoria.Core.Safety;
 using Phantasmagoria.Core.Scenes;
+using Phantasmagoria.Interop.Assets;
 using Phantasmagoria.Interop.Atmosphere;
 using Phantasmagoria.Interop.Effects;
 using Phantasmagoria.Interop.Furnishing;
@@ -30,6 +31,7 @@ public sealed class Plugin : IDalamudPlugin
     private const string ReleaseNotesSeenFileName = "release-notes.txt";
     private const string PictureFolderName = "pictures";
     private const string SceneryCatalogueFileName = "scenery.json";
+    private const string PosterFolderName = "posters";
     private const string TableauFolderName = "tableaux";
     private const string LanternSettingsFileName = "lantern.json";
     private const string ConsentFileName = "consent.json";
@@ -61,6 +63,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly GoboProjector gobos;
     private readonly PictureCache pictures;
     private readonly SceneryCatalogue sceneryCatalogue;
+    private readonly PenumbraLink penumbra;
     private readonly PhantasmCommand command;
 
     public Plugin(
@@ -78,6 +81,7 @@ public sealed class Plugin : IDalamudPlugin
         IGameInteropProvider interop,
         IGameGui gameGui,
         ITextureProvider textures,
+        ITextureReadbackProvider readback,
         IKeyState keys,
         IPluginLog log)
     {
@@ -101,6 +105,10 @@ public sealed class Plugin : IDalamudPlugin
             log);
         pictures = new PictureCache(Path.Combine(pluginInterface.ConfigDirectory.FullName, PictureFolderName), lantern, () => sharing?.VenueHere?.VenueId, log);
         gobos = new GoboProjector(textures, data, pictures, log);
+        penumbra = new PenumbraLink(pluginInterface, log);
+        var posterAssets = new PosterAssets(Path.Combine(pluginInterface.ConfigDirectory.FullName, PosterFolderName), data, textures, readback, pictures, penumbra, log);
+        var posters = new PosterStage(posterAssets, capabilities, transitions, log);
+        gobos.Forgot = posters.Unpicture;
         var lights = new LightStage(new LightFunctions(scanner, capabilities), gobos, capabilities, transitions, log);
         effectDetacher = new CharacterEffectDetacher(scanner, interop, capabilities, log);
         var effects = new EffectStage(scanner, capabilities, transitions, data, effectDetacher, log);
@@ -112,7 +120,7 @@ public sealed class Plugin : IDalamudPlugin
             panic,
             crashMarker,
             director,
-            [furnishings, scenery, lights, effects],
+            [furnishings, scenery, posters, lights, effects],
             new StageLocator(clientState, playerState, data),
             objects);
         environmentHook = new EnvironmentStateHook(scanner, interop, capabilities, director, log);
@@ -131,6 +139,7 @@ public sealed class Plugin : IDalamudPlugin
             new SceneEditor(),
             furnishings,
             scenery,
+            posters,
             lights,
             effects);
 
@@ -151,7 +160,7 @@ public sealed class Plugin : IDalamudPlugin
         realiser.Perform = cueDeck.Perform;
         realiser.Performed = () => cueDeck.PerformedLook;
         var showTime = new ShowTime { ServerMs = () => sharing.ServerTimeMs };
-        furnishings.Show = scenery.Show = lights.Show = effects.Show = showTime;
+        furnishings.Show = scenery.Show = posters.Show = lights.Show = effects.Show = showTime;
         lights.FlashingGranted = () => consent.Book.Grants.Flashing;
         clubKit = new ClubKit(realiser, sharing, consent, showTime, lights, effects);
 
@@ -187,7 +196,8 @@ public sealed class Plugin : IDalamudPlugin
             cueDeck,
             clubKit,
             pictures,
-            sceneryCatalogue);
+            sceneryCatalogue,
+            () => posterAssets.WhyNot);
         framework.Update += TellLanternWhereWeAre;
         playbillEntry = new PlaybillEntry(dtrBar, framework, consent, suite.Playbill.Toggle);
         command = new PhantasmCommand(
@@ -290,6 +300,7 @@ public sealed class Plugin : IDalamudPlugin
         windows.RemoveAllWindows();
         realiser.Dispose();
         liveState.Dispose();
+        penumbra.Dispose();
         environmentHook.Dispose();
         timeAndWeatherHooks.Dispose();
         effectDetacher.Dispose();
