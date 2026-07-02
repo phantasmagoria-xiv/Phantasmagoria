@@ -5,7 +5,7 @@ using BgObject = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.BgObject;
 
 namespace Phantasmagoria.Interop.Furnishing;
 
-// A zone model made free-standing: drawn, lit and shadowed by the game, with no collision of its own.
+// A zone model made free-standing: drawn, lit and shadowed by the game. Its collision, when wanted, is SceneryCollider's.
 internal static unsafe class SceneryFunctions
 {
     public static BgObject* Create(string path, Placement placement, float presence)
