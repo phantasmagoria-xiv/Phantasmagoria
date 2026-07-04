@@ -38,6 +38,9 @@ public readonly partial record struct FurnishingModel(
     [JsonIgnore]
     public bool IsHousingItem => Kind is FurnishingKind.Indoor or FurnishingKind.Outdoor;
 
+    // A poster is a picture in the air; anything else may be made solid.
+    public bool CanCollide => IsHousingItem || IsScenery;
+
     [JsonIgnore]
     public string SharedGroupPath => Kind switch
     {

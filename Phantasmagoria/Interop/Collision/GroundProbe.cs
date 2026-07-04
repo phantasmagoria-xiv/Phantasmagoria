@@ -6,8 +6,8 @@ using Phantasmagoria.Core.Studio;
 
 namespace Phantasmagoria.Interop.Collision;
 
-// Asks the game's own collision for the ground under a point: floors, terrain and the house's real furniture.
-// What Phantasmagoria places has no collision, so an item never lands on itself. To be called on the framework thread.
+// Asks the game's own collision for the ground under a point: floors, terrain, the house's real furniture and whatever
+// the host has made solid. To be called on the framework thread.
 internal sealed unsafe class GroundProbe(IPluginLog log)
 {
     private const float StartsAbove = 1f;
