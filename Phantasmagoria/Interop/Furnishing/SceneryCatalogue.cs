@@ -5,12 +5,14 @@ using System.Text;
 using System.Text.Json;
 using Dalamud.Plugin.Services;
 using Lumina.Data.Files;
+using Lumina.Data.Parsing.Layer;
 using Lumina.Excel.Sheets;
 using Phantasmagoria.Core.Furnishings;
 
 namespace Phantasmagoria.Interop.Furnishing;
 
-internal sealed record SceneryEntry(string Path, string Zone, string Name);
+// Collision names the game's own collision mesh for the model, where a zone gives it one.
+internal sealed record SceneryEntry(string Path, string Zone, string Name, string? Collision = null);
 
 internal enum ScenerySize
 {
@@ -43,7 +45,10 @@ internal sealed class SceneryCatalogue
 
     private sealed record Shelf(IReadOnlyList<SceneryEntry> All, IReadOnlyList<string> Zones, HashSet<string> Known);
 
-    private sealed record Cached(string Version, List<SceneryEntry> Entries, Dictionary<string, float>? Largest = null);
+    private sealed record Cached(string Version, List<SceneryEntry> Entries, Dictionary<string, float>? Largest = null, int Layout = 0);
+
+    // Raised when what is kept for each model changes, so an older list is read again.
+    private const int CurrentLayout = 2;
 
     public SceneryCatalogue(string cacheFile, IDataManager data, IPluginLog log)
     {
@@ -72,6 +77,23 @@ internal sealed class SceneryCatalogue
         model.ScenePath is { } path ? $"{Begin().All.FirstOrDefault(entry => entry.Path == path)?.Name ?? PrettyName(path)}" : "Scenery";
 
     public SceneryEntry? Find(string path) => Begin().All.FirstOrDefault(entry => entry.Path == path);
+
+    public string? CollisionOf(string path) => Find(path)?.Collision;
+
+    // The model's own bounds about its origin, for a box where the zone gives it no collision mesh.
+    public (Vector3 Min, Vector3 Max)? BoundsOf(string path)
+    {
+        try
+        {
+            return data.GetFile<MdlFile>(path)?.BoundingBoxes is { Min.Length: >= 3, Max.Length: >= 3 } box
+                ? (new Vector3(box.Min[0], box.Min[1], box.Min[2]), new Vector3(box.Max[0], box.Max[1], box.Max[2]))
+                : null;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
 
     // Width, height and depth in yalms, read from the model's own bounds.
     public Vector3? SizeOf(string path) => sizes.GetOrAdd(path, Measure);
@@ -105,7 +127,7 @@ internal sealed class SceneryCatalogue
         {
             version = data.GameData.Repositories.TryGetValue("ffxiv", out var repository) ? repository.Version : "unknown";
             var cached = Cache(version);
-            var entries = (cached?.Entries ?? Scan()).ConvertAll(entry => entry with { Name = PrettyName(entry.Path) });
+            var entries = (cached is { Layout: CurrentLayout } ? cached.Entries : Scan()).ConvertAll(entry => entry with { Name = PrettyName(entry.Path) });
             foreach (var (path, side) in cached?.Largest ?? [])
             {
                 largest[path] = side;
@@ -155,7 +177,7 @@ internal sealed class SceneryCatalogue
     {
         if (shelf.All.Count > 0)
         {
-            File.WriteAllText(cacheFile, JsonSerializer.Serialize(new Cached(version, [.. shelf.All], new Dictionary<string, float>(largest))));
+            File.WriteAllText(cacheFile, JsonSerializer.Serialize(new Cached(version, [.. shelf.All], new Dictionary<string, float>(largest), CurrentLayout)));
         }
     }
 
@@ -205,17 +227,47 @@ internal sealed class SceneryCatalogue
                     continue;
                 }
 
+                var collisions = CollisionsIn(folder + layer);
                 foreach (var path in ModelPaths(file.Data))
                 {
                     if (!found.ContainsKey(path) && FurnishingModel.IsAScenePath(path) && !LeftOut.Any(path.Contains) && data.FileExists(path))
                     {
-                        found[path] = new SceneryEntry(path, zone, PrettyName(path));
+                        found[path] = new SceneryEntry(path, zone, PrettyName(path), collisions.GetValueOrDefault(path));
+                    }
+                    else if (found.TryGetValue(path, out var known) && known.Collision is null && collisions.TryGetValue(path, out var collision))
+                    {
+                        found[path] = known with { Collision = collision };
                     }
                 }
             }
         }
 
         return [.. found.Values.OrderBy(entry => entry.Zone, StringComparer.OrdinalIgnoreCase).ThenBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase)];
+    }
+
+    // The collision mesh each placed model is given, where the level names one that exists.
+    private Dictionary<string, string> CollisionsIn(string layerFile)
+    {
+        var collisions = new Dictionary<string, string>(StringComparer.Ordinal);
+        try
+        {
+            foreach (var instance in data.GetFile<LgbFile>(layerFile)?.Layers.SelectMany(layer => layer.InstanceObjects) ?? [])
+            {
+                if (instance.Object is LayerCommon.BGInstanceObject part
+                    && part.CollisionAssetPath.EndsWith(".pcb", StringComparison.Ordinal)
+                    && !collisions.ContainsKey(part.AssetPath)
+                    && data.FileExists(part.CollisionAssetPath))
+                {
+                    collisions[part.AssetPath] = part.CollisionAssetPath;
+                }
+            }
+        }
+        catch (Exception failure)
+        {
+            log.Debug(failure, "The collision in {Layer} could not be read", layerFile);
+        }
+
+        return collisions;
     }
 
     private static IEnumerable<string> ModelPaths(byte[] bytes)

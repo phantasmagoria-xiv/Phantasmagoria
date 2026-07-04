@@ -1,3 +1,4 @@
+using System.Numerics;
 using Dalamud.Plugin.Services;
 using Phantasmagoria.Core.Capabilities;
 using Phantasmagoria.Core.Diagnostics;
@@ -10,9 +11,10 @@ namespace Phantasmagoria.Interop.Furnishing;
 
 // The scene's scenery: the furnishings that name a zone model rather than a housing item. Housing items are the
 // furnishing stage's. Scenery that the catalogue has not yet read waits, and scenery it does not list is never made.
+// Scenery the host made solid gets a collider of its own while it is shown.
 internal sealed unsafe class SceneryStage(SceneryCatalogue catalogue, CapabilityRegistry capabilities, TransitionLog transitions, IPluginLog log) : ISceneStage
 {
-    private sealed record Placed(nint Address, SceneFurnishing Item);
+    private sealed record Placed(nint Address, SceneFurnishing Item, SceneryCollider.Made? Solid = null);
 
     private readonly Dictionary<Guid, Placed> placed = [];
     private readonly HashSet<Guid> refused = [];
@@ -68,6 +70,7 @@ internal sealed unsafe class SceneryStage(SceneryCatalogue catalogue, Capability
             {
                 placed[id] = existing with { Item = item };
                 Place(placed[id]);
+                Solidify(id);
             }
         }
 
@@ -119,9 +122,10 @@ internal sealed unsafe class SceneryStage(SceneryCatalogue catalogue, Capability
         }
 
         visible = shouldBeVisible;
-        foreach (var model in placed.Values)
+        foreach (var (id, model) in placed.ToArray())
         {
             SceneryFunctions.SetVisible((BgObject*)model.Address, shouldBeVisible);
+            Solidify(id);
         }
     }
 
@@ -159,15 +163,49 @@ internal sealed unsafe class SceneryStage(SceneryCatalogue catalogue, Capability
         }
 
         placed[item.Id] = new Placed((nint)model, item);
+        Solidify(item.Id);
     }
 
-    private void Place(Placed model) => SceneryFunctions.Place((BgObject*)model.Address, Standing(model.Item), presence);
+    private void Place(Placed model)
+    {
+        SceneryFunctions.Place((BgObject*)model.Address, Standing(model.Item), presence);
+        if (model.Solid is { } solid)
+        {
+            SceneryCollider.Place(solid, Standing(model.Item), presence);
+        }
+    }
+
+    private void Solidify(Guid id)
+    {
+        var model = placed[id];
+        var wanted = visible && model.Item.Collides;
+        if (wanted == model.Solid is not null)
+        {
+            return;
+        }
+
+        if (model.Solid is { } solid)
+        {
+            SceneryCollider.Remove(solid);
+            placed[id] = model with { Solid = null };
+            return;
+        }
+
+        var path = model.Item.Model.ScenePath!;
+        var (min, max) = catalogue.BoundsOf(path) ?? (-Vector3.One / 2, Vector3.One / 2);
+        placed[id] = model with { Solid = SceneryCollider.Add(catalogue.CollisionOf(path), min, max, Standing(model.Item), presence) };
+    }
 
     private Placement Standing(SceneFurnishing item) =>
         item.Motion is { Moves: true } motion ? motion.At(item.Placement, Show.Tempo, Show.Seconds) : item.Placement;
 
     private void Destroy(Guid id, Placed existing)
     {
+        if (existing.Solid is { } solid)
+        {
+            SceneryCollider.Remove(solid);
+        }
+
         SceneryFunctions.Destroy((BgObject*)existing.Address);
         placed.Remove(id);
     }

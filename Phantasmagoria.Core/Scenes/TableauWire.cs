@@ -162,7 +162,7 @@ public static class TableauWire
             ModelPath = furnishing.Model.ScenePath ?? string.Empty,
             Picture = PictureDigest.ToWire(furnishing.Model.Picture),
             Surface = furnishing.Model.IsCovered ? (uint)furnishing.Model.Surface : 0,
-            Collides = furnishing.Collides && furnishing.Model.IsHousingItem,
+            Collides = furnishing.Collides && furnishing.Model.CanCollide,
         },
     })));
 
@@ -200,7 +200,7 @@ public static class TableauWire
             Name = NameOf(entity),
             Tag = TagOf(entity),
             Note = NoteOf(entity),
-            Collides = furnishing.Collides && model.IsHousingItem,
+            Collides = furnishing.Collides && model.CanCollide,
         };
     }
 
