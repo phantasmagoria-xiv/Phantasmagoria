@@ -8,7 +8,9 @@ public readonly partial record struct FurnishingModel(
     ushort ModelKey,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ScenePath = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Picture = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int Surface = 0)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int Surface = 0,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Shape = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] uint? Tint = null)
 {
     public const int LongestScenePath = 160;
 
@@ -19,11 +21,18 @@ public readonly partial record struct FurnishingModel(
 
     public static FurnishingModel Poster(string picture) => new(FurnishingKind.Poster, 0, Picture: picture);
 
+    // Tint is red, green and blue in the low three bytes.
+    public static FurnishingModel Made(string shape, string? picture = null, uint? tint = null) =>
+        new(FurnishingKind.Model, 0, Picture: picture, Shape: shape, Tint: tint & 0xFFFFFF);
+
     // A housing item with a group picture over one of its surfaces, or plain again.
     public FurnishingModel Covered(string? picture, int surface) => picture is null ? Plain : this with { Picture = picture, Surface = surface };
 
     [JsonIgnore]
-    public FurnishingModel Plain => IsPoster ? this : this with { Picture = null, Surface = 0 };
+    public FurnishingModel Plain => IsPoster || IsMade ? this : this with { Picture = null, Surface = 0 };
+
+    [JsonIgnore]
+    public bool IsMade => Kind == FurnishingKind.Model;
 
     [JsonIgnore]
     public bool IsCovered => IsHousingItem && Picture is not null;
@@ -39,7 +48,8 @@ public readonly partial record struct FurnishingModel(
     public bool IsHousingItem => Kind is FurnishingKind.Indoor or FurnishingKind.Outdoor;
 
     // A poster is a picture in the air; anything else may be made solid.
-    public bool CanCollide => IsHousingItem || IsScenery;
+    [JsonIgnore]
+    public bool CanCollide => IsHousingItem || IsScenery || IsMade;
 
     [JsonIgnore]
     public string SharedGroupPath => Kind switch

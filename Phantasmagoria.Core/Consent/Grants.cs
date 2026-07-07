@@ -20,8 +20,8 @@ public enum SceneKind
 // What the player lets a troupe change for them. A kind that is not granted is never realised, whoever sends it.
 // Flashing is the one kind withheld until the player asks for it: without it strobes hold steady and hard-edged
 // chases and patterns fade instead of snapping. Without Blocking every furnishing can be walked through.
-// Pictures, the images a venue's hosts uploaded themselves, also wait until the player turns them on; without them a light
-// that would project one is still shown, plain or with its game pattern.
+// Pictures, the images and models a venue's hosts uploaded themselves, also wait until the player turns them on; without
+// them a light that would project one is still shown, plain or with its game pattern.
 public sealed record Grants(
     bool Environment = true,
     bool TimeAndWeather = true,
@@ -112,15 +112,17 @@ public sealed record Grants(
 
     private static readonly ConditionalWeakTable<ImmutableList<SceneFurnishing>, ImmutableList<SceneFurnishing>> Bare = [];
 
-    // Without leave for uploaded pictures, posters are simply not hung and covered housing items stand plain.
+    // Without leave for uploads, posters and the group's own models are simply not shown and covered housing items stand plain.
     private ImmutableList<SceneFurnishing> Unpostered(ImmutableList<SceneFurnishing> furnishings) =>
-        Pictures || !furnishings.Exists(item => item.Model.Picture is not null)
+        Pictures || !furnishings.Exists(IsUploaded)
             ? furnishings
-            : Bare.GetValue(furnishings, held => held.RemoveAll(item => item.Model.IsPoster)
+            : Bare.GetValue(furnishings, held => held.RemoveAll(item => item.Model.IsPoster || item.Model.IsMade)
                 .ConvertAll(item => item.Model.IsCovered ? item with { Model = item.Model.Plain } : item));
 
+    private static bool IsUploaded(SceneFurnishing item) => item.Model.Picture is not null || item.Model.IsMade;
+
     private static bool HasPictures(Scene scene) =>
-        scene.Lights.Exists(light => light.Picture is not null) || scene.Furnishings.Exists(item => item.Model.Picture is not null);
+        scene.Lights.Exists(light => light.Picture is not null) || scene.Furnishings.Exists(IsUploaded);
 
     private static readonly ConditionalWeakTable<ImmutableList<SceneLight>, ImmutableList<SceneLight>> Plain = [];
 

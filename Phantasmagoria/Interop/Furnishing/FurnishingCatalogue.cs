@@ -56,6 +56,7 @@ internal sealed class FurnishingCatalogue
     public string NameOf(FurnishingModel model) =>
         model.IsScenery ? SceneryCatalogue.PrettyName(model.ScenePath ?? "scenery.mdl")
         : model.IsPoster ? "Poster"
+        : model.IsMade ? "Model"
         : allowedByModel.TryGetValue(model.Plain, out var entry) ? entry.Name : model.SharedGroupPath;
 
     public uint? IconOf(FurnishingModel model) =>
