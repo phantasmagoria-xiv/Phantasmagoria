@@ -17,6 +17,11 @@ public sealed record PictureLibrary(IReadOnlyList<GroupPicture> Images);
 
 public sealed record RefusedPictures(IReadOnlyList<string> Digests);
 
+// A group's own model. Picture is the one Lantern took from the upload to paint it, if it carried one.
+public sealed record GroupModel(string Digest, string Name, int Triangles, int Frames = 1, string? Picture = null);
+
+public sealed record ModelLibrary(IReadOnlyList<GroupModel> Models);
+
 public sealed record HouseAddress(int WorldId, int TerritoryType, int Ward, int Plot);
 
 public sealed record VenueYard(float[] Anchor, float Radius);

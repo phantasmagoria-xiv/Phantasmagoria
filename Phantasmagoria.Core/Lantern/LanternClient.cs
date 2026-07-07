@@ -145,6 +145,19 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
     public async Task<IReadOnlyList<GroupPicture>> ListPicturesAsync(Guid troupeId, CancellationToken cancellation) =>
         (await SendAsync<PictureLibrary>(HttpMethod.Get, $"troupes/{troupeId}/images", null, Speaking.AsTheCharacter, cancellation)).Images;
 
+    public async Task<byte[]> FetchModelAsync(Guid venueId, string digest, CancellationToken cancellation)
+    {
+        using var response = await SendWithACurrentTokenAsync(HttpMethod.Get, $"venues/{venueId}/models/{digest}", () => null, Speaking.AsTheCharacter, cancellation);
+        await ThrowIfRefusedAsync(response, cancellation);
+        return await response.Content.ReadAsByteArrayAsync(cancellation);
+    }
+
+    public async Task<IReadOnlyList<string>> RefusedModelsAsync(CancellationToken cancellation) =>
+        (await SendAsync<RefusedPictures>(HttpMethod.Get, "models/refused", null, Speaking.AsTheCharacter, cancellation)).Digests;
+
+    public async Task<IReadOnlyList<GroupModel>> ListModelsAsync(Guid troupeId, CancellationToken cancellation) =>
+        (await SendAsync<ModelLibrary>(HttpMethod.Get, $"troupes/{troupeId}/models", null, Speaking.AsTheCharacter, cancellation)).Models;
+
     // Asked without a token, so a plugin that has not linked yet still hears of maintenance and outages.
     public async Task<IReadOnlyList<Announcement>> FetchAnnouncementsAsync(CancellationToken cancellation)
     {
