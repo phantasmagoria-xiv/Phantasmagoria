@@ -16,6 +16,18 @@ internal static class ReleaseNotes
     // Newest first, and only what someone using the plugin would notice.
     public static readonly Release[] All =
     [
+        new("0.8",
+        [
+            Important("Pictures and models need Penumbra."),
+            Highlight("Added group pictures."),
+            Entry("Hang them as posters, put them on housing items or project them through lights.", 1),
+            Entry("Moving pictures work too.", 1),
+            Entry("Pictures have their own consent switch.", 1),
+            Highlight("Added models uploaded by a group."),
+            Highlight("Added scenery from the game's zones."),
+            Entry("Furnishings and scenery can now be made solid. Guests can refuse being blocked."),
+            Entry("Service announcements are now shown in chat, the Playbill and the Studio."),
+        ]),
         new("0.7",
         [
             Highlight("Added zones: one part of a house can have its own look."),
