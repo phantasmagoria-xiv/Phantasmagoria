@@ -82,7 +82,9 @@ internal sealed class StudioSuite
         PictureCache pictures,
         SceneryCatalogue sceneryCatalogue,
         Func<string?> whyNoPosters,
-        CoveredItems coveredItems)
+        CoveredItems coveredItems,
+        ModelCache models,
+        Func<string?> whyNoModels)
     {
         this.log = log;
         this.lantern = lantern;
@@ -135,6 +137,7 @@ internal sealed class StudioSuite
             new FurnishingBrowser(bench, furnishingCatalogue, icons),
             new SceneryBrowser(bench, sceneryCatalogue),
             new PicturesPanel(bench, textures, pictures, TroupeHere, page => lantern.OpenLightbox(page), whyNoPosters),
+            new ModelsPanel(bench, models, TroupeHere, page => lantern.OpenLightbox(page), whyNoModels),
             new LightBrowser(bench),
             new EffectBrowser(bench, effectCatalogue),
             new PrefabBrowser(bench, furnishingCatalogue, new PrefabStore(Path.Combine(configDirectory, PrefabLibraryFileName), log)),

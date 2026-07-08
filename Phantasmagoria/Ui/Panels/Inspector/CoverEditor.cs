@@ -14,12 +14,16 @@ using Phantasmagoria.Ui.Widgets;
 
 namespace Phantasmagoria.Ui.Panels.Inspector;
 
-// A group picture on a housing item, over the surface the host picks by how it looks; or a poster's picture swapped.
+// A group picture on a housing item, over the surface the host picks by how it looks. A poster's picture swapped. Or
+// what paints one of the group's models, and its tint.
 internal sealed class CoverEditor(Workbench bench, ITextureProvider textures, PictureCache pictures, CoveredItems covered, Func<Guid?> troupeHere)
 {
     private const float SurfaceSide = 56f;
+    private const double TintRestsAfter = 0.4;
 
-    public bool Takes(SelectionFacts facts) => facts.IsSingle && Chosen() is { } item && (item.Model.IsHousingItem || item.Model.IsPoster);
+    private (Guid Item, Vector3 Colour, double At)? pendingTint;
+
+    public bool Takes(SelectionFacts facts) => facts.IsSingle && Chosen() is { } item && (item.Model.IsHousingItem || item.Model.IsPoster || item.Model.IsMade);
 
     public void Draw()
     {
@@ -46,7 +50,7 @@ internal sealed class CoverEditor(Workbench bench, ITextureProvider textures, Pi
         {
             if (combo)
             {
-                if (item.Model.IsHousingItem && ImGui.Selectable("None", item.Model.Picture is null))
+                if (!item.Model.IsPoster && ImGui.Selectable("None", item.Model.Picture is null))
                 {
                     Apply(item, null, 0);
                 }
@@ -63,10 +67,55 @@ internal sealed class CoverEditor(Workbench bench, ITextureProvider textures, Pi
 
         Kit.Tip(item.Model.IsPoster
             ? null
+            : item.Model.IsMade
+            ? "The picture painted over this model by its texture coordinates. With none, it is plain white, to be tinted."
             : "A picture from your group's library over one surface of this item. Only you and guests who allow uploaded pictures see it; everyone else sees the item as it is.");
         if (item.Model.IsCovered)
         {
             DrawSurfaces(item);
+        }
+
+        if (item.Model.IsMade)
+        {
+            DrawTint(item);
+        }
+    }
+
+    private void DrawTint(SceneFurnishing item)
+    {
+        var tinted = item.Model.Tint is not null;
+        if (ImGui.Checkbox("Tint", ref tinted))
+        {
+            Tinted(item, tinted ? 0xFFFFFFu : null);
+        }
+
+        Kit.Tip("Multiplies the model's colours, as dye does: white leaves the picture as it is.");
+        if (item.Model.Tint is not { } tint)
+        {
+            return;
+        }
+
+        // Each tint is its own material file, so a colour is taken once the picker rests rather than at every step of a drag.
+        ImGui.SameLine();
+        var colour = pendingTint is { } pending && pending.Item == item.Id ? pending.Colour : new Vector3((tint >> 16) & 0xFF, (tint >> 8) & 0xFF, tint & 0xFF) / 255f;
+        if (ImGui.ColorEdit3("##tint", ref colour, ImGuiColorEditFlags.NoInputs))
+        {
+            pendingTint = (item.Id, colour, ImGui.GetTime());
+        }
+
+        if (pendingTint is { } waiting && waiting.Item == item.Id && ImGui.GetTime() - waiting.At > TintRestsAfter)
+        {
+            pendingTint = null;
+            var rgb = Vector3.Clamp(waiting.Colour, Vector3.Zero, Vector3.One) * 255f;
+            Tinted(item, ((uint)MathF.Round(rgb.X) << 16) | ((uint)MathF.Round(rgb.Y) << 8) | (uint)MathF.Round(rgb.Z));
+        }
+    }
+
+    private void Tinted(SceneFurnishing item, uint? tint)
+    {
+        if (tint != item.Model.Tint)
+        {
+            bench.Apply(scene => scene with { Furnishings = scene.Furnishings.Replace(item, item with { Model = item.Model with { Tint = tint } }) });
         }
     }
 
@@ -111,7 +160,7 @@ internal sealed class CoverEditor(Workbench bench, ITextureProvider textures, Pi
 
     private void Apply(SceneFurnishing item, string? picture, int surface)
     {
-        var model = item.Model.IsPoster ? item.Model with { Picture = picture ?? item.Model.Picture } : item.Model.Covered(picture, surface);
+        var model = item.Model.IsPoster ? item.Model with { Picture = picture ?? item.Model.Picture } : item.Model.IsMade ? item.Model with { Picture = picture } : item.Model.Covered(picture, surface);
         if (model != item.Model)
         {
             bench.Apply(scene => scene with { Furnishings = scene.Furnishings.Replace(item, item with { Model = model }) });

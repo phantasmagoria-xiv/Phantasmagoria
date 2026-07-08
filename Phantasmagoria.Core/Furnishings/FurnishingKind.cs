@@ -10,4 +10,7 @@ public enum FurnishingKind
 
     // A flat picture from the group's library, named by its digest and drawn on a plain panel.
     Poster,
+
+    // A group's own model, uploaded by a host and named by its digest. Its picture paints it.
+    Model,
 }

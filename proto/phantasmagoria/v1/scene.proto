@@ -189,6 +189,8 @@ enum FurnishingKind {
   FURNISHING_KIND_SCENERY = 3;
   // A picture from the group's library on a flat panel, named by picture.
   FURNISHING_KIND_POSTER = 4;
+  // A group's own model, uploaded by a host, named by shape and painted with picture.
+  FURNISHING_KIND_MODEL = 5;
 }
 
 message Furnishing {
@@ -202,6 +204,10 @@ message Furnishing {
   bytes picture = 5;
   // For a housing item with a picture: which surface it covers, counting its models' materials in order.
   uint32 surface = 6;
+  // For a model: the SHA-256 of the group model it draws.
+  bytes shape = 7;
+  // For a model: a tint over its picture, as 0x01RRGGBB. Unset, it keeps the picture's own colours.
+  uint32 tint = 8;
 }
 
 enum LightShape {
