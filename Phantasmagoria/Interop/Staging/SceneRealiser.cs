@@ -31,6 +31,7 @@ internal sealed class SceneRealiser : IDisposable
     private readonly FurnishingStage furnishings;
     private readonly SceneryStage scenery;
     private readonly PosterStage posters;
+    private readonly ModelStage models;
     private readonly LightStage lights;
     private readonly EffectStage effects;
     private readonly StageFollower follower = new();
@@ -54,6 +55,7 @@ internal sealed class SceneRealiser : IDisposable
         FurnishingStage furnishings,
         SceneryStage scenery,
         PosterStage posters,
+        ModelStage models,
         LightStage lights,
         EffectStage effects)
     {
@@ -66,6 +68,7 @@ internal sealed class SceneRealiser : IDisposable
         this.furnishings = furnishings;
         this.scenery = scenery;
         this.posters = posters;
+        this.models = models;
         this.lights = lights;
         this.effects = effects;
         Editor = editor;
@@ -218,6 +221,7 @@ internal sealed class SceneRealiser : IDisposable
         furnishings.Reconcile(dressing.Furnishings);
         scenery.Reconcile(dressing.Furnishings);
         posters.Reconcile(dressing.Furnishings);
+        models.Reconcile(dressing.Furnishings);
         lights.Reconcile(dressing.Lights);
         effects.Reconcile(dressing.Effects);
     }
@@ -241,7 +245,7 @@ internal sealed class SceneRealiser : IDisposable
 
         var eased = objectPresence * objectPresence * (3f - 2f * objectPresence);
         var nearness = liveState.YardAnchor is null || liveState.YardWeight <= 0f ? 1f : liveState.YardWeight;
-        furnishings.Presence = scenery.Presence = posters.Presence = eased;
+        furnishings.Presence = scenery.Presence = posters.Presence = models.Presence = eased;
         lights.Presence = eased * nearness * Limiter.LightStrength(isOnLoan);
     }
 

@@ -30,6 +30,7 @@ public sealed class Plugin : IDalamudPlugin
     private const string CrashMarkerFileName = "live.marker";
     private const string ReleaseNotesSeenFileName = "release-notes.txt";
     private const string PictureFolderName = "pictures";
+    private const string ModelFolderName = "models";
     private const string SceneryCatalogueFileName = "scenery.json";
     private const string AssetFolderName = "assets";
     private const string OldPosterFolderName = "posters";
@@ -68,6 +69,9 @@ public sealed class Plugin : IDalamudPlugin
     private readonly CoveredItems coveredItems;
     private readonly MovingTextures movingOnPosters;
     private readonly MovingTextures movingOnFurnishings;
+    private readonly MovingTextures movingOnModels;
+    private readonly ModelCache groupModels;
+    private readonly ModelStage modelStage;
     private readonly PhantasmCommand command;
 
     public Plugin(
@@ -117,9 +121,14 @@ public sealed class Plugin : IDalamudPlugin
         movingOnFurnishings = new MovingTextures(gobos, pictureFiles);
         var furnishings = new FurnishingStage(new SharedGroupFunctions(scanner, capabilities), furnishingCatalogue, coveredItems, movingOnFurnishings, capabilities, transitions, log);
         var posters = new PosterStage(posterAssets, movingOnPosters, capabilities, transitions, log);
+        groupModels = new ModelCache(Path.Combine(pluginInterface.ConfigDirectory.FullName, ModelFolderName), lantern, () => sharing?.VenueHere?.VenueId, log);
+        var modelAssets = new ModelAssets(data, pictureFiles, groupModels, penumbra, log);
+        movingOnModels = new MovingTextures(gobos, pictureFiles);
+        var models = modelStage = new ModelStage(modelAssets, movingOnModels, capabilities, transitions, log);
         gobos.Forgot = gone =>
         {
             posters.Unpicture(gone);
+            models.TakeDown(gone);
             foreach (var digest in gone)
             {
                 coveredItems.Forget(digest);
@@ -137,7 +146,7 @@ public sealed class Plugin : IDalamudPlugin
             panic,
             crashMarker,
             director,
-            [furnishings, scenery, posters, lights, effects],
+            [furnishings, scenery, posters, models, lights, effects],
             new StageLocator(clientState, playerState, data),
             objects);
         environmentHook = new EnvironmentStateHook(scanner, interop, capabilities, director, log);
@@ -157,6 +166,7 @@ public sealed class Plugin : IDalamudPlugin
             furnishings,
             scenery,
             posters,
+            models,
             lights,
             effects);
 
@@ -177,8 +187,8 @@ public sealed class Plugin : IDalamudPlugin
         realiser.Perform = cueDeck.Perform;
         realiser.Performed = () => cueDeck.PerformedLook;
         var showTime = new ShowTime { ServerMs = () => sharing.ServerTimeMs };
-        furnishings.Show = scenery.Show = posters.Show = lights.Show = effects.Show = showTime;
-        lights.FlashingGranted = furnishings.FlashingGranted = posters.FlashingGranted = () => consent.Book.Grants.Flashing;
+        furnishings.Show = scenery.Show = posters.Show = models.Show = lights.Show = effects.Show = showTime;
+        lights.FlashingGranted = furnishings.FlashingGranted = posters.FlashingGranted = models.FlashingGranted = () => consent.Book.Grants.Flashing;
         clubKit = new ClubKit(realiser, sharing, consent, showTime, lights, effects);
 
         suite = new StudioSuite(
@@ -215,7 +225,9 @@ public sealed class Plugin : IDalamudPlugin
             pictures,
             sceneryCatalogue,
             () => posterAssets.WhyNot,
-            coveredItems);
+            coveredItems,
+            groupModels,
+            () => modelAssets.WhyNot);
         framework.Update += TellLanternWhereWeAre;
         playbillEntry = new PlaybillEntry(dtrBar, framework, consent, suite.Playbill.Toggle);
         command = new PhantasmCommand(
@@ -276,6 +288,10 @@ public sealed class Plugin : IDalamudPlugin
         VouchForTheHousesOfThisCharacter();
         suite.Setup.OfferOnFirstRun();
         suite.MacroIconKeeper.Look();
+        if (groupModels.DropTakenDown() is { Count: > 0 } gone)
+        {
+            modelStage.TakeDown(gone);
+        }
     }
 
     // Posters were once kept in a folder of their own, made from a panel that could not show transparency.
@@ -335,6 +351,7 @@ public sealed class Plugin : IDalamudPlugin
         liveState.Dispose();
         movingOnPosters.Dispose();
         movingOnFurnishings.Dispose();
+        movingOnModels.Dispose();
         penumbra.Dispose();
         environmentHook.Dispose();
         timeAndWeatherHooks.Dispose();
