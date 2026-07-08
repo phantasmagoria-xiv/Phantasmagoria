@@ -12,14 +12,17 @@ namespace Phantasmagoria.Interop.Lighting;
 // Every look a light is given comes from the desk, whose last word is the flash limiter.
 internal sealed unsafe class LightStage(
     LightFunctions functions,
+    GoboProjector gobos,
     CapabilityRegistry capabilities,
     TransitionLog transitions,
     IPluginLog log) : ISceneStage
 {
-    private sealed record Placed(nint Address, LightShape Shape, Vector3 Position, Quaternion Aim);
+    private sealed record Placed(nint Address, LightShape Shape, Vector3 Position, Quaternion Aim, LightPattern? Pattern = null);
 
     private readonly Dictionary<Guid, Placed> placed = [];
     private readonly Dictionary<Guid, LightShape> shapes = [];
+
+    private readonly Dictionary<Guid, LightPattern> patterns = [];
     private readonly HashSet<Guid> refused = [];
     private readonly HashSet<Guid> shown = [];
     private IReadOnlyList<SceneLight> realised = [];
@@ -32,6 +35,8 @@ internal sealed unsafe class LightStage(
     public Func<bool> FlashingGranted { get; set; } = () => false;
 
     public int LiveCount => placed.Count;
+
+    public nint AddressOf(Guid id) => placed.TryGetValue(id, out var light) ? light.Address : 0;
 
     public float Presence { get; set; } = 1f;
 
@@ -50,9 +55,14 @@ internal sealed unsafe class LightStage(
 
         realised = wanted;
         shapes.Clear();
+        patterns.Clear();
         foreach (var light in wanted)
         {
             shapes[light.Id] = light.Shape;
+            if (light.Pattern is not null || light.ProjectedPicture is not null)
+            {
+                patterns[light.Id] = new LightPattern(light.Pattern, light.ProjectedPicture);
+            }
         }
     }
 
@@ -64,6 +74,7 @@ internal sealed unsafe class LightStage(
             return;
         }
 
+        Unpicture(gobos.Forgotten());
         var frames = Desk.Frame(realised, Show.Tempo, Show.Seconds, Presence, elapsed, FlashingGranted());
         shown.Clear();
         foreach (var frame in frames)
@@ -107,6 +118,7 @@ internal sealed unsafe class LightStage(
         transitions.Record($"lights — {cause}", LiveCount);
         realised = [];
         shapes.Clear();
+        patterns.Clear();
         refused.Clear();
         Desk.Blackout();
         if (placed.Count == 0)
@@ -151,6 +163,39 @@ internal sealed unsafe class LightStage(
         }
 
         LightFunctions.Apply(light, frame.Look);
+        Pattern(frame.Id, placed[frame.Id]);
+    }
+
+    private void Pattern(Guid id, Placed existing)
+    {
+        var wanted = patterns.GetValueOrDefault(id);
+        if (wanted?.Picture is { } picture && gobos.SheetOf(picture) is { } sheet)
+        {
+            wanted = wanted with { Frame = sheet.FrameAt(Show.Seconds, FlashingGranted()) };
+        }
+
+        if (wanted != existing.Pattern)
+        {
+            placed[id] = existing with { Pattern = gobos.Project((GameLight*)existing.Address, wanted, existing.Pattern) };
+        }
+    }
+
+    private void Unpicture(IReadOnlyList<string> gone)
+    {
+        if (gone.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var (id, existing) in placed.ToArray())
+        {
+            if (existing.Pattern?.Picture is { } picture && gone.Contains(picture))
+            {
+                placed[id] = existing with { Pattern = gobos.Project((GameLight*)existing.Address, patterns.GetValueOrDefault(id), existing.Pattern) };
+            }
+        }
+
+        gobos.Release();
     }
 
     private void Create(LightFrame frame, LightShape shape)
@@ -164,6 +209,7 @@ internal sealed unsafe class LightStage(
         }
 
         placed[frame.Id] = new Placed((nint)light, shape, frame.Position, frame.Aim);
+        Pattern(frame.Id, placed[frame.Id]);
         TotalSpawned++;
         capabilities.ConfirmSelfTest(CapabilityId.Light);
     }

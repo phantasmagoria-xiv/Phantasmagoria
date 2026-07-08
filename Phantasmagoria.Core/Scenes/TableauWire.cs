@@ -151,33 +151,66 @@ public static class TableauWire
         },
         Furnishing = new Wire.Furnishing
         {
-            Kind = furnishing.Model.Kind == FurnishingKind.Outdoor ? Wire.FurnishingKind.Outdoor : Wire.FurnishingKind.Indoor,
+            Kind = furnishing.Model.Kind switch
+            {
+                FurnishingKind.Outdoor => Wire.FurnishingKind.Outdoor,
+                FurnishingKind.Scenery => Wire.FurnishingKind.Scenery,
+                FurnishingKind.Poster => Wire.FurnishingKind.Poster,
+                FurnishingKind.Model => Wire.FurnishingKind.Model,
+                _ => Wire.FurnishingKind.Indoor,
+            },
+            Shape = PictureDigest.ToWire(furnishing.Model.Shape),
+            Tint = furnishing.Model is { IsMade: true, Tint: { } tint } ? TintMark | (tint & 0xFFFFFF) : 0,
             ModelKey = furnishing.Model.ModelKey,
+            ModelPath = furnishing.Model.ScenePath ?? string.Empty,
+            Picture = PictureDigest.ToWire(furnishing.Model.Picture),
+            Surface = furnishing.Model.IsCovered ? (uint)furnishing.Model.Surface : 0,
+            Collides = furnishing.Collides && furnishing.Model.CanCollide,
         },
     })));
+
+    private const uint TintMark = 0x0100_0000;
+
+    // A picture that is no real digest, or a surface past any item's, leaves the item plain.
+    private static FurnishingModel Covered(FurnishingModel item, Wire.Furnishing furnishing) =>
+        furnishing.Surface < FurnishingModel.MostSurfaces ? item.Covered(PictureDigest.FromWire(furnishing.Picture), (int)furnishing.Surface) : item;
 
     private static SceneFurnishing? FurnishingFrom(Wire.Entity entity)
     {
         if (entity.Furnishing is not { } furnishing
-            || furnishing.Kind is not (Wire.FurnishingKind.Indoor or Wire.FurnishingKind.Outdoor)
-            || furnishing.ModelKey > ushort.MaxValue)
+            || furnishing.Kind is not (Wire.FurnishingKind.Indoor or Wire.FurnishingKind.Outdoor or Wire.FurnishingKind.Scenery or Wire.FurnishingKind.Poster or Wire.FurnishingKind.Model)
+            || furnishing.ModelKey > ushort.MaxValue
+            || (furnishing.Kind == Wire.FurnishingKind.Scenery && !FurnishingModel.IsAScenePath(furnishing.ModelPath))
+            || (furnishing.Kind == Wire.FurnishingKind.Poster && PictureDigest.FromWire(furnishing.Picture) is null)
+            || (furnishing.Kind == Wire.FurnishingKind.Model && PictureDigest.FromWire(furnishing.Shape) is null))
         {
             return null;
         }
 
-        var kind = furnishing.Kind == Wire.FurnishingKind.Outdoor ? FurnishingKind.Outdoor : FurnishingKind.Indoor;
+        var model = furnishing.Kind switch
+        {
+            Wire.FurnishingKind.Scenery => FurnishingModel.Scenery(furnishing.ModelPath),
+            Wire.FurnishingKind.Poster => FurnishingModel.Poster(PictureDigest.FromWire(furnishing.Picture)!),
+            Wire.FurnishingKind.Model => FurnishingModel.Made(
+                PictureDigest.FromWire(furnishing.Shape)!,
+                PictureDigest.FromWire(furnishing.Picture),
+                (furnishing.Tint & TintMark) != 0 ? furnishing.Tint & 0xFFFFFF : null),
+            Wire.FurnishingKind.Outdoor => Covered(new FurnishingModel(FurnishingKind.Outdoor, (ushort)furnishing.ModelKey), furnishing),
+            _ => Covered(new FurnishingModel(FurnishingKind.Indoor, (ushort)furnishing.ModelKey), furnishing),
+        };
         var placement = new Placement(
             FromWire(entity.Transform.Position),
             RotationFrom(entity.Transform) ?? Quaternion.Identity,
             entity.Transform.Scale is { } scale && IsFinite(scale)
                 ? Vector3.Clamp(FromWire(scale), new Vector3(-LargestScale), new Vector3(LargestScale))
                 : Vector3.One);
-        return new SceneFurnishing(GuidFrom(entity.Id), new FurnishingModel(kind, (ushort)furnishing.ModelKey), placement, GroupOf(entity))
+        return new SceneFurnishing(GuidFrom(entity.Id), model, placement, GroupOf(entity))
         {
             Motion = PerformanceWire.MotionOf(entity),
             Name = NameOf(entity),
             Tag = TagOf(entity),
             Note = NoteOf(entity),
+            Collides = furnishing.Collides && model.CanCollide,
         };
     }
 
@@ -215,6 +248,8 @@ public static class TableauWire
                 },
                 CyclesPerSecond = light.Animation.CyclesPerSecond,
                 AnimationDepth = light.Animation.Depth,
+                Gobo = (uint)light.Gobo,
+                Picture = PictureDigest.ToWire(light.Picture),
             },
         });
         PerformanceWire.Write(light.Animation, entity.Light);
@@ -256,6 +291,8 @@ public static class TableauWire
             Name = NameOf(entity),
             Tag = TagOf(entity),
             Note = NoteOf(entity),
+            Gobo = GoboCatalogue.Known((int)Math.Min(light.Gobo, int.MaxValue)),
+            Picture = PictureDigest.FromWire(light.Picture),
         };
     }
 

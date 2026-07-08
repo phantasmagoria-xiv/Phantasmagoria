@@ -83,7 +83,7 @@ internal sealed unsafe class CharacterEffectDetacher : IDisposable
 
     private void Alter(byte* filePath, Span<byte> file)
     {
-        var path = Encoding.UTF8.GetString(MemoryMarshal.CreateReadOnlySpanFromNullTerminated(filePath));
+        var path = WithoutRedirectionTag(Encoding.UTF8.GetString(MemoryMarshal.CreateReadOnlySpanFromNullTerminated(filePath)));
         lock (gate)
         {
             if (!tracked.Contains(path))
@@ -103,4 +103,8 @@ internal sealed unsafe class CharacterEffectDetacher : IDisposable
             capabilities.ConfirmSelfTest(CapabilityId.FreeStandingCharacterEffect);
         }
     }
+
+    // Mod loaders such as Penumbra prefix the paths they redirect with a tag between bars, as in "|1_2_20EF|vfx/...".
+    private static string WithoutRedirectionTag(string path) =>
+        path.StartsWith('|') && path.IndexOf('|', 1) is > 0 and var close ? path[(close + 1)..] : path;
 }

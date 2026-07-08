@@ -51,17 +51,26 @@ internal sealed class FurnishingCatalogue
 
     public IReadOnlyList<CatalogueEntry> KeptOut => keptOut;
 
-    public bool Allows(FurnishingModel model) => allowedByModel.ContainsKey(model);
+    public bool Allows(FurnishingModel model) => allowedByModel.ContainsKey(model.Plain);
 
     public string NameOf(FurnishingModel model) =>
-        allowedByModel.TryGetValue(model, out var entry) ? entry.Name : model.SharedGroupPath;
+        model.IsScenery ? SceneryCatalogue.PrettyName(model.ScenePath ?? "scenery.mdl")
+        : model.IsPoster ? "Poster"
+        : model.IsMade ? "Model"
+        : allowedByModel.TryGetValue(model.Plain, out var entry) ? entry.Name : model.SharedGroupPath;
 
     public uint? IconOf(FurnishingModel model) =>
-        allowedByModel.TryGetValue(model, out var entry) ? entry.IconId : null;
+        allowedByModel.TryGetValue(model.Plain, out var entry) ? entry.IconId : null;
 
     // The states the model's own file says it can be switched between: lit and dark, open and closed.
     public FurnishingStates StatesOf(FurnishingModel model)
     {
+        if (!model.IsHousingItem)
+        {
+            return FurnishingStates.None;
+        }
+
+        model = model.Plain;
         if (!statesByModel.TryGetValue(model, out var states))
         {
             statesByModel[model] = states = ReadStatesOf(model);

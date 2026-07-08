@@ -19,7 +19,9 @@ internal sealed class InspectorPanel(
     EnvironmentEditor environment,
     ReachEditor reach,
     StateEditor states,
-    ZoneEditor zones) : IStudioPanel
+    ZoneEditor zones,
+    GoboPicker gobos,
+    CoverEditor cover) : IStudioPanel
 {
     private readonly LabelEditor labels = new(bench);
     private (Scene? Scene, int Changes) lightsFor;
@@ -51,6 +53,16 @@ internal sealed class InspectorPanel(
         if (ImGui.CollapsingHeader("Transform", ImGuiTreeNodeFlags.DefaultOpen))
         {
             transform.Draw(facts);
+        }
+
+        if (facts.Furnishings > 0 && ImGui.CollapsingHeader(facts.Furnishings == 1 ? "Furnishing" : $"Furnishings ({facts.Furnishings})###furnishings", ImGuiTreeNodeFlags.DefaultOpen))
+        {
+            DrawFurnishings();
+        }
+
+        if (cover.Takes(facts) && ImGui.CollapsingHeader("Picture", ImGuiTreeNodeFlags.DefaultOpen))
+        {
+            cover.Draw();
         }
 
         if (facts.Lights > 0 && ImGui.CollapsingHeader(facts.Lights == 1 ? "Light" : $"Lights ({facts.Lights})###lights", ImGuiTreeNodeFlags.DefaultOpen))
@@ -187,6 +199,44 @@ internal sealed class InspectorPanel(
         if (animation != light.Animation)
         {
             bench.Apply(scene => scene.Relit(ids, each => each with { Animation = each.Animation.Carrying(light.Animation, animation) }), gesture: $"light animation {selection.Changes}");
+        }
+
+        if (GoboCatalogue.Takes(light.Shape))
+        {
+            PropertyGrid.Row("Pattern", "A mask the light projects onto floors and walls, such as a stained glass window or dappled leaves, or a picture your group uploaded on the website. Spot and flat lights only.");
+            if (gobos.Draw(light.Gobo, light.Picture) is { } pattern)
+            {
+                bench.Apply(scene => scene.Relit(ids, each => GoboCatalogue.Takes(each.Shape) ? each with { Gobo = pattern.Gobo, Picture = pattern.Picture } : each));
+            }
+        }
+    }
+
+    private void DrawFurnishings()
+    {
+        var selection = bench.Selection;
+        if (bench.Scene.SolidityOf(selection.All) is not { } solidity)
+        {
+            return;
+        }
+
+        using var grid = new PropertyGrid("furnishing");
+        if (!grid.Shown)
+        {
+            return;
+        }
+
+        PropertyGrid.Row(
+            "Solid",
+            "Off, people walk through it. On, it blocks movement for guests who allow it. "
+            + "Only you and your guests see it, so other players may see someone standing on nothing.");
+        var solid = solidity == Solidity.All;
+        ImGuiP.PushItemFlag(ImGuiItemFlags.MixedValue, solidity == Solidity.Some);
+        var clicked = ImGui.Checkbox("##solid", ref solid);
+        ImGuiP.PopItemFlag();
+        if (clicked)
+        {
+            var ids = selection.All.ToHashSet();
+            bench.Apply(scene => scene.MadeSolid(ids, solid));
         }
     }
 

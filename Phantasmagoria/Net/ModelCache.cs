@@ -1,0 +1,134 @@
+using System.Collections.Concurrent;
+using System.Security.Cryptography;
+using Dalamud.Plugin.Services;
+using Phantasmagoria.Core.Assets;
+using Phantasmagoria.Core.Lantern;
+using Phantasmagoria.Core.Scenes;
+
+namespace Phantasmagoria.Net;
+
+// The group's own models, kept on disk under their digest once the bytes are seen to match it and read as a shape the
+// game's model file can hold. Anything else is never kept.
+internal sealed class ModelCache(string folder, LanternLink lantern, Func<Guid?> venueHere, IPluginLog log)
+{
+    private const string Ending = ".phm";
+    private static readonly TimeSpan AskAgainAfter = TimeSpan.FromMinutes(2);
+    private static readonly TimeSpan LibraryKeptFor = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan RefusalsCheckedEvery = TimeSpan.FromMinutes(10);
+
+    private readonly ConcurrentDictionary<string, DateTimeOffset> asked = new();
+    private readonly ConcurrentDictionary<string, ModelShape?> shapes = new();
+    private readonly ConcurrentQueue<string> dropped = new();
+    private Shelf shelf = new(default, default, []);
+    private DateTimeOffset refusalsChecked;
+
+    private sealed record Shelf(Guid Troupe, DateTimeOffset At, IReadOnlyList<GroupModel> Models);
+
+    public IReadOnlyList<GroupModel> LibraryOf(Guid troupe)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var current = shelf;
+        if (current.Troupe != troupe || now - current.At > LibraryKeptFor)
+        {
+            shelf = current = new Shelf(troupe, now, current.Troupe == troupe ? current.Models : []);
+            lantern.DoQuietly(async (client, cancellation) =>
+            {
+                var library = await client.ListModelsAsync(troupe, cancellation);
+                if (shelf.Troupe == troupe)
+                {
+                    shelf = shelf with { Models = library };
+                }
+            });
+        }
+
+        return current.Models;
+    }
+
+    // The shape, once it has arrived and been read; null while it is on its way or if it could not be read.
+    public ModelShape? ShapeOf(string digest)
+    {
+        if (shapes.TryGetValue(digest, out var shape))
+        {
+            return shape;
+        }
+
+        if (!PictureDigest.IsOne(digest))
+        {
+            return null;
+        }
+
+        var path = Path.Combine(folder, digest + Ending);
+        if (!File.Exists(path))
+        {
+            Fetch(digest, path);
+            return null;
+        }
+
+        var bytes = File.ReadAllBytes(path);
+        shape = Convert.ToHexStringLower(SHA256.HashData(bytes)) == digest ? ModelShape.Read(bytes) : null;
+        if (shape is null)
+        {
+            log.Warning("The model {Digest} could not be read and was dropped", digest);
+            File.Delete(path);
+        }
+
+        shapes[digest] = shape;
+        return shape;
+    }
+
+    public IReadOnlyList<string> DropTakenDown()
+    {
+        var now = DateTimeOffset.UtcNow;
+        if (now - refusalsChecked > RefusalsCheckedEvery && Directory.Exists(folder))
+        {
+            refusalsChecked = now;
+            lantern.DoQuietly(async (client, cancellation) =>
+            {
+                foreach (var digest in (await client.RefusedModelsAsync(cancellation)).Where(PictureDigest.IsOne))
+                {
+                    var path = Path.Combine(folder, digest + Ending);
+                    if (File.Exists(path))
+                    {
+                        File.Delete(path);
+                        shapes.TryRemove(digest, out _);
+                        dropped.Enqueue(digest);
+                    }
+                }
+            });
+        }
+
+        var gone = new List<string>();
+        while (dropped.TryDequeue(out var digest))
+        {
+            gone.Add(digest);
+        }
+
+        return gone;
+    }
+
+    private void Fetch(string digest, string path)
+    {
+        var now = DateTimeOffset.UtcNow;
+        if (venueHere() is not { } venue || (asked.TryGetValue(digest, out var when) && now - when < AskAgainAfter))
+        {
+            return;
+        }
+
+        asked[digest] = now;
+        lantern.DoQuietly(async (client, cancellation) =>
+        {
+            var bytes = await client.FetchModelAsync(venue, digest, cancellation);
+            if (!Convert.ToHexStringLower(SHA256.HashData(bytes)).Equals(digest, StringComparison.Ordinal))
+            {
+                log.Warning("A model from Lantern did not match its name {Digest} and was not kept", digest);
+                return;
+            }
+
+            Directory.CreateDirectory(folder);
+            var partial = path + ".part";
+            await File.WriteAllBytesAsync(partial, bytes, cancellation);
+            File.Move(partial, path, overwrite: true);
+            asked.TryRemove(digest, out _);
+        });
+    }
+}

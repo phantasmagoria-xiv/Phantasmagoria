@@ -185,11 +185,29 @@ enum FurnishingKind {
   FURNISHING_KIND_UNSPECIFIED = 0;
   FURNISHING_KIND_INDOOR = 1;
   FURNISHING_KIND_OUTDOOR = 2;
+  // A model from the game's own zones, named by model_path.
+  FURNISHING_KIND_SCENERY = 3;
+  // A picture from the group's library on a flat panel, named by picture.
+  FURNISHING_KIND_POSTER = 4;
+  // A group's own model, uploaded by a host, named by shape and painted with picture.
+  FURNISHING_KIND_MODEL = 5;
 }
 
 message Furnishing {
   FurnishingKind kind = 1;
   uint32 model_key = 2;
+  // Blocks movement for those who let scenes do so. Unset, people walk through it.
+  bool collides = 3;
+  // For scenery: the game path of the model, such as bg/ffxiv/sea_s1/fld/common/bgparts/s1f0_a3_bed1.mdl.
+  string model_path = 4;
+  // For a poster: the SHA-256 of the group picture it shows. For a housing item: a group picture over one of its surfaces.
+  bytes picture = 5;
+  // For a housing item with a picture: which surface it covers, counting its models' materials in order.
+  uint32 surface = 6;
+  // For a model: the SHA-256 of the group model it draws.
+  bytes shape = 7;
+  // For a model: a tint over its picture, as 0x01RRGGBB. Unset, it keeps the picture's own colours.
+  uint32 tint = 8;
 }
 
 enum LightShape {
@@ -229,6 +247,10 @@ message Light {
   LightPattern pattern = 18;
   uint32 seed = 19;
   float duty = 20;
+  // One of the plugin's catalogue of the game's light masks, projected by a spot or flat light. 0 is none.
+  uint32 gobo = 21;
+  // A picture the venue's group uploaded to Lantern, named by the SHA-256 of the PNG Lantern holds. Projected in place of gobo.
+  bytes picture = 22;
 }
 
 // Chase and pattern run over the lights that share a group. One cycle is one step.

@@ -24,6 +24,13 @@ public readonly record struct ArrayPlan(ArrayShape Shape, int Count, float Spaci
     };
 }
 
+public enum Solidity
+{
+    None,
+    Some,
+    All,
+}
+
 public sealed record Duplication(Scene After, IReadOnlySet<Guid> Copies);
 
 public static class StudioEdits
@@ -45,6 +52,18 @@ public static class StudioEdits
 
     public static Scene Relit(this Scene scene, IReadOnlySet<Guid> ids, Func<SceneLight, SceneLight> change) =>
         scene with { Lights = scene.Lights.ConvertAll(light => ids.Contains(light.Id) ? change(light) : light) };
+
+    public static Scene MadeSolid(this Scene scene, IReadOnlySet<Guid> ids, bool solid) =>
+        scene with { Furnishings = scene.Furnishings.ConvertAll(item => ids.Contains(item.Id) && item.Model.CanCollide && item.Collides != solid ? item with { Collides = solid } : item) };
+
+    public static Solidity? SolidityOf(this Scene scene, IReadOnlySet<Guid> ids)
+    {
+        var chosen = scene.Furnishings.Where(item => ids.Contains(item.Id) && item.Model.CanCollide).ToArray();
+        return chosen.Length == 0 ? null
+            : chosen.All(item => item.Collides) ? Solidity.All
+            : chosen.Any(item => item.Collides) ? Solidity.Some
+            : Solidity.None;
+    }
 
     public static Scene RelitThroughout(this Scene scene, Func<SceneLight, SceneLight> change) =>
         scene with { Lights = scene.Lights.ConvertAll(change) };

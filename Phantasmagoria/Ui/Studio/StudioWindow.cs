@@ -7,6 +7,7 @@ using Dalamud.Plugin.Services;
 using Phantasmagoria.Core.Lantern;
 using Phantasmagoria.Core.Studio;
 using Phantasmagoria.Ui.Theme;
+using Phantasmagoria.Net;
 using Phantasmagoria.Ui.Widgets;
 
 namespace Phantasmagoria.Ui.Studio;
@@ -24,6 +25,7 @@ internal sealed class StudioWindow : ThemedWindow
     private readonly ToolRow toolRow;
     private readonly StatusBar statusBar;
     private readonly SharingControls sharing;
+    private readonly LanternLink lantern;
     private readonly CommandBox commandBox;
     private readonly PanelHost host;
     private readonly Action openSettings;
@@ -40,6 +42,7 @@ internal sealed class StudioWindow : ThemedWindow
         ToolRow toolRow,
         StatusBar statusBar,
         SharingControls sharing,
+        LanternLink lantern,
         CommandBox commandBox,
         PanelHost host,
         Action openSettings,
@@ -52,6 +55,7 @@ internal sealed class StudioWindow : ThemedWindow
         this.toolRow = toolRow;
         this.statusBar = statusBar;
         this.sharing = sharing;
+        this.lantern = lantern;
         this.commandBox = commandBox;
         this.host = host;
         this.openSettings = openSettings;
@@ -87,6 +91,7 @@ internal sealed class StudioWindow : ThemedWindow
         toolRow.Draw();
         sharing.DrawMenu();
         DrawPlacingBanner();
+        AnnouncementBanner.Draw(lantern);
         ImGui.Separator();
 
         var body = ImGui.GetContentRegionAvail();

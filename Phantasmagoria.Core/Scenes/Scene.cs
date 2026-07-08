@@ -24,6 +24,9 @@ public sealed record SceneFurnishing(Guid Id, FurnishingModel Model, Placement P
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Note { get; init; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Collides { get; init; }
+
     // Set only while a cue holds the furnishing in one of its states. Never stored or sent.
     [JsonIgnore]
     public HeldState? State { get; init; }
@@ -52,6 +55,19 @@ public sealed record SceneLight(
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Note { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Gobo { get; init; }
+
+    // A picture the venue's hosts uploaded, named by the hex SHA-256 of the PNG Lantern holds. It is projected in place of Gobo.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Picture { get; init; }
+
+    [JsonIgnore]
+    public Gobo? Pattern => GoboCatalogue.Takes(Shape) ? GoboCatalogue.Find(Gobo) : null;
+
+    [JsonIgnore]
+    public string? ProjectedPicture => GoboCatalogue.Takes(Shape) ? Picture : null;
 }
 
 public sealed record SceneEffect(Guid Id, string Path, Vector3 Position, string? Group = null)

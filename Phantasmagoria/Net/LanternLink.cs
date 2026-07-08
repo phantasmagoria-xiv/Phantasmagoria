@@ -22,6 +22,9 @@ internal sealed class LanternLink : IDisposable
     private readonly CancellationTokenSource disposal = new();
     private readonly PublicVenueCache publicVenues = new(() => DateTimeOffset.UtcNow);
     private bool isAskingForPublicVenues;
+    private readonly AnnouncementBoard announcements = new(() => DateTimeOffset.UtcNow);
+    private volatile bool isAskingForAnnouncements;
+    private IReadOnlyList<Announcement>? answered;
     private HttpClient http;
     private LanternClient client;
     private CancellationTokenSource? linking;
@@ -95,6 +98,53 @@ internal sealed class LanternLink : IDisposable
         });
     }
 
+    public IReadOnlyList<Announcement> Announcements => announcements.Showing;
+
+    public void PutAway(Announcement announcement) => announcements.PutAway(announcement.Id);
+
+    // Cheap to call every frame, on the framework thread, which alone touches the board. Each new one goes to tell once.
+    public void KeepAnnouncementsCurrent(Action<Announcement> tell)
+    {
+        switch (Interlocked.Exchange(ref answered, null))
+        {
+            case { } fresh:
+                foreach (var arrived in announcements.Keep(fresh))
+                {
+                    tell(arrived);
+                }
+
+                break;
+            case null when isAskingForAnnouncements is false && announcements.IsDue:
+                AskForAnnouncements();
+                break;
+        }
+    }
+
+    private void AskForAnnouncements()
+    {
+        isAskingForAnnouncements = true;
+        var asked = client;
+        Task.Run(async () =>
+        {
+            try
+            {
+                Volatile.Write(ref answered, await asked.FetchAnnouncementsAsync(disposal.Token));
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception failure)
+            {
+                log.Debug("Lantern, unasked: {Problem}", failure.Message);
+            }
+            finally
+            {
+                isAskingForAnnouncements = false;
+            }
+        });
+        announcements.Asking();
+    }
+
     public bool CanVouch => State == LinkState.Linked && CharacterIsAdded == true && Settings.VouchForHouses;
 
     public void VouchForHouses(bool vouch) => Remember(Settings with { VouchForHouses = vouch });
@@ -119,6 +169,7 @@ internal sealed class LanternLink : IDisposable
         Remember(Settings with { ServerAddress = address });
         http.Dispose();
         (http, client) = ConnectTo(Settings);
+        announcements.Forget();
     }
 
     public void BeginLinking(string name)
@@ -213,6 +264,26 @@ internal sealed class LanternLink : IDisposable
     {
         var asked = client;
         Run(() => work(asked, disposal.Token));
+    }
+
+    // Work the player did not ask for: a failure is written to the log and never shown to them.
+    public void DoQuietly(Func<LanternClient, CancellationToken, Task> work)
+    {
+        var asked = client;
+        Task.Run(async () =>
+        {
+            try
+            {
+                await work(asked, disposal.Token);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception failure)
+            {
+                log.Debug("Lantern, unasked: {Problem}", failure.Message);
+            }
+        });
     }
 
     // Lantern hears about a place only when the player enters a house or a ward, and nothing when they leave.

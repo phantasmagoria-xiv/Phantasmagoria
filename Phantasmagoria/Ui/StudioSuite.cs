@@ -10,6 +10,7 @@ using Phantasmagoria.Diagnostics;
 using Phantasmagoria.Interop.Atmosphere;
 using Phantasmagoria.Interop.Collision;
 using Phantasmagoria.Interop.Effects;
+using Phantasmagoria.Interop.Assets;
 using Phantasmagoria.Interop.Furnishing;
 using Phantasmagoria.Interop.Lighting;
 using Phantasmagoria.Interop.Macros;
@@ -77,12 +78,19 @@ internal sealed class StudioSuite
         TableauSharing sharing,
         ConsentGate consent,
         CueDeck cueDeck,
-        ClubKit clubKit)
+        ClubKit clubKit,
+        PictureCache pictures,
+        SceneryCatalogue sceneryCatalogue,
+        Func<string?> whyNoPosters,
+        CoveredItems coveredItems,
+        ModelCache models,
+        Func<string?> whyNoModels)
     {
         this.log = log;
         this.lantern = lantern;
         this.consent = consent;
         this.placement = placement;
+        Guid? TroupeHere() => sharing.VenueHere?.TroupeId is { } troupe && troupe != Guid.Empty ? troupe : null;
 
         var layouts = new StudioLayoutStore(Path.Combine(configDirectory, LayoutFileName), log);
         cueHotkeys = new CueHotkeys(cueDeck, keys, layouts);
@@ -123,8 +131,13 @@ internal sealed class StudioSuite
                 new EnvironmentEditor(bench, board, skies, weathers, timeAndWeather),
                 new ReachEditor(bench, liveState),
                 new StateEditor(bench, furnishingCatalogue, furnishings),
-                new ZoneEditor(bench, zoneBoard, new EnvironmentEditor(bench, zoneBoard, skies, weathers, timeAndWeather))),
+                new ZoneEditor(bench, zoneBoard, new EnvironmentEditor(bench, zoneBoard, skies, weathers, timeAndWeather)),
+                new GoboPicker(textures, pictures, TroupeHere),
+                new CoverEditor(bench, textures, pictures, coveredItems, TroupeHere)),
             new FurnishingBrowser(bench, furnishingCatalogue, icons),
+            new SceneryBrowser(bench, sceneryCatalogue),
+            new PicturesPanel(bench, textures, pictures, TroupeHere, page => lantern.OpenLightbox(page), whyNoPosters),
+            new ModelsPanel(bench, models, TroupeHere, page => lantern.OpenLightbox(page), whyNoModels),
             new LightBrowser(bench),
             new EffectBrowser(bench, effectCatalogue),
             new PrefabBrowser(bench, furnishingCatalogue, new PrefabStore(Path.Combine(configDirectory, PrefabLibraryFileName), log)),
@@ -164,6 +177,7 @@ internal sealed class StudioSuite
             new ToolRow(bench, sharingControls, shelf, snapshots, master),
             new StatusBar(bench, sharing, liveState, clubKit),
             sharingControls,
+            lantern,
             commandBox,
             host,
             openSettings,

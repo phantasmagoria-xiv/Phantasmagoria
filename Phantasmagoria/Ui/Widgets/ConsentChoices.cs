@@ -29,6 +29,8 @@ internal static class ConsentChoices
         SceneKind.Furnishings => "Furnishings",
         SceneKind.Lights => "Lights",
         SceneKind.Effects => "Effects",
+        SceneKind.Blocking => "Let scenes block where I can walk",
+        SceneKind.Pictures => "Pictures the hosts uploaded",
         SceneKind.Flashing => "Flashing and strobing lights",
         _ => kind.ToString(),
     };
@@ -56,6 +58,16 @@ internal static class ConsentChoices
             if (ImGui.Checkbox(NameOf(kind), ref allowed))
             {
                 consent.Grant(kind, allowed);
+            }
+
+            if (kind == SceneKind.Pictures)
+            {
+                Kit.Tip("Images a venue's own hosts uploaded, projected by their lights. Off, those lights still shine, plain or with a pattern from the game itself.");
+            }
+
+            if (kind == SceneKind.Blocking)
+            {
+                Kit.Tip("When this is on, furnishings their hosts made solid stop you as real ones would. When it is off, you walk through everything a scene places. Scenes you can edit always follow their own settings.");
             }
         }
 

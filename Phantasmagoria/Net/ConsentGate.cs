@@ -18,18 +18,24 @@ internal sealed class ConsentGate(ConsentStore store)
 
     private bool StageBelongsToAVenue { get; set; }
 
+    private bool MayEditTheStage { get; set; }
+
+    // A scene the player may edit is solid where its hosts made it so, whatever the player lets others' scenes do.
+    private Grants Heeded => MayEditTheStage ? Book.Grants with { Blocking = true, Pictures = true } : Book.Grants;
+
     // A guest sees a show only while Lantern is on the line. A host keeps their working copy.
     public bool IsCutOff { get; set; }
 
     public IReadOnlyList<SceneKind> KeptBackByLantern { get; set; } = [];
 
-    public IReadOnlyList<SceneKind> WithheldFrom(Scene whole) => [.. Book.Grants.WithheldFrom(whole).Union(KeptBackByLantern).Order()];
+    public IReadOnlyList<SceneKind> WithheldFrom(Scene whole) => [.. Heeded.WithheldFrom(whole).Union(KeptBackByLantern).Order()];
 
     public event Action? Asked;
 
     public void Notice(SharedStage? stage, bool isOnThePremises)
     {
         StageBelongsToAVenue = stage is not null;
+        MayEditTheStage = stage is { MayPublish: true };
         var continuing = Core.Consent.Visit.Continuing(Visit, stage, isOnThePremises, Book);
         if (continuing == Visit)
         {
@@ -56,13 +62,14 @@ internal sealed class ConsentGate(ConsentStore store)
             return Scene.Empty;
         }
 
-        if (lastAdmission is { } last && ReferenceEquals(last.Asked, scene) && last.Under == Book.Grants)
+        var heeded = Heeded;
+        if (lastAdmission is { } last && ReferenceEquals(last.Asked, scene) && last.Under == heeded)
         {
             return last.Admitted;
         }
 
-        var admitted = Book.Grants.Admit(scene);
-        lastAdmission = (scene, Book.Grants, admitted);
+        var admitted = heeded.Admit(scene);
+        lastAdmission = (scene, heeded, admitted);
         return admitted;
     }
 

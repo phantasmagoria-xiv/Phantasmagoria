@@ -1,0 +1,156 @@
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
+using Dalamud.Interface.Utility.Raii;
+using Phantasmagoria.Core.Capabilities;
+using Phantasmagoria.Core.Furnishings;
+using Phantasmagoria.Core.Lantern;
+using Phantasmagoria.Core.Scenes;
+using Phantasmagoria.Net;
+using Phantasmagoria.Ui.Studio;
+using Phantasmagoria.Ui.Theme;
+using Phantasmagoria.Ui.Widgets;
+
+namespace Phantasmagoria.Ui.Panels;
+
+// The group's own models, uploaded on the website as .glb files: placed like any furnishing, painted with the picture
+// that came with them until the host picks another.
+internal sealed class ModelsPanel : IStudioPanel, IPlaceableSource
+{
+    private readonly Workbench bench;
+    private readonly ModelCache models;
+    private readonly Func<Guid?> troupeHere;
+    private readonly Action<string> openOnTheWebsite;
+    private readonly Func<string?> whyNoModels;
+    private readonly Placer placer;
+
+    private GroupModel? chosen;
+    private string search = string.Empty;
+
+    public ModelsPanel(Workbench bench, ModelCache models, Func<Guid?> troupeHere, Action<string> openOnTheWebsite, Func<string?> whyNoModels)
+    {
+        this.bench = bench;
+        this.models = models;
+        this.troupeHere = troupeHere;
+        this.openOnTheWebsite = openOnTheWebsite;
+        this.whyNoModels = whyNoModels;
+        placer = new Placer(bench, this, "models", 9, 0.5f, 10f, 2f, whyNoRoom: scene => SceneBudget.WhyNoRoomFor(scene, furnishings: placer!.Count));
+    }
+
+    public string Title => "Models";
+
+    public FontAwesomeIcon Icon => FontAwesomeIcon.Cube;
+
+    public PanelHome Home => PanelHome.Below;
+
+    public string Noun => "model";
+
+    public IEnumerable<Placeable> Placeables => troupeHere() is { } troupe ? models.LibraryOf(troupe).Select(each => new Placeable(each.Name, () => Choose(each))) : [];
+
+    public void Draw()
+    {
+        if (troupeHere() is not { } troupe)
+        {
+            Kit.EmptyState(FontAwesomeIcon.MapMarkerAlt, "Stand in one of your group's venues", "Models belong to a group, so they are shown here once you are in one of its venues.");
+            return;
+        }
+
+        var library = models.LibraryOf(troupe);
+        if (ImGui.Button("Upload on the website"))
+        {
+            openOnTheWebsite($"groups/{troupe}/models");
+        }
+
+        Kit.Tip("Models are uploaded and removed on the group's Models page. They appear here within a minute.");
+        if (whyNoModels() is { } whyNot)
+        {
+            Kit.Notice(FontAwesomeIcon.InfoCircle, whyNot, Palette.Caution);
+        }
+
+        if (library.Count == 0)
+        {
+            Kit.EmptyState(FontAwesomeIcon.Cubes, "No models yet", "Upload a .glb model on the group's Models page.");
+            return;
+        }
+
+        var wide = Columns.IsWide;
+        using (var list = ImRaii.Child("models", Columns.ListSize(wide), true))
+        {
+            if (list)
+            {
+                ImGui.SetNextItemWidth(-1);
+                ImGui.InputTextWithHint("##search", "Search models", ref search, 60);
+                foreach (var model in library.Where(each => each.Name.Contains(search, StringComparison.OrdinalIgnoreCase)))
+                {
+                    using var id = ImRaii.PushId(model.Digest);
+                    if (ImGui.Selectable(model.Name, model == chosen))
+                    {
+                        Choose(model);
+                    }
+
+                    Kit.Tip(Describe(model));
+                }
+            }
+        }
+
+        if (wide)
+        {
+            ImGui.SameLine();
+        }
+
+        using var options = ImRaii.Group();
+        if (chosen is null)
+        {
+            Kit.MutedWrapped("Click a model to pick it up, then click in the world to put it down. Choose its picture and tint in the Inspector.");
+            return;
+        }
+
+        ImGui.TextUnformatted(chosen.Name);
+        Kit.Muted(Describe(chosen));
+        placer.Draw(chosen.Name, WhyNot(), AddAround, scene => scene with { Furnishings = scene.Furnishings.RemoveAll(item => item.Model.IsMade) }, bench.Scene.Furnishings.Count(item => item.Model.IsMade));
+    }
+
+    private static string Describe(GroupModel model) =>
+        $"{model.Triangles:N0} triangles{(model.Frames > 1 ? $", {model.Frames} shapes in a loop" : string.Empty)}{(model.Picture is null ? string.Empty : ", painted")}";
+
+    private string? WhyNot() => bench.WhyNoEditing(CapabilityId.Furnishing) ?? whyNoModels();
+
+    private void Choose(GroupModel model)
+    {
+        chosen = model;
+        if (WhyNot() is { } whyNot)
+        {
+            bench.Say(whyNot, isBad: true);
+            return;
+        }
+
+        bench.StartPlacing(new Brush(this, model.Name, AddAround, scene => SceneBudget.WhyNoRoomFor(scene, furnishings: 1)));
+    }
+
+    private void AddAround(Vector3 ground, float headingDegrees)
+    {
+        if (chosen is null)
+        {
+            return;
+        }
+
+        var side = (int)Math.Ceiling(Math.Sqrt(placer.Count));
+        var turned = new Orientation(headingDegrees, 0f, 0f).ToQuaternion();
+        var added = Enumerable.Range(0, placer.Count)
+            .Select(index =>
+            {
+                var offset = new Vector3((index % side) - ((side - 1) / 2f), 0f, (index / side) - ((side - 1) / 2f)) * placer.Spacing;
+                var standing = new Placement(ground + Vector3.Transform(offset, turned), turned, Vector3.One);
+                return new SceneFurnishing(Guid.NewGuid(), FurnishingModel.Made(chosen.Digest, chosen.Picture), standing) { Name = chosen.Name };
+            })
+            .ToList();
+        if (bench.Apply(scene => scene with { Furnishings = scene.Furnishings.AddRange(added) }))
+        {
+            bench.Selection.Selected = added[0].Id;
+        }
+        else
+        {
+            bench.Say($"Not added: a scene holds at most {SceneBudget.Furnishings} furnishings and models.", isBad: true);
+        }
+    }
+}

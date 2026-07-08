@@ -1,3 +1,5 @@
+using System.Numerics;
+using System.Text;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.LayoutEngine.Group;
 using Phantasmagoria.Core.Capabilities;
@@ -5,7 +7,10 @@ using Phantasmagoria.Core.Cues;
 using Phantasmagoria.Core.Diagnostics;
 using Phantasmagoria.Core.Furnishings;
 using Phantasmagoria.Core.Scenes;
+using Phantasmagoria.Interop.Assets;
 using Phantasmagoria.Interop.Staging;
+using BgObject = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.BgObject;
+using InstanceType = FFXIVClientStructs.FFXIV.Client.LayoutEngine.InstanceType;
 using LayoutTransform = FFXIVClientStructs.FFXIV.Client.LayoutEngine.Transform;
 
 namespace Phantasmagoria.Interop.Furnishing;
@@ -13,6 +18,8 @@ namespace Phantasmagoria.Interop.Furnishing;
 internal sealed unsafe class FurnishingStage(
     SharedGroupFunctions functions,
     FurnishingCatalogue catalogue,
+    CoveredItems covered,
+    MovingTextures moving,
     CapabilityRegistry capabilities,
     TransitionLog transitions,
     IPluginLog log) : ISceneStage
@@ -25,6 +32,11 @@ internal sealed unsafe class FurnishingStage(
     private sealed record Placed(nint Address, SceneFurnishing Item)
     {
         public int? StateShown { get; set; }
+
+        // Our copy of the covered part, standing in for it, and the model it was made with.
+        public nint Worn { get; set; }
+
+        public string? WornModel { get; set; }
     }
 
     private readonly Dictionary<Guid, Placed> placed = [];
@@ -38,6 +50,8 @@ internal sealed unsafe class FurnishingStage(
     private float presence = 1f;
 
     public ShowTime Show { get; set; } = new();
+
+    public Func<bool> FlashingGranted { get; set; } = () => false;
 
     public int LiveCount => placed.Count;
 
@@ -120,7 +134,7 @@ internal sealed unsafe class FurnishingStage(
             }
 
             loaded++;
-            instance->Instances.SetCollidersActive(false);
+            instance->Instances.SetCollidersActive(visible && furnishing.Item.Collides);
 
             var wanted = StateWantedOf(furnishing);
             if (wanted?.Index != furnishing.StateShown)
@@ -130,6 +144,7 @@ internal sealed unsafe class FurnishingStage(
         }
 
         MakeAfreshThoseLeftToThemselves();
+        Cover();
         LoadedCount = loaded;
         if (loaded > 0)
         {
@@ -185,10 +200,104 @@ internal sealed unsafe class FurnishingStage(
 
         LoadedCount = 0;
         visible = true;
+        covered.Serve([]);
+        moving.Play([], Show.Seconds, false);
+    }
+
+    // A covered item stands as it is until its picture's files are made and served. Then the covered part is hidden and
+    // our copy of it, made with our model, stands where it does and follows it. The item's own objects are never
+    // changed. If the files go, the part is shown again. Moving pictures play on our copy.
+    private void Cover()
+    {
+        covered.Serve(placed.Values.Select(furnishing => furnishing.Item.Model).Where(model => model.IsCovered).Distinct());
+        var worn = new List<(nint, int)>();
+        foreach (var furnishing in placed.Values)
+        {
+            var ours = covered.ModelOf(furnishing.Item.Model);
+            if (furnishing.Worn != 0 && ours?.Ours != furnishing.WornModel)
+            {
+                TakeOff(furnishing);
+            }
+
+            var instance = (SharedGroupLayoutInstance*)furnishing.Address;
+            if (ours is null || !SharedGroupFunctions.IsLoaded(instance) || PartOf(instance, ours.Original) is not { } part)
+            {
+                continue;
+            }
+
+            var copy = (BgObject*)furnishing.Worn;
+            if (copy == null)
+            {
+                copy = SceneryFunctions.Create(ours.Ours, Placement.At(Vector3.Zero), 1f);
+                if (copy == null)
+                {
+                    continue;
+                }
+
+                (furnishing.Worn, furnishing.WornModel) = ((nint)copy, ours.Ours);
+            }
+
+            var original = (BgObject*)part;
+            SceneryFunctions.Place(copy, new Placement(original->Position, original->Rotation, original->Scale), 1f);
+            SceneryFunctions.SetVisible(copy, visible);
+            SceneryFunctions.SetVisible(original, false);
+            worn.Add((furnishing.Worn, ours.Materials));
+        }
+
+        moving.Play(worn, Show.Seconds, FlashingGranted());
+    }
+
+    private static nint? PartOf(SharedGroupLayoutInstance* instance, string model)
+    {
+        foreach (var child in instance->Instances.Instances.AsSpan())
+        {
+            var layout = child.Value == null ? null : child.Value->Instance;
+            var part = layout == null || layout->Id.Type != InstanceType.BgPart ? null : (BgObject*)layout->GetGraphics();
+            if (part != null && ModelNameOf(part) == model)
+            {
+                return (nint)part;
+            }
+        }
+
+        return null;
+    }
+
+    // Our copy goes and the item's own part is shown again, if the item is still there to show it.
+    private void TakeOff(Placed furnishing)
+    {
+        if (furnishing.Worn == 0)
+        {
+            return;
+        }
+
+        SceneryFunctions.Destroy((BgObject*)furnishing.Worn);
+        var instance = (SharedGroupLayoutInstance*)furnishing.Address;
+        if (furnishing.WornModel is { } ours && covered.OriginalOf(ours) is { } model && SharedGroupFunctions.IsLoaded(instance) && PartOf(instance, model) is { } part)
+        {
+            SceneryFunctions.SetVisible((BgObject*)part, visible);
+        }
+
+        (furnishing.Worn, furnishing.WornModel) = (0, null);
+    }
+
+    private static string? ModelNameOf(BgObject* part)
+    {
+        if (part->ModelResourceHandle == null || part->ModelResourceHandle->LoadState != MovingTextures.Loaded)
+        {
+            return null;
+        }
+
+        ReadOnlySpan<byte> name = part->ModelResourceHandle->FileName;
+        return Encoding.ASCII.GetString(name);
     }
 
     private void Create(SceneFurnishing item)
     {
+        if (!item.Model.IsHousingItem)
+        {
+            return;
+        }
+
         if (!catalogue.Allows(item.Model))
         {
             refused.Add(item.Id);
@@ -293,6 +402,7 @@ internal sealed unsafe class FurnishingStage(
 
     private void Destroy(Guid id, Placed existing)
     {
+        TakeOff(existing);
         functions.Destroy((SharedGroupLayoutInstance*)existing.Address);
         placed.Remove(id);
         TotalDestroyed++;

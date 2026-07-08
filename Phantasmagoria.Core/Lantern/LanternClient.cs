@@ -132,6 +132,42 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
             ?? throw new LanternException("Lantern sent a list of public venues that could not be read.");
     }
 
+    public async Task<byte[]> FetchPictureAsync(Guid venueId, string digest, CancellationToken cancellation)
+    {
+        using var response = await SendWithACurrentTokenAsync(HttpMethod.Get, $"venues/{venueId}/images/{digest}", () => null, Speaking.AsTheCharacter, cancellation);
+        await ThrowIfRefusedAsync(response, cancellation);
+        return await response.Content.ReadAsByteArrayAsync(cancellation);
+    }
+
+    public async Task<IReadOnlyList<string>> RefusedPicturesAsync(CancellationToken cancellation) =>
+        (await SendAsync<RefusedPictures>(HttpMethod.Get, "images/refused", null, Speaking.AsTheCharacter, cancellation)).Digests;
+
+    public async Task<IReadOnlyList<GroupPicture>> ListPicturesAsync(Guid troupeId, CancellationToken cancellation) =>
+        (await SendAsync<PictureLibrary>(HttpMethod.Get, $"troupes/{troupeId}/images", null, Speaking.AsTheCharacter, cancellation)).Images;
+
+    public async Task<byte[]> FetchModelAsync(Guid venueId, string digest, CancellationToken cancellation)
+    {
+        using var response = await SendWithACurrentTokenAsync(HttpMethod.Get, $"venues/{venueId}/models/{digest}", () => null, Speaking.AsTheCharacter, cancellation);
+        await ThrowIfRefusedAsync(response, cancellation);
+        return await response.Content.ReadAsByteArrayAsync(cancellation);
+    }
+
+    public async Task<IReadOnlyList<string>> RefusedModelsAsync(CancellationToken cancellation) =>
+        (await SendAsync<RefusedPictures>(HttpMethod.Get, "models/refused", null, Speaking.AsTheCharacter, cancellation)).Digests;
+
+    public async Task<IReadOnlyList<GroupModel>> ListModelsAsync(Guid troupeId, CancellationToken cancellation) =>
+        (await SendAsync<ModelLibrary>(HttpMethod.Get, $"troupes/{troupeId}/models", null, Speaking.AsTheCharacter, cancellation)).Models;
+
+    // Asked without a token, so a plugin that has not linked yet still hears of maintenance and outages.
+    public async Task<IReadOnlyList<Announcement>> FetchAnnouncementsAsync(CancellationToken cancellation)
+    {
+        using var response = await http.GetAsync("v1/api/announcements?for=plugin", cancellation);
+        await ThrowIfRefusedAsync(response, cancellation);
+        var answer = await response.Content.ReadFromJsonAsync<AnnouncementsOnTheWire>(Wire, cancellation)
+            ?? throw new LanternException("Lantern sent announcements that could not be read.");
+        return answer.Announcements.Select(announcement => announcement.Read(now())).ToList();
+    }
+
     // Vouches that the game says this character owns these houses.
     public async Task<IReadOnlyList<AttestedEstate>> AttestEstatesAsync(IReadOnlyList<OwnedEstate> owned, CancellationToken cancellation)
     {
@@ -182,6 +218,18 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
     public async Task ReportVenueAsync(Guid venueId, string category, string? remarks, CancellationToken cancellation)
     {
         using var response = await SendWithACurrentTokenAsync(HttpMethod.Post, $"venues/{venueId}/report", () => JsonContent.Create(new { category, remarks }, options: Wire), Speaking.AsTheCharacter, cancellation);
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            throw new NotLinkedException();
+        }
+
+        await ThrowIfRefusedAsync(response, cancellation);
+    }
+
+    public async Task ReportWhatIsShownAsync(Guid venueId, ClientReport report, CancellationToken cancellation)
+    {
+        var body = new { report.Stage, report.PluginVersion, report.GameVersion, report.Joined, report.Capabilities, report.Skipped };
+        using var response = await SendWithACurrentTokenAsync(HttpMethod.Post, $"venues/{venueId}/client-report", () => JsonContent.Create(body, options: Wire), Speaking.AsTheCharacter, cancellation);
         if (response.StatusCode == HttpStatusCode.Unauthorized)
         {
             throw new NotLinkedException();
