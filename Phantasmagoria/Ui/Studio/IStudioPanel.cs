@@ -29,6 +29,14 @@ internal interface IHearsItsTab
     void TabWasClicked();
 }
 
+// A panel that shows other panels inside it, so asking for one of them shows it there.
+internal interface IHoldsPanels
+{
+    bool Holds(IStudioPanel panel);
+
+    void Show(IStudioPanel panel);
+}
+
 internal sealed record Placeable(string Name, Action Arm);
 
 // A panel whose entries can be put on the pointer by name, for the command box.

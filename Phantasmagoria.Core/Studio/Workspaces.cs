@@ -70,6 +70,7 @@ public static class Workspaces
 {
     public const string Outliner = "Outliner";
     public const string Inspector = "Inspector";
+    public const string Library = "Library";
     public const string Furnishings = "Furnishings";
     public const string Lights = "Lights";
     public const string Effects = "Effects";
@@ -87,7 +88,7 @@ public static class Workspaces
             "Build",
             "Place and arrange things: the catalogues, the outliner and the inspector.",
             [Outliner],
-            [Furnishings, Lights, Effects, Prefabs, Environment, ShareCodes],
+            [Library],
             [],
             [Inspector],
             new WorkspaceSplits(0.26f, 0.3f, 0.4f)),
