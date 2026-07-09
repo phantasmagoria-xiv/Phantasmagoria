@@ -402,7 +402,7 @@ internal sealed class StudioWindow : ThemedWindow
         }
     }
 
-    // A panel the workspaces do not name, as one added later would be, docks in Build where its own home says.
+    // A panel the workspaces do not name and no panel holds, as one added later would be, docks in Build where its own home says.
     private List<IStudioPanel> Docked(PanelSlot slot)
     {
         var layout = bench.Layouts.Layout;
@@ -425,7 +425,7 @@ internal sealed class StudioWindow : ThemedWindow
 
             if (layout.Workspace == Workspace.Build)
             {
-                foreach (var panel in host.Panels.Where(panel => !host.IsFloating(panel) && Workspaces.NearestShowing(panel.Title, Workspace.Build) is null))
+                foreach (var panel in host.Panels.Where(panel => !host.IsFloating(panel) && !host.IsHeld(panel) && Workspaces.NearestShowing(panel.Title, Workspace.Build) is null))
                 {
                     docked[SlotFor(panel.Home)].Add(panel);
                 }
