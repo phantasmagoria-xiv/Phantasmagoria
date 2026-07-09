@@ -70,12 +70,10 @@ public static class Workspaces
 {
     public const string Outliner = "Outliner";
     public const string Inspector = "Inspector";
+    public const string Library = "Library";
     public const string Furnishings = "Furnishings";
     public const string Lights = "Lights";
-    public const string Effects = "Effects";
-    public const string Prefabs = "Prefabs";
     public const string Environment = "Environment";
-    public const string ShareCodes = "Share codes";
     public const string CuePad = "Cue pad";
     public const string Timeline = "Timeline";
     public const string Beat = "Beat";
@@ -85,9 +83,9 @@ public static class Workspaces
         new(
             Workspace.Build,
             "Build",
-            "Place and arrange things: the catalogues, the outliner and the inspector.",
+            "Place and arrange things: the library, the outliner and the inspector.",
             [Outliner],
-            [Furnishings, Lights, Effects, Prefabs, Environment, ShareCodes],
+            [Library],
             [],
             [Inspector],
             new WorkspaceSplits(0.26f, 0.3f, 0.4f)),

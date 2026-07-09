@@ -32,6 +32,7 @@ internal sealed class StudioSuite
     private const string LookLibraryFileName = "looks.json";
     private const string SnapshotFolderName = "snapshots";
     private const string PrefabLibraryFileName = "prefabs.json";
+    private const string LibraryMarksFileName = "library.json";
     private const string ShareCodeFolderName = "share-codes";
     private const string LayoutFileName = "studio.json";
     private const string SetupFileName = "setup.json";
@@ -119,6 +120,31 @@ internal sealed class StudioSuite
         };
         PanelHost? host = null;
 
+        // What can be placed goes on the library's shelves, each in its group: a new asset panel is one more line there.
+        var furnishingBrowser = new FurnishingBrowser(bench, furnishingCatalogue, icons);
+        var sceneryBrowser = new SceneryBrowser(bench, sceneryCatalogue);
+        var picturesPanel = new PicturesPanel(bench, textures, pictures, TroupeHere, page => lantern.OpenLightbox(page), whyNoPosters);
+        var modelsPanel = new ModelsPanel(bench, models, TroupeHere, page => lantern.OpenLightbox(page), whyNoModels);
+        var lightBrowser = new LightBrowser(bench);
+        var lookBrowser = new LookBrowser(bench, board, looks);
+        var effectBrowser = new EffectBrowser(bench, effectCatalogue);
+        var prefabBrowser = new PrefabBrowser(bench, furnishingCatalogue, new PrefabStore(Path.Combine(configDirectory, PrefabLibraryFileName), log));
+        var shareCodePanel = new ShareCodePanel(bench, furnishingCatalogue, new ShareFileStore(Path.Combine(configDirectory, ShareCodeFolderName), log));
+        var library = new LibraryPanel(
+            bench,
+            new LibraryMarkStore(Path.Combine(configDirectory, LibraryMarksFileName), log),
+            [
+                new LibraryShelf(furnishingBrowser, ShelfGroup.SetDressing, scene => scene.Furnishings.Count(item => item.Model.IsHousingItem)),
+                new LibraryShelf(sceneryBrowser, ShelfGroup.SetDressing, scene => scene.Furnishings.Count(item => item.Model.IsScenery)),
+                new LibraryShelf(picturesPanel, ShelfGroup.FromYourGroup, scene => scene.Furnishings.Count(item => item.Model.IsPoster) + scene.Lights.Count(light => light.Picture is not null)),
+                new LibraryShelf(modelsPanel, ShelfGroup.FromYourGroup, scene => scene.Furnishings.Count(item => item.Model.IsMade)),
+                new LibraryShelf(lightBrowser, ShelfGroup.Lighting, scene => scene.Lights.Count),
+                new LibraryShelf(lookBrowser, ShelfGroup.Lighting),
+                new LibraryShelf(effectBrowser, ShelfGroup.Lighting, scene => scene.Effects.Count),
+                new LibraryShelf(prefabBrowser, ShelfGroup.Saved),
+                new LibraryShelf(shareCodePanel, ShelfGroup.Saved),
+            ]);
+
         // The studio's panels. A new one (a timeline, a cue pad, a beat clock) is one more line here.
         IStudioPanel[] panels =
         [
@@ -134,15 +160,16 @@ internal sealed class StudioSuite
                 new ZoneEditor(bench, zoneBoard, new EnvironmentEditor(bench, zoneBoard, skies, weathers, timeAndWeather)),
                 new GoboPicker(textures, pictures, TroupeHere),
                 new CoverEditor(bench, textures, pictures, coveredItems, TroupeHere)),
-            new FurnishingBrowser(bench, furnishingCatalogue, icons),
-            new SceneryBrowser(bench, sceneryCatalogue),
-            new PicturesPanel(bench, textures, pictures, TroupeHere, page => lantern.OpenLightbox(page), whyNoPosters),
-            new ModelsPanel(bench, models, TroupeHere, page => lantern.OpenLightbox(page), whyNoModels),
-            new LightBrowser(bench),
-            new EffectBrowser(bench, effectCatalogue),
-            new PrefabBrowser(bench, furnishingCatalogue, new PrefabStore(Path.Combine(configDirectory, PrefabLibraryFileName), log)),
-            new LookBrowser(bench, board, looks),
-            new ShareCodePanel(bench, furnishingCatalogue, new ShareFileStore(Path.Combine(configDirectory, ShareCodeFolderName), log)),
+            library,
+            furnishingBrowser,
+            sceneryBrowser,
+            picturesPanel,
+            modelsPanel,
+            lightBrowser,
+            lookBrowser,
+            effectBrowser,
+            prefabBrowser,
+            shareCodePanel,
             .. ShowPanels.For(bench, cueDeck, clubKit, master, director, skies, weathers, furnishingCatalogue, layouts, macroMaker, () => Settings!.Show<KeysPage>(), panel => host!.BringForward(panel)),
         ];
 
@@ -162,6 +189,7 @@ internal sealed class StudioSuite
         Playbill = new PlaybillWindow(consent, realiser, lantern, Setup, log, () => Settings.IsOpen = true);
 
         host = new PanelHost(panels, bench, layouts, log);
+        library.Host = host;
         Action openSettings = () => Settings.IsOpen = true;
         Action openPlaybill = () => Playbill.IsOpen = true;
         var sharingControls = new SharingControls(bench, sharing, lantern, openSettings);
