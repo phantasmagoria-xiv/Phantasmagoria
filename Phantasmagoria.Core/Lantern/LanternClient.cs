@@ -155,6 +155,10 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
     public async Task<IReadOnlyList<string>> RefusedModelsAsync(CancellationToken cancellation) =>
         (await SendAsync<RefusedPictures>(HttpMethod.Get, "models/refused", null, Speaking.AsTheCharacter, cancellation)).Digests;
 
+    // Adult items are left out by Lantern for anyone not confirmed as an adult.
+    public async Task<IReadOnlyList<WorkshopItem>> SubscribedAsync(Guid venueId, CancellationToken cancellation) =>
+        (await SendAsync<WorkshopSubscriptions>(HttpMethod.Get, $"venues/{venueId}/workshop", null, Speaking.AsTheCharacter, cancellation)).Items;
+
     public async Task<IReadOnlyList<GroupModel>> ListModelsAsync(Guid troupeId, CancellationToken cancellation) =>
         (await SendAsync<ModelLibrary>(HttpMethod.Get, $"troupes/{troupeId}/models", null, Speaking.AsTheCharacter, cancellation)).Models;
 
