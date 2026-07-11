@@ -1,5 +1,6 @@
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
+using Dalamud.Interface.Utility.Raii;
 using Phantasmagoria.Core.Consent;
 using Phantasmagoria.Core.Safety;
 using Phantasmagoria.Net;
@@ -63,6 +64,7 @@ internal static class ConsentChoices
             if (kind == SceneKind.Pictures)
             {
                 Kit.Tip("Images a venue's own hosts uploaded, projected by their lights. Off, those lights still shine, plain or with a pattern from the game itself.");
+                DrawAdult(consent, allowed);
             }
 
             if (kind == SceneKind.Blocking)
@@ -72,6 +74,22 @@ internal static class ConsentChoices
         }
 
         Kit.Notice(FontAwesomeIcon.ExclamationTriangle, FlashingWarning, Palette.Caution);
+    }
+
+    // Adult content from the workshop is a choice of its own, under pictures; Lantern still keeps it from anyone not confirmed as an adult.
+    private static void DrawAdult(ConsentGate consent, bool picturesAllowed)
+    {
+        using var indent = ImRaii.PushIndent();
+        var adult = consent.Book.Grants.Adult;
+        using (ImRaii.Disabled(!picturesAllowed))
+        {
+            if (ImGui.Checkbox("Adult content from the workshop", ref adult))
+            {
+                consent.GrantAdult(adult);
+            }
+        }
+
+        Kit.Tip("Pictures and models their creators marked as adult content. They are shown only if your Lantern account is confirmed as an adult, whatever this says; ask the service on its Discord server to confirm you.");
     }
 
     public static void DrawPublicVenues(ConsentGate consent)
