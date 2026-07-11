@@ -21,7 +21,8 @@ public enum SceneKind
 // Flashing is the one kind withheld until the player asks for it: without it strobes hold steady and hard-edged
 // chases and patterns fade instead of snapping. Without Blocking every furnishing can be walked through.
 // Pictures, the images and models a venue's hosts uploaded themselves, also wait until the player turns them on; without
-// them a light that would project one is still shown, plain or with its game pattern.
+// them a light that would project one is still shown, plain or with its game pattern. Adult content from the workshop
+// needs Adult as well, and is shown only to an account Lantern confirms as an adult, whatever this says.
 public sealed record Grants(
     bool Environment = true,
     bool TimeAndWeather = true,
@@ -30,7 +31,8 @@ public sealed record Grants(
     bool Effects = true,
     bool Flashing = false,
     bool Blocking = true,
-    bool Pictures = false)
+    bool Pictures = false,
+    bool Adult = false)
 {
     public static readonly Grants Everything = new();
 
@@ -66,7 +68,7 @@ public sealed record Grants(
 
     public Scene Admit(Scene scene)
     {
-        if (this with { Flashing = false, Pictures = true } == AllButFlashing && (Pictures || !HasPictures(scene)))
+        if (this with { Flashing = false, Pictures = true, Adult = false } == AllButFlashing && (Pictures || !HasPictures(scene)))
         {
             return scene;
         }

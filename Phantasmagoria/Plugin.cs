@@ -71,6 +71,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly MovingTextures movingOnFurnishings;
     private readonly MovingTextures movingOnModels;
     private readonly ModelCache groupModels;
+    private readonly WorkshopCache workshop;
     private readonly ModelStage modelStage;
     private readonly PhantasmCommand command;
 
@@ -174,7 +175,10 @@ public sealed class Plugin : IDalamudPlugin
 
         liveLink = new LiveLink(lantern, log);
         var consent = new ConsentGate(new ConsentStore(Path.Combine(pluginInterface.ConfigDirectory.FullName, ConsentFileName), log));
-        realiser.Admit = scene => consent.Admit(scene).Without(selection.Hidden);
+        workshop = new WorkshopCache(lantern, () => sharing?.VenueHere?.VenueId);
+        pictures.FromTheWorkshop = () => workshop.Pictures;
+        groupModels.FromTheWorkshop = () => workshop.Models;
+        realiser.Admit = scene => workshop.Shelf.Applied(consent.Admit(scene), consent.Book.Grants.Adult && lantern.Me?.IsAdult == true).Without(selection.Hidden);
         sharing = new TableauSharing(
             framework,
             lantern,

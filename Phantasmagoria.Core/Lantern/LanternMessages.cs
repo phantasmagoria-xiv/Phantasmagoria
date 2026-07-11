@@ -9,7 +9,13 @@ public sealed record TroupeMembership(Guid TroupeId, string Name, string Role)
     public bool MayRegisterVenues => Role is "owner" or "projectionist";
 }
 
-public sealed record Me(AccountSummary Account, IReadOnlyList<TroupeMembership> Troupes);
+// Whether Discord or an operator has confirmed the person is an adult; nobody else is taken for one.
+public sealed record Adulthood(bool Adult = false, string? ConfirmedBy = null, bool ShowsAdult = false);
+
+public sealed record Me(AccountSummary Account, IReadOnlyList<TroupeMembership> Troupes, Adulthood? Adulthood = null)
+{
+    public bool IsAdult => Adulthood?.Adult == true;
+}
 
 public sealed record GroupPicture(string Digest, string Name, int Width, int Height, int Frames = 1);
 
@@ -21,6 +27,25 @@ public sealed record RefusedPictures(IReadOnlyList<string> Digests);
 public sealed record GroupModel(string Digest, string Name, int Triangles, int Frames = 1, string? Picture = null);
 
 public sealed record ModelLibrary(IReadOnlyList<GroupModel> Models);
+
+// A picture or model the venue subscribes to in the workshop, with every version it has had; a model's Picture paints its current one.
+public sealed record WorkshopItem(
+    Guid Id,
+    string Kind,
+    string Name,
+    bool Adult,
+    string Current,
+    IReadOnlyList<string> Versions,
+    int? Width = null,
+    int? Height = null,
+    int Frames = 1,
+    int? Triangles = null,
+    string? Picture = null)
+{
+    public bool IsModel => Kind == "model";
+}
+
+public sealed record WorkshopSubscriptions(IReadOnlyList<WorkshopItem> Items);
 
 public sealed record HouseAddress(int WorldId, int TerritoryType, int Ward, int Plot);
 

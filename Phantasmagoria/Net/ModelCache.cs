@@ -24,7 +24,23 @@ internal sealed class ModelCache(string folder, LanternLink lantern, Func<Guid?>
 
     private sealed record Shelf(Guid Troupe, DateTimeOffset At, IReadOnlyList<GroupModel> Models);
 
+    public Func<IReadOnlyList<GroupModel>> FromTheWorkshop { get; set; } = () => [];
+
+    private (IReadOnlyList<GroupModel> Own, IReadOnlyList<GroupModel> Shared, IReadOnlyList<GroupModel> Both) merged = ([], [], []);
+
+    // The group's own, then what the venue here subscribes to in the workshop.
     public IReadOnlyList<GroupModel> LibraryOf(Guid troupe)
+    {
+        var (own, shared) = (OwnLibraryOf(troupe), FromTheWorkshop());
+        if (!ReferenceEquals(own, merged.Own) || !ReferenceEquals(shared, merged.Shared))
+        {
+            merged = (own, shared, [.. own, .. shared.Where(each => !own.Any(mine => mine.Digest == each.Digest))]);
+        }
+
+        return merged.Both;
+    }
+
+    private IReadOnlyList<GroupModel> OwnLibraryOf(Guid troupe)
     {
         var now = DateTimeOffset.UtcNow;
         var current = shelf;
