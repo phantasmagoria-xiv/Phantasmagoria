@@ -11,7 +11,7 @@ using Phantasmagoria.Ui.Widgets;
 
 namespace Phantasmagoria.Ui.Panels;
 
-// Whole environments to wear at once: the starters that come with the plugin, and the looks saved from the inspector.
+// Whole environments to wear at once: the starters that come with the plugin, and the presets saved from the inspector.
 internal sealed class LookBrowser(Workbench bench, EnvironmentBoard board, LookStore store) : IStudioPanel, IHearsItsTab
 {
     private const int LookNameLength = 48;
@@ -91,10 +91,10 @@ internal sealed class LookBrowser(Workbench bench, EnvironmentBoard board, LookS
         }
 
         ImGui.Spacing();
-        Kit.Heading("Saved");
+        Kit.Heading("Presets");
         if (store.Library.Looks.Count == 0)
         {
-            Kit.MutedWrapped("None yet. Set up the environment in the inspector, then save it here with a name.");
+            Kit.MutedWrapped("None yet. Set up the environment in the inspector, then save it here as a preset with a name.");
         }
 
         foreach (var look in store.Library.Looks)
@@ -114,9 +114,9 @@ internal sealed class LookBrowser(Workbench bench, EnvironmentBoard board, LookS
     private void DrawChosen(string? whyNot)
     {
         var chosenLook = ChosenLook;
-        Kit.Heading(chosenStarter?.Name ?? chosenLook?.Name ?? "No look chosen");
-        var whyNotWear = whyNot ?? (chosenStarter is null && chosenLook is null ? "Choose a look first." : null);
-        if (Kit.Button("Use", "Use this look for the scene. A starter changes only its own groups. A saved look changes them all. Double-clicking a look also uses it.", whyNotWear))
+        Kit.Heading(chosenStarter?.Name ?? chosenLook?.Name ?? "Nothing chosen");
+        var whyNotWear = whyNot ?? (chosenStarter is null && chosenLook is null ? "Choose a starter or preset first." : null);
+        if (Kit.Button("Use", "Use this for the scene. A starter changes only its own groups. A preset changes them all. Double-clicking one also uses it.", whyNotWear))
         {
             bench.LookAtTheWholeScene();
             if (chosenStarter is not null)
@@ -130,7 +130,7 @@ internal sealed class LookBrowser(Workbench bench, EnvironmentBoard board, LookS
         }
 
         ImGui.SameLine();
-        if (Confirm.Button("Delete look", $"The saved look {chosenLook?.Name} will be deleted. This cannot be undone. The scene keeps the look it has now.", "Delete it", whyNot: chosenLook is null ? "Choose a saved look first. Starters cannot be deleted." : null)
+        if (Confirm.Button("Delete preset", $"The preset {chosenLook?.Name} will be deleted. This cannot be undone. The scene keeps the look it has now.", "Delete it", whyNot: chosenLook is null ? "Choose a preset first. Starters cannot be deleted." : null)
             && chosenLook is not null)
         {
             store.Library.Remove(chosenLook.Name);
@@ -178,18 +178,18 @@ internal sealed class LookBrowser(Workbench bench, EnvironmentBoard board, LookS
 
     private void DrawSaving()
     {
-        Kit.Heading("Save the current environment");
+        Kit.Heading("Save the current environment as a preset");
         var saveWidth = Kit.ButtonWidth("Save") + ImGui.GetStyle().ItemSpacing.X;
         ImGui.SetNextItemWidth(MathF.Max(ImGui.GetContentRegionAvail().X - saveWidth, Kit.Scaled(80f)));
         ImGui.InputTextWithHint("##look-name", "e.g. Blizzard", ref lookName, LookNameLength);
         ImGui.SameLine();
-        if (Kit.Button("Save", "Save every group's values as a look. A look with the same name is replaced.", lookName.Trim().Length == 0 ? "Give the look a name." : null))
+        if (Kit.Button("Save", "Save every group's values as a preset. A preset with the same name is replaced.", lookName.Trim().Length == 0 ? "Give the preset a name." : null))
         {
             store.Library.Save(lookName, board.Desk.Draft);
             store.Persist();
             (chosenLookName, chosenStarter) = (lookName.Trim(), null);
             bench.LookAtTheWholeScene();
-            bench.Say($"Saved the look {lookName.Trim()}.");
+            bench.Say($"Saved the preset {lookName.Trim()}.");
         }
     }
 }

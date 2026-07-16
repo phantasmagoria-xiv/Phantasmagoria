@@ -275,7 +275,7 @@ internal sealed class ToolRow(Workbench bench, SharingControls sharing, LookShel
         var worn = looks.WornName;
         ImGui.SetNextItemWidth(Kit.Scaled(roomy ? LookPickerWidth : NarrowLookPickerWidth));
         using (ImRaii.Disabled(whyNot is not null))
-        using (var picker = ImRaii.Combo("##look", worn ?? (bench.IsClosed ? "Closed" : bench.Scene.Environment.IsEmpty ? "Game default" : "Unsaved look"), ImGuiComboFlags.HeightLarge))
+        using (var picker = ImRaii.Combo("##look", worn ?? (bench.IsClosed ? "Closed" : bench.Scene.Environment.IsEmpty ? "Game default" : "Not a preset"), ImGuiComboFlags.HeightLarge))
         {
             if (picker)
             {
@@ -283,9 +283,9 @@ internal sealed class ToolRow(Workbench bench, SharingControls sharing, LookShel
             }
         }
 
-        Kit.Tip(whyNot ?? "The look the scene uses: its fog, sky, light and weather. Choose a saved look or a starter to use it.");
+        Kit.Tip(whyNot ?? "The look the scene uses: its fog, sky, light and weather. Choose a preset or a starter to use it.");
         ImGui.SameLine();
-        if (Kit.IconTextOrIconButton(roomy, FontAwesomeIcon.Camera, "Snapshot", "Save the whole scene to come back to, or restore one saved earlier. A look keeps only the environment.", snapshots.WhyNot))
+        if (Kit.IconTextOrIconButton(roomy, FontAwesomeIcon.Camera, "Snapshot", "Save the whole scene to come back to, or restore one saved earlier. An environment preset keeps only the environment.", snapshots.WhyNot))
         {
             snapshotName = snapshots.Library.NextName();
             ImGui.OpenPopup(SnapshotMenu);
@@ -296,10 +296,10 @@ internal sealed class ToolRow(Workbench bench, SharingControls sharing, LookShel
 
     private void DrawLookChoices(string? worn)
     {
-        Kit.Heading("Saved looks: environment only");
+        Kit.Heading("Presets: environment only");
         if (looks.Saved.Count == 0)
         {
-            Kit.Muted("None yet. Save one in the Looks panel.");
+            Kit.Muted("None yet. Save one in the Environment panel.");
         }
 
         foreach (var look in looks.Saved)
