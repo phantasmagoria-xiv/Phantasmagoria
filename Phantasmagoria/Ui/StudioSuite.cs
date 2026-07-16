@@ -30,6 +30,7 @@ namespace Phantasmagoria.Ui;
 internal sealed class StudioSuite
 {
     private const string LookLibraryFileName = "looks.json";
+    private const string LightPresetFileName = "light-presets.json";
     private const string SnapshotFolderName = "snapshots";
     private const string PrefabLibraryFileName = "prefabs.json";
     private const string LibraryMarksFileName = "library.json";
@@ -85,6 +86,7 @@ internal sealed class StudioSuite
         Func<string?> whyNoPosters,
         CoveredItems coveredItems,
         ModelCache models,
+        ModelPortraits portraits,
         Func<string?> whyNoModels)
     {
         this.log = log;
@@ -124,8 +126,8 @@ internal sealed class StudioSuite
         var furnishingBrowser = new FurnishingBrowser(bench, furnishingCatalogue, icons);
         var sceneryBrowser = new SceneryBrowser(bench, sceneryCatalogue);
         var picturesPanel = new PicturesPanel(bench, textures, pictures, TroupeHere, page => lantern.OpenLightbox(page), whyNoPosters);
-        var modelsPanel = new ModelsPanel(bench, models, TroupeHere, page => lantern.OpenLightbox(page), whyNoModels);
-        var lightBrowser = new LightBrowser(bench);
+        var modelsPanel = new ModelsPanel(bench, models, portraits, TroupeHere, page => lantern.OpenLightbox(page), whyNoModels);
+        var lightBrowser = new LightBrowser(bench, new LightPresetStore(Path.Combine(configDirectory, LightPresetFileName), log));
         var lookBrowser = new LookBrowser(bench, board, looks);
         var effectBrowser = new EffectBrowser(bench, effectCatalogue);
         var prefabBrowser = new PrefabBrowser(bench, furnishingCatalogue, new PrefabStore(Path.Combine(configDirectory, PrefabLibraryFileName), log));
