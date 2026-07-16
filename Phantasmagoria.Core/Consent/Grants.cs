@@ -15,13 +15,15 @@ public enum SceneKind
     Blocking,
     Pictures,
     Flashing,
+    Models,
 }
 
 // What the player lets a troupe change for them. A kind that is not granted is never realised, whoever sends it.
 // Flashing is the one kind withheld until the player asks for it: without it strobes hold steady and hard-edged
 // chases and patterns fade instead of snapping. Without Blocking every furnishing can be walked through.
-// Pictures, the images and models a venue's hosts uploaded themselves, also wait until the player turns them on; without
-// them a light that would project one is still shown, plain or with its game pattern. Adult content from the workshop
+// Pictures and Models, what a venue's hosts uploaded themselves, also wait until the player turns them on. Without
+// Pictures a light that would project one is still shown, plain or with its game pattern, a covered item stands plain
+// and a model is shown unpainted. Without Models a group's own models are left out. Adult content from the workshop
 // needs Adult as well, and is shown only to an account Lantern confirms as an adult, whatever this says.
 public sealed record Grants(
     bool Environment = true,
@@ -32,13 +34,15 @@ public sealed record Grants(
     bool Flashing = false,
     bool Blocking = true,
     bool Pictures = false,
-    bool Adult = false)
+    bool Adult = false,
+    bool Models = false)
 {
     public static readonly Grants Everything = new();
 
-    private static readonly Grants AllButFlashing = new(Pictures: true);
+    private static readonly Grants AllButFlashing = new(Pictures: true, Models: true);
 
-    public static readonly IReadOnlyList<SceneKind> Kinds = Enum.GetValues<SceneKind>();
+    public static readonly IReadOnlyList<SceneKind> Kinds =
+        [SceneKind.Environment, SceneKind.TimeAndWeather, SceneKind.Furnishings, SceneKind.Lights, SceneKind.Effects, SceneKind.Blocking, SceneKind.Pictures, SceneKind.Models, SceneKind.Flashing];
 
     public bool Allows(SceneKind kind) => kind switch
     {
@@ -49,6 +53,7 @@ public sealed record Grants(
         SceneKind.Effects => Effects,
         SceneKind.Blocking => Blocking,
         SceneKind.Pictures => Pictures,
+        SceneKind.Models => Models,
         SceneKind.Flashing => Flashing,
         _ => false,
     };
@@ -62,13 +67,14 @@ public sealed record Grants(
         SceneKind.Effects => this with { Effects = allowed },
         SceneKind.Blocking => this with { Blocking = allowed },
         SceneKind.Pictures => this with { Pictures = allowed },
+        SceneKind.Models => this with { Models = allowed },
         SceneKind.Flashing => this with { Flashing = allowed },
         _ => this,
     };
 
     public Scene Admit(Scene scene)
     {
-        if (this with { Flashing = false, Pictures = true, Adult = false } == AllButFlashing && (Pictures || !HasPictures(scene)))
+        if (this with { Flashing = false, Pictures = true, Models = true, Adult = false } == AllButFlashing && (Pictures || !HasPictures(scene)) && (Models || !HasModels(scene)))
         {
             return scene;
         }
@@ -112,19 +118,30 @@ public sealed record Grants(
             ? Unblocked.GetValue(furnishings, held => held.ConvertAll(item => item.Collides ? item with { Collides = false } : item))
             : furnishings;
 
-    private static readonly ConditionalWeakTable<ImmutableList<SceneFurnishing>, ImmutableList<SceneFurnishing>> Bare = [];
+    private static readonly ConditionalWeakTable<ImmutableList<SceneFurnishing>, ImmutableList<SceneFurnishing>> BareOfPictures = [];
+    private static readonly ConditionalWeakTable<ImmutableList<SceneFurnishing>, ImmutableList<SceneFurnishing>> BareOfModels = [];
 
-    // Without leave for uploads, posters and the group's own models are simply not shown and covered housing items stand plain.
-    private ImmutableList<SceneFurnishing> Unpostered(ImmutableList<SceneFurnishing> furnishings) =>
-        Pictures || !furnishings.Exists(IsUploaded)
+    // Without leave for pictures, posters are not shown, covered housing items stand plain and models go unpainted;
+    // without leave for models, the group's own models are not shown.
+    private ImmutableList<SceneFurnishing> Unpostered(ImmutableList<SceneFurnishing> furnishings)
+    {
+        if (!Models && furnishings.Exists(item => item.Model.IsMade))
+        {
+            furnishings = BareOfModels.GetValue(furnishings, held => held.RemoveAll(item => item.Model.IsMade));
+        }
+
+        return Pictures || !furnishings.Exists(IsPictured)
             ? furnishings
-            : Bare.GetValue(furnishings, held => held.RemoveAll(item => item.Model.IsPoster || item.Model.IsMade)
-                .ConvertAll(item => item.Model.IsCovered ? item with { Model = item.Model.Plain } : item));
+            : BareOfPictures.GetValue(furnishings, held => held.RemoveAll(item => item.Model.IsPoster)
+                .ConvertAll(item => item.Model.IsCovered ? item with { Model = item.Model.Plain } : item.Model.IsMade ? item with { Model = item.Model with { Picture = null } } : item));
+    }
 
-    private static bool IsUploaded(SceneFurnishing item) => item.Model.Picture is not null || item.Model.IsMade;
+    private static bool IsPictured(SceneFurnishing item) => item.Model.Picture is not null;
 
     private static bool HasPictures(Scene scene) =>
-        scene.Lights.Exists(light => light.Picture is not null) || scene.Furnishings.Exists(IsUploaded);
+        scene.Lights.Exists(light => light.Picture is not null) || scene.Furnishings.Exists(IsPictured);
+
+    private static bool HasModels(Scene scene) => scene.Furnishings.Exists(item => item.Model.IsMade);
 
     private static readonly ConditionalWeakTable<ImmutableList<SceneLight>, ImmutableList<SceneLight>> Plain = [];
 
@@ -147,6 +164,7 @@ public sealed record Grants(
         SceneKind.Effects => !scene.Effects.IsEmpty,
         SceneKind.Blocking => scene.Furnishings.Exists(item => item.Collides),
         SceneKind.Pictures => HasPictures(scene),
+        SceneKind.Models => HasModels(scene),
         SceneKind.Flashing => scene.UsesFlashing(),
         _ => false,
     };

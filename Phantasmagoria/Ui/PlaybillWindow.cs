@@ -259,7 +259,8 @@ internal sealed class PlaybillWindow : ThemedWindow
         SceneKind.Lights => $"Showing {scene.Lights.Count}",
         SceneKind.Effects => $"Showing {scene.Effects.Count}",
         SceneKind.Blocking => $"{scene.Furnishings.Count(item => item.Collides)} solid",
-        SceneKind.Pictures => $"Showing {scene.Lights.Count(light => light.Picture is not null)}",
+        SceneKind.Pictures => $"Showing {scene.Lights.Count(light => light.Picture is not null) + scene.Furnishings.Count(item => item.Model.Picture is not null)}",
+        SceneKind.Models => $"Showing {scene.Furnishings.Count(item => item.Model.IsMade)}",
         _ => "Showing",
     };
 }

@@ -32,6 +32,7 @@ internal static class ConsentChoices
         SceneKind.Effects => "Effects",
         SceneKind.Blocking => "Let scenes block where I can walk",
         SceneKind.Pictures => "Pictures the hosts uploaded",
+        SceneKind.Models => "Models the hosts uploaded",
         SceneKind.Flashing => "Flashing and strobing lights",
         _ => kind.ToString(),
     };
@@ -63,8 +64,13 @@ internal static class ConsentChoices
 
             if (kind == SceneKind.Pictures)
             {
-                Kit.Tip("Images a venue's own hosts uploaded, projected by their lights. Off, those lights still shine, plain or with a pattern from the game itself.");
-                DrawAdult(consent, allowed);
+                Kit.Tip("Images a venue's own hosts uploaded: posters, pictures on furnishings and models, and pictures their lights throw. Off, posters are left out, furnishings and models stand plain, and lights still shine, plain or with a pattern from the game itself.");
+            }
+
+            if (kind == SceneKind.Models)
+            {
+                Kit.Tip("3D models a venue's own hosts uploaded. Off, they are left out of the scene.");
+                DrawAdult(consent, consent.Book.Grants.Pictures || allowed);
             }
 
             if (kind == SceneKind.Blocking)
@@ -76,12 +82,12 @@ internal static class ConsentChoices
         Kit.Notice(FontAwesomeIcon.ExclamationTriangle, FlashingWarning, Palette.Caution);
     }
 
-    // Adult content from the workshop is a choice of its own, under pictures; Lantern still keeps it from anyone not confirmed as an adult.
-    private static void DrawAdult(ConsentGate consent, bool picturesAllowed)
+    // Adult content from the workshop is a choice of its own, under pictures and models. Lantern still keeps it from anyone not confirmed as an adult.
+    private static void DrawAdult(ConsentGate consent, bool uploadsAllowed)
     {
         using var indent = ImRaii.PushIndent();
         var adult = consent.Book.Grants.Adult;
-        using (ImRaii.Disabled(!picturesAllowed))
+        using (ImRaii.Disabled(!uploadsAllowed))
         {
             if (ImGui.Checkbox("Adult content from the workshop", ref adult))
             {
