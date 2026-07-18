@@ -89,7 +89,7 @@ internal static class ConsentChoices
         var adult = consent.Book.Grants.Adult;
         using (ImRaii.Disabled(!uploadsAllowed))
         {
-            if (ImGui.Checkbox("Adult content from the workshop", ref adult))
+            if (ImGui.Checkbox("Display Adult Content", ref adult))
             {
                 consent.GrantAdult(adult);
             }
