@@ -25,7 +25,7 @@ internal static class AnnouncementBanner
             ImGui.PopTextWrapPos();
             ImGui.EndGroup();
             ImGui.SameLine(ImGui.GetWindowContentRegionMax().X - Kit.IconButtonWidth);
-            if (Kit.IconButton(FontAwesomeIcon.Times, "Put this away until the next time the game starts", bare: true))
+            if (Kit.IconButton(FontAwesomeIcon.Times, "Hide until the game restarts", bare: true))
             {
                 lantern.PutAway(announcement);
             }

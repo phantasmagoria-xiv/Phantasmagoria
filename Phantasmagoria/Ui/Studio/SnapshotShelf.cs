@@ -34,7 +34,7 @@ internal sealed class SnapshotShelf(Workbench bench, SnapshotStore store, Func<b
         }
         else
         {
-            bench.Say("The snapshot could not be saved on this computer.", isBad: true);
+            bench.Say("The snapshot couldn't be saved on this computer.", isBad: true);
         }
     }
 

@@ -29,7 +29,7 @@ internal sealed class CueDeck(SceneRealiser realiser, TableauSharing sharing, En
     public long NowMs => sharing.ServerTimeMs ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
     public string? WhyNotEdit =>
-        realiser.Stage is null ? "You are not in a house, so there is no scene to add cues to."
+        realiser.Stage is null ? "You're not in a house, so there's no scene to add cues to."
         : sharing.IsClosedHere ? "Only the venue's hosts can change its cues."
         : null;
 
@@ -40,9 +40,9 @@ internal sealed class CueDeck(SceneRealiser realiser, TableauSharing sharing, En
 
     public string? WhyNotFire =>
         sharing.IsClosedHere ? "Only the venue's hosts can fire cues."
-        : sharing.Stage is not { } stage ? "This house is not a venue of one of your groups, so you can only preview cues here."
+        : sharing.Stage is not { } stage ? "This house isn't a venue of one of your groups, so you can only preview cues here."
         : !stage.MayPublish ? "Only the venue's hosts can fire cues."
-        : !sharing.IsLive ? "The live connection to Lantern is not open."
+        : !sharing.IsLive ? "The live connection to Lantern isn't open."
         : null;
 
     public bool CanFire => WhyNotFire is null;

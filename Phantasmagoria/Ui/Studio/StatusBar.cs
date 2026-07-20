@@ -102,7 +102,7 @@ internal sealed class StatusBar(Workbench bench, TableauSharing sharing, LiveSta
         if (sharing.Stage is not { } shared)
         {
             Kit.Muted("Local only");
-            Kit.Tip("This house is not a venue of one of your groups, so only you see it. To share it, register it in Settings, on the Lantern tab.");
+            Kit.Tip("This house isn't a venue of one of your groups, so only you see it. To share it, register it in Settings, on the Lantern tab.");
             return;
         }
 
@@ -149,7 +149,7 @@ internal sealed class StatusBar(Workbench bench, TableauSharing sharing, LiveSta
         Kit.Icon(FontAwesomeIcon.ShieldAlt, colour);
         ImGui.SameLine(0f, ImGui.GetStyle().ItemInnerSpacing.X);
         ImGui.TextColored(colour, text);
-        Kit.Tip($"Phantasmagoria never shows more than {FlashLimiter.MostFlashesPerSecond} flashes a second, whatever a scene asks for. This limit cannot be turned off. Right now: {club.LimiterSays}.");
+        Kit.Tip($"Phantasmagoria never shows more than {FlashLimiter.MostFlashesPerSecond} flashes a second, whatever a scene asks for. You can't turn this limit off. Right now: {club.LimiterSays}.");
     }
 
     private static void Dot()

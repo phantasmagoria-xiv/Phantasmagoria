@@ -62,13 +62,13 @@ internal sealed class DiagnosticsPage(
         }
         else
         {
-            Kit.Muted("No anchor: on a yard, the environment applies across the whole ward.");
+            Kit.Muted("No anchor. On a yard, the environment covers the whole ward.");
         }
 
         ImGui.Spacing();
-        Kit.Heading("What is shown");
+        Kit.Heading("What's shown");
         DrawStages();
-        Kit.MutedWrapped($"Furnishings loaded {furnishings.LoadedCount}, blocked by the allowlist {furnishings.KeptOutByTheAllowlist}. Effect loop refreshes {effects.LoopRefreshes}. Catalogue: {catalogue.AllowedCount} furnishings allowed, {catalogue.KeptOut.Count} left out because players cannot get them in the game.");
+        Kit.MutedWrapped($"Furnishings loaded {furnishings.LoadedCount}, blocked by the allowlist {furnishings.KeptOutByTheAllowlist}. Effect loop refreshes {effects.LoopRefreshes}. Catalogue: {catalogue.AllowedCount} furnishings allowed, {catalogue.KeptOut.Count} left out because players can't get them in the game.");
 
         ImGui.Spacing();
         Kit.Heading("Removal log");

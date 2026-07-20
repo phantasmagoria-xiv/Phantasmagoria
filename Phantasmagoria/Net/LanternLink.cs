@@ -371,7 +371,7 @@ internal sealed class LanternLink : IDisposable
                 return;
             }
 
-            throw new LanternException("The code expired before you approved it in the browser. Link again to get a new one.");
+            throw new LanternException("The code ran out before you approved it in the browser. Link again to get a new one.");
         }
         catch
         {
@@ -441,7 +441,7 @@ internal sealed class LanternLink : IDisposable
         catch (NotLinkedException)
         {
             ForgetTheLink();
-            LastProblem = "Lantern no longer recognises this device. Link it again in Settings, on the Lantern tab.";
+            LastProblem = "Lantern doesn't recognise this device any more. Link it again in Settings, on the Lantern tab.";
         }
         catch (Exception failure) when (failure is LanternException or HttpRequestException)
         {

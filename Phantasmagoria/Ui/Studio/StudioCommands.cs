@@ -58,8 +58,8 @@ internal sealed class StudioCommands(
     {
         var selected = bench.Selection.All.Count;
         var nothing = selected == 0 ? "Nothing is selected." : null;
-        var fewerThanTwo = bench.Selection.Movable.Count < 2 ? "Select two or more items that are not locked." : null;
-        var fewerThanThree = bench.Selection.Movable.Count < 3 ? "Select three or more items that are not locked." : null;
+        var fewerThanTwo = bench.Selection.Movable.Count < 2 ? "Select two or more unlocked items." : null;
+        var fewerThanThree = bench.Selection.Movable.Count < 3 ? "Select three or more unlocked items." : null;
 
         yield return new StudioAction("Undo", "edit", bench.Undo, Shortcuts.LabelOf(StudioCommand.Undo), bench.Editor.CanUndo ? null : "Nothing to undo.");
         yield return new StudioAction("Redo", "edit", bench.Redo, Shortcuts.LabelOf(StudioCommand.Redo), bench.Editor.CanRedo ? null : "Nothing to redo.");
@@ -70,7 +70,7 @@ internal sealed class StudioCommands(
                 "place",
                 bench.PlaceAgain,
                 Shortcuts.LabelOf(StudioCommand.PlaceAgain),
-                bench.Brush is null ? "Nothing has been placed yet." : null);
+                bench.Brush is null ? "Nothing placed yet." : null);
         yield return new StudioAction("Add a zone at my feet", "zone", bench.AddZoneAtMyFeet, WhyNot: bench.WhyNoZone);
         yield return new StudioAction("Place a zone in the world", "zone", bench.PlaceAZone, WhyNot: bench.WhyNoZone);
         yield return new StudioAction(
