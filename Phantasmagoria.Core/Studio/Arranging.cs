@@ -14,8 +14,8 @@ public sealed record Drop(IReadOnlyDictionary<Guid, Vector3> Moves, int WithoutG
     public string Said => (Moves.Count, WithoutGround) switch
     {
         (0, 0) => "Already on the floor.",
-        (0, 1) => "No floor was found under it, so it stayed where it is.",
-        (0, _) => "No floor was found under them, so they stayed where they are.",
+        (0, 1) => "There's no floor under it, so it stayed where it is.",
+        (0, _) => "There's no floor under them, so they stayed where they are.",
         (_, 0) => "Dropped to the floor.",
         (_, 1) => "Dropped to the floor. 1 item had no floor under it and stayed where it is.",
         _ => $"Dropped to the floor. {WithoutGround} items had no floor under them and stayed where they are.",

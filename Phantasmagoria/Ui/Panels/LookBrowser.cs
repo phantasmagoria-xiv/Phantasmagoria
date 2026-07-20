@@ -116,7 +116,7 @@ internal sealed class LookBrowser(Workbench bench, EnvironmentBoard board, LookS
         var chosenLook = ChosenLook;
         Kit.Heading(chosenStarter?.Name ?? chosenLook?.Name ?? "Nothing chosen");
         var whyNotWear = whyNot ?? (chosenStarter is null && chosenLook is null ? "Choose a starter or preset first." : null);
-        if (Kit.Button("Use", "Use this for the scene. A starter changes only its own groups. A preset changes them all. Double-clicking one also uses it.", whyNotWear))
+        if (Kit.Button("Use", "Uses this for the scene. A starter only changes its own groups. A preset changes all of them. You can also double-click one to use it.", whyNotWear))
         {
             bench.LookAtTheWholeScene();
             if (chosenStarter is not null)
@@ -130,7 +130,7 @@ internal sealed class LookBrowser(Workbench bench, EnvironmentBoard board, LookS
         }
 
         ImGui.SameLine();
-        if (Confirm.Button("Delete preset", $"The preset {chosenLook?.Name} will be deleted. This cannot be undone. The scene keeps the look it has now.", "Delete it", whyNot: chosenLook is null ? "Choose a preset first. Starters cannot be deleted." : null)
+        if (Confirm.Button("Delete preset", $"This deletes the preset {chosenLook?.Name}. You can't undo this. The scene keeps the look it has now.", "Delete it", whyNot: chosenLook is null ? "Choose a preset first. You can't delete the starters." : null)
             && chosenLook is not null)
         {
             store.Library.Remove(chosenLook.Name);
@@ -138,7 +138,7 @@ internal sealed class LookBrowser(Workbench bench, EnvironmentBoard board, LookS
             chosenLookName = null;
         }
 
-        if (Kit.Button("Copy from the game", "Fills the inspector's environment with what the game shows here now. Nothing is switched on.", whyNot))
+        if (Kit.Button("Copy from the game", "Fills the inspector's environment with what the game is showing here right now. It doesn't switch anything on.", whyNot))
         {
             bench.LookAtTheWholeScene();
             board.CopyTheRealWorld();
@@ -152,7 +152,7 @@ internal sealed class LookBrowser(Workbench bench, EnvironmentBoard board, LookS
         }
 
         Kit.NextInRow(Kit.ButtonWidth("All off"));
-        if (Kit.Button("All off", "Switch everything off, including time and weather. The game's own environment shows."))
+        if (Kit.Button("All off", "Everything off, time and weather too."))
         {
             bench.LookAtTheWholeScene();
             board.Desk.SwitchEverythingOff();
@@ -162,7 +162,7 @@ internal sealed class LookBrowser(Workbench bench, EnvironmentBoard board, LookS
     private void DrawZones()
     {
         Kit.Heading("Zones");
-        Kit.MutedWrapped($"A zone is a part of the stage with an environment of its own. Each guest sees it by where they stand, fading in as they walk into it. {bench.Scene.Zones.Count} of {SceneBudget.Zones} used.");
+        Kit.MutedWrapped($"A zone is a part of the stage with its own environment. Each guest sees it based on where they're standing, and it fades in as they walk into it. {bench.Scene.Zones.Count} of {SceneBudget.Zones} used.");
         var whyNot = bench.WhyNoZone;
         if (Kit.IconTextButton(FontAwesomeIcon.StreetView, "Add at my feet", null, whyNot))
         {
@@ -183,7 +183,7 @@ internal sealed class LookBrowser(Workbench bench, EnvironmentBoard board, LookS
         ImGui.SetNextItemWidth(MathF.Max(ImGui.GetContentRegionAvail().X - saveWidth, Kit.Scaled(80f)));
         ImGui.InputTextWithHint("##look-name", "e.g. Blizzard", ref lookName, LookNameLength);
         ImGui.SameLine();
-        if (Kit.Button("Save", "Save every group's values as a preset. A preset with the same name is replaced.", lookName.Trim().Length == 0 ? "Give the preset a name." : null))
+        if (Kit.Button("Save", "Saves every group's values as a preset. If a preset already has that name, it gets replaced.", lookName.Trim().Length == 0 ? "Give the preset a name." : null))
         {
             store.Library.Save(lookName, board.Desk.Draft);
             store.Persist();

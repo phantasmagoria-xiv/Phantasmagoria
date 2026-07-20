@@ -156,7 +156,7 @@ internal sealed class EnvironmentEditor(
 
         using var unusable = ImRaii.Disabled(whyNot is not null);
 
-        PropertyGrid.Row("Sky", $"{skies.SkyIds.Count} skies are in the game.");
+        PropertyGrid.Row("Sky", $"The game has {skies.SkyIds.Count} skies.");
         using var combo = ImRaii.Combo("##sky", $"Sky {Desk.Draft.SkyTextureId}");
         if (!combo)
         {

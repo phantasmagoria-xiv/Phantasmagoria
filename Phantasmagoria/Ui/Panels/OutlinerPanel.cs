@@ -121,7 +121,7 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
         DrawTagFilter();
 
         ImGui.SameLine();
-        if (Kit.IconButton(FontAwesomeIcon.FolderPlus, "New folder, inside the folder you are on"))
+        if (Kit.IconButton(FontAwesomeIcon.FolderPlus, "New folder, inside the one you're on"))
         {
             NewFolder(FolderAtTheCursor(), null);
         }
@@ -131,7 +131,7 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
         if (Kit.IconButton(
                 allFolded ? FontAwesomeIcon.ExpandAlt : FontAwesomeIcon.CompressAlt,
                 allFolded ? "Unfold every folder" : "Fold every folder",
-                folders.Count == 0 ? "There are no folders yet." : null))
+                folders.Count == 0 ? "No folders yet." : null))
         {
             var all = folders;
             bench.Keep(kept => kept.Folding(all, !allFolded));
@@ -216,13 +216,13 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
     {
         if (bench.Outline.Count == 0 && rows.Count == 0)
         {
-            Kit.EmptyState(FontAwesomeIcon.Cubes, "Nothing placed yet", "Choose a furnishing, light or effect in its panel, then add it where you are standing or click in the world to place it.");
+            Kit.EmptyState(FontAwesomeIcon.Cubes, "Nothing placed yet", "Pick a furnishing, light or effect in its panel, then add it where you're standing, or click in the world to place it.");
             return;
         }
 
         if (rows.Count == 0)
         {
-            Kit.EmptyState(FontAwesomeIcon.Search, "Nothing matches", "No item in this scene matches that kind, tag and name.");
+            Kit.EmptyState(FontAwesomeIcon.Search, "Nothing matches", "Try another kind, tag or name.");
             return;
         }
 
@@ -407,7 +407,7 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
         ImGui.SameLine(0f, 0f);
         if (Kit.IconButton(
                 allLocked ? FontAwesomeIcon.Lock : FontAwesomeIcon.LockOpen,
-                allLocked ? $"Unlock {what}" : $"Lock {what}: it cannot be moved, changed or deleted until you unlock it",
+                allLocked ? $"Unlock {what}" : $"Lock {what} against changes",
                 colour: locked > 0 ? Palette.Caution : Palette.Faded(Palette.Text, 0.7f),
                 bare: true))
         {
@@ -1070,7 +1070,7 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
 
         if (bench.Soloed.Count > 0)
         {
-            if (Kit.Button("End solo", $"{bench.Soloed.Count} soloed: everything else is hidden here until the solo ends.", colour: Palette.Accent))
+            if (Kit.Button("End solo", $"{bench.Soloed.Count} soloed. The rest is hidden for you.", colour: Palette.Accent))
             {
                 bench.EndSolo();
             }

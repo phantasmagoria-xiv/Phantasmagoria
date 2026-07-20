@@ -102,14 +102,14 @@ internal sealed class FurnishingBrowser : IStudioPanel, IPlaceableSource
         ImGui.SameLine();
         ImGui.AlignTextToFramePadding();
         Kit.Muted($"{found.Length} of {catalogue.AllowedCount}");
-        Kit.Tip($"Only furnishings that players can get in the game are listed. {catalogue.KeptOut.Count} others are left out.");
+        Kit.Tip($"Only furnishings players can actually get in the game are listed. {catalogue.KeptOut.Count} others are left out.");
     }
 
     private void DrawCatalogue()
     {
         if (found.Length == 0)
         {
-            Kit.EmptyState(FontAwesomeIcon.Search, "Nothing matches", "Try fewer letters. Only furnishings that players can get in the game are listed.");
+            Kit.EmptyState(FontAwesomeIcon.Search, "Nothing matches", "Try fewer letters. Only furnishings players can actually get in the game are listed.");
             return;
         }
 

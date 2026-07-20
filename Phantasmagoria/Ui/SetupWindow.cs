@@ -266,9 +266,9 @@ internal sealed class SetupWindow : ThemedWindow
 
     private void DrawTheWayToLink()
     {
-        ImGui.TextWrapped("Phantasmagoria lets a venue's hosts change how their house and yard look for guests who choose to see it. Nothing is shown to you unless you join a venue, and \"/phantasm off\" hides everything Phantasmagoria shows you at once, anywhere.");
+        ImGui.TextWrapped("Phantasmagoria lets a venue's hosts change how their house and yard look, for guests who choose to see it. You won't see anything unless you join a venue, and \"/phantasm off\" hides everything Phantasmagoria shows you, at once, anywhere.");
         ImGui.Spacing();
-        ImGui.TextWrapped("To begin, link this device to your account on Lantern, the Phantasmagoria server. The button opens the Phantasmagoria website in your browser. Sign in there with Discord and approve the code this window shows. You never type a password into the game.");
+        ImGui.TextWrapped("First, link this device to your account on Lantern, the server Phantasmagoria talks to. The button opens the Phantasmagoria website in your browser. Sign in there with Discord and approve the code this window shows. You'll never type a password into the game.");
         Kit.MutedWrapped("The first time, the website also asks you to prove on the Lodestone that one character is yours.");
         ImGui.Spacing();
         var hasFailed = hasTriedLinking && link.LastProblem is not null;
@@ -304,8 +304,8 @@ internal sealed class SetupWindow : ThemedWindow
             ImGui.TextColored(Palette.Accent, code);
             ImGui.SetWindowFontScale(1f);
             ImGui.Spacing();
-            Row(null, "Waiting for you to approve in the browser… This step continues by itself a few seconds after you approve.");
-            Kit.MutedWrapped("If your browser did not open, press \"Open the approval page\", or open Devices on the Phantasmagoria website and type the code there.");
+            Row(null, "Waiting for you to approve it in the browser… This step moves on by itself a few seconds after you do.");
+            Kit.MutedWrapped("If your browser didn't open, press \"Open the approval page\", or open Devices on the Phantasmagoria website and type the code there.");
             ImGui.Spacing();
             if (Kit.IconTextButton(FontAwesomeIcon.Copy, "Copy the code"))
             {
@@ -313,7 +313,7 @@ internal sealed class SetupWindow : ThemedWindow
             }
 
             ImGui.SameLine();
-            if (Kit.IconTextButton(FontAwesomeIcon.ExternalLinkAlt, "Open the approval page", whyNot: link.ApprovalPage is null ? "Lantern has not sent a page to open yet." : null))
+            if (Kit.IconTextButton(FontAwesomeIcon.ExternalLinkAlt, "Open the approval page", whyNot: link.ApprovalPage is null ? "No page from Lantern yet." : null))
             {
                 link.OpenApprovalPage();
             }
@@ -321,7 +321,7 @@ internal sealed class SetupWindow : ThemedWindow
             ImGui.SameLine();
         }
 
-        if (Kit.Button("Cancel", "Stops waiting and discards the code. You can link again straight away."))
+        if (Kit.Button("Cancel", "Stops waiting and throws the code away. You can link again straight away."))
         {
             hasTriedLinking = false;
             link.Unlink();
@@ -332,7 +332,7 @@ internal sealed class SetupWindow : ThemedWindow
     {
         if (!facts.IsLinked)
         {
-            Row(false, "A character can be added once this device is linked.");
+            Row(false, "Link this device first.");
             if (Kit.Button("Go to linking"))
             {
                 step = SetupStep.Link;
@@ -344,15 +344,15 @@ internal sealed class SetupWindow : ThemedWindow
         switch (facts.CharacterIsAdded)
         {
             case true:
-                Row(true, "This character is added to your account.");
+                Row(true, "Added to your account.");
                 break;
             case false:
-                ImGui.TextWrapped("Phantasmagoria works only for characters you have added to your account. Until you add this one, nothing is shown or shared and nothing is sent to Lantern while you play it.");
+                ImGui.TextWrapped("Phantasmagoria only works for characters you've added to your account. Until you add this one, nothing is shown or shared, and nothing goes to Lantern while you play it.");
                 ImGui.Spacing();
                 DrawTheWayToAddTheCharacter();
                 break;
             default:
-                Row(null, link.IsPlayingACharacter ? "Asking Lantern about this character…" : "Log in to a character and this step continues by itself.");
+                Row(null, link.IsPlayingACharacter ? "Asking Lantern about this character…" : "Log in to a character.");
                 break;
         }
 
@@ -376,7 +376,7 @@ internal sealed class SetupWindow : ThemedWindow
         ImGui.SameLine();
         ImGui.SetNextItemWidth(Kit.Scaled(240f));
         ImGui.InputTextWithHint("##nickname", "Nickname (optional), e.g. Main", ref characterNickname, NameLength);
-        Kit.Tip("How the Phantasmagoria website lists this character. Lantern is never told its real name.");
+        Kit.Tip("How the Phantasmagoria website lists this character. Lantern never learns its real name.");
     }
 
     private void AddTheCharacter()
@@ -388,24 +388,24 @@ internal sealed class SetupWindow : ThemedWindow
 
     private void DrawTheChoices()
     {
-        ImGui.TextWrapped("A venue you join can change only the kinds of things ticked here. The usual choices are already ticked, so you can just press Next. You can change them at any time in the Playbill or in Settings.");
+        ImGui.TextWrapped("A venue you join can only change the kinds of things ticked here. The usual choices are already ticked, so if they suit you, press Next. You can change them any time in the Playbill or in Settings.");
         ImGui.Spacing();
         ConsentChoices.DrawGrants(consent, sideBySide: true);
         ImGui.Spacing();
         Kit.Heading("Venues open to everyone");
-        Kit.MutedWrapped("A venue of a group you belong to asks you on each visit, unless you choose otherwise there. For venues open to everyone:");
+        Kit.MutedWrapped("A venue run by a group you're in asks you on each visit, unless you tell it otherwise there. For venues open to everyone:");
         ConsentChoices.DrawPublicVenues(consent);
     }
 
     private void DrawTheSummary(SetupFacts facts)
     {
         ImGui.TextWrapped(facts.HasTheEssentials
-            ? "Everything is set up. When you visit a venue, the Playbill asks whether you want to join."
-            : "Setup is not finished yet. You can do what is missing from here:");
+            ? "All set. At a venue, the Playbill asks if you want to join."
+            : "Not finished. What's missing:");
         ImGui.Spacing();
         DrawWhatIsSet(facts);
         ImGui.Spacing();
-        if (Kit.IconTextButton(FontAwesomeIcon.Eye, "Open the Playbill", "Shows whether anything is being changed where you are, who is changing it, and how to stop it."))
+        if (Kit.IconTextButton(FontAwesomeIcon.Eye, "Open the Playbill", "Shows whether anything's being changed where you are, who's changing it, and how to stop it."))
         {
             openPlaybill();
             IsOpen = false;
@@ -427,7 +427,7 @@ internal sealed class SetupWindow : ThemedWindow
 
     private void DrawWhatIsSet(SetupFacts facts)
     {
-        Row(facts.IsLinked, facts.IsLinked ? "This device is linked." : "This device is not linked: nothing can be shown to you or shared by you.");
+        Row(facts.IsLinked, facts.IsLinked ? "This device is linked." : "This device isn't linked, so nothing can be shown to you or shared by you.");
         if (!facts.IsLinked)
         {
             if (Kit.IconTextButton(FontAwesomeIcon.Link, "Link this device", "Opens the approval page in your browser and shows the code to approve there."))
@@ -440,8 +440,8 @@ internal sealed class SetupWindow : ThemedWindow
         {
             Row(facts.CharacterIsAdded, facts.CharacterIsAdded switch
             {
-                true => "This character is added.",
-                false => "This character is not added: nothing is shown or shared while you play it.",
+                true => "This character's added.",
+                false => "This character isn't added, so nothing is shown or shared while you play it.",
                 null => link.IsPlayingACharacter ? "Asking Lantern about this character…" : "Log in to a character to add it.",
             });
             if (facts.CharacterIsAdded == false)
@@ -453,12 +453,12 @@ internal sealed class SetupWindow : ThemedWindow
         var grants = consent.Book.Grants;
         var withheld = Grants.Kinds.Where(kind => kind != SceneKind.Flashing && !grants.Allows(kind)).Select(ConsentChoices.NameOf).ToArray();
         var flashing = grants.Flashing ? $"Flashing lights are allowed, at most {FlashLimiter.MostFlashesPerSecond} a second." : "Flashing lights are off: strobes stay steady for you.";
-        Row(true, $"{(withheld.Length == 0 ? "You allow every kind of change at venues you join." : $"You have switched off: {string.Join(", ", withheld)}.")} {flashing}");
+        Row(true, $"{(withheld.Length == 0 ? "You allow every kind of change at venues you join." : $"You've switched off: {string.Join(", ", withheld)}.")} {flashing}");
         Row(true, consent.Book.PublicVenues switch
         {
             Joining.Always => "Venues open to everyone: always join.",
             Joining.Never => "Venues open to everyone: never.",
-            _ => "Venues open to everyone: you are asked the first time at each.",
+            _ => "Venues open to everyone: asked on first visit.",
         });
         DrawTheLastProblem();
     }
@@ -468,7 +468,7 @@ internal sealed class SetupWindow : ThemedWindow
         Kit.Heading("If you host a venue (optional)");
         vouching.DrawToggle();
         Kit.MutedWrapped(HouseVouching.Explanation);
-        if (Kit.IconTextButton(FontAwesomeIcon.ExternalLinkAlt, "Open Groups on the Phantasmagoria website", "Where you create a group and invite its members. After that, register the venue from inside the house, in Settings on the Lantern tab. The houses you sent to Lantern are listed there too."))
+        if (Kit.IconTextButton(FontAwesomeIcon.ExternalLinkAlt, "Open Groups on the Phantasmagoria website", "Where you make a group and invite its members. After that, register the venue from inside the house, in Settings on the Lantern tab. The houses you've sent to Lantern are listed there too."))
         {
             link.OpenLightbox(GroupsPage);
         }

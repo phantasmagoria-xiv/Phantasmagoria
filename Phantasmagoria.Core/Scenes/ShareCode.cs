@@ -38,7 +38,7 @@ public static class ShareCode
 
         if (code.Length > LongestCode)
         {
-            return Refused("That is too long to be a share code.");
+            return Refused("That's too long to be a share code.");
         }
 
         if (!code.StartsWith(Prefix, StringComparison.Ordinal))
@@ -49,18 +49,18 @@ public static class ShareCode
         var packed = new byte[code.Length];
         if (!Convert.TryFromBase64Chars(code.AsSpan(Prefix.Length), packed, out var packedLength) || packedLength == 0)
         {
-            return Refused("The share code is damaged or incomplete.");
+            return Refused("That share code is damaged or incomplete.");
         }
 
         if (Unpacked(packed.AsSpan(0, packedLength)) is not { } tableau)
         {
-            return Refused("The share code is damaged, incomplete, or too big for a scene.");
+            return Refused("That share code is damaged, incomplete, or too big for a scene.");
         }
 
         return TableauWire.FromBytes(tableau) switch
         {
-            null => Refused("The share code holds more than a scene allows, or is not a scene."),
-            { IsEmpty: true } => Refused("The share code holds an empty scene."),
+            null => Refused("That share code holds more than a scene allows, or isn't a scene."),
+            { IsEmpty: true } => Refused("That share code holds an empty scene."),
             var scene => new ShareCodeReading(scene, null),
         };
     }

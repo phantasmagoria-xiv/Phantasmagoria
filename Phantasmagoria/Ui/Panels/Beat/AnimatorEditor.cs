@@ -121,7 +121,7 @@ internal sealed class AnimatorEditor(Workbench bench, ClubKit club)
         var (depth, phase) = (animation.Depth, animation.Phase);
         if (animation.Kind != LightAnimationKind.ColourCycle)
         {
-            PropertyGrid.Row("Depth", "How far the lights dim: at 1 they go fully dark, at 0 they do not change.");
+            PropertyGrid.Row("Depth", "How far the lights dim: 1 is fully dark.");
             if (ImGui.SliderFloat("##depth", ref depth, 0f, 1f, "%.2f"))
             {
                 changed = "depth";

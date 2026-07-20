@@ -89,6 +89,6 @@ public sealed class StaleTableauException() : Exception("Someone else published 
 
 public sealed class LanternException(string message) : Exception(message);
 
-public sealed class CharacterNotAddedException() : Exception("This character has not been added to your Lantern account.");
+public sealed class CharacterNotAddedException() : Exception("This character hasn't been added to your Lantern account.");
 
-public sealed class NotLinkedException() : Exception("This device is not linked to a Lantern account.");
+public sealed class NotLinkedException() : Exception("This device isn't linked to a Lantern account.");

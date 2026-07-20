@@ -142,7 +142,7 @@ internal sealed class InspectorPanel(
         var allLocked = selection.All.All(selection.Locked.Contains);
         if (Kit.IconButton(
                 allLocked ? FontAwesomeIcon.Lock : FontAwesomeIcon.LockOpen,
-                allLocked ? "Unlock, so it can be moved, changed and deleted again" : "Lock: it cannot be moved, changed or deleted until you unlock it",
+                allLocked ? "Unlock, so it can be moved, changed and deleted again" : "Lock: it can't be moved, changed or deleted until you unlock it",
                 lit: allLocked))
         {
             bench.LockOrUnlock([.. selection.All]);
@@ -247,7 +247,7 @@ internal sealed class InspectorPanel(
             ImGui.TextWrapped(bench.Effects?.NameOf(effect.Path) ?? effect.Path);
             Kit.Tip("What this effect looks like and which abilities or statuses play it, as far as the game says.");
             Kit.MutedWrapped(effect.Path);
-            Kit.Tip("The game file this effect plays. An effect only has a position. It cannot be turned or scaled.");
+            Kit.Tip("The game file this effect plays. An effect only has a position. You can't turn or scale it.");
         }
     }
 
@@ -258,7 +258,7 @@ internal sealed class InspectorPanel(
         ImGui.TextWrapped(bench.Stage is { } stage ? StageTitle.Of(stage.Location) : "Not in a house");
         if (facts.IsEmpty)
         {
-            Kit.MutedWrapped("Nothing is selected, so these are the settings of the whole scene. Select an item in the outliner to see its properties.");
+            Kit.MutedWrapped("Nothing's selected, so these are the whole scene's settings. Select an item in the outliner to see its properties.");
         }
         else if (Kit.Button("Back to the selection", $"Show {facts.Describe()} again."))
         {
@@ -281,7 +281,7 @@ internal sealed class InspectorPanel(
             Kit.Muted($"{Counted.Of(scene.Furnishings.Count, "furnishing")}, {Counted.Of(scene.Lights.Count, "light")}, {Counted.Of(scene.Effects.Count, "effect")}, {Counted.Of(scene.Zones.Count, "zone")}");
             if (Confirm.Button(
                     "Clear this scene",
-                    "Everything in this scene will be removed: furnishings, lights, effects, zones, the environment and the yard anchor. Its cues and tempo go too. Undo brings it back.",
+                    "This removes everything in the scene: furnishings, lights, effects, zones, the environment and the yard anchor. Its cues and tempo go too. Undo brings it back.",
                     "Clear the scene",
                     whyNot: scene.IsEmpty ? "Already empty." : null))
             {

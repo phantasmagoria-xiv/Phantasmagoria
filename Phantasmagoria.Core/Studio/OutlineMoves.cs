@@ -12,7 +12,7 @@ public static class OutlineMoves
     public const string NewFolderName = "New folder";
     public const string TooDeep = "Folders can be at most four levels deep.";
     public const string TooLong = "The folder names together would be too long.";
-    public const string AlreadyThere = "It is already there.";
+    public const string AlreadyThere = "It's already there.";
 
     public static string? WhyNotInto(Scene scene, IReadOnlySet<string> folders, OutlineDrag drag, string? target)
     {
@@ -23,7 +23,7 @@ public static class OutlineMoves
 
         if (GroupPath.IsWithin(target, folder))
         {
-            return "A folder cannot go inside itself.";
+            return "A folder can't go inside itself.";
         }
 
         return GroupPath.ParentOf(folder) == target ? AlreadyThere : WhyNotAt(folders, folder, LandingOf(folders, folder, target));

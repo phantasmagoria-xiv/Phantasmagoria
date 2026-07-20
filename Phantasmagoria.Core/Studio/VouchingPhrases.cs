@@ -28,6 +28,6 @@ public static class VouchingPhrases
         "held_by_another" => "Someone else who shares this house already holds the claim",
         "over_the_limit" => "Not added: your account already has the most houses allowed",
         "blocked" => "Not added: an operator has stopped this account claiming this house",
-        _ => "Lantern sent a status this plugin version does not know",
+        _ => "Lantern sent a status this version of the plugin doesn't know",
     };
 }

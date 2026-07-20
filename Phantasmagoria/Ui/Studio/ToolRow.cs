@@ -60,7 +60,7 @@ internal sealed class ToolRow(Workbench bench, SharingControls sharing, LookShel
     {
         var selection = bench.Selection;
         Kit.NextInRow(Kit.IconButtonWidth);
-        if (Kit.IconButton(FontAwesomeIcon.MousePointer, "Select: no handle is shown in the world", lit: !selection.GizmoShown))
+        if (Kit.IconButton(FontAwesomeIcon.MousePointer, "Select, no handle", lit: !selection.GizmoShown))
         {
             selection.GizmoShown = false;
         }
@@ -113,9 +113,9 @@ internal sealed class ToolRow(Workbench bench, SharingControls sharing, LookShel
     private void DrawArranging(string? whyNot)
     {
         var movable = bench.Selection.Movable.Count;
-        var fewerThanTwo = whyNot ?? (movable < 2 ? "Select two or more items that are not locked." : null);
-        var fewerThanThree = whyNot ?? (movable < 3 ? "Select three or more items that are not locked." : null);
-        var none = whyNot ?? (movable == 0 ? "Select something that is not locked." : null);
+        var fewerThanTwo = whyNot ?? (movable < 2 ? "Select two or more unlocked items." : null);
+        var fewerThanThree = whyNot ?? (movable < 3 ? "Select three or more unlocked items." : null);
+        var none = whyNot ?? (movable == 0 ? "Select something unlocked." : null);
 
         Kit.NextInRow(Kit.IconButtonWidth);
         if (Kit.IconButton(FontAwesomeIcon.GripLinesVertical, "Align on X: moves every selected item to the side-to-side position of the first one selected", fewerThanTwo))
@@ -155,7 +155,7 @@ internal sealed class ToolRow(Workbench bench, SharingControls sharing, LookShel
         }
 
         ImGui.SameLine(0f, 0f);
-        if (Kit.IconButton(FontAwesomeIcon.CaretDown, "Choose the snapping steps. The turn step is also how far Ctrl+scroll turns what is being placed.", bare: true))
+        if (Kit.IconButton(FontAwesomeIcon.CaretDown, "Snapping steps (the turn step also sets Ctrl+scroll)", bare: true))
         {
             ImGui.OpenPopup(SnapMenu);
         }
@@ -285,7 +285,7 @@ internal sealed class ToolRow(Workbench bench, SharingControls sharing, LookShel
 
         Kit.Tip(whyNot ?? "The look the scene uses: its fog, sky, light and weather. Choose a preset or a starter to use it.");
         ImGui.SameLine();
-        if (Kit.IconTextOrIconButton(roomy, FontAwesomeIcon.Camera, "Snapshot", "Save the whole scene to come back to, or restore one saved earlier. An environment preset keeps only the environment.", snapshots.WhyNot))
+        if (Kit.IconTextOrIconButton(roomy, FontAwesomeIcon.Camera, "Snapshot", "Save the whole scene so you can come back to it, or restore one you saved earlier. An environment preset only keeps the environment.", snapshots.WhyNot))
         {
             snapshotName = snapshots.Library.NextName();
             ImGui.OpenPopup(SnapshotMenu);
@@ -343,7 +343,7 @@ internal sealed class ToolRow(Workbench bench, SharingControls sharing, LookShel
         ImGui.SameLine();
         var saved = Kit.Button(replaces ? "Replace" : "Save", whyNot: whyNotSaved);
         Kit.Muted(replaces
-            ? "A snapshot with this name exists and will be replaced."
+            ? "There's already a snapshot with this name. Saving replaces it."
             : "Keeps everything: items, lights, effects, environment, cues and tempo.");
         if ((saved || entered) && whyNotSaved is null)
         {
@@ -361,7 +361,7 @@ internal sealed class ToolRow(Workbench bench, SharingControls sharing, LookShel
         foreach (var snapshot in library.Snapshots.ToArray())
         {
             using var id = ImRaii.PushId(snapshot.Name);
-            if (Confirm.IconButton(FontAwesomeIcon.Trash, "Delete this snapshot", $"The snapshot {snapshot.Name} will be deleted. This cannot be undone. The scene itself stays as it is.", "Delete it"))
+            if (Confirm.IconButton(FontAwesomeIcon.Trash, "Delete this snapshot", $"This deletes the snapshot {snapshot.Name}. You can't undo this. The scene itself stays as it is.", "Delete it"))
             {
                 snapshots.Delete(snapshot);
             }
@@ -372,7 +372,7 @@ internal sealed class ToolRow(Workbench bench, SharingControls sharing, LookShel
                 snapshots.Restore(snapshot);
             }
 
-            Kit.Tip($"Replace the scene with this snapshot: {snapshot.Scene.ItemCount()} items and {snapshot.Scene.Cues.Count} cues. Undo brings back what is here now.");
+            Kit.Tip($"Replace the scene with this snapshot: {snapshot.Scene.ItemCount()} items and {snapshot.Scene.Cues.Count} cues. Undo brings back what's here now.");
         }
     }
 }

@@ -30,7 +30,7 @@ internal sealed unsafe class GameMacros(IPlayerState player, IGameGui gameGui, I
 
                 if (RaptureMacroModule.Instance() == null)
                 {
-                    return "The game's macros cannot be reached just now.";
+                    return "Phantasmagoria can't reach the game's macros right now.";
                 }
 
                 // The window keeps its own copy of the macro being edited and would write it back over ours.
@@ -38,7 +38,7 @@ internal sealed unsafe class GameMacros(IPlayerState player, IGameGui gameGui, I
             }
             catch (Exception)
             {
-                return "The game's macros cannot be reached just now.";
+                return "Phantasmagoria can't reach the game's macros right now.";
             }
         }
     }
@@ -154,14 +154,14 @@ internal sealed unsafe class GameMacros(IPlayerState player, IGameGui gameGui, I
 
             if (!Enum.IsDefined(set) || slot is < 0 or >= MacroLimits.Slots || !Fits(macro))
             {
-                return "That macro does not fit the game's macro window.";
+                return "That macro doesn't fit in the game's macro window.";
             }
 
             var module = Module();
             var written = module == null ? null : module->GetMacro((uint)set, (uint)slot);
             if (written == null)
             {
-                return "The game's macros cannot be reached just now.";
+                return "Phantasmagoria can't reach the game's macros right now.";
             }
 
             if (!Everything(written).SaysWhat(shown))
@@ -179,12 +179,12 @@ internal sealed unsafe class GameMacros(IPlayerState player, IGameGui gameGui, I
 
             module->SetSavePendingFlag(true, (uint)set);
             ShowOnHotbars(set, slot);
-            return Facts(written) == new MacroSlot(macro.Name, macro.Lines[0]) ? null : "The game did not keep the macro as written. Check that slot in the User Macros window.";
+            return Facts(written) == new MacroSlot(macro.Name, macro.Lines[0]) ? null : "The game didn't keep the macro as written. Check that slot in the User Macros window.";
         }
         catch (Exception failure)
         {
             log.Error(failure, "Could not write a macro");
-            return "The macro could not be written. The details are in the plugin log (/xllog).";
+            return "Couldn't write the macro. The details are in the plugin log (/xllog).";
         }
     }
 

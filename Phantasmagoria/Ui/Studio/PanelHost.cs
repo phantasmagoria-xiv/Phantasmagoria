@@ -129,7 +129,7 @@ internal sealed class PanelHost
                 log.Error(failure, "Could not draw the {Panel} panel", panel.Title);
             }
 
-            Kit.Notice(FontAwesomeIcon.ExclamationTriangle, $"The {panel.Title} panel could not be drawn. The details are in the plugin log (/xllog).", Palette.Bad);
+            Kit.Notice(FontAwesomeIcon.ExclamationTriangle, $"{panel.Title} couldn't be drawn. See /xllog.", Palette.Bad);
         }
     }
 }
@@ -167,7 +167,7 @@ internal sealed class PanelWindow : ThemedWindow
     {
         if (bench.Stage is null)
         {
-            Kit.EmptyState(FontAwesomeIcon.DoorOpen, "Not in a house", "Scenes can be built only inside a house or in its yard.");
+            Kit.EmptyState(FontAwesomeIcon.DoorOpen, "Not in a house", "Scenes are built in a house or its yard.");
             return;
         }
 

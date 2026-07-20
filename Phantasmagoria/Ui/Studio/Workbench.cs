@@ -28,7 +28,7 @@ internal sealed class Workbench(
     FurnishingCatalogue furnishings,
     StudioLayoutStore layouts)
 {
-    public const string OverTheLimit = "Not added: that would be more than a scene can hold.";
+    public const string OverTheLimit = "Not added: over the scene's limit.";
     private const long NoticeLifetimeMs = 8000;
     private const float ZoneMiddleAboveTheGround = 1f;
     private static readonly object ZoneBrush = new();
@@ -181,7 +181,7 @@ internal sealed class Workbench(
     {
         if (realiser.Stage is null)
         {
-            return "You are not in a house. Scenes can be built only inside a house or in its yard.";
+            return "You're not in a house. You can only build scenes inside a house or in its yard.";
         }
 
         if (objects.LocalPlayer is null)
@@ -197,7 +197,7 @@ internal sealed class Workbench(
         if (needed is { } capability && !capabilities.IsUsable(capability))
         {
             var status = capabilities.StatusOf(capability);
-            return $"Not available in this game version ({PlainWords.Of(status.State)}{(status.Detail is null ? string.Empty : $": {status.Detail}")}).";
+            return $"Not working in this game version ({PlainWords.Of(status.State)}{(status.Detail is null ? string.Empty : $": {status.Detail}")}).";
         }
 
         return null;

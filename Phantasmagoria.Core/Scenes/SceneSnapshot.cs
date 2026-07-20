@@ -21,11 +21,11 @@ public sealed record SceneSnapshot(string Name, Scene Scene)
     {
         if (!SceneBudget.Admits(Scene))
         {
-            return "Not restored: the snapshot holds more than a scene may.";
+            return "Not restored: the snapshot holds more than a scene can.";
         }
 
         return sentLive && SceneOps.Between(current, Scene).Count > SceneOps.MostInOneLiveEdit
-            ? "Not restored: that is too many changes to send live at once. Turn live editing off, restore, then publish."
+            ? "Not restored: that's too many changes to send live at once. Turn live editing off, restore, then publish."
             : null;
     }
 }

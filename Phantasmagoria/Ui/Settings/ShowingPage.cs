@@ -20,7 +20,7 @@ internal sealed class ShowingPage(ShowingLimiter limiter, ShowingLimitsStore sto
         var changed = limits;
         var finished = false;
 
-        Kit.MutedWrapped("Draw less of the scenes you visit. When a scene has more than you allow, the items nearest to you are drawn and the rest are skipped. Hosts are not told. Nothing here changes what anyone else sees.");
+        Kit.MutedWrapped("Draw less of the scenes you visit. When a scene has more than you allow, the items nearest you get drawn and the rest are skipped. Hosts aren't told. Nothing here changes what anyone else sees.");
         ImGui.Spacing();
         Kit.Heading("How many");
         using (var grid = new PropertyGrid("counts"))
@@ -39,7 +39,7 @@ internal sealed class ShowingPage(ShowingLimiter limiter, ShowingLimitsStore sto
         {
             if (grid.Shown)
             {
-                PropertyGrid.Row("Distance limit", "Items farther from you than this are not drawn.");
+                PropertyGrid.Row("Distance limit", "Farther items aren't drawn.");
                 var limited = changed.Distance is not null;
                 if (ImGui.Checkbox("##limited", ref limited))
                 {
@@ -65,7 +65,7 @@ internal sealed class ShowingPage(ShowingLimiter limiter, ShowingLimitsStore sto
         {
             if (grid.Shown)
             {
-                PropertyGrid.Row("Light brightness", "Dims every light a scene adds. The game's own lights are not changed.");
+                PropertyGrid.Row("Light brightness", "Dims scene lights, not the game's.");
                 var strength = changed.LightStrength * 100f;
                 if (ImGui.SliderFloat("##strength", ref strength, ShowingLimits.DimmestLights * 100f, 100f, "%.0f%%"))
                 {
@@ -97,11 +97,11 @@ internal sealed class ShowingPage(ShowingLimiter limiter, ShowingLimitsStore sto
             (changed, finished) = (changed with { AlsoForMyOwnScenes = own }, true);
         }
 
-        Kit.Tip("Off: scenes you can edit are always drawn in full, so what you build is what you see.");
+        Kit.Tip("When off, scenes you can edit are always drawn in full, so what you build is what you see.");
 
         ImGui.Spacing();
         DrawWhatIsSkipped();
-        if (Kit.Button("Draw everything", "Put every limit back to the most a scene can hold.", changed with { AlsoForMyOwnScenes = false } == ShowingLimits.Everything ? "Nothing is limited." : null))
+        if (Kit.Button("Draw everything", "Puts every limit back to the most a scene can hold.", changed with { AlsoForMyOwnScenes = false } == ShowingLimits.Everything ? "Nothing's limited." : null))
         {
             (changed, finished) = (ShowingLimits.Everything with { AlsoForMyOwnScenes = changed.AlsoForMyOwnScenes }, true);
         }
@@ -130,7 +130,7 @@ internal sealed class ShowingPage(ShowingLimiter limiter, ShowingLimitsStore sto
         var skipped = limiter.Skipped;
         if (skipped.IsNone)
         {
-            Kit.MutedWrapped("Nothing is being skipped right now.");
+            Kit.MutedWrapped("Nothing skipped.");
             return;
         }
 

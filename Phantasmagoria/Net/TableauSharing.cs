@@ -369,7 +369,7 @@ internal sealed class TableauSharing : IDisposable
 
         if (TableauWire.FromBytes(answer.Document) is not { } published)
         {
-            Notice = "This version of the plugin cannot read the published version of this scene. Check for a plugin update.";
+            Notice = "This version of the plugin can't read the published version of this scene. Check for a plugin update.";
             return;
         }
 
@@ -411,7 +411,7 @@ internal sealed class TableauSharing : IDisposable
                 var shown = TableauWire.FromWire(envelope.Snapshot.Tableau ?? new Wire.Tableau());
                 if (!SceneBudget.Admits(shown))
                 {
-                    Notice = "This version of the plugin cannot read what is being shown here. Check for a plugin update.";
+                    Notice = "This version of the plugin can't read what's being shown here. Check for a plugin update.";
                     return;
                 }
 
@@ -457,7 +457,7 @@ internal sealed class TableauSharing : IDisposable
                 break;
 
             case Wire.Envelope.BodyOneofCase.Refused:
-                Notice = $"Lantern did not accept a change: {envelope.Refused.Reason}.";
+                Notice = $"Lantern didn't accept a change: {envelope.Refused.Reason}.";
                 break;
         }
     }

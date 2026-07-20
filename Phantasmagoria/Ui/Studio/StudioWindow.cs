@@ -164,7 +164,7 @@ internal sealed class StudioWindow : ThemedWindow
             Kit.EmptyState(
                 FontAwesomeIcon.DoorOpen,
                 "Not in a house",
-                "Scenes can be built only inside a house or in its yard. Walk into a house, or onto its plot, and the Studio opens the scene for that place.");
+                "You can only build scenes inside a house or in its yard. Walk into a house, or onto its plot, and the Studio opens the scene for that place.");
             return;
         }
 
@@ -246,7 +246,7 @@ internal sealed class StudioWindow : ThemedWindow
         ImGui.PopTextWrapPos();
         ImGui.Spacing();
         ImGui.SetCursorPosX(MathF.Max((available.X - buttons) / 2f, 0f));
-        if (Kit.IconTextButton(FontAwesomeIcon.TicketAlt, "Open the Playbill", "What this venue shows you, and what you have allowed."))
+        if (Kit.IconTextButton(FontAwesomeIcon.TicketAlt, "Open the Playbill", "What this venue shows you."))
         {
             openPlaybill();
         }

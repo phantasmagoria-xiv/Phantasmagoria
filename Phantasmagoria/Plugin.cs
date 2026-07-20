@@ -264,10 +264,10 @@ public sealed class Plugin : IDalamudPlugin
             }
 
             var cue = Core.Macros.CueCommand.Named(cueDeck.Cues.ThatHaveNames(), label);
-            return cue is null ? $"there is no cue called \"{label}\" in this scene." : Done(act(cue.Id));
+            return cue is null ? $"no cue called \"{label}\" here." : Done(act(cue.Id));
         }
 
-        string? Done(bool done) => done ? null : cueDeck.WhyNotFire ?? "that cannot be done right now.";
+        string? Done(bool done) => done ? null : cueDeck.WhyNotFire ?? "that can't be done right now.";
 
         string? Blackout()
         {
@@ -277,7 +277,7 @@ public sealed class Plugin : IDalamudPlugin
             }
 
             var cue = Core.Studio.Blackout.In(cueDeck.Cues);
-            return cue is null ? "this scene has no Blackout cue yet. Press Blackout on the cue pad once to make it." : Done(cueDeck.Fire(cue.Id));
+            return cue is null ? "this scene doesn't have a Blackout cue yet. Press Blackout on the cue pad once to make one." : Done(cueDeck.Fire(cue.Id));
         }
 
         return new PhantasmShow(

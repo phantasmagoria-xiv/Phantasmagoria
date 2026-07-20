@@ -86,7 +86,7 @@ internal sealed class SettingsWindow : ThemedWindow
         }
 
         ImGui.SameLine();
-        if (Kit.IconTextButton(FontAwesomeIcon.PaintBrush, studio, "The Studio is where a venue's hosts change how a house or yard looks. Anyone can try it in a house. Only you see what you build until the house is registered as a venue and you publish."))
+        if (Kit.IconTextButton(FontAwesomeIcon.PaintBrush, studio, "The Studio's where a venue's hosts change how a house or yard looks. Anyone can try it in a house. Only you see what you build until the house is registered as a venue and you publish."))
         {
             openStudio();
         }

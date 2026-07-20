@@ -23,15 +23,15 @@ internal sealed class SharingControls(Workbench bench, TableauSharing sharing, L
 
     public string? WhyNotShared => sharing.Stage switch
     {
-        null => "This house is not a venue of one of your groups. Register it in Settings, on the Lantern tab.",
-        { MayPublish: false } => "Only the hosts of this venue can publish here.",
+        null => "Not a venue of your groups. Register it in Settings, Lantern tab.",
+        { MayPublish: false } => "Only this venue's hosts can publish.",
         _ => null,
     };
 
     public string? WhyNotPublish =>
         WhyNotShared
         ?? (sharing.IsBusy ? "Asking Lantern…" : null)
-        ?? (PublishLabel is null ? sharing.Standing == Standing.InStep ? "Everything here is already published." : "There is nothing here to publish yet." : null);
+        ?? (PublishLabel is null ? sharing.Standing == Standing.InStep ? "Already published." : "Nothing to publish yet." : null);
 
     private string? PublishLabel => sharing.Stage is { } stage ? SharingPhrases.PublishLabel(stage, sharing.Standing, bench.Scene.IsEmpty) : null;
 
@@ -46,7 +46,7 @@ internal sealed class SharingControls(Workbench bench, TableauSharing sharing, L
             : sharing.IsLive ? (Palette.Good, Palette.Faded(Palette.Good, 0.18f)) : (Palette.Caution, Palette.Faded(Palette.Caution, 0.18f));
         var tip = sharing.Stage is { } shared
             ? $"{SharingPhrases.LiveLine(sharing.IsLive, shared.MayPublish, sharing.Audience)}\n{SharingPhrases.InBrief(sharing.Standing, sharing.IsEditingLive, sharing.LatestOnLantern)}\nClick for more."
-            : "This house is not a venue of one of your groups, so only you see it. Click for more.";
+            : "Not a venue of your groups: only you see it. Click for more.";
         if (Kit.Pill($"{(brief ? ShortPillText : PillText)}###live-pill", ink, fill, tip))
         {
             OpenMenu();
@@ -107,7 +107,7 @@ internal sealed class SharingControls(Workbench bench, TableauSharing sharing, L
             if (sharing.Stage is not { } stage)
             {
                 Kit.Heading("Not shared");
-                ImGui.TextUnformatted("This house is not a venue of one of your groups, so only you see what you build here.");
+                ImGui.TextUnformatted("Not a venue of your groups: only you see what you build here.");
                 if (ImGui.Button("Open Lantern settings"))
                 {
                     openSettings();
@@ -141,7 +141,7 @@ internal sealed class SharingControls(Workbench bench, TableauSharing sharing, L
         if (SharingPhrases.PublishLabel(stage, standing, bench.Scene.IsEmpty) is { } publish)
         {
             var published = standing == Standing.NewerOnLantern
-                ? Confirm.Button(publish, $"Revision {sharing.LatestOnLantern} was published by someone else. Publishing yours replaces it for everyone.", "Publish mine", whyNot: busy)
+                ? Confirm.Button(publish, $"Someone else published revision {sharing.LatestOnLantern}. Yours replaces it for everyone.", "Publish mine", whyNot: busy)
                 : Kit.Button(publish, whyNot: busy, colour: Palette.Accent);
             if (published)
             {
@@ -153,7 +153,7 @@ internal sealed class SharingControls(Workbench bench, TableauSharing sharing, L
 
         if (SharingPhrases.MayReturnToThePublishedVersion(standing))
         {
-            if (Confirm.Button("Return to the published version", "Your unpublished changes to this scene will be discarded.", "Discard my changes", whyNot: busy))
+            if (Confirm.Button("Revert to published", "Discards your unpublished changes.", "Discard my changes", whyNot: busy))
             {
                 sharing.ReturnToThePublishedVersion();
             }
@@ -161,7 +161,7 @@ internal sealed class SharingControls(Workbench bench, TableauSharing sharing, L
             ImGui.SameLine();
         }
 
-        if (Kit.Button("Check again", "Ask Lantern whether a newer version has been published.", busy))
+        if (Kit.Button("Check again", "Ask Lantern whether anyone's published a newer version.", busy))
         {
             sharing.CheckAgain();
         }

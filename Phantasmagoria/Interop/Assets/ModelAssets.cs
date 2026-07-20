@@ -25,7 +25,7 @@ internal sealed class ModelAssets(IDataManager data, PictureTextures pictureFile
 
     public sealed record Made(string[] Frames, ModelShape Shape, IReadOnlyDictionary<string, string> Files);
 
-    public string? WhyNot => !penumbra.IsAvailable ? "The group's models need Penumbra, which serves the plugin's own files to the game." : null;
+    public string? WhyNot => !penumbra.IsAvailable ? "The group's models need Penumbra. It's what hands the plugin's own files to the game." : null;
 
     // The frames to make, once written and served. Until then, nothing.
     public Made? MadeOf(Look look)

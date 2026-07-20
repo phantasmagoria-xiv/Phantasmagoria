@@ -29,7 +29,7 @@ internal sealed partial class CoveredItems(IDataManager data, PictureTextures pi
     // The part of the item to give our model, our model, and how many materials it has.
     public sealed record CoveredModel(string Original, string Ours, int Materials);
 
-    public string? WhyNot => !penumbra.IsAvailable ? "Pictures on furnishings need Penumbra, which serves the plugin's own files to the game." : null;
+    public string? WhyNot => !penumbra.IsAvailable ? "Pictures on furnishings need Penumbra. It's what hands the plugin's own files to the game." : null;
 
     // Surfaces with no colour texture of their own are left out. The rest keep their place in the count.
     public IReadOnlyList<Surface> SurfacesOf(FurnishingModel model) =>

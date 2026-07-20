@@ -172,7 +172,7 @@ internal sealed class KeyframeEditor(CueDeck deck, CueWords words, SkyCatalogue 
         switch (target.Channel)
         {
             case EnvironmentChannel.SkyTexture:
-                PropertyGrid.Row("Sky", $"{skies.SkyIds.Count} skies are in the game.");
+                PropertyGrid.Row("Sky", $"The game has {skies.SkyIds.Count} skies.");
                 using (var combo = ImRaii.Combo("##value", $"Sky {chosen}"))
                 {
                     if (combo)
@@ -228,7 +228,7 @@ internal sealed class KeyframeEditor(CueDeck deck, CueWords words, SkyCatalogue 
             PropertyGrid.Row("Change");
             ImGui.AlignTextToFramePadding();
             Kit.Muted("Changes at the keyframe");
-            Kit.Tip("Skies, weathers, textures, visibility and a furnishing's state do not blend. They change when the keyframe is reached.");
+            Kit.Tip("Skies, weathers, textures, visibility and states don't blend.");
             return easing;
         }
 

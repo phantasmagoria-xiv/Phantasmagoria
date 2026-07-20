@@ -17,10 +17,10 @@ public static class SharingPhrases
         {
             (Lantern.Standing.InStep, _) when isEditingLive => $"{what} of {stage.VenueName} is live: everyone here sees your changes as you make them.",
             (Lantern.Standing.InStep, _) => $"{what} of {stage.VenueName} shows the published version, revision {latestOnLantern}.",
-            (Lantern.Standing.NeverPublished, true) => $"{what} of {stage.VenueName} has not been published. Members see nothing here yet.",
-            (Lantern.Standing.NeverPublished, false) => $"The hosts of {stage.VenueName} have not published anything here.",
-            (Lantern.Standing.UnpublishedChanges, true) => $"You have changes here that members of {stage.TroupeName} cannot see yet.",
-            (Lantern.Standing.UnpublishedChanges, false) => "You have changed this scene for yourself only. The hosts' version comes back when they publish again.",
+            (Lantern.Standing.NeverPublished, true) => $"{what} of {stage.VenueName} hasn't been published. Members see nothing here yet.",
+            (Lantern.Standing.NeverPublished, false) => $"The hosts of {stage.VenueName} haven't published anything here yet.",
+            (Lantern.Standing.UnpublishedChanges, true) => $"You have changes here that members of {stage.TroupeName} can't see yet.",
+            (Lantern.Standing.UnpublishedChanges, false) => "You've changed this scene for yourself only. The hosts' version comes back when they publish again.",
             (Lantern.Standing.NewerOnLantern, _) => $"Revision {latestOnLantern} was published while you had unpublished changes of your own.",
             _ => string.Empty,
         };
@@ -40,7 +40,7 @@ public static class SharingPhrases
     {
         if (!isLive)
         {
-            return "Not connected to Lantern right now. Changes arrive when the connection is back.";
+            return "Not connected to Lantern right now. Changes come through once the connection is back.";
         }
 
         return mayPublish ? $"Connected live.{Watching(audience)}" : "Connected live: the hosts' changes appear as they make them.";

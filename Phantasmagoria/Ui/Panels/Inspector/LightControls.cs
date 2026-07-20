@@ -41,7 +41,7 @@ internal static class LightControls
         var (cyclesPerSecond, depth) = (animation.CyclesPerSecond, animation.Depth);
         PropertyGrid.Row("Animation");
         ImGui.Combo("##animation", ref index, AnimationNames, AnimationNames.Length);
-        PropertyGrid.Row("Speed", $"Cycles per second. Changes in brightness are limited to {LightAnimator.MaximumBrightnessCyclesPerSecond:0} a second, for the comfort and safety of viewers.");
+        PropertyGrid.Row("Speed", $"Cycles per second. Brightness changes are capped at {LightAnimator.MaximumBrightnessCyclesPerSecond:0} a second, for viewers' comfort and safety.");
         ImGui.SliderFloat("##speed", ref cyclesPerSecond, 0.05f, 6f, "%.2f /s");
         PropertyGrid.Row("Depth", "How strongly the animation shows.");
         ImGui.SliderFloat("##depth", ref depth, 0f, 1f, "%.2f");
