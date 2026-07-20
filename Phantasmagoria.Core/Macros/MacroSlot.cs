@@ -12,8 +12,8 @@ public readonly record struct MacroSlot(string Name, string FirstLine)
         : $"No. {number:00}: free";
 
     public string ReplaceQuestion(int number) => FirstLine.Length > 0
-        ? $"No. {number:00} already holds {ShownName}, which begins:\n{FirstLine}\n\nReplacing it cannot be undone."
-        : $"No. {number:00} already holds {ShownName}.\n\nReplacing it cannot be undone.";
+        ? $"No. {number:00} already holds {ShownName}, which begins:\n{FirstLine}\n\nIf you replace it, you can't undo that."
+        : $"No. {number:00} already holds {ShownName}.\n\nIf you replace it, you can't undo that.";
 
     public static int FirstFree(IReadOnlyList<MacroSlot> slots)
     {

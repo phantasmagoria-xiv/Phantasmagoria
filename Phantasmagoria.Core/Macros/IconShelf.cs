@@ -42,8 +42,8 @@ public static class IconShelves
         IconShelf.Macro => "The icons the game's own macro window offers. The game keeps these with the macro.",
         IconShelf.Items => "Shown by a /micon line, the game's own way, and only while you carry one of the item.",
         IconShelf.StatusEffects or IconShelf.ByNumber => iconsAreSetAgainAtLogin
-            ? "The game does not keep these with a macro, so Phantasmagoria sets them again each time you log in, for as long as the macro is unchanged."
-            : "The game keeps these only until you log out. After that the macro shows the plain macro icon.",
+            ? "The game doesn't keep these with a macro, so Phantasmagoria sets them again each time you log in, as long as the macro stays the same."
+            : "The game only keeps these until you log out. After that, the macro goes back to the plain macro icon.",
         _ => "Shown by a /micon line, the game's own way, so the icon stays with the macro.",
     };
 

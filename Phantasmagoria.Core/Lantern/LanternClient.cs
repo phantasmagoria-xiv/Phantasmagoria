@@ -129,7 +129,7 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
         await ThrowIfRefusedAsync(response, cancellation);
         var version = response.Headers.TryGetValues("ETag", out var versions) ? versions.FirstOrDefault() : null;
         return PublicVenueList.Parse(await response.Content.ReadAsStringAsync(cancellation), version)
-            ?? throw new LanternException("Lantern sent a list of public venues that could not be read.");
+            ?? throw new LanternException("Lantern sent a list of public venues that couldn't be read.");
     }
 
     public async Task<byte[]> FetchPictureAsync(Guid venueId, string digest, CancellationToken cancellation)
@@ -168,7 +168,7 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
         using var response = await http.GetAsync("v1/api/announcements?for=plugin", cancellation);
         await ThrowIfRefusedAsync(response, cancellation);
         var answer = await response.Content.ReadFromJsonAsync<AnnouncementsOnTheWire>(Wire, cancellation)
-            ?? throw new LanternException("Lantern sent announcements that could not be read.");
+            ?? throw new LanternException("Lantern sent announcements that couldn't be read.");
         return answer.Announcements.Select(announcement => announcement.Read(now())).ToList();
     }
 

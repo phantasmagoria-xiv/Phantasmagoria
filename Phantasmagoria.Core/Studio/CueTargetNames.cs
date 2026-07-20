@@ -96,7 +96,7 @@ public static class CueTargetNames
         CueTargetKind.ItemShown => $"{labelOfItem(target.Item) ?? "An item no longer here"} · shown",
         CueTargetKind.GroupShown => $"Group {target.Group} · shown",
         CueTargetKind.HouseLights => HouseLights,
-        CueTargetKind.FurnishingState => $"{labelOfItem(target.Item) ?? "A furnishing no longer here"} � state",
+        CueTargetKind.FurnishingState => $"{labelOfItem(target.Item) ?? "A furnishing no longer here"} · state",
         _ => "Unknown track",
     };
 
