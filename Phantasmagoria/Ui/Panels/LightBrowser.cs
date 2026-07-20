@@ -77,8 +77,8 @@ internal sealed class LightBrowser : IStudioPanel, IPlaceableSource
         DrawTheNewLight();
         DrawSaving();
         placer.Draw("light", whyNot, AddAround, scene => scene with { Lights = [] }, bench.Scene.Lights.Count);
-        var none = bench.Scene.Lights.IsEmpty ? "No lights in the scene." : null;
-        if (Kit.Button("Give every light this look", "Colour, strength and animation.", whyNot ?? none))
+        var none = bench.Scene.Lights.IsEmpty ? "There are no lights in this scene." : null;
+        if (Kit.Button("Give every light this look", "Gives every light in the scene this colour, strength and animation. To change only some of them, select them and use the inspector.", whyNot ?? none))
         {
             var (givenLook, givenAnimation) = (look, animation);
             bench.Apply(scene => scene.RelitThroughout(light => light with { Look = givenLook, Animation = givenAnimation }));
@@ -100,7 +100,7 @@ internal sealed class LightBrowser : IStudioPanel, IPlaceableSource
         Kit.Heading("Presets");
         if (store.Library.Lights.Count == 0)
         {
-            Kit.MutedWrapped("None yet. Set up the next light, then save it as a preset with a name.");
+            Kit.MutedWrapped("None yet. Set up the next light, then save it here as a preset with a name.");
         }
 
         foreach (var saved in store.Library.Lights)
@@ -143,7 +143,7 @@ internal sealed class LightBrowser : IStudioPanel, IPlaceableSource
         ImGui.SetNextItemWidth(MathF.Max(ImGui.GetContentRegionAvail().X - saveWidth, Kit.Scaled(80f)));
         ImGui.InputTextWithHint("##preset-name", "e.g. Stage wash", ref presetName, PresetNameLength);
         ImGui.SameLine();
-        if (Kit.Button("Save", "Save the next light's shape, colour, strength and animation as a preset. A preset with the same name is replaced.", presetName.Trim().Length == 0 ? "Give the preset a name." : null))
+        if (Kit.Button("Save", "Saves the next light's shape, colour, strength and animation as a preset. If a preset already has that name, it gets replaced.", presetName.Trim().Length == 0 ? "Give the preset a name." : null))
         {
             store.Library.Save(new SavedLight(presetName, shape, look, animation));
             store.Persist();
@@ -152,7 +152,7 @@ internal sealed class LightBrowser : IStudioPanel, IPlaceableSource
         }
 
         var chosenName = chosenSaved;
-        if (Confirm.Button("Delete preset", $"The light preset {chosenName} will be deleted. This cannot be undone. Lights already placed keep their look.", "Delete it", whyNot: chosenName is null ? "Choose one of your presets first. Starters cannot be deleted." : null)
+        if (Confirm.Button("Delete preset", $"Delete the preset {chosenName} for good? Placed lights keep their look.", "Delete it", whyNot: chosenName is null ? "Choose one of your presets." : null)
             && chosenName is not null)
         {
             store.Library.Remove(chosenName);

@@ -65,7 +65,7 @@ internal sealed class ShareCodePanel(Workbench bench, FurnishingCatalogue catalo
             && name is not null
             && ShareCode.Of(bench.Scene) is { } saved)
         {
-            outcome = files.Save(name, saved) ? $"Saved {name}." : $"Could not save {name}.";
+            outcome = files.Save(name, saved) ? $"Saved {name}." : $"Couldn't save {name}.";
             fileNames = null;
         }
     }
@@ -73,7 +73,7 @@ internal sealed class ShareCodePanel(Workbench bench, FurnishingCatalogue catalo
     private void DrawImport()
     {
         Kit.Heading("Import into this scene");
-        if (Kit.IconTextButton(FontAwesomeIcon.Paste, "Paste share code", "Read a share code from the clipboard. Nothing changes until you choose what to do with it."))
+        if (Kit.IconTextButton(FontAwesomeIcon.Paste, "Paste share code", "Reads a share code from the clipboard. Nothing changes until you decide what to do with it."))
         {
             Take(ShareCode.Read(ImGui.GetClipboardText()));
         }
@@ -105,7 +105,7 @@ internal sealed class ShareCodePanel(Workbench bench, FurnishingCatalogue catalo
         }
 
         ImGui.SameLine();
-        if (Kit.Button("Load", "Read the chosen file. Nothing changes until you choose what to do with it.", chosenFile is null ? "Choose a saved code first." : null) && chosenFile is not null)
+        if (Kit.Button("Load", "Reads the chosen file. Nothing changes until you decide what to do with it.", chosenFile is null ? "Choose a saved code first." : null) && chosenFile is not null)
         {
             if (files.Load(chosenFile) is { } text)
             {
@@ -113,7 +113,7 @@ internal sealed class ShareCodePanel(Workbench bench, FurnishingCatalogue catalo
             }
             else
             {
-                outcome = $"Could not read {chosenFile}.";
+                outcome = $"Couldn't read {chosenFile}.";
             }
         }
 
@@ -124,14 +124,14 @@ internal sealed class ShareCodePanel(Workbench bench, FurnishingCatalogue catalo
 
         ImGui.Spacing();
         ImGui.TextWrapped($"Read: {Counted.Of(arrived.Furnishings.Count, "furnishing")}, {Counted.Of(arrived.Lights.Count, "light")}, {Counted.Of(arrived.Effects.Count, "effect")}{(arrived.Environment.IsEmpty ? string.Empty : ", and an environment")}.");
-        if (Confirm.Button("Replace this scene", "Everything in this scene will be replaced by what was read. Its cues and tempo go too. Undo brings the old scene back.", "Replace it"))
+        if (Confirm.Button("Replace this scene", "Replaces everything in the scene, cues and tempo included.", "Replace it"))
         {
             Bring(arrived, replacing: true);
             return;
         }
 
         ImGui.SameLine();
-        if (Kit.Button("Add to this scene", whyNot: arrived.ItemCount() > 0 ? null : "The code holds no items, only an environment."))
+        if (Kit.Button("Add to this scene", whyNot: arrived.ItemCount() > 0 ? null : "No items, only an environment."))
         {
             Bring(arrived, replacing: false);
             return;
@@ -155,7 +155,7 @@ internal sealed class ShareCodePanel(Workbench bench, FurnishingCatalogue catalo
 
         arrived = scene.WithoutFurnishings(model => !catalogue.Allows(model));
         var keptOut = scene.Furnishings.Count - arrived.Furnishings.Count;
-        outcome = keptOut == 0 ? null : $"{Counted.Of(keptOut, "furnishing")} that cannot be placed {Counted.WasOrWere(keptOut)} left out.";
+        outcome = keptOut == 0 ? null : $"Left out {Counted.Of(keptOut, "unplaceable furnishing")}.";
     }
 
     // The reach belongs to the plot the code came from, so the stage keeps its own; either way it is one step to undo.
@@ -172,7 +172,7 @@ internal sealed class ShareCodePanel(Workbench bench, FurnishingCatalogue catalo
         }
 
         bench.Selection.Select(replacing ? [] : fresh.Ids());
-        outcome = replacing ? "The scene was replaced. Undo brings the old one back." : "Added to the scene.";
+        outcome = replacing ? "Scene replaced." : "Added to the scene.";
         arrived = null;
     }
 }

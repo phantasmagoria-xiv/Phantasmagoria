@@ -34,7 +34,7 @@ internal sealed class CoverEditor(Workbench bench, ITextureProvider textures, Pi
 
         if (troupeHere() is not { } troupe)
         {
-            Kit.MutedWrapped("Pictures belong to a group, so they can be chosen once you are in one of its venues.");
+            Kit.MutedWrapped("Pictures belong to a group, so you can choose them once you're in one of its venues.");
             return;
         }
 
@@ -68,7 +68,7 @@ internal sealed class CoverEditor(Workbench bench, ITextureProvider textures, Pi
         Kit.Tip(item.Model.IsPoster
             ? null
             : item.Model.IsMade
-            ? "The picture painted over this model by its texture coordinates. With none, it is plain white, to be tinted."
+            ? "The picture painted over this model by its texture coordinates. With none, it's plain white, ready to tint."
             : "A picture from your group's library over one surface of this item. Only you and guests who allow uploaded pictures see it; everyone else sees the item as it is.");
         if (item.Model.IsCovered)
         {

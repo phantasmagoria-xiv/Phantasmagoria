@@ -109,18 +109,18 @@ internal sealed class BeatPanel(Workbench bench, ClubKit club, AnimatorEditor an
         Kit.Icon(FontAwesomeIcon.ShieldAlt, working ? Palette.Caution : Palette.Good);
         ImGui.SameLine();
         ImGui.TextColored(working ? Palette.Caution : Palette.Muted, $"Flash limiter, always on: {club.LimiterSays}");
-        Kit.Tip("On each viewer's own computer, the plugin keeps changes in brightness to a rate that is safe to look at, whatever a scene asks for. This shows what it is doing on yours.");
+        Kit.Tip("On every viewer's own computer, the plugin keeps changes in brightness to a rate that's safe to look at, whatever a scene asks for. This shows what it's doing on yours.");
 
         if (club.IsSoftenedHere)
         {
             Kit.Notice(
                 FontAwesomeIcon.EyeSlash,
-                "This scene uses strobes or hard-edged chases, and you have not allowed flashing, so you see the softened version: strobes stay steady and hard edges fade. Guests who allow flashing see them as made, within the flash limiter. You can change your own choice in the Playbill.",
+                "This scene uses strobes or hard-edged chases, and you haven't allowed flashing, so you see the softened version: strobes stay steady and hard edges fade. Guests who allow flashing see them as made, within the flash limiter. You can change your own choice in the Playbill.",
                 Palette.Caution);
         }
         else if (club.UsesFlashing)
         {
-            Kit.Muted("This scene uses flashing, which you have allowed. Guests who have not allowed it see it softened.");
+            Kit.Muted("This scene uses flashing, which you've allowed. Guests who haven't allowed it see it softened.");
         }
     }
 

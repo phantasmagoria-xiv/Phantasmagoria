@@ -117,7 +117,7 @@ internal sealed class MacroMaker(CueDeck deck, GameMacros macros, MacroIcons mac
 
         if (held is null)
         {
-            Kit.Notice(FontAwesomeIcon.InfoCircle, whyNotWrite ?? "The game's macros cannot be read just now.", Palette.Caution);
+            Kit.Notice(FontAwesomeIcon.InfoCircle, whyNotWrite ?? "Can't read the game's macros.", Palette.Caution);
         }
         else
         {
@@ -299,7 +299,7 @@ internal sealed class MacroMaker(CueDeck deck, GameMacros macros, MacroIcons mac
 
     private void DrawButtons(ShowMacro macro, IReadOnlyList<MacroSlot>? held, string? whyNotThisCue, string? whyNotWrite)
     {
-        var whyNot = whyNotThisCue ?? whyNotWrite ?? (held is null ? "The game's macros cannot be read just now." : slot < 0 ? "Choose a slot first." : macro.Name.Length == 0 ? "Give the macro a name." : null);
+        var whyNot = whyNotThisCue ?? whyNotWrite ?? (held is null ? "Can't read the game's macros." : slot < 0 ? "Choose a slot first." : macro.Name.Length == 0 ? "Give the macro a name." : null);
         var holds = held is not null && slot >= 0 ? held[slot] : MacroSlot.Free;
         if (holds.IsUsed)
         {
@@ -348,7 +348,7 @@ internal sealed class MacroMaker(CueDeck deck, GameMacros macros, MacroIcons mac
         }
 
         slotsReadAt = 0;
-        (outcome, outcomeIsBad) = (all is null ? "The game's macros cannot be read just now." : SlotChanged, true);
+        (outcome, outcomeIsBad) = (all is null ? "Can't read the game's macros." : SlotChanged, true);
         return null;
     }
 

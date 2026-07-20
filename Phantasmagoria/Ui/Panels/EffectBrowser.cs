@@ -112,14 +112,14 @@ internal sealed class EffectBrowser : IStudioPanel, IPlaceableSource
         ImGui.SameLine();
         ImGui.AlignTextToFramePadding();
         Kit.Muted(found.Length == MostShown ? $"first {MostShown}" : $"{found.Length} found");
-        Kit.Tip(found.Length == MostShown ? "There are more. Type part of the name to narrow the list." : null);
+        Kit.Tip(found.Length == MostShown ? "There are more. Type part of a name to narrow it down." : null);
     }
 
     private void DrawCatalogue()
     {
         if (found.Length == 0)
         {
-            Kit.EmptyState(FontAwesomeIcon.Search, "Nothing matches", "Try fewer letters, or another kind of effect.");
+            Kit.EmptyState(FontAwesomeIcon.Search, "Nothing matches", "Try fewer letters, or a different kind of effect.");
             return;
         }
 

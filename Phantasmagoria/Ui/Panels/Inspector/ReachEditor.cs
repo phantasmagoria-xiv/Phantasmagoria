@@ -41,7 +41,7 @@ internal sealed class ReachEditor(Workbench bench, LiveStateController liveState
         }
 
         ImGui.SameLine();
-        if (Kit.Button("Remove anchor", whyNot: bench.Scene.Reach is null ? "There is no anchor." : null))
+        if (Kit.Button("Remove anchor", whyNot: bench.Scene.Reach is null ? "There's no anchor." : null))
         {
             bench.Apply(scene => scene with { Reach = null });
         }
@@ -64,6 +64,6 @@ internal sealed class ReachEditor(Workbench bench, LiveStateController liveState
         }
 
         var distance = bench.PlayerPosition is { } position ? $", {anchor.Volume.HorizontalDistanceTo(position):0.0} from you" : string.Empty;
-        Kit.MutedWrapped($"Anchored on plot {anchor.Yard.Plot + 1}, ward {anchor.Yard.Ward + 1}{distance}. Showing at {liveState.YardWeight:P0} where you are standing.");
+        Kit.MutedWrapped($"Anchored on plot {anchor.Yard.Plot + 1}, ward {anchor.Yard.Ward + 1}{distance}. Showing at {liveState.YardWeight:P0} where you're standing.");
     }
 }

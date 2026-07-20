@@ -158,7 +158,7 @@ internal sealed class MotionEditor(Workbench bench, ClubKit club)
 
         ImGui.SameLine();
         var whyNotHere = whyNoMore ?? (bench.PlayerPosition is null ? "Log in to a character first." : null);
-        if (Kit.Button("Add point at me", "Adds a point where you are standing, measured from the first selected item.", whyNotHere)
+        if (Kit.Button("Add point at me", "Where you stand.", whyNotHere)
             && bench.PlayerPosition is { } here
             && PositionOf(scene, first) is { } rest)
         {
@@ -186,7 +186,7 @@ internal sealed class MotionEditor(Workbench bench, ClubKit club)
             }
 
             ImGui.SameLine();
-            if (Kit.Button("Orbit me", "Each item circles the spot where you are standing.", bench.PlayerPosition is null ? "Log in to a character first." : null)
+            if (Kit.Button("Orbit me", "Each item circles where you stand.", bench.PlayerPosition is null ? "Log in to a character first." : null)
                 && bench.PlayerPosition is { } here)
             {
                 OrbitAbout(scene, ids, motion, here);

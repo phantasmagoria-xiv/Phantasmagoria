@@ -171,7 +171,7 @@ internal sealed class MacroIconPicker(IconCatalogue catalogue, GameIcon icons, S
             Kit.EmptyState(
                 FontAwesomeIcon.Search,
                 read.Choices.Length == 0 ? "Nothing to show" : "Nothing matches",
-                read.Choices.Length == 0 ? "These icons could not be read from the game." : "Try fewer letters, or another kind of icon.");
+                read.Choices.Length == 0 ? "Couldn't read these icons." : "Try fewer letters or another shelf.");
             return;
         }
 

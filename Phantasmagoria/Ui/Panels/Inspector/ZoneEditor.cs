@@ -127,12 +127,12 @@ internal sealed class ZoneEditor(Workbench bench, EnvironmentBoard board, Enviro
     {
         if (bench.PlayerPosition is { } position)
         {
-            Kit.MutedWrapped($"Showing at {zone.WeightAt(position):P0} where you are standing.");
+            Kit.MutedWrapped($"Showing at {zone.WeightAt(position):P0} where you stand.");
         }
 
         if (bench.Kept.Hidden.Contains(zone.Id))
         {
-            Kit.Notice(FontAwesomeIcon.EyeSlash, "Hidden while you work: you do not see this zone, guests still do.", Palette.Muted);
+            Kit.Notice(FontAwesomeIcon.EyeSlash, "Hidden for you; guests still see it.", Palette.Muted);
         }
     }
 }

@@ -55,7 +55,7 @@ internal sealed class ModelsPanel : IStudioPanel, IPlaceableSource
     {
         if (troupeHere() is not { } troupe)
         {
-            Kit.EmptyState(FontAwesomeIcon.MapMarkerAlt, "Stand in one of your group's venues", "Models belong to a group, so they are shown here once you are in one of its venues.");
+            Kit.EmptyState(FontAwesomeIcon.MapMarkerAlt, "Stand in one of your group's venues", "Models belong to a group, so they show up here once you're in one of its venues.");
             return;
         }
 
@@ -65,7 +65,7 @@ internal sealed class ModelsPanel : IStudioPanel, IPlaceableSource
             openOnTheWebsite($"groups/{troupe}/models");
         }
 
-        Kit.Tip("Models are uploaded and removed on the group's Models page. They appear here within a minute.");
+        Kit.Tip("You upload and remove models on the group's Models page. They show up here within a minute.");
         if (whyNoModels() is { } whyNot)
         {
             Kit.Notice(FontAwesomeIcon.InfoCircle, whyNot, Palette.Caution);

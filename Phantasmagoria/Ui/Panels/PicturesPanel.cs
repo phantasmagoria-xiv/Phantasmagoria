@@ -65,7 +65,7 @@ internal sealed class PicturesPanel : IStudioPanel, IPlaceableSource
     {
         if (troupeHere() is not { } troupe)
         {
-            Kit.EmptyState(FontAwesomeIcon.MapMarkerAlt, "Stand in one of your group's venues", "Pictures belong to a group, so they are shown here once you are in one of its venues.");
+            Kit.EmptyState(FontAwesomeIcon.MapMarkerAlt, "Stand in one of your group's venues", "Pictures belong to a group, so they show up here once you're in one of its venues.");
             return;
         }
 
@@ -75,7 +75,7 @@ internal sealed class PicturesPanel : IStudioPanel, IPlaceableSource
             openOnTheWebsite($"groups/{troupe}/pictures");
         }
 
-        Kit.Tip("Pictures are uploaded and removed on the group's Pictures page. They appear here within a minute.");
+        Kit.Tip("You upload and remove pictures on the group's Pictures page. They show up here within a minute.");
         if (library.Count == 0)
         {
             Kit.EmptyState(FontAwesomeIcon.Images, "No pictures yet", "Upload a PNG, JPEG, WebP or GIF on the group's Pictures page.");
@@ -161,7 +161,7 @@ internal sealed class PicturesPanel : IStudioPanel, IPlaceableSource
 
         ImGui.SetNextItemWidth(Kit.Scaled(160f));
         ImGui.SliderFloat("Size", ref size, 0.5f, 12f, "%.1f yalms");
-        Kit.Tip(use == PictureUse.Poster ? "The width of the poster; its height follows the picture." : "How wide the picture falls on the floor; the light is raised to match.");
+        Kit.Tip(use == PictureUse.Poster ? "How wide the poster is. Its height follows the picture." : "How wide the picture lands on the floor. The light gets raised to match.");
         placer.Draw(chosen.Name, WhyNot(), AddAround, WithoutPictures, bench.Scene.Furnishings.Count(item => item.Model.IsPoster) + bench.Scene.Lights.Count(light => light.Picture is not null));
     }
 

@@ -219,7 +219,7 @@ internal sealed class TimelinePanel(
 
         ImGui.SameLine();
         var isPerformed = deck.Playing.Any(playing => playing.CueId == cue.Id);
-        if (Kit.IconButton(FontAwesomeIcon.Stop, "Stop this cue: the scene goes straight back to what was showing under it", deck.WhyNotFire ?? (isPerformed ? null : "This cue is not playing.")))
+        if (Kit.IconButton(FontAwesomeIcon.Stop, "Stop this cue: the scene goes straight back to what was showing under it", deck.WhyNotFire ?? (isPerformed ? null : "This cue isn't playing.")))
         {
             deck.Stop(cue.Id);
         }
@@ -234,7 +234,7 @@ internal sealed class TimelinePanel(
         }
 
         ImGui.SameLine();
-        var whyNoBeat = club.Tempo is null ? "No tempo is set. Set one in the Beat panel." : null;
+        var whyNoBeat = club.Tempo is null ? "No tempo. Set one in the Beat panel." : null;
         if (Kit.IconButton(
                 FontAwesomeIcon.Music,
                 onTheBeat ? "The ruler shows beats, counted from the start of the cue, with bars drawn stronger. Click to show seconds." : "The ruler shows seconds. Click to show beats.",
