@@ -34,7 +34,7 @@ internal sealed class Placer(Workbench bench, object owner, string plural, int l
         var whyNotPlace = whyNot ?? (chosen is null ? "Choose one first." : null);
         if (Kit.Button(addLabel, whyNot: whyNotPlace) && bench.PlayerPosition is { } feet)
         {
-            addAround(feet, 0f);
+            bench.Drafting(owner, () => addAround(feet, 0f));
         }
 
         ImGui.SameLine();
@@ -47,7 +47,7 @@ internal sealed class Placer(Workbench bench, object owner, string plural, int l
         }
         else if (Kit.Button("Place in the world", Shortcuts.WithShortcut("Pick it up again", StudioCommand.PlaceAgain), whyNotPlace))
         {
-            bench.StartPlacing(new Brush(owner, chosen ?? plural, addAround, whyNoRoom));
+            bench.StartPlacing(bench.Brush is { } held && ReferenceEquals(held.Owner, owner) ? held : new Brush(owner, chosen ?? plural, addAround, whyNoRoom));
         }
 
         var allOfThem = inTheScene == 1 ? $"This removes the 1 {plural.TrimEnd('s')} in this scene. Undo brings it back." : $"This removes all {inTheScene} {plural} in this scene. Undo brings them back.";

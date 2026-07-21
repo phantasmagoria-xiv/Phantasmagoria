@@ -92,7 +92,7 @@ internal sealed class PrefabBrowser(Workbench bench, FurnishingCatalogue catalog
         this,
         prefab.Name,
         (spot, headingDegrees) => Stamp(prefab, spot, headingDegrees),
-        scene => SceneBudget.WhyNoRoomFor(scene, prefab.Furnishings.Count, prefab.Lights.Count, prefab.Effects.Count));
+        scene => SceneBudget.WhyNoRoomFor(scene, prefab.Furnishings.Count, prefab.Lights.Count, prefab.Effects.Count)) { Drafts = Drafted.Lift };
 
     private void DrawSaving()
     {
@@ -123,7 +123,7 @@ internal sealed class PrefabBrowser(Workbench bench, FurnishingCatalogue catalog
         var whyNotStamp = whyNot ?? (chosen is null ? "Choose a prefab first." : null);
         if (Kit.Button("Add at my feet", whyNot: whyNotStamp) && chosen is not null && bench.PlayerPosition is { } feet)
         {
-            Stamp(chosen, feet, 0f);
+            bench.Drafting(this, () => Stamp(chosen, feet, 0f));
         }
 
         ImGui.SameLine();
