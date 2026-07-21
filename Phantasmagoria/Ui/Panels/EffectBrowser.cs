@@ -150,7 +150,7 @@ internal sealed class EffectBrowser : IStudioPanel, IPlaceableSource
             return;
         }
 
-        bench.StartPlacing(new Brush(this, entry.Name, AddAround, WhyNoRoom));
+        bench.StartPlacing(new Brush(this, entry.Name, AddAround, WhyNoRoom) { Drafts = Drafted.NameAndLift });
     }
 
     private static string? WhyNoRoom(Scene scene) => SceneBudget.WhyNoRoomFor(scene, effects: 1);

@@ -175,12 +175,17 @@ internal sealed class LightBrowser : IStudioPanel, IPlaceableSource
             return;
         }
 
-        bench.StartPlacing(new Brush(this, $"{name} light", AddAround, WhyNoRoom));
+        bench.StartPlacing(new Brush(this, $"{name} light", AddAround, WhyNoRoom) { Settings = DrawTheNewLightSettings, Drafts = Drafted.NameAndLift });
     }
 
     private void DrawTheNewLight()
     {
         Kit.Heading("The next light");
+        DrawTheNewLightSettings();
+    }
+
+    private void DrawTheNewLightSettings()
+    {
         using var grid = new PropertyGrid("new-light");
         if (!grid.Shown)
         {
