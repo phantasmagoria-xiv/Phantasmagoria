@@ -159,6 +159,32 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
     public async Task<IReadOnlyList<WorkshopItem>> SubscribedAsync(Guid venueId, CancellationToken cancellation) =>
         (await SendAsync<WorkshopSubscriptions>(HttpMethod.Get, $"venues/{venueId}/workshop", null, Speaking.AsTheCharacter, cancellation)).Items;
 
+    // Kind is prefab or scene; adult items stay hidden unless the account is an adult who asked to see them.
+    public Task<WorkshopLayoutShelf> BrowseLayoutsAsync(string kind, string search, int page, CancellationToken cancellation) =>
+        SendAsync<WorkshopLayoutShelf>(HttpMethod.Get, $"workshop?kind={kind}&search={Uri.EscapeDataString(search)}&page={page}", null, Speaking.AsTheCharacter, cancellation);
+
+    public async Task<byte[]> FetchLayoutAsync(Guid itemId, CancellationToken cancellation)
+    {
+        using var response = await SendWithACurrentTokenAsync(HttpMethod.Get, $"workshop/items/{itemId}/layout", () => null, Speaking.AsTheCharacter, cancellation);
+        await ThrowIfRefusedAsync(response, cancellation);
+        return await response.Content.ReadAsByteArrayAsync(cancellation);
+    }
+
+    public async Task<Guid> ShareLayoutAsync(string kind, string name, string description, IReadOnlyList<string> tags, byte[] document, CancellationToken cancellation)
+    {
+        var path = $"workshop/{kind}s?rights=true&name={Uri.EscapeDataString(name)}&description={Uri.EscapeDataString(description)}&tags={Uri.EscapeDataString(string.Join(',', tags))}";
+        using var response = await SendWithACurrentTokenAsync(HttpMethod.Post, path, () => new ByteArrayContent(document), Speaking.AsTheCharacter, cancellation);
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            throw new NotLinkedException();
+        }
+
+        await ThrowIfRefusedAsync(response, cancellation);
+        var shared = await response.Content.ReadFromJsonAsync<WorkshopShared>(Wire, cancellation)
+            ?? throw new LanternException("Lantern sent an empty reply.");
+        return shared.Id;
+    }
+
     public async Task<IReadOnlyList<GroupModel>> ListModelsAsync(Guid troupeId, CancellationToken cancellation) =>
         (await SendAsync<ModelLibrary>(HttpMethod.Get, $"troupes/{troupeId}/models", null, Speaking.AsTheCharacter, cancellation)).Models;
 

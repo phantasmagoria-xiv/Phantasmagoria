@@ -3,7 +3,9 @@ using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using Phantasmagoria.Core.Scenes;
 using Phantasmagoria.Core.Studio;
+using Phantasmagoria.Core.Lantern;
 using Phantasmagoria.Interop.Furnishing;
+using Phantasmagoria.Net;
 using Phantasmagoria.Storage;
 using Phantasmagoria.Ui.Studio;
 using Phantasmagoria.Ui.Theme;
@@ -12,8 +14,11 @@ using Phantasmagoria.Ui.Widgets;
 namespace Phantasmagoria.Ui.Panels;
 
 // A whole stage as text: to keep in a file, or to hand to another host.
-internal sealed class ShareCodePanel(Workbench bench, FurnishingCatalogue catalogue, ShareFileStore files) : IStudioPanel
+internal sealed class ShareCodePanel(Workbench bench, FurnishingCatalogue catalogue, ShareFileStore files, LanternLink lantern) : IStudioPanel
 {
+    private readonly WorkshopLayoutBrowser workshop = new(lantern, WorkshopLayouts.Scene);
+    private readonly WorkshopLayoutSharer sharer = new(lantern, WorkshopLayouts.Scene);
+
     private string fileName = string.Empty;
     private string? chosenFile;
     private IReadOnlyList<string>? fileNames;
@@ -43,6 +48,20 @@ internal sealed class ShareCodePanel(Workbench bench, FurnishingCatalogue catalo
         if (outcome is not null)
         {
             Kit.Notice(FontAwesomeIcon.InfoCircle, outcome, Palette.Accent);
+        }
+
+        ImGui.Spacing();
+        if (ImGui.CollapsingHeader("Scenes from the workshop"))
+        {
+            workshop.Draw("Open", (item, document) => Take(TableauWire.FromBytes(document) is { } scene
+                ? new ShareCodeReading(scene, null)
+                : new ShareCodeReading(null, $"{item.Name} couldn't be read. It might be from a newer version of the plugin.")));
+        }
+
+        if (ImGui.CollapsingHeader("Share this scene in the workshop"))
+        {
+            var empty = bench.Scene.IsEmpty ? "The scene is empty." : null;
+            sharer.Draw(string.Empty, empty is null ? WorkshopLayouts.ShareableOf(bench.Scene) : null, empty);
         }
     }
 
