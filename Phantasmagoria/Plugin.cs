@@ -71,6 +71,8 @@ public sealed class Plugin : IDalamudPlugin
     private readonly MovingTextures movingOnFurnishings;
     private readonly MovingTextures movingOnModels;
     private readonly ModelCache groupModels;
+    private readonly ModelPortraits portraits;
+    private readonly WorkshopCache workshop;
     private readonly ModelStage modelStage;
     private readonly PhantasmCommand command;
 
@@ -122,6 +124,7 @@ public sealed class Plugin : IDalamudPlugin
         var furnishings = new FurnishingStage(new SharedGroupFunctions(scanner, capabilities), furnishingCatalogue, coveredItems, movingOnFurnishings, capabilities, transitions, log);
         var posters = new PosterStage(posterAssets, movingOnPosters, capabilities, transitions, log);
         groupModels = new ModelCache(Path.Combine(pluginInterface.ConfigDirectory.FullName, ModelFolderName), lantern, () => sharing?.VenueHere?.VenueId, log);
+        portraits = new ModelPortraits(groupModels, pictures, textures, readback, log);
         var modelAssets = new ModelAssets(data, pictureFiles, groupModels, penumbra, log);
         movingOnModels = new MovingTextures(gobos, pictureFiles);
         var models = modelStage = new ModelStage(modelAssets, movingOnModels, capabilities, transitions, log);
@@ -174,7 +177,10 @@ public sealed class Plugin : IDalamudPlugin
 
         liveLink = new LiveLink(lantern, log);
         var consent = new ConsentGate(new ConsentStore(Path.Combine(pluginInterface.ConfigDirectory.FullName, ConsentFileName), log));
-        realiser.Admit = scene => consent.Admit(scene).Without(selection.Hidden);
+        workshop = new WorkshopCache(lantern, () => sharing?.VenueHere?.VenueId);
+        pictures.FromTheWorkshop = () => workshop.Pictures;
+        groupModels.FromTheWorkshop = () => workshop.Models;
+        realiser.Admit = scene => workshop.Shelf.Applied(consent.Admit(scene), consent.Book.Grants.Adult && lantern.Me?.IsAdult == true).Without(selection.Hidden);
         sharing = new TableauSharing(
             framework,
             lantern,
@@ -227,6 +233,7 @@ public sealed class Plugin : IDalamudPlugin
             () => posterAssets.WhyNot,
             coveredItems,
             groupModels,
+            portraits,
             () => modelAssets.WhyNot);
         framework.Update += TellLanternWhereWeAre;
         playbillEntry = new PlaybillEntry(dtrBar, framework, consent, suite.Playbill.Toggle);
@@ -257,10 +264,10 @@ public sealed class Plugin : IDalamudPlugin
             }
 
             var cue = Core.Macros.CueCommand.Named(cueDeck.Cues.ThatHaveNames(), label);
-            return cue is null ? $"there is no cue called \"{label}\" in this scene." : Done(act(cue.Id));
+            return cue is null ? $"no cue called \"{label}\" here." : Done(act(cue.Id));
         }
 
-        string? Done(bool done) => done ? null : cueDeck.WhyNotFire ?? "that cannot be done right now.";
+        string? Done(bool done) => done ? null : cueDeck.WhyNotFire ?? "that can't be done right now.";
 
         string? Blackout()
         {
@@ -270,7 +277,7 @@ public sealed class Plugin : IDalamudPlugin
             }
 
             var cue = Core.Studio.Blackout.In(cueDeck.Cues);
-            return cue is null ? "this scene has no Blackout cue yet. Press Blackout on the cue pad once to make it." : Done(cueDeck.Fire(cue.Id));
+            return cue is null ? "this scene doesn't have a Blackout cue yet. Press Blackout on the cue pad once to make one." : Done(cueDeck.Fire(cue.Id));
         }
 
         return new PhantasmShow(

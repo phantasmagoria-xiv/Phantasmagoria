@@ -129,7 +129,7 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
         await ThrowIfRefusedAsync(response, cancellation);
         var version = response.Headers.TryGetValues("ETag", out var versions) ? versions.FirstOrDefault() : null;
         return PublicVenueList.Parse(await response.Content.ReadAsStringAsync(cancellation), version)
-            ?? throw new LanternException("Lantern sent a list of public venues that could not be read.");
+            ?? throw new LanternException("Lantern sent a list of public venues that couldn't be read.");
     }
 
     public async Task<byte[]> FetchPictureAsync(Guid venueId, string digest, CancellationToken cancellation)
@@ -155,6 +155,36 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
     public async Task<IReadOnlyList<string>> RefusedModelsAsync(CancellationToken cancellation) =>
         (await SendAsync<RefusedPictures>(HttpMethod.Get, "models/refused", null, Speaking.AsTheCharacter, cancellation)).Digests;
 
+    // Adult items are left out by Lantern for anyone not confirmed as an adult.
+    public async Task<IReadOnlyList<WorkshopItem>> SubscribedAsync(Guid venueId, CancellationToken cancellation) =>
+        (await SendAsync<WorkshopSubscriptions>(HttpMethod.Get, $"venues/{venueId}/workshop", null, Speaking.AsTheCharacter, cancellation)).Items;
+
+    // Kind is prefab or scene; adult items stay hidden unless the account is an adult who asked to see them.
+    public Task<WorkshopLayoutShelf> BrowseLayoutsAsync(string kind, string search, int page, CancellationToken cancellation) =>
+        SendAsync<WorkshopLayoutShelf>(HttpMethod.Get, $"workshop?kind={kind}&search={Uri.EscapeDataString(search)}&page={page}", null, Speaking.AsTheCharacter, cancellation);
+
+    public async Task<byte[]> FetchLayoutAsync(Guid itemId, CancellationToken cancellation)
+    {
+        using var response = await SendWithACurrentTokenAsync(HttpMethod.Get, $"workshop/items/{itemId}/layout", () => null, Speaking.AsTheCharacter, cancellation);
+        await ThrowIfRefusedAsync(response, cancellation);
+        return await response.Content.ReadAsByteArrayAsync(cancellation);
+    }
+
+    public async Task<Guid> ShareLayoutAsync(string kind, string name, string description, IReadOnlyList<string> tags, byte[] document, CancellationToken cancellation)
+    {
+        var path = $"workshop/{kind}s?rights=true&name={Uri.EscapeDataString(name)}&description={Uri.EscapeDataString(description)}&tags={Uri.EscapeDataString(string.Join(',', tags))}";
+        using var response = await SendWithACurrentTokenAsync(HttpMethod.Post, path, () => new ByteArrayContent(document), Speaking.AsTheCharacter, cancellation);
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            throw new NotLinkedException();
+        }
+
+        await ThrowIfRefusedAsync(response, cancellation);
+        var shared = await response.Content.ReadFromJsonAsync<WorkshopShared>(Wire, cancellation)
+            ?? throw new LanternException("Lantern sent an empty reply.");
+        return shared.Id;
+    }
+
     public async Task<IReadOnlyList<GroupModel>> ListModelsAsync(Guid troupeId, CancellationToken cancellation) =>
         (await SendAsync<ModelLibrary>(HttpMethod.Get, $"troupes/{troupeId}/models", null, Speaking.AsTheCharacter, cancellation)).Models;
 
@@ -164,7 +194,7 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
         using var response = await http.GetAsync("v1/api/announcements?for=plugin", cancellation);
         await ThrowIfRefusedAsync(response, cancellation);
         var answer = await response.Content.ReadFromJsonAsync<AnnouncementsOnTheWire>(Wire, cancellation)
-            ?? throw new LanternException("Lantern sent announcements that could not be read.");
+            ?? throw new LanternException("Lantern sent announcements that couldn't be read.");
         return answer.Announcements.Select(announcement => announcement.Read(now())).ToList();
     }
 

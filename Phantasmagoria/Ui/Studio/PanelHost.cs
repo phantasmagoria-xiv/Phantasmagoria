@@ -17,6 +17,7 @@ internal sealed class PanelHost
     private readonly IPluginLog log;
     private readonly Dictionary<IStudioPanel, PanelWindow> windows;
     private readonly HashSet<IStudioPanel> faulted = [];
+    private readonly IHoldsPanels[] holders;
     private IStudioPanel? wantedInFront;
 
     public PanelHost(IReadOnlyList<IStudioPanel> panels, Workbench bench, StudioLayoutStore layouts, IPluginLog log)
@@ -25,6 +26,7 @@ internal sealed class PanelHost
         this.layouts = layouts;
         this.log = log;
         Panels = panels;
+        holders = [.. panels.OfType<IHoldsPanels>()];
         layouts.Change(layout => layout.FloatingOnly([.. panels.Select(panel => panel.Title)]));
         windows = panels.ToDictionary(panel => panel, panel => new PanelWindow(panel, this, bench, log));
         foreach (var (panel, window) in windows)
@@ -45,6 +47,8 @@ internal sealed class PanelHost
 
     public bool IsFloating(IStudioPanel panel) => layouts.Layout.IsFloating(panel.Title);
 
+    public bool IsHeld(IStudioPanel panel) => holders.Any(holder => holder.Holds(panel));
+
     public void Float(IStudioPanel panel)
     {
         layouts.Change(layout => layout.Floated(panel.Title, true));
@@ -52,13 +56,20 @@ internal sealed class PanelHost
     }
 
     // Shows a panel to someone who asked for it from elsewhere: its tab comes to the front, or its window does.
-    // A panel the workspace leaves out is shown in the nearest workspace that has it.
+    // A panel the workspace leaves out is shown in the panel that holds it, or else in the nearest workspace that has it.
     public void BringForward(IStudioPanel panel)
     {
         (panel as IHearsItsTab)?.TabWasClicked();
         if (IsFloating(panel))
         {
             windows[panel].BringToFront();
+            return;
+        }
+
+        if (Workspaces.Of(layouts.Layout.Workspace).SlotOf(panel.Title) is null && holders.FirstOrDefault(holder => holder.Holds(panel)) is IStudioPanel holding)
+        {
+            ((IHoldsPanels)holding).Show(panel);
+            BringForward(holding);
             return;
         }
 
@@ -118,7 +129,7 @@ internal sealed class PanelHost
                 log.Error(failure, "Could not draw the {Panel} panel", panel.Title);
             }
 
-            Kit.Notice(FontAwesomeIcon.ExclamationTriangle, $"The {panel.Title} panel could not be drawn. The details are in the plugin log (/xllog).", Palette.Bad);
+            Kit.Notice(FontAwesomeIcon.ExclamationTriangle, $"{panel.Title} couldn't be drawn. See /xllog.", Palette.Bad);
         }
     }
 }
@@ -156,7 +167,7 @@ internal sealed class PanelWindow : ThemedWindow
     {
         if (bench.Stage is null)
         {
-            Kit.EmptyState(FontAwesomeIcon.DoorOpen, "Not in a house", "Scenes can be built only inside a house or in its yard.");
+            Kit.EmptyState(FontAwesomeIcon.DoorOpen, "Not in a house", "Scenes are built in a house or its yard.");
             return;
         }
 

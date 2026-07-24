@@ -123,9 +123,9 @@ public static class SetupGuide
 
         if (!facts.IsLinked)
         {
-            return "Setup is not finished: this device is not linked yet.";
+            return "Setup isn't finished: this device isn't linked yet.";
         }
 
-        return facts.CharacterIsAdded == false ? "Setup is not finished: this character is not added to your account yet." : null;
+        return facts.CharacterIsAdded == false ? "Setup isn't finished: this character isn't added to your account yet." : null;
     }
 }

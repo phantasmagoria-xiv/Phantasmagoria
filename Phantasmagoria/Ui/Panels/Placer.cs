@@ -34,23 +34,23 @@ internal sealed class Placer(Workbench bench, object owner, string plural, int l
         var whyNotPlace = whyNot ?? (chosen is null ? "Choose one first." : null);
         if (Kit.Button(addLabel, whyNot: whyNotPlace) && bench.PlayerPosition is { } feet)
         {
-            addAround(feet, 0f);
+            bench.Drafting(owner, () => addAround(feet, 0f));
         }
 
         ImGui.SameLine();
         if (bench.Placement.IsArmedBy(owner))
         {
-            if (Kit.Button("Stop placing", "Right-click in the world or Esc also stops."))
+            if (Kit.Button("Stop placing", "Right-clicking in the world or pressing Esc stops it too."))
             {
                 bench.StopPlacing();
             }
         }
         else if (Kit.Button("Place in the world", Shortcuts.WithShortcut("Pick it up again", StudioCommand.PlaceAgain), whyNotPlace))
         {
-            bench.StartPlacing(new Brush(owner, chosen ?? plural, addAround, whyNoRoom));
+            bench.StartPlacing(bench.Brush is { } held && ReferenceEquals(held.Owner, owner) ? held : new Brush(owner, chosen ?? plural, addAround, whyNoRoom));
         }
 
-        var allOfThem = inTheScene == 1 ? $"The 1 {plural.TrimEnd('s')} in this scene will be removed. Undo brings it back." : $"All {inTheScene} {plural} in this scene will be removed. Undo brings them back.";
+        var allOfThem = inTheScene == 1 ? $"This removes the 1 {plural.TrimEnd('s')} in this scene. Undo brings it back." : $"This removes all {inTheScene} {plural} in this scene. Undo brings them back.";
         if (Confirm.Button($"Remove all {plural}", allOfThem, "Remove them", whyNot: whyNot ?? (inTheScene == 0 ? $"There are no {plural} in this scene." : null)))
         {
             bench.Apply(withoutAll);

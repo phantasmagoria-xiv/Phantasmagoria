@@ -5,7 +5,9 @@ using Dalamud.Interface.Utility.Raii;
 using Phantasmagoria.Core.Furnishings;
 using Phantasmagoria.Core.Scenes;
 using Phantasmagoria.Core.Studio;
+using Phantasmagoria.Core.Lantern;
 using Phantasmagoria.Interop.Furnishing;
+using Phantasmagoria.Net;
 using Phantasmagoria.Storage;
 using Phantasmagoria.Ui.Studio;
 using Phantasmagoria.Ui.Theme;
@@ -14,9 +16,12 @@ using Phantasmagoria.Ui.Widgets;
 namespace Phantasmagoria.Ui.Panels;
 
 // Arrangements saved from a selection, to stamp down again anywhere.
-internal sealed class PrefabBrowser(Workbench bench, FurnishingCatalogue catalogue, PrefabStore store) : IStudioPanel, IPlaceableSource
+internal sealed class PrefabBrowser(Workbench bench, FurnishingCatalogue catalogue, PrefabStore store, LanternLink lantern) : IStudioPanel, IPlaceableSource
 {
     private const int NameBytes = GroupName.Longest * 4;
+
+    private readonly WorkshopLayoutBrowser workshop = new(lantern, WorkshopLayouts.Prefab);
+    private readonly WorkshopLayoutSharer sharer = new(lantern, WorkshopLayouts.Prefab);
 
     private string name = string.Empty;
     private Prefab? chosen;
@@ -52,13 +57,39 @@ internal sealed class PrefabBrowser(Workbench bench, FurnishingCatalogue catalog
         DrawSaving();
         ImGui.Spacing();
         DrawChosen(whyNot);
+        ImGui.Spacing();
+        if (ImGui.CollapsingHeader("From the workshop"))
+        {
+            workshop.Draw("Add to my prefabs", TakeFromTheWorkshop);
+        }
+
+        if (ImGui.CollapsingHeader("Share in the workshop"))
+        {
+            sharer.Draw(chosen?.Name ?? string.Empty, chosen is null ? null : WorkshopLayouts.ShareableOf(chosen), chosen is null ? "Choose a prefab first." : null);
+        }
+    }
+
+    // A prefab from the workshop joins this library under its own name, unless one of yours already has it.
+    private void TakeFromTheWorkshop(WorkshopLayout item, byte[] document)
+    {
+        var taken = store.Library.Prefabs.Any(prefab => string.Equals(prefab.Name, item.Name, StringComparison.OrdinalIgnoreCase)) ? $"{item.Name} ({item.Creator})" : item.Name;
+        if (WorkshopLayouts.PrefabFrom(taken, document) is not { } prefab)
+        {
+            bench.Say($"{item.Name} couldn't be read. It might be from a newer version of the plugin.", isBad: true);
+            return;
+        }
+
+        store.Library.Save(prefab);
+        store.Persist();
+        bench.Say($"Added {prefab.Name} to your prefabs.");
+        chosen = prefab;
     }
 
     private void DrawLibrary()
     {
         if (store.Library.Prefabs.Count == 0)
         {
-            Kit.EmptyState(FontAwesomeIcon.Cubes, "No prefabs yet", "A prefab is a saved set of items you can place again. Select some items in the scene, type a name here, and save them. Then click a prefab to pick it up and place it.");
+            Kit.EmptyState(FontAwesomeIcon.Cubes, "No prefabs yet", "A prefab is a saved set of items you can place again. Select some items in the scene, type a name here and save them. Then click a prefab to pick it up and place it.");
             return;
         }
 
@@ -92,7 +123,7 @@ internal sealed class PrefabBrowser(Workbench bench, FurnishingCatalogue catalog
         this,
         prefab.Name,
         (spot, headingDegrees) => Stamp(prefab, spot, headingDegrees),
-        scene => SceneBudget.WhyNoRoomFor(scene, prefab.Furnishings.Count, prefab.Lights.Count, prefab.Effects.Count));
+        scene => SceneBudget.WhyNoRoomFor(scene, prefab.Furnishings.Count, prefab.Lights.Count, prefab.Effects.Count)) { Drafts = Drafted.Lift };
 
     private void DrawSaving()
     {
@@ -106,7 +137,7 @@ internal sealed class PrefabBrowser(Workbench bench, FurnishingCatalogue catalog
         var label = GroupName.Clean(name) ?? groupSelected;
         var whyNot = ids.Count == 0 ? "Select items first." : label is null ? "Name it first." : null;
         ImGui.SameLine();
-        if (Kit.Button("Save", $"Save the {Counted.Of(ids.Count, "selected item")} as a prefab. A prefab with the same name is replaced.", whyNot)
+        if (Kit.Button("Save", $"Saves the {Counted.Of(ids.Count, "selected item")} as a prefab. If a prefab already has that name, it gets replaced.", whyNot)
             && label is not null
             && Prefab.Of(label, bench.Scene, ids.ToHashSet()) is { } prefab)
         {
@@ -123,13 +154,13 @@ internal sealed class PrefabBrowser(Workbench bench, FurnishingCatalogue catalog
         var whyNotStamp = whyNot ?? (chosen is null ? "Choose a prefab first." : null);
         if (Kit.Button("Add at my feet", whyNot: whyNotStamp) && chosen is not null && bench.PlayerPosition is { } feet)
         {
-            Stamp(chosen, feet, 0f);
+            bench.Drafting(this, () => Stamp(chosen, feet, 0f));
         }
 
         ImGui.SameLine();
         if (bench.Placement.IsArmedBy(this))
         {
-            if (Kit.Button("Stop placing", "Right-click in the world or Esc also stops."))
+            if (Kit.Button("Stop placing", "Right-clicking in the world or pressing Esc stops it too."))
             {
                 bench.StopPlacing();
             }
@@ -139,7 +170,7 @@ internal sealed class PrefabBrowser(Workbench bench, FurnishingCatalogue catalog
             bench.StartPlacing(BrushFor(chosen));
         }
 
-        if (Confirm.Button("Delete prefab", $"The prefab {chosen?.Name} will be deleted from your library. This cannot be undone. Copies you already placed stay.", "Delete it", whyNot: chosen is null ? "Choose a prefab first." : null)
+        if (Confirm.Button("Delete prefab", $"Delete the prefab {chosen?.Name} for good? Placed copies stay.", "Delete it", whyNot: chosen is null ? "Choose a prefab first." : null)
             && chosen is not null)
         {
             store.Library.Remove(chosen.Name);
@@ -171,6 +202,6 @@ internal sealed class PrefabBrowser(Workbench bench, FurnishingCatalogue catalog
         }
 
         bench.Selection.Select(stamp.Ids());
-        bench.Say(keptOut == 0 ? $"Placed {prefab.Name}." : $"Placed {prefab.Name}. {Counted.Of(keptOut, "furnishing")} that cannot be placed {Counted.WasOrWere(keptOut)} left out.");
+        bench.Say(keptOut == 0 ? $"Placed {prefab.Name}." : $"Placed {prefab.Name}, minus {Counted.Of(keptOut, "disallowed furnishing")}.");
     }
 }

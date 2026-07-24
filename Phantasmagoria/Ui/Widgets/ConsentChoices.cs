@@ -1,5 +1,6 @@
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
+using Dalamud.Interface.Utility.Raii;
 using Phantasmagoria.Core.Consent;
 using Phantasmagoria.Core.Safety;
 using Phantasmagoria.Net;
@@ -12,14 +13,14 @@ internal static class ConsentChoices
 {
     public static readonly string FlashingWarning =
         "Photosensitivity warning: flashing and strobing lights can trigger seizures in people with photosensitive epilepsy. "
-        + "Leave this off if that could be you or anyone who watches your screen. While it is off, strobes stay steady and hard-edged chases fade instead of snapping. "
-        + $"Even when it is on, Phantasmagoria always limits flashes to at most {FlashLimiter.MostFlashesPerSecond} a second. That limit cannot be turned off.";
+        + "Leave this off if that could be you or anyone who watches your screen. While it's off, strobes stay steady and hard-edged chases fade instead of snapping. "
+        + $"Even when it's on, Phantasmagoria always limits flashes to at most {FlashLimiter.MostFlashesPerSecond} a second. That limit can't be turned off.";
 
     private static readonly (Joining Choice, string Label, string Meaning)[] AtPublicVenues =
     [
-        (Joining.Ask, "Ask the first time at each venue (recommended)", "You are asked once at each venue. After you join one, it does not ask again."),
-        (Joining.Always, "Always join", "Every venue that is open to everyone shows you its scene without asking. It can still change only the kinds of things you allow above."),
-        (Joining.Never, "Never", "Venues that are open to everyone show you nothing and do not ask. Venues of groups you belong to still ask."),
+        (Joining.Ask, "Ask the first time at each venue (recommended)", "You're asked once at each venue. After you join one, it won't ask again."),
+        (Joining.Always, "Always join", "Every venue that's open to everyone shows you its scene without asking. It can still only change the kinds of things you allow above."),
+        (Joining.Never, "Never", "Venues that are open to everyone won't show you anything and won't ask. Venues run by groups you're in still ask."),
     ];
 
     public static string NameOf(SceneKind kind) => kind switch
@@ -31,6 +32,7 @@ internal static class ConsentChoices
         SceneKind.Effects => "Effects",
         SceneKind.Blocking => "Let scenes block where I can walk",
         SceneKind.Pictures => "Pictures the hosts uploaded",
+        SceneKind.Models => "Models the hosts uploaded",
         SceneKind.Flashing => "Flashing and strobing lights",
         _ => kind.ToString(),
     };
@@ -62,16 +64,38 @@ internal static class ConsentChoices
 
             if (kind == SceneKind.Pictures)
             {
-                Kit.Tip("Images a venue's own hosts uploaded, projected by their lights. Off, those lights still shine, plain or with a pattern from the game itself.");
+                Kit.Tip("Images a venue's own hosts uploaded: posters, pictures on furnishings and models, and pictures their lights throw. When it's off, posters are left out, furnishings and models stand plain, and lights still shine, plain or with a pattern from the game itself.");
+            }
+
+            if (kind == SceneKind.Models)
+            {
+                Kit.Tip("3D models a venue's own hosts uploaded. When it's off, they're left out of the scene.");
+                DrawAdult(consent, consent.Book.Grants.Pictures || allowed);
             }
 
             if (kind == SceneKind.Blocking)
             {
-                Kit.Tip("When this is on, furnishings their hosts made solid stop you as real ones would. When it is off, you walk through everything a scene places. Scenes you can edit always follow their own settings.");
+                Kit.Tip("When this is on, furnishings their hosts made solid stop you like real ones would. When it's off, you walk through everything a scene places. Scenes you can edit always follow their own settings.");
             }
         }
 
         Kit.Notice(FontAwesomeIcon.ExclamationTriangle, FlashingWarning, Palette.Caution);
+    }
+
+    // Adult content from the workshop is a choice of its own, under pictures and models. Lantern still keeps it from anyone not confirmed as an adult.
+    private static void DrawAdult(ConsentGate consent, bool uploadsAllowed)
+    {
+        using var indent = ImRaii.PushIndent();
+        var adult = consent.Book.Grants.Adult;
+        using (ImRaii.Disabled(!uploadsAllowed))
+        {
+            if (ImGui.Checkbox("Display Adult Content", ref adult))
+            {
+                consent.GrantAdult(adult);
+            }
+        }
+
+        Kit.Tip("Pictures and models their creators marked as adult content. They're only shown if your Lantern account is confirmed as an adult, whatever this says. To get confirmed, ask an operator on the Discord server.");
     }
 
     public static void DrawPublicVenues(ConsentGate consent)

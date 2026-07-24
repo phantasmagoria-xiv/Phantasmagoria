@@ -18,7 +18,10 @@ namespace Phantasmagoria.Ui.Panels;
 internal sealed class ModelsPanel : IStudioPanel, IPlaceableSource
 {
     private readonly Workbench bench;
+    private const float TileSide = 84f;
+
     private readonly ModelCache models;
+    private readonly ModelPortraits portraits;
     private readonly Func<Guid?> troupeHere;
     private readonly Action<string> openOnTheWebsite;
     private readonly Func<string?> whyNoModels;
@@ -27,10 +30,11 @@ internal sealed class ModelsPanel : IStudioPanel, IPlaceableSource
     private GroupModel? chosen;
     private string search = string.Empty;
 
-    public ModelsPanel(Workbench bench, ModelCache models, Func<Guid?> troupeHere, Action<string> openOnTheWebsite, Func<string?> whyNoModels)
+    public ModelsPanel(Workbench bench, ModelCache models, ModelPortraits portraits, Func<Guid?> troupeHere, Action<string> openOnTheWebsite, Func<string?> whyNoModels)
     {
         this.bench = bench;
         this.models = models;
+        this.portraits = portraits;
         this.troupeHere = troupeHere;
         this.openOnTheWebsite = openOnTheWebsite;
         this.whyNoModels = whyNoModels;
@@ -51,7 +55,7 @@ internal sealed class ModelsPanel : IStudioPanel, IPlaceableSource
     {
         if (troupeHere() is not { } troupe)
         {
-            Kit.EmptyState(FontAwesomeIcon.MapMarkerAlt, "Stand in one of your group's venues", "Models belong to a group, so they are shown here once you are in one of its venues.");
+            Kit.EmptyState(FontAwesomeIcon.MapMarkerAlt, "Stand in one of your group's venues", "Models belong to a group, so they show up here once you're in one of its venues.");
             return;
         }
 
@@ -61,7 +65,7 @@ internal sealed class ModelsPanel : IStudioPanel, IPlaceableSource
             openOnTheWebsite($"groups/{troupe}/models");
         }
 
-        Kit.Tip("Models are uploaded and removed on the group's Models page. They appear here within a minute.");
+        Kit.Tip("You upload and remove models on the group's Models page. They show up here within a minute.");
         if (whyNoModels() is { } whyNot)
         {
             Kit.Notice(FontAwesomeIcon.InfoCircle, whyNot, Palette.Caution);
@@ -80,16 +84,7 @@ internal sealed class ModelsPanel : IStudioPanel, IPlaceableSource
             {
                 ImGui.SetNextItemWidth(-1);
                 ImGui.InputTextWithHint("##search", "Search models", ref search, 60);
-                foreach (var model in library.Where(each => each.Name.Contains(search, StringComparison.OrdinalIgnoreCase)))
-                {
-                    using var id = ImRaii.PushId(model.Digest);
-                    if (ImGui.Selectable(model.Name, model == chosen))
-                    {
-                        Choose(model);
-                    }
-
-                    Kit.Tip(Describe(model));
-                }
+                DrawTiles([.. library.Where(each => each.Name.Contains(search, StringComparison.OrdinalIgnoreCase))]);
             }
         }
 
@@ -108,6 +103,35 @@ internal sealed class ModelsPanel : IStudioPanel, IPlaceableSource
         ImGui.TextUnformatted(chosen.Name);
         Kit.Muted(Describe(chosen));
         placer.Draw(chosen.Name, WhyNot(), AddAround, scene => scene with { Furnishings = scene.Furnishings.RemoveAll(item => item.Model.IsMade) }, bench.Scene.Furnishings.Count(item => item.Model.IsMade));
+    }
+
+    private void DrawTiles(IReadOnlyList<GroupModel> shown)
+    {
+        var side = Kit.Scaled(TileSide);
+        var spacing = ImGui.GetStyle().ItemSpacing.X;
+        var perRow = Math.Max(1, (int)((ImGui.GetContentRegionAvail().X + spacing) / (side + spacing + (ImGui.GetStyle().FramePadding.X * 2))));
+        for (var index = 0; index < shown.Count; index++)
+        {
+            var model = shown[index];
+            if (index % perRow != 0)
+            {
+                ImGui.SameLine();
+            }
+
+            using var id = ImRaii.PushId(model.Digest);
+            using (ImRaii.PushColor(ImGuiCol.Button, ImGui.GetColorU32(ImGuiCol.ButtonActive), model == chosen))
+            {
+                var clicked = portraits.Of(model) is { } portrait
+                    ? ImGui.ImageButton(portrait.Handle, new Vector2(side))
+                    : ImGui.Button("…", new Vector2(side + (ImGui.GetStyle().FramePadding.X * 2)));
+                if (clicked)
+                {
+                    Choose(model);
+                }
+            }
+
+            Kit.Tip($"{model.Name}\n{Describe(model)}");
+        }
     }
 
     private static string Describe(GroupModel model) =>

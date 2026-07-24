@@ -26,7 +26,23 @@ internal sealed class PictureCache(string folder, LanternLink lantern, Func<Guid
     private readonly ConcurrentDictionary<string, PictureSheet?> sheets = new();
 
     // The group's own list, asked for again now and then while someone is looking at it.
+    public Func<IReadOnlyList<GroupPicture>> FromTheWorkshop { get; set; } = () => [];
+
+    private (IReadOnlyList<GroupPicture> Own, IReadOnlyList<GroupPicture> Shared, IReadOnlyList<GroupPicture> Both) merged = ([], [], []);
+
+    // The group's own, then what the venue here subscribes to in the workshop.
     public IReadOnlyList<GroupPicture> LibraryOf(Guid troupe)
+    {
+        var (own, shared) = (OwnLibraryOf(troupe), FromTheWorkshop());
+        if (!ReferenceEquals(own, merged.Own) || !ReferenceEquals(shared, merged.Shared))
+        {
+            merged = (own, shared, [.. own, .. shared.Where(each => !own.Any(mine => mine.Digest == each.Digest))]);
+        }
+
+        return merged.Both;
+    }
+
+    private IReadOnlyList<GroupPicture> OwnLibraryOf(Guid troupe)
     {
         var now = DateTimeOffset.UtcNow;
         var current = shelf;

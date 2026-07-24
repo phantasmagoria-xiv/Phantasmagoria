@@ -83,7 +83,8 @@ public sealed record ClientReport(
     {
         SceneKind.Furnishings => scene.Furnishings.Count,
         SceneKind.Lights => scene.Lights.Count,
-        SceneKind.Pictures => scene.Lights.Count(light => light.Picture is not null),
+        SceneKind.Pictures => scene.Lights.Count(light => light.Picture is not null) + scene.Furnishings.Count(item => item.Model.Picture is not null),
+        SceneKind.Models => scene.Furnishings.Count(item => item.Model.IsMade),
         SceneKind.Blocking => scene.Furnishings.Count(item => item.Collides),
         SceneKind.Effects => scene.Effects.Count,
         _ => 1,
@@ -97,6 +98,7 @@ public sealed record ClientReport(
         SceneKind.Lights => "consent_lights",
         SceneKind.Blocking => "consent_blocking",
         SceneKind.Pictures => "consent_pictures",
+        SceneKind.Models => "consent_models",
         _ => "consent_effects",
     };
 
@@ -106,7 +108,7 @@ public sealed record ClientReport(
         SceneKind.TimeAndWeather => CapabilityId.TimeAndWeather,
         SceneKind.Furnishings => CapabilityId.Furnishing,
         SceneKind.Lights or SceneKind.Pictures => CapabilityId.Light,
-        SceneKind.Blocking => CapabilityId.Furnishing,
+        SceneKind.Blocking or SceneKind.Models => CapabilityId.Furnishing,
         _ => CapabilityId.Effect,
     };
 

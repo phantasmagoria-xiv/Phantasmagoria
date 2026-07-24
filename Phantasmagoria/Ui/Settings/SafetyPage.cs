@@ -23,7 +23,7 @@ internal sealed class SafetyPage(CapabilityRegistry capabilities, LiveStateContr
                 FontAwesomeIcon.PowerOff,
                 crashMarker.PreviousSessionEndedWhileLive && !panic.IsEngaged
                     ? "The game closed last time while a scene was showing, so scenes stay off until you allow them."
-                    : "Scenes are off: you see the game as it normally looks.",
+                    : "Scenes are off. You're seeing the game as it normally looks.",
                 Palette.Caution);
             if (Kit.IconTextButton(FontAwesomeIcon.Play, "Allow scenes again", "Also: /phantasm on", colour: Palette.Base, fill: Palette.Good))
             {
@@ -41,7 +41,7 @@ internal sealed class SafetyPage(CapabilityRegistry capabilities, LiveStateContr
         {
             if (grid.Shown)
             {
-                PropertyGrid.Row("Scene strength", "Scenes fade in and out rather than switch.");
+                PropertyGrid.Row("Scene strength", "How strongly the scene's showing right now. It fades in and out rather than switching all at once.");
                 ImGui.AlignTextToFramePadding();
                 ImGui.TextUnformatted($"{liveState.Weight * liveState.YardWeight:P0}");
                 PropertyGrid.Row("Paused", "Off in combat, duties, cutscenes, PvP, group pose and while arranging housing.");
@@ -63,7 +63,7 @@ internal sealed class SafetyPage(CapabilityRegistry capabilities, LiveStateContr
         ImGui.Spacing();
         Kit.Heading("Venues open to everyone");
         ConsentChoices.DrawPublicVenues(consent);
-        Kit.MutedWrapped("These choices are saved on this computer. To change what you chose for one venue, use the Playbill while you are there.");
+        Kit.MutedWrapped("These choices are saved on this computer. To change what you chose for one venue, use the Playbill while you're there.");
 
         ImGui.Spacing();
         Kit.Heading("What works in this game version");

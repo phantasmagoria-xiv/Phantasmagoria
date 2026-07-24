@@ -164,7 +164,7 @@ internal sealed class StudioWindow : ThemedWindow
             Kit.EmptyState(
                 FontAwesomeIcon.DoorOpen,
                 "Not in a house",
-                "Scenes can be built only inside a house or in its yard. Walk into a house, or onto its plot, and the Studio opens the scene for that place.");
+                "You can only build scenes inside a house or in its yard. Walk into a house, or onto its plot, and the Studio opens the scene for that place.");
             return;
         }
 
@@ -246,7 +246,7 @@ internal sealed class StudioWindow : ThemedWindow
         ImGui.PopTextWrapPos();
         ImGui.Spacing();
         ImGui.SetCursorPosX(MathF.Max((available.X - buttons) / 2f, 0f));
-        if (Kit.IconTextButton(FontAwesomeIcon.TicketAlt, "Open the Playbill", "What this venue shows you, and what you have allowed."))
+        if (Kit.IconTextButton(FontAwesomeIcon.TicketAlt, "Open the Playbill", "What this venue shows you."))
         {
             openPlaybill();
         }
@@ -402,7 +402,7 @@ internal sealed class StudioWindow : ThemedWindow
         }
     }
 
-    // A panel the workspaces do not name, as one added later would be, docks in Build where its own home says.
+    // A panel the workspaces do not name and no panel holds, as one added later would be, docks in Build where its own home says.
     private List<IStudioPanel> Docked(PanelSlot slot)
     {
         var layout = bench.Layouts.Layout;
@@ -425,7 +425,7 @@ internal sealed class StudioWindow : ThemedWindow
 
             if (layout.Workspace == Workspace.Build)
             {
-                foreach (var panel in host.Panels.Where(panel => !host.IsFloating(panel) && Workspaces.NearestShowing(panel.Title, Workspace.Build) is null))
+                foreach (var panel in host.Panels.Where(panel => !host.IsFloating(panel) && !host.IsHeld(panel) && Workspaces.NearestShowing(panel.Title, Workspace.Build) is null))
                 {
                     docked[SlotFor(panel.Home)].Add(panel);
                 }

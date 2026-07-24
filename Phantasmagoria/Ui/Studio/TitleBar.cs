@@ -70,7 +70,7 @@ internal sealed class TitleBar(
         ImGui.SetCursorPosX(MathF.Max(buttonsAt, ImGui.GetCursorPosX()));
         commandBox.Draw(withLabel: roomy);
         ImGui.SameLine();
-        if (Kit.IconTextOrIconButton(roomy, FontAwesomeIcon.TicketAlt, "Playbill", "What is being changed here, and what you allow venues to show you."))
+        if (Kit.IconTextOrIconButton(roomy, FontAwesomeIcon.TicketAlt, "Playbill", "What's being changed here, and what you allow venues to show you."))
         {
             openPlaybill();
         }

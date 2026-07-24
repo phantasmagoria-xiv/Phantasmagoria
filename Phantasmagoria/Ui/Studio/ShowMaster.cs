@@ -79,7 +79,7 @@ internal sealed class ShowMaster(Workbench bench, CueDeck deck)
             }
             else
             {
-                bench.Say($"No Blackout cue was added: a scene holds at most {CueLimits.Cues} cues.", isBad: true);
+                bench.Say($"No Blackout cue added: {CueLimits.Cues} cues at most.", isBad: true);
             }
         }
     }

@@ -34,7 +34,7 @@ internal sealed class ClubKit(SceneRealiser realiser, TableauSharing sharing, Co
     public int Taps => taps.Taps;
 
     public string? WhyNotEdit =>
-        realiser.Stage is null ? "You are not in a house, so there is no scene to set a tempo for."
+        realiser.Stage is null ? "You're not in a house, so there's no scene to set a tempo for."
         : sharing.IsClosedHere ? "Only the venue's hosts can change its tempo and animations."
         : null;
 

@@ -1,5 +1,6 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
 using Dalamud.Plugin.Services;
@@ -44,39 +45,50 @@ internal sealed class SettingsWindow : ThemedWindow
     protected override void DrawContents()
     {
         setup.DrawReminder();
-        using var tabs = ImRaii.TabBar("pages");
-        if (!tabs)
+        var footer = ImGui.GetFrameHeightWithSpacing() + ImGui.GetStyle().ItemSpacing.Y * 2f;
+        using (var tabs = ImRaii.TabBar("pages"))
         {
-            return;
-        }
-
-        foreach (var page in pages)
-        {
-            using var tab = ImRaii.TabItem(page.Title, page.Title == wanted ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None);
-            if (!tab)
+            if (tabs)
             {
-                continue;
-            }
+                foreach (var page in pages)
+                {
+                    using var tab = ImRaii.TabItem(page.Title, page.Title == wanted ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None);
+                    if (!tab)
+                    {
+                        continue;
+                    }
 
-            using var contents = ImRaii.Child($"page-{page.Title}", Vector2.Zero, false);
-            if (contents)
-            {
-                page.Draw();
+                    using var contents = ImRaii.Child($"page-{page.Title}", new Vector2(0f, -footer), false);
+                    if (contents)
+                    {
+                        page.Draw();
+                    }
+                }
             }
         }
 
         wanted = null;
-        if (ImGui.TabItemButton("Open the Studio", ImGuiTabItemFlags.Trailing))
-        {
-            openStudio();
-        }
+        DrawFooter();
+    }
 
-        Kit.Tip("The Studio is where a venue's hosts change how a house or yard looks. Anyone can try it in a house. Only you see what you build until the house is registered as a venue and you publish.");
-        if (ImGui.TabItemButton("Run setup again", ImGuiTabItemFlags.Trailing))
+    // The way to the other two windows, kept out of the tabs so they are not mistaken for pages.
+    private void DrawFooter()
+    {
+        ImGui.SetCursorPosY(ImGui.GetWindowContentRegionMax().Y - ImGui.GetFrameHeight() - (ImGui.GetStyle().ItemSpacing.Y * 2f));
+        ImGui.Separator();
+        const string studio = "Open the Studio";
+        const string again = "Run setup again";
+        var width = Kit.IconTextButtonWidth(FontAwesomeIcon.PaintBrush, studio) + Kit.IconTextButtonWidth(FontAwesomeIcon.Redo, again) + ImGui.GetStyle().ItemSpacing.X;
+        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + MathF.Max(0f, ImGui.GetContentRegionAvail().X - width));
+        if (Kit.IconTextButton(FontAwesomeIcon.Redo, again, "Takes you through linking this device, adding your character and choosing what you allow venues to show you. Also: /phantasm setup"))
         {
             setup.IsOpen = true;
         }
 
-        Kit.Tip("Takes you through linking this device, adding your character and choosing what you allow venues to show you. Also: /phantasm setup");
+        ImGui.SameLine();
+        if (Kit.IconTextButton(FontAwesomeIcon.PaintBrush, studio, "The Studio's where a venue's hosts change how a house or yard looks. Anyone can try it in a house. Only you see what you build until the house is registered as a venue and you publish."))
+        {
+            openStudio();
+        }
     }
 }

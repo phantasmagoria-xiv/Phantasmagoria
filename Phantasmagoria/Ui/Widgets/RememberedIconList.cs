@@ -17,13 +17,13 @@ internal sealed class RememberedIconList(MacroIconKeeper keeper, GameIcon icons)
             keeper.IsWanted = wanted;
         }
 
-        Kit.Tip("The game does not keep a status effect's icon, or an icon chosen by its number, with a macro: after a login the macro shows the plain macro icon. On: Phantasmagoria sets the icon again, and changes nothing else in the macro. Off: Phantasmagoria changes your macros only when you make one.");
-        Kit.MutedWrapped("For macros made with \"Make a macro\" under a status effect's icon or an icon chosen by its number. The icon is set again each time you log in and when you close the game's User Macros window, for as long as the macro's name and lines are unchanged. A macro you edit, move or delete in the game is dropped from this list and left alone.");
+        Kit.Tip("The game doesn't keep a status effect's icon, or an icon picked by its number, with a macro. After you log in, the macro shows the plain macro icon. On: Phantasmagoria sets the icon again and doesn't change anything else in the macro. Off: Phantasmagoria only touches your macros when you make one.");
+        Kit.MutedWrapped("For macros made with \"Make a macro\" under a status effect's icon or an icon picked by its number. The icon is set again each time you log in and when you close the game's User Macros window, as long as the macro's name and lines haven't changed. If you edit, move or delete a macro in the game, it's dropped from this list and left alone.");
 
         var remembered = keeper.Remembered;
         if (remembered.Count == 0)
         {
-            Kit.Muted("No macro needs its icon set again.");
+            Kit.Muted("No macro icons to keep.");
             return;
         }
 

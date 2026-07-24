@@ -54,7 +54,7 @@ internal sealed class PlaybillWindow : ThemedWindow
         switch (consent.Visit)
         {
             case null:
-                Kit.EmptyState(FontAwesomeIcon.Moon, "Nothing is being changed here", "No venue is changing what you see here. When you visit a venue of one of your groups, or a venue that is open to everyone, this window shows what it changes and lets you join or leave.");
+                Kit.EmptyState(FontAwesomeIcon.Moon, "Nothing's being changed here", "No venue is changing what you see here. When you visit a venue run by one of your groups, or one that's open to everyone, this window shows what it changes and lets you join or leave.");
                 break;
             case { Attendance: Attendance.Asked } visit:
                 DrawTheQuestion(visit);
@@ -65,8 +65,8 @@ internal sealed class PlaybillWindow : ThemedWindow
             case { Attendance: Attendance.Left } visit:
                 DrawHeading(visit, FontAwesomeIcon.EyeSlash, Palette.Muted, "Not watching");
                 ImGui.TextWrapped(visit.IsOnThePremises
-                    ? $"You are at {Introduce(visit)}, and you see it as it normally looks."
-                    : $"You left {Introduce(visit)}. None of its changes are shown.");
+                    ? $"You're at {Introduce(visit)}, and you're seeing it as it normally looks."
+                    : $"You left {Introduce(visit)}. You won't see any of its changes.");
                 if (Kit.IconTextButton(FontAwesomeIcon.Play, "Join", "See the changes the hosts have made here.", colour: Palette.Base, fill: Palette.Accent))
                 {
                     consent.JoinThisVisit();
@@ -76,8 +76,8 @@ internal sealed class PlaybillWindow : ThemedWindow
             case { } visit:
                 DrawHeading(visit, FontAwesomeIcon.Ban, Palette.Muted, "Never joining");
                 ImGui.TextWrapped(IsOpenToEveryone(visit)
-                    ? $"This is {Introduce(visit)}. You chose never to join here, so none of its changes are shown."
-                    : $"This is {Introduce(visit)}. You chose never to join {visit.TroupeName}, so none of its changes are shown.");
+                    ? $"This is {Introduce(visit)}. You chose never to join here, so you won't see any of its changes."
+                    : $"This is {Introduce(visit)}. You chose never to join {visit.TroupeName}, so you won't see any of its changes.");
                 if (ImGui.Button("Ask me again"))
                 {
                     consent.AskAgain();
@@ -116,26 +116,26 @@ internal sealed class PlaybillWindow : ThemedWindow
             return;
         }
 
-        ImGui.TextWrapped($"This is {Introduce(visit)}. Its hosts want to change what you see here: the furnishings, lights, effects, sky and weather of this house and its yard. This changes only what you see, and only while you are here.");
+        ImGui.TextWrapped($"This is {Introduce(visit)}. Its hosts want to change what you see here: the furnishings, lights, effects, sky and weather of this house and its yard. It only changes what you see, and only while you're here.");
         ImGui.Spacing();
-        if (Kit.IconTextButton(FontAwesomeIcon.Play, "Join this visit", "See the changes now. You will be asked again next time.", colour: Palette.Base, fill: Palette.Accent))
+        if (Kit.IconTextButton(FontAwesomeIcon.Play, "Join this visit", "Asks again next time.", colour: Palette.Base, fill: Palette.Accent))
         {
             consent.JoinThisVisit();
         }
 
         ImGui.SameLine();
-        if (Kit.Button($"Always join {visit.TroupeName}", "See this group's venues without being asked."))
+        if (Kit.Button($"Always join {visit.TroupeName}", "See this group's venues without being asked each time."))
         {
             consent.AlwaysJoin();
         }
 
-        if (Kit.Button("Not now", "See this place as it normally looks. You will be asked again next time."))
+        if (Kit.Button("Not now", "Asks again next time."))
         {
             consent.Leave();
         }
 
         ImGui.SameLine();
-        if (Kit.Button($"Never for {visit.TroupeName}", "This group never shows you anything and never asks. You can change this here later.", colour: Palette.Bad))
+        if (Kit.Button($"Never for {visit.TroupeName}", "This group won't show you anything, and won't ask again. You can change this here later.", colour: Palette.Bad))
         {
             consent.NeverJoin();
         }
@@ -145,24 +145,24 @@ internal sealed class PlaybillWindow : ThemedWindow
     private void DrawThePublicQuestion(Visit visit)
     {
         var asksEachVisit = consent.Book.Venues.ContainsKey(visit.VenueId);
-        ImGui.TextWrapped($"{visit.VenueName} is open to everyone. Join to see the changes its hosts have made: the furnishings, lights, effects, sky and weather of this house and its yard. This changes only what you see, and only while you are here.");
+        ImGui.TextWrapped($"{visit.VenueName} is open to everyone. Join to see the changes its hosts have made: the furnishings, lights, effects, sky and weather of this house and its yard. It only changes what you see, and only while you're here.");
         Kit.MutedWrapped(asksEachVisit
             ? "You chose to be asked here on every visit."
-            : "Once you join, this venue does not ask again. You can change that here at any time.");
+            : "Once you join, this venue won't ask again. You can change that here any time.");
         ImGui.Spacing();
-        if (Kit.IconTextButton(FontAwesomeIcon.Play, "Join", asksEachVisit ? "See the changes now. You will be asked again next time." : "See the changes now, and on later visits without being asked.", colour: Palette.Base, fill: Palette.Accent))
+        if (Kit.IconTextButton(FontAwesomeIcon.Play, "Join", asksEachVisit ? "See the changes now. You'll be asked again next time." : "See the changes now, and on later visits without being asked.", colour: Palette.Base, fill: Palette.Accent))
         {
             consent.JoinThisVisit();
         }
 
         ImGui.SameLine();
-        if (Kit.Button("Not now", "See this place as it normally looks. You will be asked again next time."))
+        if (Kit.Button("Not now", "Asks again next time."))
         {
             consent.Leave();
         }
 
         ImGui.SameLine();
-        if (Kit.Button("Never here", "This venue never shows you anything and never asks. You can change this here later.", colour: Palette.Bad))
+        if (Kit.Button("Never here", "This venue won't show you anything, and won't ask again. You can change this here later.", colour: Palette.Bad))
         {
             consent.NeverJoin();
         }
@@ -172,19 +172,19 @@ internal sealed class PlaybillWindow : ThemedWindow
     {
         DrawHeading(visit, FontAwesomeIcon.Eye, Palette.Good, "Watching");
         ImGui.TextWrapped(visit.IsOnThePremises
-            ? $"You are at {Introduce(visit)}. Its hosts are changing what you see."
-            : $"{Introduce(visit)} is in this ward. Its hosts change how its yard looks to you when you are near it.");
+            ? $"You're at {Introduce(visit)}. Its hosts are changing what you see."
+            : $"{Introduce(visit)} is in this ward. Its hosts change how its yard looks to you when you're near it.");
 
         var whole = realiser.Editor.Current;
         var shown = realiser.Shown;
         var withheld = consent.WithheldFrom(whole);
         if (consent.IsCutOff)
         {
-            Kit.Notice(FontAwesomeIcon.Unlink, "Nothing is shown: the connection to Lantern is down, so you see the normal game until it is back.", Palette.Caution);
+            Kit.Notice(FontAwesomeIcon.Unlink, "Nothing's shown. The connection to Lantern is down, so you'll see the normal game until it's back.", Palette.Caution);
         }
         else if (shown.IsEmpty && withheld.Count == 0)
         {
-            Kit.Muted("Nothing is being shown at the moment.");
+            Kit.Muted("Nothing shown right now.");
         }
         else
         {
@@ -250,7 +250,7 @@ internal sealed class PlaybillWindow : ThemedWindow
     {
         Kit.Heading("What venues you join may change for you");
         ConsentChoices.DrawGrants(consent);
-        Kit.MutedWrapped("These choices are kept on this computer and apply to every venue.");
+        Kit.MutedWrapped("These choices stay on this computer and apply to every venue.");
     }
 
     private static string Describe(SceneKind kind, Scene scene) => kind switch
@@ -259,7 +259,8 @@ internal sealed class PlaybillWindow : ThemedWindow
         SceneKind.Lights => $"Showing {scene.Lights.Count}",
         SceneKind.Effects => $"Showing {scene.Effects.Count}",
         SceneKind.Blocking => $"{scene.Furnishings.Count(item => item.Collides)} solid",
-        SceneKind.Pictures => $"Showing {scene.Lights.Count(light => light.Picture is not null)}",
+        SceneKind.Pictures => $"Showing {scene.Lights.Count(light => light.Picture is not null) + scene.Furnishings.Count(item => item.Model.Picture is not null)}",
+        SceneKind.Models => $"Showing {scene.Furnishings.Count(item => item.Model.IsMade)}",
         _ => "Showing",
     };
 }

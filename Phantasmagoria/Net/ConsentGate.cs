@@ -21,7 +21,7 @@ internal sealed class ConsentGate(ConsentStore store)
     private bool MayEditTheStage { get; set; }
 
     // A scene the player may edit is solid where its hosts made it so, whatever the player lets others' scenes do.
-    private Grants Heeded => MayEditTheStage ? Book.Grants with { Blocking = true, Pictures = true } : Book.Grants;
+    private Grants Heeded => MayEditTheStage ? Book.Grants with { Blocking = true, Pictures = true, Models = true } : Book.Grants;
 
     // A guest sees a show only while Lantern is on the line. A host keeps their working copy.
     public bool IsCutOff { get; set; }
@@ -101,6 +101,8 @@ internal sealed class ConsentGate(ConsentStore store)
     public void AtPublicVenues(Joining joining) => Remember(Book with { PublicVenues = joining });
 
     public void Grant(SceneKind kind, bool allowed) => Remember(Book with { Grants = Book.Grants.With(kind, allowed) });
+
+    public void GrantAdult(bool allowed) => Remember(Book with { Grants = Book.Grants with { Adult = allowed } });
 
     private void Attend(Attendance attendance)
     {

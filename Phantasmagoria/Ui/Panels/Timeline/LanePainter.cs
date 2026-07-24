@@ -96,7 +96,7 @@ internal static class LanePainter
     public static void Missing(ImDrawListPtr canvas, Vector2 corner, Vector2 size)
     {
         var textTop = corner.Y + (size.Y - ImGui.GetFontSize()) / 2f;
-        canvas.AddText(new Vector2(corner.X + Kit.Scaled(8f), textTop), Palette.Packed(Palette.Faded(Palette.Caution, 0.8f)), "Not in this scene: ignored when the cue plays");
+        canvas.AddText(new Vector2(corner.X + Kit.Scaled(8f), textTop), Palette.Packed(Palette.Faded(Palette.Caution, 0.8f)), "Not in this scene: skipped");
     }
 
     public static void Keyframes(ImDrawListPtr canvas, Vector2 corner, Vector2 size, TimeScale scale, CueTrack track, int? chosenAtMs, int hovered)

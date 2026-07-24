@@ -62,7 +62,7 @@ internal sealed class SceneryBrowser : IStudioPanel, IPlaceableSource
         if (!catalogue.IsReady)
         {
             _ = catalogue.All;
-            Kit.EmptyState(FontAwesomeIcon.Hourglass, "Reading the game's zones", "The first time, this takes a minute while every zone's scenery is listed. It is kept for next time.");
+            Kit.EmptyState(FontAwesomeIcon.Hourglass, "Reading the game's zones", "The first time takes about a minute while Phantasmagoria lists every zone's scenery. It's kept for next time.");
             return;
         }
 
@@ -119,7 +119,7 @@ internal sealed class SceneryBrowser : IStudioPanel, IPlaceableSource
 
         if (size != ScenerySize.Any && catalogue.Measured < 1f)
         {
-            Kit.Tip($"Measuring the models: {catalogue.Measured:P0} so far. Those not yet measured are left out.");
+            Kit.Tip($"Measuring the models: {catalogue.Measured:P0} so far. Any that aren't measured yet are left out.");
         }
 
         ImGui.SameLine();
@@ -182,7 +182,7 @@ internal sealed class SceneryBrowser : IStudioPanel, IPlaceableSource
     {
         if (chosen is null)
         {
-            Kit.MutedWrapped("Click a model to pick it up, then click in the world to place it. Models from the game's zones have no collision.");
+            Kit.MutedWrapped("Click a model to pick it up, then click in the world to place it. Models from the game's zones don't have collision.");
             return;
         }
 
@@ -193,7 +193,7 @@ internal sealed class SceneryBrowser : IStudioPanel, IPlaceableSource
             Kit.Muted(Describe(size));
             if (MathF.Max(size.X, MathF.Max(size.Y, size.Z)) > SceneryCatalogue.LargeYalms)
             {
-                Kit.MutedWrapped("This is a large piece, made for a whole zone. Shrink it after placing, or place it away from guests.");
+                Kit.MutedWrapped("This is a big piece, made for a whole zone. Shrink it after you place it, or put it somewhere away from guests.");
             }
         }
 

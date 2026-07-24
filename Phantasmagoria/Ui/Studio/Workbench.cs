@@ -15,8 +15,23 @@ using Phantasmagoria.Ui.Widgets;
 namespace Phantasmagoria.Ui.Studio;
 
 // Something a browser offers to put down: placeAt is given the spot on the ground and a heading in degrees.
-// WhyNoRoom answers why the scene is already too full to take one more of it.
-internal sealed record Brush(object Owner, string Label, Action<Vector3, float> PlaceAt, Func<Scene, string?>? WhyNoRoom = null);
+// WhyNoRoom answers why the scene is already too full to take one more of it. Settings draws, in the inspector, what the
+// owning panel lets the host set before placing.
+internal sealed record Brush(object Owner, string Label, Action<Vector3, float> PlaceAt, Func<Scene, string?>? WhyNoRoom = null)
+{
+    public Action? Settings { get; init; }
+
+    public Drafted Drafts { get; init; } = Drafted.Everything;
+}
+
+// Which of the inspector's settings for the next item a brush takes.
+internal enum Drafted
+{
+    Nothing,
+    Lift,
+    NameAndLift,
+    Everything,
+}
 
 // What every panel of the studio works on: the scene being edited, what is selected, and the edits common to them all.
 internal sealed class Workbench(
@@ -28,7 +43,7 @@ internal sealed class Workbench(
     FurnishingCatalogue furnishings,
     StudioLayoutStore layouts)
 {
-    public const string OverTheLimit = "Not added: that would be more than a scene can hold.";
+    public const string OverTheLimit = "Not added: over the scene's limit.";
     private const long NoticeLifetimeMs = 8000;
     private const float ZoneMiddleAboveTheGround = 1f;
     private static readonly object ZoneBrush = new();
@@ -102,6 +117,11 @@ internal sealed class Workbench(
 
     // What was last armed for placing, which the tool row's Place puts on the pointer again.
     public Brush? Brush { get; private set; }
+
+    // What the inspector set for the next item. A new kind of item starts plain.
+    public PlacingDraft Draft { get; set; } = PlacingDraft.Plain;
+
+    private PlacingDraft? placingWith;
 
     // A panel holding something of its own that Delete should remove offers this each frame. The key then leaves the selection alone.
     public Action? DeleteInstead { get; set; }
@@ -181,7 +201,7 @@ internal sealed class Workbench(
     {
         if (realiser.Stage is null)
         {
-            return "You are not in a house. Scenes can be built only inside a house or in its yard.";
+            return "You're not in a house. You can only build scenes inside a house or in its yard.";
         }
 
         if (objects.LocalPlayer is null)
@@ -197,7 +217,7 @@ internal sealed class Workbench(
         if (needed is { } capability && !capabilities.IsUsable(capability))
         {
             var status = capabilities.StatusOf(capability);
-            return $"Not available in this game version ({PlainWords.Of(status.State)}{(status.Detail is null ? string.Empty : $": {status.Detail}")}).";
+            return $"Not working in this game version ({PlainWords.Of(status.State)}{(status.Detail is null ? string.Empty : $": {status.Detail}")}).";
         }
 
         return null;
@@ -211,7 +231,8 @@ internal sealed class Workbench(
             return false;
         }
 
-        var applied = Editor.Apply(change, gesture);
+        var drafting = placingWith;
+        var applied = Editor.Apply(drafting is null ? change : scene => drafting.Onto(scene, change(scene)), gesture);
         if (!applied)
         {
             Say(OverTheLimit, isBad: true);
@@ -351,6 +372,11 @@ internal sealed class Workbench(
     // Puts the brush on the pointer: the next click in the world places it.
     public void StartPlacing(Brush brush)
     {
+        if (Brush is not { } before || !ReferenceEquals(before.Owner, brush.Owner) || before.Label != brush.Label)
+        {
+            Draft = PlacingDraft.Plain;
+        }
+
         Brush = brush;
         if (IsClosed)
         {
@@ -364,7 +390,21 @@ internal sealed class Workbench(
             return;
         }
 
-        placement.Arm(brush.Owner, brush.Label, brush.PlaceAt);
+        placement.Arm(brush.Owner, brush.Label, (ground, heading) => Drafting(brush.Owner, () => brush.PlaceAt(ground, heading)));
+    }
+
+    // Adds what a panel adds as the inspector drafted it, when the panel holds the brush the draft was made for.
+    public void Drafting(object owner, Action add)
+    {
+        placingWith = Brush is { } brush && ReferenceEquals(brush.Owner, owner) ? Draft : null;
+        try
+        {
+            add();
+        }
+        finally
+        {
+            placingWith = null;
+        }
     }
 
     public string? WhyNoZone => WhyNoEditing(CapabilityId.EnvironmentOverride) ?? SceneBudget.WhyNoRoomForAZone(Scene);
@@ -377,7 +417,7 @@ internal sealed class Workbench(
         }
     }
 
-    public void PlaceAZone() => StartPlacing(new Brush(ZoneBrush, "a zone", (ground, _) => AddZoneOn(ground), SceneBudget.WhyNoRoomForAZone));
+    public void PlaceAZone() => StartPlacing(new Brush(ZoneBrush, "a zone", (ground, _) => AddZoneOn(ground), SceneBudget.WhyNoRoomForAZone) { Drafts = Drafted.Nothing });
 
     // A new zone is a sphere with nothing switched on, selected so the inspector shows what it can change.
     private void AddZoneOn(Vector3 ground)
@@ -405,6 +445,9 @@ internal sealed class Workbench(
     }
 
     public void StopPlacing() => placement.Disarm();
+
+    // The brush on the pointer right now, if the inspector has anything to set for it.
+    public Brush? Drafting() => Brush is { } brush && placement.IsArmedBy(brush.Owner) && !IsClosed && (brush.Drafts != Drafted.Nothing || brush.Settings is not null) ? brush : null;
 
     public void ForgetBrushOf(object owner)
     {
