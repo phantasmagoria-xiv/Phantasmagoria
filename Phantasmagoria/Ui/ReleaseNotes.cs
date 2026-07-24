@@ -16,6 +16,15 @@ internal static class ReleaseNotes
     // Newest first, and only what someone using the plugin would notice.
     public static readonly Release[] All =
     [
+        new("0.9",
+        [
+            Highlight("Added the workshop: venues share pictures, models, prefabs and whole scenes."),
+            Entry("Adult workshop content stays behind a confirmation.", 1),
+            Highlight("Reworked the browsers into one Library panel, with favourites and recent picks."),
+            Entry("Added light presets. Looks are called presets now too."),
+            Entry("Models now have their own consent switch."),
+            Entry("The next item can now be set up in the inspector before it is placed."),
+        ]),
         new("0.8",
         [
             Important("Pictures and models need Penumbra."),
