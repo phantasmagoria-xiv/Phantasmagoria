@@ -191,6 +191,50 @@ enum FurnishingKind {
   FURNISHING_KIND_POSTER = 4;
   // A group's own model, uploaded by a host, named by shape and painted with picture.
   FURNISHING_KIND_MODEL = 5;
+  // Words on a flat panel, drawn by each guest's plugin in one of the game's own fonts, described by text.
+  FURNISHING_KIND_TEXT = 6;
+}
+
+enum TextFont {
+  TEXT_FONT_UNSPECIFIED = 0;
+  TEXT_FONT_AXIS = 1;
+  TEXT_FONT_JUPITER = 2;
+  TEXT_FONT_TRUMP_GOTHIC = 3;
+  TEXT_FONT_MIEDINGER = 4;
+}
+
+enum TextAlign {
+  TEXT_ALIGN_UNSPECIFIED = 0;
+  TEXT_ALIGN_LEFT = 1;
+  TEXT_ALIGN_CENTRE = 2;
+  TEXT_ALIGN_RIGHT = 3;
+}
+
+// Colours are 0xRRGGBBAA. A colour with no alpha is left out. Sizes are fractions of the font's height.
+message TextSign {
+  string words = 1;
+  TextFont font = 2;
+  TextAlign align = 3;
+  uint32 colour = 4;
+  // A second colour the letters fade to from top to bottom.
+  uint32 fade_to = 5;
+  // Outline, shadow and glow are measured in letter heights: an outline of 0.1 is a tenth as thick as a letter is tall.
+  uint32 outline_colour = 6;
+  float outline = 7;
+  uint32 shadow_colour = 8;
+  float shadow = 9;
+  uint32 glow_colour = 10;
+  float glow = 11;
+  uint32 backing_colour = 12;
+  // Extra room between letters in letter heights, which may be less than none, and how far lines stand apart, 0 meaning one.
+  float letter_spacing = 13;
+  float line_spacing = 14;
+  bool bold = 15;
+  bool italic = 16;
+  // Turns to face each guest's camera, upright, wherever they stand.
+  bool faces_viewer = 17;
+  // How far the panel lights itself, from 0 (lit by the scene) to 1 (shining at full strength in the dark).
+  float self_lit = 18;
 }
 
 message Furnishing {
@@ -208,6 +252,8 @@ message Furnishing {
   bytes shape = 7;
   // For a model: a tint over its picture, as 0x01RRGGBB. Unset, it keeps the picture's own colours.
   uint32 tint = 8;
+  // For text: the words and how they're drawn.
+  TextSign text = 9;
 }
 
 enum LightShape {
