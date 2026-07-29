@@ -4,6 +4,7 @@ using Dalamud.Interface.Textures;
 using Dalamud.Plugin.Services;
 using Phantasmagoria.Core.Assets;
 using Phantasmagoria.Core.Scenes;
+using Phantasmagoria.Core.Text;
 using Phantasmagoria.Net;
 
 namespace Phantasmagoria.Interop.Assets;
@@ -37,6 +38,19 @@ internal sealed class PictureTextures(string folder, ITextureProvider textures, 
         writing.ContinueWith(_ => written.TryRemove(digest, out var _), TaskContinuationOptions.OnlyOnFaulted);
         return writing;
     }
+
+    // A picture the plugin drew itself, such as a sign, written under its own name as group pictures are.
+    public Task<string> Drawn(string key, PaintedSign painted) => written.GetOrAdd(key, _ => Task.Run(async () =>
+    {
+        var file = Path.Combine(folder, key + ".tex");
+        if (!File.Exists(file))
+        {
+            Directory.CreateDirectory(folder);
+            await File.WriteAllBytesAsync(file, GameTexture.FromRgba(painted.Rgba, painted.Width, painted.Height));
+        }
+
+        return file;
+    }));
 
     // A game path of exactly the given length for the picture's texture, so it can stand in a material's own string.
     public string GamePathFor(string digest, char use, int length)
