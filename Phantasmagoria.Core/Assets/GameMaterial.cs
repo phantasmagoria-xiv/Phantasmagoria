@@ -7,6 +7,7 @@ namespace Phantasmagoria.Core.Assets;
 public static class GameMaterial
 {
     public const uint DiffuseColour = 0x2C2A34DD;
+    public const uint EmissiveColour = 0x38A64362;
 
     public static byte[] WithConstant(ReadOnlySpan<byte> material, uint constant, ReadOnlySpan<float> values)
     {
@@ -33,8 +34,7 @@ public static class GameMaterial
     {
         var stringTable = U16(material, 8);
         var (textures, uvSets, colourSets, additional) = (material[12], material[13], material[14], material[15]);
-        var dataSet = U16(material, 6);
-        var at = 16 + (4 * (textures + uvSets + colourSets)) + stringTable + additional + dataSet;
+        var at = 16 + (4 * (textures + uvSets + colourSets)) + stringTable + additional + U16(material, 6);
         var (valueBytes, keys, constants, samplers) = (U16(material, at), U16(material, at + 2), U16(material, at + 4), U16(material, at + 6));
         at += 12 + (8 * keys);
         var values = at + (8 * constants) + (12 * samplers);
