@@ -28,6 +28,7 @@ namespace Phantasmagoria;
 public sealed class Plugin : IDalamudPlugin
 {
     private const string CrashMarkerFileName = "live.marker";
+    private const string ReleaseNotesSeenFileName = "release-notes.txt";
     private const string PictureFolderName = "pictures";
     private const string ModelFolderName = "models";
     private const string SceneryCatalogueFileName = "scenery.json";
@@ -247,6 +248,7 @@ public sealed class Plugin : IDalamudPlugin
             ShowForMacros(),
             chat);
 
+        windows.AddWindow(new ReleaseNotesWindow(Path.Combine(pluginInterface.ConfigDirectory.FullName, ReleaseNotesSeenFileName), log));
         pluginInterface.UiBuilder.Draw += windows.Draw;
         pluginInterface.UiBuilder.Draw += suite.DrawInTheWorld;
         pluginInterface.UiBuilder.OpenMainUi += suite.ToggleTheRightWindow;
