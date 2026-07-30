@@ -22,7 +22,8 @@ internal sealed class InspectorPanel(
     StateEditor states,
     ZoneEditor zones,
     GoboPicker gobos,
-    CoverEditor cover) : IStudioPanel
+    CoverEditor cover,
+    SignEditor sign) : IStudioPanel
 {
     private readonly LabelEditor labels = new(bench);
     private (Scene? Scene, int Changes) lightsFor;
@@ -72,6 +73,11 @@ internal sealed class InspectorPanel(
         if (cover.Takes(facts) && ImGui.CollapsingHeader("Picture", ImGuiTreeNodeFlags.DefaultOpen))
         {
             cover.Draw();
+        }
+
+        if (sign.Takes(facts) && ImGui.CollapsingHeader("Text", ImGuiTreeNodeFlags.DefaultOpen))
+        {
+            sign.Draw();
         }
 
         if (facts.Lights > 0 && ImGui.CollapsingHeader(facts.Lights == 1 ? "Light" : $"Lights ({facts.Lights})###lights", ImGuiTreeNodeFlags.DefaultOpen))
@@ -131,7 +137,7 @@ internal sealed class InspectorPanel(
             using var grid = new PropertyGrid("next");
             if (grid.Shown)
             {
-                draft = DrawDraft(brush.Drafts, draft);
+                draft = DrawDraft(brush.Drafts, brush.CanBeSolid, draft);
             }
         }
 
@@ -140,7 +146,7 @@ internal sealed class InspectorPanel(
             bench.Draft = draft;
         }
 
-        if (brush.Settings is { } settings && ImGui.CollapsingHeader("Light", ImGuiTreeNodeFlags.DefaultOpen))
+        if (brush.Settings is { } settings && ImGui.CollapsingHeader(brush.SettingsTitle, ImGuiTreeNodeFlags.DefaultOpen))
         {
             settings();
         }
@@ -151,7 +157,7 @@ internal sealed class InspectorPanel(
         }
     }
 
-    private static PlacingDraft DrawDraft(Drafted drafts, PlacingDraft draft)
+    private static PlacingDraft DrawDraft(Drafted drafts, bool canBeSolid, PlacingDraft draft)
     {
         if (drafts >= Drafted.NameAndLift)
         {
@@ -177,8 +183,12 @@ internal sealed class InspectorPanel(
         PropertyGrid.Row("Scale", "How big it is compared to normal. Once it's placed, you can stretch it one way in the Transform section.");
         ImGui.DragFloat("##scale", ref scale, 0.01f, 0.05f, 20f, "%.2f");
         var solid = draft.Solid;
-        PropertyGrid.Row("Solid", "On, it blocks movement for guests who allow it. Off, people walk through it.");
-        ImGui.Checkbox("##solid", ref solid);
+        if (canBeSolid)
+        {
+            PropertyGrid.Row("Solid", "On, it blocks movement for guests who allow it. Off, people walk through it.");
+            ImGui.Checkbox("##solid", ref solid);
+        }
+
         return draft with { Tilt = turn.X, Roll = turn.Y, Scale = new Vector3(Math.Clamp(scale, 0.05f, 20f)), Solid = solid };
     }
 

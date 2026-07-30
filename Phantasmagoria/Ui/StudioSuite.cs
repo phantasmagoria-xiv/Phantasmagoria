@@ -87,7 +87,8 @@ internal sealed class StudioSuite
         CoveredItems coveredItems,
         ModelCache models,
         ModelPortraits portraits,
-        Func<string?> whyNoModels)
+        Func<string?> whyNoModels,
+        SignPanels signs)
     {
         this.log = log;
         this.lantern = lantern;
@@ -126,6 +127,7 @@ internal sealed class StudioSuite
         var furnishingBrowser = new FurnishingBrowser(bench, furnishingCatalogue, icons);
         var sceneryBrowser = new SceneryBrowser(bench, sceneryCatalogue);
         var picturesPanel = new PicturesPanel(bench, textures, pictures, TroupeHere, page => lantern.OpenLightbox(page), whyNoPosters);
+        var textPanel = new TextPanel(bench, signs, textures, whyNoPosters);
         var modelsPanel = new ModelsPanel(bench, models, portraits, TroupeHere, page => lantern.OpenLightbox(page), whyNoModels);
         var lightBrowser = new LightBrowser(bench, new LightPresetStore(Path.Combine(configDirectory, LightPresetFileName), log));
         var lookBrowser = new LookBrowser(bench, board, looks);
@@ -138,6 +140,7 @@ internal sealed class StudioSuite
             [
                 new LibraryShelf(furnishingBrowser, ShelfGroup.SetDressing, scene => scene.Furnishings.Count(item => item.Model.IsHousingItem)),
                 new LibraryShelf(sceneryBrowser, ShelfGroup.SetDressing, scene => scene.Furnishings.Count(item => item.Model.IsScenery)),
+                new LibraryShelf(textPanel, ShelfGroup.SetDressing, scene => scene.Furnishings.Count(item => item.Model.IsText)),
                 new LibraryShelf(picturesPanel, ShelfGroup.FromYourGroup, scene => scene.Furnishings.Count(item => item.Model.IsPoster) + scene.Lights.Count(light => light.Picture is not null)),
                 new LibraryShelf(modelsPanel, ShelfGroup.FromYourGroup, scene => scene.Furnishings.Count(item => item.Model.IsMade)),
                 new LibraryShelf(lightBrowser, ShelfGroup.Lighting, scene => scene.Lights.Count),
@@ -161,10 +164,12 @@ internal sealed class StudioSuite
                 new StateEditor(bench, furnishingCatalogue, furnishings),
                 new ZoneEditor(bench, zoneBoard, new EnvironmentEditor(bench, zoneBoard, skies, weathers, timeAndWeather)),
                 new GoboPicker(textures, pictures, TroupeHere),
-                new CoverEditor(bench, textures, pictures, coveredItems, TroupeHere)),
+                new CoverEditor(bench, textures, pictures, coveredItems, TroupeHere),
+                new SignEditor(bench)),
             library,
             furnishingBrowser,
             sceneryBrowser,
+            textPanel,
             picturesPanel,
             modelsPanel,
             lightBrowser,

@@ -29,7 +29,8 @@ internal sealed class PosterAssets(IDataManager data, PictureTextures pictureFil
     public Template? Shape => template ??= ReadTemplate();
 
     // The model to make for a picture, once its files are written and Penumbra serves them. Until then, nothing.
-    public string? ModelOf(string digest)
+    // A sign's letters may light themselves: their material then shines in that colour.
+    public string? ModelOf(string digest, Vector3 shine = default)
     {
         if (made.TryGetValue(digest, out var poster))
         {
@@ -46,7 +47,7 @@ internal sealed class PosterAssets(IDataManager data, PictureTextures pictureFil
         {
             try
             {
-                made[digest] = await MakeAsync(digest, await texture);
+                made[digest] = await MakeAsync(digest, await texture, shine);
             }
             catch (Exception failure)
             {
@@ -88,7 +89,7 @@ internal sealed class PosterAssets(IDataManager data, PictureTextures pictureFil
         }
     }
 
-    private async Task<Poster> MakeAsync(string digest, string texture)
+    private async Task<Poster> MakeAsync(string digest, string texture, Vector3 shine)
     {
         var modelPath = $"{PictureTextures.Prefix}poster/{digest}.mdl";
         var materialPath = PathSwap.Fitted(PictureTextures.Prefix, PosterUse + digest, ".mtrl", TemplateMaterial.Length);
@@ -104,7 +105,13 @@ internal sealed class PosterAssets(IDataManager data, PictureTextures pictureFil
         {
             var model = data.GetFile(TemplateModel)?.Data ?? throw new InvalidOperationException("The poster's model is missing from the game.");
             var material = data.GetFile(TemplateMaterial)?.Data ?? throw new InvalidOperationException("The poster's material is missing from the game.");
-            await File.WriteAllBytesAsync(files[materialPath], PathSwap.Swapped(material, TemplateTexture, texturePath));
+            var swapped = PathSwap.Swapped(material, TemplateTexture, texturePath);
+            if (shine != Vector3.Zero)
+            {
+                swapped = GameMaterial.WithConstant(swapped, GameMaterial.EmissiveColour, [shine.X, shine.Y, shine.Z]);
+            }
+
+            await File.WriteAllBytesAsync(files[materialPath], swapped);
             await File.WriteAllBytesAsync(files[modelPath], PathSwap.Swapped(model, TemplateMaterial, materialPath));
         }
 

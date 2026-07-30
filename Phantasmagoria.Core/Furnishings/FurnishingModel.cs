@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using Phantasmagoria.Core.Text;
 
 namespace Phantasmagoria.Core.Furnishings;
 
@@ -10,7 +11,8 @@ public readonly partial record struct FurnishingModel(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Picture = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int Surface = 0,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Shape = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] uint? Tint = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] uint? Tint = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TextSign? Text = null)
 {
     public const int LongestScenePath = 160;
 
@@ -25,11 +27,13 @@ public readonly partial record struct FurnishingModel(
     public static FurnishingModel Made(string shape, string? picture = null, uint? tint = null) =>
         new(FurnishingKind.Model, 0, Picture: picture, Shape: shape, Tint: tint & 0xFFFFFF);
 
+    public static FurnishingModel Sign(TextSign text) => new(FurnishingKind.Text, 0, Text: text.Clean());
+
     // A housing item with a group picture over one of its surfaces, or plain again.
     public FurnishingModel Covered(string? picture, int surface) => picture is null ? Plain : this with { Picture = picture, Surface = surface };
 
     [JsonIgnore]
-    public FurnishingModel Plain => IsPoster || IsMade ? this : this with { Picture = null, Surface = 0 };
+    public FurnishingModel Plain => IsPoster || IsMade || IsText ? this : this with { Picture = null, Surface = 0 };
 
     [JsonIgnore]
     public bool IsMade => Kind == FurnishingKind.Model;
@@ -43,11 +47,18 @@ public readonly partial record struct FurnishingModel(
     [JsonIgnore]
     public bool IsPoster => Kind == FurnishingKind.Poster;
 
-    // Housing items are the furnishing stage's; scenery and posters are models we make ourselves and never block anyone.
+    [JsonIgnore]
+    public bool IsText => Kind == FurnishingKind.Text;
+
+    // Posters and signs are both drawn on the plain panel. This names the drawing each shows.
+    [JsonIgnore]
+    public string? PanelDrawing => IsText ? Text?.Drawing : IsPoster ? Picture : null;
+
+    // Housing items are the furnishing stage's. Scenery, posters and signs are models we make ourselves and never block anyone.
     [JsonIgnore]
     public bool IsHousingItem => Kind is FurnishingKind.Indoor or FurnishingKind.Outdoor;
 
-    // A poster is a picture in the air; anything else may be made solid.
+    // A poster or a sign is a picture in the air. Anything else may be made solid.
     [JsonIgnore]
     public bool CanCollide => IsHousingItem || IsScenery || IsMade;
 

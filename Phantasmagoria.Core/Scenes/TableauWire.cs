@@ -5,6 +5,7 @@ using Phantasmagoria.Core.Environment;
 using Phantasmagoria.Core.Furnishings;
 using Phantasmagoria.Core.Lights;
 using Phantasmagoria.Core.Stages;
+using Phantasmagoria.Core.Text;
 using Wire = Phantasmagoria.V1;
 
 namespace Phantasmagoria.Core.Scenes;
@@ -157,8 +158,10 @@ public static class TableauWire
                 FurnishingKind.Scenery => Wire.FurnishingKind.Scenery,
                 FurnishingKind.Poster => Wire.FurnishingKind.Poster,
                 FurnishingKind.Model => Wire.FurnishingKind.Model,
+                FurnishingKind.Text => Wire.FurnishingKind.Text,
                 _ => Wire.FurnishingKind.Indoor,
             },
+            Text = furnishing.Model is { IsText: true, Text: { } sign } ? ToWire(sign) : null,
             Shape = PictureDigest.ToWire(furnishing.Model.Shape),
             Tint = furnishing.Model is { IsMade: true, Tint: { } tint } ? TintMark | (tint & 0xFFFFFF) : 0,
             ModelKey = furnishing.Model.ModelKey,
@@ -171,6 +174,84 @@ public static class TableauWire
 
     private const uint TintMark = 0x0100_0000;
 
+    private static Wire.TextSign ToWire(TextSign sign) => new()
+    {
+        Words = sign.Words,
+        Font = sign.Font switch
+        {
+            TextFont.Axis => Wire.TextFont.Axis,
+            TextFont.TrumpGothic => Wire.TextFont.TrumpGothic,
+            TextFont.Miedinger => Wire.TextFont.Miedinger,
+            _ => Wire.TextFont.Jupiter,
+        },
+        Align = sign.Align switch
+        {
+            TextAlign.Left => Wire.TextAlign.Left,
+            TextAlign.Right => Wire.TextAlign.Right,
+            _ => Wire.TextAlign.Centre,
+        },
+        Colour = sign.Colour,
+        FadeTo = sign.FadeTo,
+        OutlineColour = sign.OutlineColour,
+        Outline = sign.Outline,
+        ShadowColour = sign.ShadowColour,
+        Shadow = sign.Shadow,
+        GlowColour = sign.GlowColour,
+        Glow = sign.Glow,
+        BackingColour = sign.BackingColour,
+        LetterSpacing = sign.LetterSpacing,
+        LineSpacing = sign.LineSpacing == 1f ? 0f : sign.LineSpacing,
+        Bold = sign.Bold,
+        Italic = sign.Italic,
+        FacesViewer = sign.FacesViewer,
+        SelfLit = sign.SelfLit,
+    };
+
+    // A sign with no words, or in a font this plugin does not know, is no sign.
+    private static TextSign? SignFrom(Wire.TextSign? sign)
+    {
+        TextFont? font = sign?.Font switch
+        {
+            Wire.TextFont.Axis => TextFont.Axis,
+            Wire.TextFont.Jupiter => TextFont.Jupiter,
+            Wire.TextFont.TrumpGothic => TextFont.TrumpGothic,
+            Wire.TextFont.Miedinger => TextFont.Miedinger,
+            _ => null,
+        };
+        if (sign is null || font is null)
+        {
+            return null;
+        }
+
+        var read = new TextSign
+        {
+            Words = sign.Words,
+            Font = font.Value,
+            Align = sign.Align switch
+            {
+                Wire.TextAlign.Left => TextAlign.Left,
+                Wire.TextAlign.Right => TextAlign.Right,
+                _ => TextAlign.Centre,
+            },
+            Colour = sign.Colour,
+            FadeTo = sign.FadeTo,
+            OutlineColour = sign.OutlineColour,
+            Outline = sign.Outline,
+            ShadowColour = sign.ShadowColour,
+            Shadow = sign.Shadow,
+            GlowColour = sign.GlowColour,
+            Glow = sign.Glow,
+            BackingColour = sign.BackingColour,
+            LetterSpacing = sign.LetterSpacing,
+            LineSpacing = sign.LineSpacing,
+            Bold = sign.Bold,
+            Italic = sign.Italic,
+            FacesViewer = sign.FacesViewer,
+            SelfLit = sign.SelfLit,
+        }.Clean();
+        return read.HasWords ? read : null;
+    }
+
     // A picture that is no real digest, or a surface past any item's, leaves the item plain.
     private static FurnishingModel Covered(FurnishingModel item, Wire.Furnishing furnishing) =>
         furnishing.Surface < FurnishingModel.MostSurfaces ? item.Covered(PictureDigest.FromWire(furnishing.Picture), (int)furnishing.Surface) : item;
@@ -178,11 +259,12 @@ public static class TableauWire
     private static SceneFurnishing? FurnishingFrom(Wire.Entity entity)
     {
         if (entity.Furnishing is not { } furnishing
-            || furnishing.Kind is not (Wire.FurnishingKind.Indoor or Wire.FurnishingKind.Outdoor or Wire.FurnishingKind.Scenery or Wire.FurnishingKind.Poster or Wire.FurnishingKind.Model)
+            || furnishing.Kind is not (Wire.FurnishingKind.Indoor or Wire.FurnishingKind.Outdoor or Wire.FurnishingKind.Scenery or Wire.FurnishingKind.Poster or Wire.FurnishingKind.Model or Wire.FurnishingKind.Text)
             || furnishing.ModelKey > ushort.MaxValue
             || (furnishing.Kind == Wire.FurnishingKind.Scenery && !FurnishingModel.IsAScenePath(furnishing.ModelPath))
             || (furnishing.Kind == Wire.FurnishingKind.Poster && PictureDigest.FromWire(furnishing.Picture) is null)
-            || (furnishing.Kind == Wire.FurnishingKind.Model && PictureDigest.FromWire(furnishing.Shape) is null))
+            || (furnishing.Kind == Wire.FurnishingKind.Model && PictureDigest.FromWire(furnishing.Shape) is null)
+            || (furnishing.Kind == Wire.FurnishingKind.Text && SignFrom(furnishing.Text) is null))
         {
             return null;
         }
@@ -195,6 +277,7 @@ public static class TableauWire
                 PictureDigest.FromWire(furnishing.Shape)!,
                 PictureDigest.FromWire(furnishing.Picture),
                 (furnishing.Tint & TintMark) != 0 ? furnishing.Tint & 0xFFFFFF : null),
+            Wire.FurnishingKind.Text => FurnishingModel.Sign(SignFrom(furnishing.Text)!),
             Wire.FurnishingKind.Outdoor => Covered(new FurnishingModel(FurnishingKind.Outdoor, (ushort)furnishing.ModelKey), furnishing),
             _ => Covered(new FurnishingModel(FurnishingKind.Indoor, (ushort)furnishing.ModelKey), furnishing),
         };

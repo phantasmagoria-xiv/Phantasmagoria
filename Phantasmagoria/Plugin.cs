@@ -72,6 +72,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly MovingTextures movingOnModels;
     private readonly ModelCache groupModels;
     private readonly ModelPortraits portraits;
+    private readonly SignPanels signs;
     private readonly WorkshopCache workshop;
     private readonly ModelStage modelStage;
     private readonly PhantasmCommand command;
@@ -122,7 +123,7 @@ public sealed class Plugin : IDalamudPlugin
         movingOnPosters = new MovingTextures(gobos, pictureFiles);
         movingOnFurnishings = new MovingTextures(gobos, pictureFiles);
         var furnishings = new FurnishingStage(new SharedGroupFunctions(scanner, capabilities), furnishingCatalogue, coveredItems, movingOnFurnishings, capabilities, transitions, log);
-        var posters = new PosterStage(posterAssets, movingOnPosters, capabilities, transitions, log);
+        var posters = new PosterStage(posterAssets, signs = new SignPanels(data, pictureFiles, log), movingOnPosters, capabilities, transitions, log);
         groupModels = new ModelCache(Path.Combine(pluginInterface.ConfigDirectory.FullName, ModelFolderName), lantern, () => sharing?.VenueHere?.VenueId, log);
         portraits = new ModelPortraits(groupModels, pictures, textures, readback, log);
         var modelAssets = new ModelAssets(data, pictureFiles, groupModels, penumbra, log);
@@ -234,7 +235,8 @@ public sealed class Plugin : IDalamudPlugin
             coveredItems,
             groupModels,
             portraits,
-            () => modelAssets.WhyNot);
+            () => modelAssets.WhyNot,
+            signs);
         framework.Update += TellLanternWhereWeAre;
         playbillEntry = new PlaybillEntry(dtrBar, framework, consent, suite.Playbill.Toggle);
         command = new PhantasmCommand(

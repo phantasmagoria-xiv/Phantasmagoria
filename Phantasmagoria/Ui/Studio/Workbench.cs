@@ -21,6 +21,10 @@ internal sealed record Brush(object Owner, string Label, Action<Vector3, float> 
 {
     public Action? Settings { get; init; }
 
+    public string SettingsTitle { get; init; } = "Light";
+
+    public bool CanBeSolid { get; init; } = true;
+
     public Drafted Drafts { get; init; } = Drafted.Everything;
 }
 
