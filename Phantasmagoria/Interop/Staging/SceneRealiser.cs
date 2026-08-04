@@ -93,7 +93,7 @@ internal sealed class SceneRealiser : IDisposable
     {
         get
         {
-            var admitted = Admit(Editor.Current);
+            var admitted = Admitted(Editor.Current);
             return Limiter.Limit(admitted, Perform(admitted), objects.LocalPlayer?.Position, isOnLoan);
         }
     }
@@ -105,7 +105,7 @@ internal sealed class SceneRealiser : IDisposable
 
     public bool IsOnThePremises => follower.Active is { } active && StageKey.For(liveState.Location) == active.Key;
 
-    // A yard's dressing is realised only within its reach, or on its plot when it has none; rooms are always in sight.
+    // A yard's dressing is realised only near its land. Rooms are always in sight.
     private bool IsWithinSightOfTheStage =>
         follower.Active is not { Location.Kind: StageKind.Yard }
         || IsOnThePremises
@@ -179,7 +179,7 @@ internal sealed class SceneRealiser : IDisposable
             return;
         }
 
-        var admitted = Admit(Editor.Current);
+        var admitted = Admitted(Editor.Current);
         var performedEnvironment = Perform(admitted).Environment;
         if (!zones.AreOf(admitted.Zones))
         {

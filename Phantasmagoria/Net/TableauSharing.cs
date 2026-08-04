@@ -113,7 +113,8 @@ internal sealed class TableauSharing : IDisposable
             return;
         }
 
-        var scene = realiser.Editor.Current;
+        var scene = realiser.Land is { } land ? land.KeptTo(realiser.Editor.Current) : realiser.Editor.Current;
+        var leftOut = realiser.Land is { } yard ? yard.OffTheLand(realiser.Editor.Current).Count() : 0;
         var basedOn = latestOnLantern;
         IsBusy = true;
         link.Do(async (lantern, cancellation) =>
@@ -124,7 +125,9 @@ internal sealed class TableauSharing : IDisposable
                 arrivals.Enqueue(() => WhenStillOn(stage, () =>
                 {
                     Remember(stage, revision, scene);
-                    Notice = $"Published as revision {revision}.";
+                    Notice = leftOut > 0
+                        ? $"Published as revision {revision}, leaving out {leftOut} {(leftOut == 1 ? "thing" : "things")} off the plot."
+                        : $"Published as revision {revision}.";
                 }));
             }
             catch (StaleTableauException stale)
