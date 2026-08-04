@@ -287,9 +287,5 @@ internal sealed class LanternPage(LanternLink link, TableauSharing sharing, Live
     }
 
     private VenueYard? YardOfTheOpenStage() =>
-        realiser.Stage is { Location.Kind: StageKind.Yard } && realiser.Editor.Current.Reach is { } reach
-            ? new VenueYard(
-                [reach.Centre.X, reach.Centre.Y, reach.Centre.Z],
-                MathF.Min(reach.FullRadius + reach.FadeDistance, LargestYardRadius))
-            : null;
+        realiser.Land is { } land ? new VenueYard([land.Middle.X, 0f, land.Middle.Y], MathF.Min(land.Radius, LargestYardRadius)) : null;
 }

@@ -63,7 +63,7 @@ internal sealed class DiagnosticsPage(
         }
         else
         {
-            Kit.Muted("No anchor. On a yard, the environment covers the whole ward.");
+            Kit.Muted("Not on a yard stage.");
         }
 
         ImGui.Spacing();
