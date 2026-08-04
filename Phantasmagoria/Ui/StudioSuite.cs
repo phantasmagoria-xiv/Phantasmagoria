@@ -160,7 +160,7 @@ internal sealed class StudioSuite
                 new GroupingEditor(bench),
                 new ArrayEditor(bench, gameGui),
                 new EnvironmentEditor(bench, board, skies, weathers, timeAndWeather),
-                new ReachEditor(bench, liveState),
+                new YardLandEditor(bench, liveState),
                 new StateEditor(bench, furnishingCatalogue, furnishings),
                 new ZoneEditor(bench, zoneBoard, new EnvironmentEditor(bench, zoneBoard, skies, weathers, timeAndWeather)),
                 new GoboPicker(textures, pictures, TroupeHere),

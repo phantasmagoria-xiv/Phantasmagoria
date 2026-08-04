@@ -100,6 +100,9 @@ internal sealed class SceneRealiser : IDisposable
 
     public ActiveStage? Stage => follower.Active;
 
+    // The yard's own land. Rooms have none: indoors a scene may go anywhere.
+    public PlotLand? Land => follower.Active is { Location.Kind: StageKind.Yard } yard ? PlotLand.Of(yard.Location) : null;
+
     public bool IsOnThePremises => follower.Active is { } active && StageKey.For(liveState.Location) == active.Key;
 
     // A yard's dressing is realised only within its reach, or on its plot when it has none; rooms are always in sight.
@@ -167,9 +170,7 @@ internal sealed class SceneRealiser : IDisposable
 
     private void DirectTheEnvironment()
     {
-        liveState.YardAnchor = follower.Active is { Location.Kind: StageKind.Yard } yard && Editor.Current.Reach is { } reach
-            ? new YardAnchor(yard.Location, reach)
-            : null;
+        liveState.YardAnchor = follower.Active is { Location.Kind: StageKind.Yard } yard ? new YardAnchor(yard.Location, Land) : null;
 
         if (remote.Held is not null)
         {
@@ -198,6 +199,9 @@ internal sealed class SceneRealiser : IDisposable
         director.StandAt(objects.LocalPlayer?.Position);
         liveState.OverrideRequested = isWanted;
     }
+
+    // Everyone sees a yard kept to its land, whatever its tableau holds.
+    private Scene Admitted(Scene scene) => Admit(Land is { } land ? land.KeptTo(scene) : scene);
 
     private void RealiseObjectsWhenSafe()
     {

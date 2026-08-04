@@ -18,7 +18,7 @@ internal sealed class InspectorPanel(
     GroupingEditor grouping,
     ArrayEditor array,
     EnvironmentEditor environment,
-    ReachEditor reach,
+    YardLandEditor yardLand,
     StateEditor states,
     ZoneEditor zones,
     GoboPicker gobos,
@@ -360,7 +360,7 @@ internal sealed class InspectorPanel(
 
         if (ImGui.CollapsingHeader("Yard area"))
         {
-            reach.Draw();
+            yardLand.Draw();
         }
 
         if (ImGui.CollapsingHeader("Whole scene"))

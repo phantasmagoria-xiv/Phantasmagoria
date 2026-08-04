@@ -5,6 +5,7 @@ using Phantasmagoria.Core.Capabilities;
 using Phantasmagoria.Core.Environment;
 using Phantasmagoria.Core.Lantern;
 using Phantasmagoria.Core.Scenes;
+using Phantasmagoria.Core.Stages;
 using Phantasmagoria.Core.Studio;
 using Phantasmagoria.Interop.Effects;
 using Phantasmagoria.Interop.Furnishing;
@@ -114,6 +115,8 @@ internal sealed class Workbench(
     public Scene Scene => realiser.Editor.Current;
 
     public ActiveStage? Stage => realiser.Stage;
+
+    public PlotLand? Land => realiser.Land;
 
     public bool HasUnsavedChanges => realiser.HasUnsavedChanges;
 
