@@ -28,6 +28,13 @@ internal sealed class ModelCache(string folder, LanternLink lantern, Func<Guid?>
 
     private (IReadOnlyList<GroupModel> Own, IReadOnlyList<GroupModel> Shared, IReadOnlyList<GroupModel> Both) merged = ([], [], []);
 
+    // Changes whenever the names known here may have.
+    public object NamesKnown => (shelf, FromTheWorkshop());
+
+    // A name for something a scene shows, from the group's list or the workshop's, once either has been asked for.
+    public string? NameOf(string digest) =>
+        (shelf.Models.FirstOrDefault(each => each.Digest == digest) ?? FromTheWorkshop().FirstOrDefault(each => each.Digest == digest))?.Name;
+
     // The group's own, then what the venue here subscribes to in the workshop.
     public IReadOnlyList<GroupModel> LibraryOf(Guid troupe)
     {

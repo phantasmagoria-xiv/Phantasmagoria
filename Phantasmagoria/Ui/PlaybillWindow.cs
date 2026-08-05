@@ -213,7 +213,7 @@ internal sealed class PlaybillWindow : ThemedWindow
         }
     }
 
-    private static void DrawWhatIsShown(Scene shown, IReadOnlyList<SceneKind> withheld)
+    private void DrawWhatIsShown(Scene shown, IReadOnlyList<SceneKind> withheld)
     {
         using var table = ImRaii.Table("shown", 2, ImGuiTableFlags.RowBg | ImGuiTableFlags.NoSavedSettings);
         if (!table)
@@ -238,6 +238,11 @@ internal sealed class PlaybillWindow : ThemedWindow
             if (isWithheld)
             {
                 ImGui.TextColored(Palette.Muted, "Off by your choice");
+            }
+            else if (consent.ShowsOnlyBecauseTheyHost(kind))
+            {
+                ImGui.TextColored(Palette.Good, "Shown: you host here");
+                Kit.Tip("You've turned this off for venues you visit, but here you can edit the stage, so you see what you build.");
             }
             else
             {

@@ -125,6 +125,8 @@ public sealed class Plugin : IDalamudPlugin
         var furnishings = new FurnishingStage(new SharedGroupFunctions(scanner, capabilities), furnishingCatalogue, coveredItems, movingOnFurnishings, capabilities, transitions, log);
         var posters = new PosterStage(posterAssets, signs = new SignPanels(data, pictureFiles, log), movingOnPosters, capabilities, transitions, log);
         groupModels = new ModelCache(Path.Combine(pluginInterface.ConfigDirectory.FullName, ModelFolderName), lantern, () => sharing?.VenueHere?.VenueId, log);
+        (furnishingCatalogue.PictureName, furnishingCatalogue.ModelName) = (pictures.NameOf, groupModels.NameOf);
+        furnishingCatalogue.NamesKnown = () => (pictures.NamesKnown, groupModels.NamesKnown);
         portraits = new ModelPortraits(groupModels, pictures, textures, readback, log);
         var modelAssets = new ModelAssets(data, pictureFiles, groupModels, penumbra, log);
         movingOnModels = new MovingTextures(gobos, pictureFiles);
