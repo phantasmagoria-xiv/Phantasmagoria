@@ -21,6 +21,9 @@ internal sealed class PenumbraLink(IDalamudPluginInterface plugin, IPluginLog lo
     private Dictionary<string, string> redirected = [];
 
     private static readonly TimeSpan AskedAgainAfter = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan RedirectedAtMostEvery = TimeSpan.FromMilliseconds(200);
+    private DateTimeOffset redirectedAt;
+    private bool isPending;
     private (bool Available, DateTimeOffset At) known;
 
     // Asked at most every few seconds, since Penumbra may be turned on or off while the game runs.
@@ -52,18 +55,36 @@ internal sealed class PenumbraLink(IDalamudPluginInterface plugin, IPluginLog lo
 
     public bool IsServing(string gamePath) => redirected.ContainsKey(gamePath);
 
-    // Game path to file on disk. Each owner gives its whole set each time; once every set is empty the mod goes.
+    // Game path to file on disk. Each owner gives its whole set each time. Once every set is empty the mod goes. Every
+    // change makes Penumbra rebuild its collections, so while files arrive one after another they are handed over a few
+    // times a second at most, not once each.
     public void Serve(string owner, IReadOnlyDictionary<string, string> files)
     {
-        byOwner[owner] = files;
+        if (!byOwner.TryGetValue(owner, out var held) || !Same(held, files))
+        {
+            byOwner[owner] = files;
+            isPending = true;
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        var emptied = byOwner.Values.All(set => set.Count == 0);
+        if (!isPending || (!emptied && now - redirectedAt < RedirectedAtMostEvery))
+        {
+            return;
+        }
+
         var all = new Dictionary<string, string>();
         foreach (var (gamePath, file) in byOwner.Values.SelectMany(set => set))
         {
             all[gamePath] = file;
         }
 
+        (isPending, redirectedAt) = (false, now);
         Redirect(all);
     }
+
+    private static bool Same(IReadOnlyDictionary<string, string> held, IReadOnlyDictionary<string, string> files) =>
+        ReferenceEquals(held, files) || (held.Count == files.Count && files.All(pair => held.TryGetValue(pair.Key, out var file) && file == pair.Value));
 
     private void Redirect(Dictionary<string, string> files)
     {
@@ -85,6 +106,7 @@ internal sealed class PenumbraLink(IDalamudPluginInterface plugin, IPluginLog lo
             if (result != Success)
             {
                 log.Warning("Penumbra refused our files with {Result}", result);
+                isPending = true;
                 return;
             }
 
@@ -93,6 +115,7 @@ internal sealed class PenumbraLink(IDalamudPluginInterface plugin, IPluginLog lo
         catch (Exception failure)
         {
             log.Warning(failure, "Penumbra could not be asked to serve our files");
+            isPending = true;
         }
     }
 

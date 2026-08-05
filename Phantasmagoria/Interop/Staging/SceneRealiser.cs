@@ -1,5 +1,6 @@
 using Dalamud.Plugin.Services;
 using Phantasmagoria.Core.Environment;
+using Phantasmagoria.Core.Loading;
 using Phantasmagoria.Core.Safety;
 using Phantasmagoria.Core.Scenes;
 using Phantasmagoria.Core.Stages;
@@ -43,6 +44,10 @@ internal sealed class SceneRealiser : IDisposable
     private float objectPresence;
     private bool isOnLoan;
     private ZoneLayers zones = ZoneLayers.None;
+    private (string Key, Task<Scene> Load)? opening;
+    private readonly Trickle<SceneFurnishing> furnishingsComing = new();
+    private readonly Trickle<SceneLight> lightsComing = new();
+    private readonly Trickle<SceneEffect> effectsComing = new();
 
     public SceneRealiser(
         IFramework framework,
@@ -89,6 +94,11 @@ internal sealed class SceneRealiser : IDisposable
 
     public ShowingLimiter Limiter { get; } = new();
 
+    public Func<int> ObjectsPerFrame { get; set; } = () => LoadingChoices.DefaultObjectsPerFrame;
+
+    // True while a scene is still being let into the world a few objects at a time.
+    public bool IsArriving => furnishingsComing.IsFlowing || lightsComing.IsFlowing || effectsComing.IsFlowing;
+
     public Scene Shown
     {
         get
@@ -111,26 +121,48 @@ internal sealed class SceneRealiser : IDisposable
         || IsOnThePremises
         || (liveState.YardAnchor is not null && liveState.YardWeight > 0f);
 
-    public bool HasUnsavedChanges => !isOnLoan && Editor.Revision != savedRevision;
+    public bool HasUnsavedChanges => !isOnLoan && opening is null && Editor.Revision != savedRevision;
 
-    // A venue's scene, or nothing in its place, held for someone who may not edit it: shown, and never written to this computer.
+    public bool IsOpening => opening is not null;
+
+    // A venue's scene, or nothing in its place, held for someone who may not edit it: shown, and never saved as the player's own scene.
     public void Borrow(Scene scene)
     {
+        opening = null;
         Editor.Open(scene);
         isOnLoan = true;
     }
 
-    public void KeepAsThePlayersOwn() => isOnLoan = false;
+    public void KeepAsThePlayersOwn() => (isOnLoan, opening) = (false, null);
 
+    // The stored scene is read away from the frame. The stage stays empty, and nothing is saved over it, until it is in.
     public void ReopenThePlayersOwn()
     {
         isOnLoan = false;
-        Editor.Open(follower.Active is { } stage ? store.Load(stage.Key) : Scene.Empty);
+        Editor.Open(Scene.Empty);
         savedRevision = seenRevision = Editor.Revision;
+        opening = follower.Active is { Key: var key } ? (key, Task.Run(() => store.Load(key))) : null;
+    }
+
+    private void FinishOpening()
+    {
+        if (opening is not { Load.IsCompleted: true } done)
+        {
+            return;
+        }
+
+        var (key, load) = done;
+        opening = null;
+        if (follower.Active?.Key == key && !isOnLoan && load.IsCompletedSuccessfully)
+        {
+            Editor.Open(load.Result);
+            savedRevision = seenRevision = Editor.Revision;
+        }
     }
 
     public void ForgetWhatIsStoredHere()
     {
+        opening = null;
         if (follower.Active is { } stage)
         {
             store.Save(stage.Key, Scene.Empty);
@@ -145,9 +177,19 @@ internal sealed class SceneRealiser : IDisposable
 
     private void OnFrameworkUpdate(IFramework _)
     {
-        FollowTheStage();
-        DirectTheEnvironment();
+        using (FrameClock.Measure("Opening scenes"))
+        {
+            FollowTheStage();
+            FinishOpening();
+        }
+
+        using (FrameClock.Measure("Environment"))
+        {
+            DirectTheEnvironment();
+        }
+
         RealiseObjectsWhenSafe();
+        using var saving = FrameClock.Measure("Saving scenes");
         SaveOnceEditingPauses();
     }
 
@@ -165,7 +207,15 @@ internal sealed class SceneRealiser : IDisposable
         }
 
         ReopenThePlayersOwn();
+        Settle();
+    }
+
+    private void Settle()
+    {
         settling = SettleAfterArrival;
+        furnishingsComing.Restart();
+        lightsComing.Restart();
+        effectsComing.Restart();
     }
 
     private void DirectTheEnvironment()
@@ -209,7 +259,7 @@ internal sealed class SceneRealiser : IDisposable
             || objects.LocalPlayer is null;
         if (unsafeNow)
         {
-            settling = SettleAfterArrival;
+            Settle();
             (dressing, objectPresence) = (Scene.Empty, 0f);
             return;
         }
@@ -220,14 +270,22 @@ internal sealed class SceneRealiser : IDisposable
             return;
         }
 
-        FadeTheDressing(Shown);
+        Timed("Fading the scene in and out", () => FadeTheDressing(Shown));
         furnishings.Show.Tempo = lights.Show.Tempo = effects.Show.Tempo = dressing.Tempo;
-        furnishings.Reconcile(dressing.Furnishings);
-        scenery.Reconcile(dressing.Furnishings);
-        posters.Reconcile(dressing.Furnishings);
-        models.Reconcile(dressing.Furnishings);
-        lights.Reconcile(dressing.Lights);
-        effects.Reconcile(dressing.Effects);
+        var perFrame = ObjectsPerFrame();
+        var placed = furnishingsComing.Next(dressing.Furnishings, perFrame);
+        Timed("Placing furnishings", () => furnishings.Reconcile(placed));
+        Timed("Placing scenery", () => scenery.Reconcile(placed));
+        Timed("Placing posters and signs", () => posters.Reconcile(placed));
+        Timed("Placing models", () => models.Reconcile(placed));
+        Timed("Placing lights", () => lights.Reconcile(lightsComing.Next(dressing.Lights, perFrame)));
+        Timed("Placing effects", () => effects.Reconcile(effectsComing.Next(dressing.Effects, perFrame)));
+    }
+
+    private static void Timed(string name, Action work)
+    {
+        using var timed = FrameClock.Measure(name);
+        work();
     }
 
     // What was last shown stays in place while it fades out, then is taken away.

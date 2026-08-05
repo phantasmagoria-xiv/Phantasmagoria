@@ -2,6 +2,7 @@ using Dalamud.Plugin.Services;
 using Phantasmagoria.Core.Environment;
 using Phantasmagoria.Core.Safety;
 using Phantasmagoria.Core.Stages;
+using Phantasmagoria.Diagnostics;
 using Phantasmagoria.Interop.Housing;
 using Phantasmagoria.Interop.Staging;
 
@@ -85,15 +86,20 @@ internal sealed class LiveStateController : IDisposable
 
     private void OnFrameworkUpdate(IFramework _)
     {
-        SuspendReasons = SuspendPolicy.Evaluate(
-            playContext.Read(),
-            panic.IsEngaged,
-            crashMarker.PreviousSessionEndedWhileLive);
+        FrameClock.Timings.EndFrame(DateTimeOffset.Now, Location.Kind.ToString());
+        using (FrameClock.Measure("Safety checks"))
+        {
+            SuspendReasons = SuspendPolicy.Evaluate(
+                playContext.Read(),
+                panic.IsEngaged,
+                crashMarker.PreviousSessionEndedWhileLive);
 
-        Location = locator.Locate();
-        YardWeight = MeasureYardWeight();
+            Location = locator.Locate();
+            YardWeight = MeasureYardWeight();
+        }
 
         TendObjects();
+        using var fading = FrameClock.Measure("Environment fade");
         AdvanceEnvironmentFade();
         RecordLiveness();
     }
@@ -114,6 +120,7 @@ internal sealed class LiveStateController : IDisposable
         foreach (var stage in stages)
         {
             stage.SetVisible(SuspendReasons == SuspendReasons.None);
+            using var tending = FrameClock.Measure(stage.Name);
             stage.Tend(framework.UpdateDelta);
         }
     }
