@@ -51,9 +51,10 @@ internal sealed class DiagnosticsPage(
             if (grid.Shown)
             {
                 Fact("Anchored to", $"ward {Numbered(anchor.Yard.Ward)}, plot {Numbered(anchor.Yard.Plot)}");
-                if (objects.LocalPlayer is { } player)
+                Fact("Land", anchor.Land is { } land ? $"{land.Half.X * 2f:0.#} by {land.Half.Y * 2f:0.#}" : "not known");
+                if (anchor.Land is { } known && objects.LocalPlayer is { } player)
                 {
-                    Fact("Distance", $"{anchor.Volume.HorizontalDistanceTo(player.Position):0.0}");
+                    Fact("Beyond its edge", $"{known.BeyondTheEdge(player.Position):0.0}");
                 }
 
                 Fact("Yard weight", $"{liveState.YardWeight:P0}");
@@ -62,7 +63,7 @@ internal sealed class DiagnosticsPage(
         }
         else
         {
-            Kit.Muted("No anchor. On a yard, the environment covers the whole ward.");
+            Kit.Muted("Not on a yard stage.");
         }
 
         ImGui.Spacing();

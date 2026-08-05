@@ -93,16 +93,19 @@ internal sealed class SceneRealiser : IDisposable
     {
         get
         {
-            var admitted = Admit(Editor.Current);
+            var admitted = Admitted(Editor.Current);
             return Limiter.Limit(admitted, Perform(admitted), objects.LocalPlayer?.Position, isOnLoan);
         }
     }
 
     public ActiveStage? Stage => follower.Active;
 
+    // The yard's own land. Rooms have none: indoors a scene may go anywhere.
+    public PlotLand? Land => follower.Active is { Location.Kind: StageKind.Yard } yard ? PlotLand.Of(yard.Location) : null;
+
     public bool IsOnThePremises => follower.Active is { } active && StageKey.For(liveState.Location) == active.Key;
 
-    // A yard's dressing is realised only within its reach, or on its plot when it has none; rooms are always in sight.
+    // A yard's dressing is realised only near its land. Rooms are always in sight.
     private bool IsWithinSightOfTheStage =>
         follower.Active is not { Location.Kind: StageKind.Yard }
         || IsOnThePremises
@@ -167,9 +170,7 @@ internal sealed class SceneRealiser : IDisposable
 
     private void DirectTheEnvironment()
     {
-        liveState.YardAnchor = follower.Active is { Location.Kind: StageKind.Yard } yard && Editor.Current.Reach is { } reach
-            ? new YardAnchor(yard.Location, reach)
-            : null;
+        liveState.YardAnchor = follower.Active is { Location.Kind: StageKind.Yard } yard ? new YardAnchor(yard.Location, Land) : null;
 
         if (remote.Held is not null)
         {
@@ -178,7 +179,7 @@ internal sealed class SceneRealiser : IDisposable
             return;
         }
 
-        var admitted = Admit(Editor.Current);
+        var admitted = Admitted(Editor.Current);
         var performedEnvironment = Perform(admitted).Environment;
         if (!zones.AreOf(admitted.Zones))
         {
@@ -198,6 +199,9 @@ internal sealed class SceneRealiser : IDisposable
         director.StandAt(objects.LocalPlayer?.Position);
         liveState.OverrideRequested = isWanted;
     }
+
+    // Everyone sees a yard kept to its land, whatever its tableau holds.
+    private Scene Admitted(Scene scene) => Admit(Land is { } land ? land.KeptTo(scene) : scene);
 
     private void RealiseObjectsWhenSafe()
     {
