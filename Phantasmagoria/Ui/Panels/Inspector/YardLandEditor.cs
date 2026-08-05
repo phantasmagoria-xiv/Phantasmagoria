@@ -14,11 +14,24 @@ namespace Phantasmagoria.Ui.Panels.Inspector;
 // as one walks away, so no yard can cover the ward. Anything placed off the land is hidden and left out when published.
 internal sealed class YardLandEditor(Workbench bench, LiveStateController liveState)
 {
+    private bool hadStrays;
+
+    // Indoors a scene can go anywhere, so there is nothing to show.
+    public bool Applies => bench.Stage is { Location.Kind: StageKind.Yard };
+
+    // True once when something first stands off the plot, so its section opens to say so.
+    public bool HasJustStrayed()
+    {
+        var strays = bench.Land is { } land && land.OffTheLand(bench.Scene).Any();
+        var opened = strays && !hadStrays;
+        hadStrays = strays;
+        return opened;
+    }
+
     public void Draw()
     {
         if (bench.Stage is not { Location.Kind: StageKind.Yard } yard)
         {
-            Kit.MutedWrapped("Indoors a scene can go anywhere. Out in a yard, it keeps to the plot.");
             return;
         }
 

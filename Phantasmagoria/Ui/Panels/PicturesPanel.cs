@@ -202,7 +202,7 @@ internal sealed class PicturesPanel : IStudioPanel, IPlaceableSource
             var aspect = chosen.Height / (float)Math.Max(1, chosen.Width);
             var standing = new Placement(ground, new Orientation(headingDegrees, 0f, 0f).ToQuaternion(), new Vector3(size, size * aspect, 1f));
             var poster = new SceneFurnishing(Guid.NewGuid(), FurnishingModel.Poster(chosen.Digest), standing) { Name = chosen.Name };
-            Added(bench.Apply(scene => scene with { Furnishings = scene.Furnishings.Add(poster) }), poster.Id, $"a scene holds at most {SceneBudget.Furnishings} furnishings and models");
+            Added(bench.Apply(scene => scene with { Furnishings = scene.Furnishings.Add(poster) }), poster.Id, $"a scene holds at most {SceneBudget.Furnishings} furnishings, counting text, pictures, models and scenery");
             return;
         }
 

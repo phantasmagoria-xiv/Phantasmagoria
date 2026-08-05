@@ -16,6 +16,7 @@ internal enum ShelfGroup
     SetDressing,
     FromYourGroup,
     Lighting,
+    Atmosphere,
     Saved,
 }
 
@@ -103,6 +104,7 @@ internal sealed class LibraryPanel : IStudioPanel, IHoldsPanels
         ShelfGroup.SetDressing => "Set dressing",
         ShelfGroup.FromYourGroup => "From your group",
         ShelfGroup.Lighting => "Lighting",
+        ShelfGroup.Atmosphere => "Atmosphere",
         _ => "Saved",
     };
 

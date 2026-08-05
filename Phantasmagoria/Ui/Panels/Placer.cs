@@ -8,7 +8,19 @@ using Phantasmagoria.Ui.Widgets;
 namespace Phantasmagoria.Ui.Panels;
 
 // The controls every asset browser ends with. Choosing an entry already puts it on the pointer. These are for more at once, and for the other ways to put it down.
-internal sealed class Placer(Workbench bench, object owner, string plural, int largestBatch, float leastSpacing, float mostSpacing, float spacing, string addLabel = "Add at my feet", Func<Scene, string?>? whyNoRoom = null)
+// A panel whose brush carries more than a name says how to make it, so placing from here matches picking an entry.
+internal sealed class Placer(
+    Workbench bench,
+    object owner,
+    string plural,
+    int largestBatch,
+    float leastSpacing,
+    float mostSpacing,
+    float spacing,
+    string addLabel = "Add at my feet",
+    Func<Scene, string?>? whyNoRoom = null,
+    Func<string, Brush>? brushFor = null,
+    string? one = null)
 {
     private int count = 1;
     private float spacing = spacing;
@@ -21,7 +33,7 @@ internal sealed class Placer(Workbench bench, object owner, string plural, int l
     {
         using (var grid = new PropertyGrid("placing"))
         {
-            if (grid.Shown)
+            if (grid.Shown && largestBatch > 1)
             {
                 PropertyGrid.Row("Count", "Placed at once, in a square.");
                 ImGui.SliderInt("##count", ref count, 1, largestBatch);
@@ -47,11 +59,12 @@ internal sealed class Placer(Workbench bench, object owner, string plural, int l
         }
         else if (Kit.Button("Place in the world", Shortcuts.WithShortcut("Pick it up again", StudioCommand.PlaceAgain), whyNotPlace))
         {
-            bench.StartPlacing(bench.Brush is { } held && ReferenceEquals(held.Owner, owner) ? held : new Brush(owner, chosen ?? plural, addAround, whyNoRoom));
+            var label = chosen ?? plural;
+            bench.StartPlacing(bench.Brush is { } held && ReferenceEquals(held.Owner, owner) ? held : brushFor?.Invoke(label) ?? new Brush(owner, label, addAround, whyNoRoom));
         }
 
-        var allOfThem = inTheScene == 1 ? $"This removes the 1 {plural.TrimEnd('s')} in this scene. Undo brings it back." : $"This removes all {inTheScene} {plural} in this scene. Undo brings them back.";
-        if (Confirm.Button($"Remove all {plural}", allOfThem, "Remove them", whyNot: whyNot ?? (inTheScene == 0 ? $"There are no {plural} in this scene." : null)))
+        var allOfThem = inTheScene == 1 ? $"Remove the 1 {one ?? plural.TrimEnd('s')} in this scene?" : $"Remove all {inTheScene} {plural} in this scene?";
+        if (Confirm.Button($"Remove all {plural}", allOfThem, "Remove them", whyNot: whyNot ?? (inTheScene == 0 ? $"No {plural} in the scene." : null)))
         {
             bench.Apply(withoutAll);
         }
