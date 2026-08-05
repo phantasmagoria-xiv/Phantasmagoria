@@ -87,6 +87,7 @@ internal sealed class StatusBar(Workbench bench, TableauSharing sharing, LiveSta
         Kit.Tip("Your work on this scene is saved on this computer as you go.");
         Dot();
         DrawPublished();
+        DrawOffThePlot();
 
         if (bench.Notice is { } notice)
         {
@@ -114,6 +115,23 @@ internal sealed class StatusBar(Workbench bench, TableauSharing sharing, LiveSta
         Kit.Tip(SharingPhrases.Standing(shared, standing, sharing.IsBusy, sharing.IsEditingLive, sharing.LatestOnLantern));
     }
 
+    // What a yard holds off its plot is hidden from everyone, so it is pointed out wherever the host is looking.
+    private void DrawOffThePlot()
+    {
+        if (bench.Land is not { } land || land.OffTheLand(bench.Scene).ToList() is not { Count: > 0 } off)
+        {
+            return;
+        }
+
+        Dot();
+        ImGui.TextColored(Palette.Caution, $"{off.Count} off the plot");
+        Kit.Tip("Nobody sees what stands off the plot, and publishing leaves it out. Click to select it, to move it back on.");
+        if (ImGui.IsItemClicked())
+        {
+            bench.Selection.Select(off);
+        }
+    }
+
     private static void DrawBudgets((string Noun, FontAwesomeIcon Icon, BudgetGauge Gauge)[] gauges, bool inWords, float spacing)
     {
         foreach (var (noun, icon, gauge) in gauges)
@@ -128,7 +146,7 @@ internal sealed class StatusBar(Workbench bench, TableauSharing sharing, LiveSta
                 };
                 ImGui.AlignTextToFramePadding();
                 ImGui.TextColored(colour, Worded(noun, gauge));
-                Kit.Tip(gauge.Describe(noun.ToLowerInvariant()));
+                Kit.Tip(TipOf(noun, gauge));
                 ImGui.SameLine(0f, spacing * 2f);
             }
             else
@@ -138,6 +156,9 @@ internal sealed class StatusBar(Workbench bench, TableauSharing sharing, LiveSta
             }
         }
     }
+
+    private static string TipOf(string noun, BudgetGauge gauge) =>
+        noun == Budgets[0].Noun ? $"{gauge.Describe("furnishings")} Text, pictures, models and scenery count as furnishings." : gauge.Describe(noun.ToLowerInvariant());
 
     private string LimiterText() => club.Limiter is { IsSmoothing: false, LightsHeldBack: 0 } ? "Flash limiter: idle" : "Flash limiter: active";
 

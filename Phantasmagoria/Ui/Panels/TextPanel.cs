@@ -36,7 +36,7 @@ internal sealed class TextPanel : IStudioPanel, IPlaceableSource, IDisposable
         this.signs = signs;
         this.textures = textures;
         this.whyNoSigns = whyNoSigns;
-        placer = new Placer(bench, this, "signs", 1, 0.5f, 6f, 2f, whyNoRoom: WhyNoRoom);
+        placer = new Placer(bench, this, "signs", 1, 0.5f, 6f, 2f, whyNoRoom: WhyNoRoom, brushFor: BrushFor);
     }
 
     public string Title => "Text";
@@ -134,8 +134,10 @@ internal sealed class TextPanel : IStudioPanel, IPlaceableSource, IDisposable
             return;
         }
 
-        bench.StartPlacing(new Brush(this, Label, AddAround, WhyNoRoom) { Settings = DrawSettings, SettingsTitle = "Text", CanBeSolid = false });
+        bench.StartPlacing(BrushFor(Label));
     }
+
+    private Brush BrushFor(string label) => new(this, label, AddAround, WhyNoRoom) { Settings = DrawSettings, SettingsTitle = "Text", CanBeSolid = false };
 
     private static string? WhyNoRoom(Scene scene) => SceneBudget.WhyNoRoomFor(scene, furnishings: 1);
 
@@ -155,7 +157,7 @@ internal sealed class TextPanel : IStudioPanel, IPlaceableSource, IDisposable
         }
         else
         {
-            bench.Say($"Not added: a scene holds at most {SceneBudget.Furnishings} furnishings and models.", isBad: true);
+            bench.Say(SceneBudget.NoRoomForFurnishings, isBad: true);
         }
     }
 }

@@ -36,7 +36,7 @@ internal sealed class LightBrowser : IStudioPanel, IPlaceableSource
     {
         this.bench = bench;
         this.store = store;
-        placer = new Placer(bench, this, "lights", SceneBudget.Lights, 0.5f, 6f, 2f, "Add above me", WhyNoRoom);
+        placer = new Placer(bench, this, "lights", SceneBudget.Lights, 0.5f, 6f, 2f, "Add above me", WhyNoRoom, BrushFor);
     }
 
     public string Title => "Lights";
@@ -175,8 +175,10 @@ internal sealed class LightBrowser : IStudioPanel, IPlaceableSource
             return;
         }
 
-        bench.StartPlacing(new Brush(this, $"{name} light", AddAround, WhyNoRoom) { Settings = DrawTheNewLightSettings, Drafts = Drafted.NameAndLift });
+        bench.StartPlacing(BrushFor($"{name} light"));
     }
+
+    private Brush BrushFor(string label) => new(this, label, AddAround, WhyNoRoom) { Settings = DrawTheNewLightSettings, Drafts = Drafted.NameAndLift };
 
     private void DrawTheNewLight()
     {

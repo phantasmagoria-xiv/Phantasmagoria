@@ -54,11 +54,18 @@ internal sealed class FurnishingCatalogue
     // Signs are drawn from the game's own fonts, so any may be shown.
     public bool Allows(FurnishingModel model) => model.IsText || allowedByModel.ContainsKey(model.Plain);
 
+    public Func<string, string?> PictureName { get; set; } = _ => null;
+
+    public Func<string, string?> ModelName { get; set; } = _ => null;
+
+    // Changes whenever pictures' and models' names may have, so the outline is named again.
+    public Func<object?> NamesKnown { get; set; } = () => null;
+
     public string NameOf(FurnishingModel model) =>
         model.IsScenery ? SceneryCatalogue.PrettyName(model.ScenePath ?? "scenery.mdl")
-        : model.IsPoster ? "Poster"
+        : model.IsPoster ? model.Picture is { } picture && PictureName(picture) is { } pictureName ? $"Poster “{pictureName}”" : "Poster"
         : model.Text is { } sign ? SignName(sign.Words)
-        : model.IsMade ? "Model"
+        : model.IsMade ? model.Shape is { } shape && ModelName(shape) is { } modelName ? modelName : "Model"
         : allowedByModel.TryGetValue(model.Plain, out var entry) ? entry.Name : model.SharedGroupPath;
 
     private static string SignName(string words)

@@ -2,10 +2,11 @@ namespace Phantasmagoria.Core.Scenes;
 
 public static class SceneBudget
 {
-    public const int Furnishings = 1000;
+    public const int Furnishings = 512;
     public const int Lights = 64;
     public const int Effects = 128;
     public const int Zones = Environment.ZoneLimits.Zones;
+    public static readonly string NoRoomForFurnishings = $"Not added: a scene holds at most {Furnishings} furnishings, counting text, pictures, models and scenery.";
     public const string OverTheLimit = "Not done: that would be more than a scene can hold.";
 
     public static bool Admits(Scene scene) =>

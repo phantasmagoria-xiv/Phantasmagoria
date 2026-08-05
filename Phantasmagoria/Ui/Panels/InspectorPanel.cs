@@ -194,8 +194,9 @@ internal sealed class InspectorPanel(
 
     private void DrawSelectionHeading(SelectionFacts facts)
     {
+        var single = facts.IsSingle && bench.Selection.Selected is { } chosen ? bench.Scene.Furnishings.Find(item => item.Id == chosen) : null;
         var icon = facts.IsSingle
-            ? facts.Lights == 1 ? FontAwesomeIcon.Lightbulb : facts.Effects == 1 ? FontAwesomeIcon.Magic : facts.Zones == 1 ? FontAwesomeIcon.Bullseye : FontAwesomeIcon.Couch
+            ? facts.Lights == 1 ? FontAwesomeIcon.Lightbulb : facts.Effects == 1 ? FontAwesomeIcon.Magic : facts.Zones == 1 ? FontAwesomeIcon.Bullseye : single is { } item ? OutlinerPanel.IconOf(item.Model) : FontAwesomeIcon.Couch
             : FontAwesomeIcon.ObjectGroup;
         Kit.Icon(icon, Palette.Accent);
         ImGui.SameLine();
@@ -358,9 +359,17 @@ internal sealed class InspectorPanel(
             environment.Draw();
         }
 
-        if (ImGui.CollapsingHeader("Yard area"))
+        if (yardLand.Applies)
         {
-            yardLand.Draw();
+            if (yardLand.HasJustStrayed())
+            {
+                ImGui.SetNextItemOpen(true);
+            }
+
+            if (ImGui.CollapsingHeader("Yard area"))
+            {
+                yardLand.Draw();
+            }
         }
 
         if (ImGui.CollapsingHeader("Whole scene"))
@@ -369,7 +378,7 @@ internal sealed class InspectorPanel(
             Kit.Muted($"{Counted.Of(scene.Furnishings.Count, "furnishing")}, {Counted.Of(scene.Lights.Count, "light")}, {Counted.Of(scene.Effects.Count, "effect")}, {Counted.Of(scene.Zones.Count, "zone")}");
             if (Confirm.Button(
                     "Clear this scene",
-                    "This removes everything in the scene: furnishings, lights, effects, zones, the environment and the yard anchor. Its cues and tempo go too. Undo brings it back.",
+                    "Removes everything: furnishings, text, pictures, models, lights, effects, zones, the environment, cues and tempo.",
                     "Clear the scene",
                     whyNot: scene.IsEmpty ? "Already empty." : null))
             {

@@ -104,9 +104,9 @@ internal sealed class ToolRow(Workbench bench, SharingControls sharing, LookShel
                 bench.PlaceAgain();
             }
         }
-        else if (Kit.IconTextButton(FontAwesomeIcon.Crosshairs, "Place", "Choose what to place: opens the Furnishings panel. Click an entry there to pick it up.", whyNot))
+        else if (Kit.IconTextButton(FontAwesomeIcon.Crosshairs, "Place", "Choose what to place: opens the Library, where furnishings, text, pictures, lights, zones and the rest are kept. Click an entry to pick it up.", whyNot))
         {
-            bench.ShowPanel(Workspaces.Furnishings);
+            bench.ShowPanel(Workspaces.Library);
         }
     }
 

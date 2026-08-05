@@ -57,6 +57,7 @@ internal sealed class Workbench(
     private Scene? outlinedScene;
     private bool outlinedForAGuest;
     private int outlinedEffectNames;
+    private object? outlinedFurnishingNames;
     private IReadOnlyList<OutlineItem> outline = [];
     private IReadOnlySet<Guid> onStage = new HashSet<Guid>();
     private StageOutline keptWithoutAStage = StageOutline.Nothing;
@@ -517,13 +518,13 @@ internal sealed class Workbench(
 
     private void FollowTheScene()
     {
-        var (scene, forAGuest, effectNames) = (Scene, IsClosed, Effects?.Revision ?? 0);
-        if (ReferenceEquals(outlinedScene, scene) && outlinedForAGuest == forAGuest && outlinedEffectNames == effectNames)
+        var (scene, forAGuest, effectNames, furnishingNames) = (Scene, IsClosed, Effects?.Revision ?? 0, furnishings.NamesKnown());
+        if (ReferenceEquals(outlinedScene, scene) && outlinedForAGuest == forAGuest && outlinedEffectNames == effectNames && Equals(outlinedFurnishingNames, furnishingNames))
         {
             return;
         }
 
-        (outlinedScene, outlinedForAGuest, outlinedEffectNames) = (scene, forAGuest, effectNames);
+        (outlinedScene, outlinedForAGuest, outlinedEffectNames, outlinedFurnishingNames) = (scene, forAGuest, effectNames, furnishingNames);
         outline = Core.Studio.Outline.ItemsOf(scene, furnishings.NameOf, withWhatHostsWrote: !forAGuest, nameOfEffect: Effects is null ? null : Effects.NameOf);
         onStage = scene.Ids();
         selection.Forget(id => !onStage.Contains(id));

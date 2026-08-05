@@ -33,7 +33,7 @@ internal sealed class EffectBrowser : IStudioPanel, IPlaceableSource
     {
         this.bench = bench;
         this.catalogue = catalogue;
-        placer = new Placer(bench, this, "effects", SceneBudget.Effects, 0.5f, 6f, 1.5f, whyNoRoom: WhyNoRoom);
+        placer = new Placer(bench, this, "effects", SceneBudget.Effects, 0.5f, 6f, 1.5f, whyNoRoom: WhyNoRoom, brushFor: label => new Brush(this, label, AddAround, WhyNoRoom) { Drafts = Drafted.NameAndLift });
         sourceLabels = [.. Sources.Select(source => $"{Describe(source)} ({catalogue.CountFrom(source)})")];
         drawRow = DrawRow;
     }
