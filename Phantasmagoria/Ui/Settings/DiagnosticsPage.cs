@@ -2,6 +2,7 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Plugin.Services;
 using Phantasmagoria.Core.Diagnostics;
+using Phantasmagoria.Diagnostics;
 using Phantasmagoria.Interop.Effects;
 using Phantasmagoria.Interop.Furnishing;
 using Phantasmagoria.Interop.Lighting;
@@ -72,9 +73,61 @@ internal sealed class DiagnosticsPage(
         Kit.MutedWrapped($"Furnishings loaded {furnishings.LoadedCount}, blocked by the allowlist {furnishings.KeptOutByTheAllowlist}. Effect loop refreshes {effects.LoopRefreshes}. Catalogue: {catalogue.AllowedCount} furnishings allowed, {catalogue.KeptOut.Count} left out because players can't get them in the game.");
 
         ImGui.Spacing();
+        Kit.Heading("Frame time");
+        DrawTimings(FrameClock.Timings);
+
+        ImGui.Spacing();
         Kit.Heading("Removal log");
         Kit.MutedWrapped("Newest last. Alive is how many objects were still in the world when that event ran.");
         DrawTeardownLog();
+    }
+
+    private static void DrawTimings(FrameTimings timings)
+    {
+        Kit.MutedWrapped($"The service's own work takes {timings.AverageFrame:0.00} ms a frame on average ({timings.LastFrame:0.00} ms in the last). "
+            + $"At 60 frames a second a frame lasts 16.7 ms. A frame where it took {FrameTimings.SpikeMilliseconds:0} ms or more is listed below as a hitch.");
+        if (Kit.Button("Start over", "Clears the figures and the hitches below."))
+        {
+            timings.Clear();
+        }
+
+        using (var table = ImRaii.Table("parts", 4, ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersInnerH | ImGuiTableFlags.NoSavedSettings))
+        {
+            if (table)
+            {
+                ImGui.TableSetupColumn("Part", ImGuiTableColumnFlags.WidthStretch);
+                ImGui.TableSetupColumn("Now (ms)");
+                ImGui.TableSetupColumn("Usually");
+                ImGui.TableSetupColumn("Worst");
+                ImGui.TableHeadersRow();
+                foreach (var part in timings.Parts.OrderByDescending(part => part.Average))
+                {
+                    ImGui.TableNextRow();
+                    ImGui.TableNextColumn();
+                    ImGui.TextUnformatted(part.Name);
+                    ImGui.TableNextColumn();
+                    ImGui.TextUnformatted($"{part.Last:0.00}");
+                    ImGui.TableNextColumn();
+                    ImGui.TextUnformatted($"{part.Average:0.00}");
+                    ImGui.TableNextColumn();
+                    ImGui.TextUnformatted($"{part.Worst:0.0}");
+                }
+            }
+        }
+
+        ImGui.Spacing();
+        Kit.Heading("Hitches");
+        if (timings.Spikes.Count == 0)
+        {
+            Kit.Muted("None yet.");
+            return;
+        }
+
+        foreach (var spike in timings.Spikes)
+        {
+            var worst = string.Join(", ", spike.Worst.Select(part => $"{part.Name} {part.Milliseconds:0.0}"));
+            ImGui.TextWrapped($"{spike.At.ToLocalTime():HH:mm:ss}  {spike.Milliseconds:0.0} ms in {spike.Where}: {worst}");
+        }
     }
 
     private void DrawStages()
