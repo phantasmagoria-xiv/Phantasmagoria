@@ -63,6 +63,13 @@ internal sealed class SafetyPage(CapabilityRegistry capabilities, LiveStateContr
         ImGui.Spacing();
         Kit.Heading("Venues open to everyone");
         ConsentChoices.DrawPublicVenues(consent);
+        var inTheBar = consent.Book.InServerInfoBar;
+        if (ImGui.Checkbox("Name the venue in the server info bar", ref inTheBar))
+        {
+            consent.ShowInServerInfoBar(inTheBar);
+        }
+
+        Kit.Tip("The \"Watching: venue\" entry by the clock. Clicking it opens the Playbill. Hidden, the Playbill still opens to ask before a venue shows you anything, and \"/phantasm playbill\" opens it any time.");
         Kit.MutedWrapped("These choices are saved on this computer. To change what you chose for one venue, use the Playbill while you're there.");
 
         ImGui.Spacing();
