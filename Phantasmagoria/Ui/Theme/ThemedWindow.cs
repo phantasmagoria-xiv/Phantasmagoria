@@ -10,6 +10,8 @@ internal abstract class ThemedWindow(string name, IPluginLog log, ImGuiWindowFla
     private readonly StudioTheme theme = new();
     private string? fault;
 
+    private string Timed => field ??= $"Window: {WindowName.Split("###")[0].Replace("Phantasmagoria — ", string.Empty)}";
+
     public sealed override void PreDraw() => theme.PutOn();
 
     public sealed override void PostDraw() => theme.TakeOff();
@@ -18,6 +20,7 @@ internal abstract class ThemedWindow(string name, IPluginLog log, ImGuiWindowFla
     {
         try
         {
+            using var timed = Diagnostics.FrameClock.Measure(Timed);
             DrawContents();
             fault = null;
         }

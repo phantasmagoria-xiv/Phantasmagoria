@@ -521,7 +521,7 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
         model.IsText ? FontAwesomeIcon.Font
         : model.IsPoster ? FontAwesomeIcon.Image
         : model.IsMade ? FontAwesomeIcon.Cube
-        : model.IsScenery ? FontAwesomeIcon.Landmark
+        : model.IsScenery ? FontAwesomeIcon.Mountain
         : FontAwesomeIcon.Couch;
 
     private static FontAwesomeIcon IconOf(OutlineKind kind) => kind switch
