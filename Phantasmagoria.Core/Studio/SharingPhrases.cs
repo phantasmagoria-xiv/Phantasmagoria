@@ -36,6 +36,19 @@ public static class SharingPhrases
         _ => string.Empty,
     };
 
+    // What the group sees of this stage, for the studio's status bar.
+    public static string WhoSees(Standing standing, bool isEditingLive, bool mayPublish, long latestOnLantern) => (standing, mayPublish) switch
+    {
+        (Lantern.Standing.InStep, _) when isEditingLive => "Guests see your changes live",
+        (Lantern.Standing.InStep, _) => $"Guests see revision {latestOnLantern}, same as you",
+        (Lantern.Standing.NeverPublished, true) => "Not published: guests see nothing yet",
+        (Lantern.Standing.NeverPublished, false) => "The hosts haven't published here yet",
+        (Lantern.Standing.UnpublishedChanges, true) => $"Not published: guests still see revision {latestOnLantern}",
+        (Lantern.Standing.UnpublishedChanges, false) => "Only you see your changes",
+        (Lantern.Standing.NewerOnLantern, _) => $"Revision {latestOnLantern} was published since: yours is older",
+        _ => string.Empty,
+    };
+
     public static string LiveLine(bool isLive, bool mayPublish, int? audience)
     {
         if (!isLive)

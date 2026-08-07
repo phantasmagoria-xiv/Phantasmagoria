@@ -29,6 +29,9 @@ public sealed record ConsentBook(Grants Grants, ImmutableDictionary<Guid, Joinin
 
     public Joining PublicVenues { get; init; } = Joining.Ask;
 
+    // Whether the server info bar names the venue here. The Playbill still asks before anything is shown.
+    public bool InServerInfoBar { get; init; } = true;
+
     public Joining JoiningOf(SharedStage stage) => stage.Access == VenueAccess.Public
         ? Venues.TryGetValue(stage.VenueId, out var chosen) ? chosen : PublicVenues
         : JoiningOf(stage.TroupeId, stage.IsOwnedByThePlayer);

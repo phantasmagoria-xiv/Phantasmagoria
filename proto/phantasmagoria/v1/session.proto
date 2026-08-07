@@ -55,10 +55,13 @@ message Welcome {
 
 // Asks to watch one stage of a venue. A connection watches one stage at a time.
 // Without `granted` every kind is sent. Those who may edit a stage are always sent all of it.
+// `have` is the digest of a snapshot of this stage the sender kept from an earlier visit: while the
+// stage still matches it, the first snapshot comes without its tableau.
 message Attend {
   string venue_id = 1;
   string stage = 2;
   SceneKinds granted = 3;
+  string have = 4;
 }
 
 // As `grant`, the kinds the sender accepts from now on, answered with the stage again.
@@ -104,6 +107,10 @@ message Snapshot {
   int64 revision = 3;
   Tableau tableau = 4;
   Playing playing = 5;
+  // The hex SHA-256 of the tableau as sent, to name it in a later `Attend.have`.
+  string digest = 6;
+  // The tableau is the one named by `Attend.have`, so it was left out.
+  bool unchanged = 7;
 }
 
 // Someone else's edit to the attended stage.

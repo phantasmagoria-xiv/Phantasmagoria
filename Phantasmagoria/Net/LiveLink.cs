@@ -37,6 +37,9 @@ internal sealed class LiveLink : IDisposable
 
     public bool IsConnected { get; private set; }
 
+    // The digest of the attended stage's snapshot kept from before, named on attending so an unchanged stage isn't sent again.
+    public Func<string> Have { get; set; } = () => string.Empty;
+
     public ServerClock Clock { get; } = new();
 
     public long? ServerTimeMs => Clock.ServerTimeMs(LocalMs());
@@ -135,7 +138,7 @@ internal sealed class LiveLink : IDisposable
         await socket.ConnectAsync(LiveAddressOf(link.Settings.ServerAddress), cancellation);
 
         var sending = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true });
-        sending.Writer.TryWrite(new Wire.Envelope { Attend = new Wire.Attend { VenueId = venueId.ToString(), Stage = stage, Granted = granted } }.ToByteArray());
+        sending.Writer.TryWrite(new Wire.Envelope { Attend = new Wire.Attend { VenueId = venueId.ToString(), Stage = stage, Granted = granted, Have = Have() } }.ToByteArray());
         (outgoing, IsConnected) = (sending, true);
         connected();
 

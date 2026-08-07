@@ -88,7 +88,9 @@ internal sealed class StudioSuite
         ModelCache models,
         ModelPortraits portraits,
         Func<string?> whyNoModels,
-        SignPanels signs)
+        SignPanels signs,
+        CacheFolder cache,
+        VenueCache venues)
     {
         this.log = log;
         this.lantern = lantern;
@@ -186,7 +188,7 @@ internal sealed class StudioSuite
         var showingLimits = new ShowingLimitsStore(Path.Combine(configDirectory, ShowingLimitsFileName), log);
         realiser.Limiter.Limits = showingLimits.Load();
         var vouching = new HouseVouching(lantern, data);
-        Setup = new SetupWindow(new SetupStore(Path.Combine(configDirectory, SetupFileName), log), lantern, consent, vouching, log, () => Studio!.IsOpen = true, () => Playbill!.IsOpen = true);
+        Setup = new SetupWindow(new SetupStore(Path.Combine(configDirectory, SetupFileName), log), lantern, consent, vouching, cache, log, () => Studio!.IsOpen = true, () => Playbill!.IsOpen = true);
         Settings = new SettingsWindow(
             log,
             () => Studio!.IsOpen = true,
@@ -195,6 +197,7 @@ internal sealed class StudioSuite
             new SafetyPage(capabilities, liveState, panic, crashMarker, consent),
             new ShowingPage(realiser.Limiter, showingLimits),
             new KeysPage(layouts, cueHotkeys, cueDeck, new RememberedIconList(MacroIconKeeper, icons)),
+            new StoragePage(cache, venues, sharing, realiser),
             new DiagnosticsPage(liveState, realiser, objects, furnishingCatalogue, furnishings, lights, effects, transitions));
         Playbill = new PlaybillWindow(consent, realiser, lantern, Setup, log, () => Settings.IsOpen = true);
 
@@ -213,7 +216,7 @@ internal sealed class StudioSuite
             bench,
             new TitleBar(bench, sharing, sharingControls, commandBox, realWorld, openSettings, openPlaybill),
             new ToolRow(bench, sharingControls, shelf, snapshots, master),
-            new StatusBar(bench, sharing, liveState, clubKit),
+            new StatusBar(bench, sharing, liveState),
             sharingControls,
             lantern,
             commandBox,
