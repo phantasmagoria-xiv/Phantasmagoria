@@ -29,6 +29,7 @@ internal sealed class SetupWindow : ThemedWindow
     private readonly HouseVouching vouching;
     private readonly Action openStudio;
     private readonly Action openPlaybill;
+    private readonly CacheFolderPicker cacheFolder;
     private SetupStep step;
     private SetupFacts seen = SetupFacts.Unlinked;
     private bool hasBeenOffered;
@@ -37,7 +38,7 @@ internal sealed class SetupWindow : ThemedWindow
     private string characterNickname = string.Empty;
     private DateTime askedToAdd = DateTime.MinValue;
 
-    public SetupWindow(SetupStore store, LanternLink link, ConsentGate consent, HouseVouching vouching, IPluginLog log, Action openStudio, Action openPlaybill)
+    public SetupWindow(SetupStore store, LanternLink link, ConsentGate consent, HouseVouching vouching, CacheFolder cache, IPluginLog log, Action openStudio, Action openPlaybill)
         : base("Phantasmagoria — setup###phantasmagoria-setup", log, ImGuiWindowFlags.NoCollapse)
     {
         this.store = store;
@@ -46,6 +47,7 @@ internal sealed class SetupWindow : ThemedWindow
         this.vouching = vouching;
         this.openStudio = openStudio;
         this.openPlaybill = openPlaybill;
+        cacheFolder = new CacheFolderPicker(cache);
         Size = new Vector2(640f, 540f);
         SizeCondition = ImGuiCond.FirstUseEver;
         SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(520f, 400f) };
@@ -134,6 +136,7 @@ internal sealed class SetupWindow : ThemedWindow
         SetupStep.Link => "Link this device",
         SetupStep.Character => "This character",
         SetupStep.Choices => "Your choices",
+        SetupStep.Storage => "Downloads",
         _ => "Done",
     };
 
@@ -193,6 +196,11 @@ internal sealed class SetupWindow : ThemedWindow
                 break;
             case SetupStep.Choices:
                 DrawTheChoices();
+                break;
+            case SetupStep.Storage:
+                ImGui.TextWrapped("Choose where the service keeps what it downloads. The folder it uses now is fine for most people, so you can press Next. You can change it any time in Settings, on the Storage tab.");
+                ImGui.Spacing();
+                cacheFolder.Draw();
                 break;
             default:
                 DrawTheSummary(facts);
