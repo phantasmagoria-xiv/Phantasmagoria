@@ -27,9 +27,9 @@ internal sealed class EnvironmentEditor(
 
     public void Draw()
     {
-        if (board.IsHeldElsewhere)
+        if (board.WhyHeld is { } held)
         {
-            Kit.Notice(FontAwesomeIcon.Lock, "The environment is held elsewhere right now.", Palette.Caution);
+            Kit.Notice(FontAwesomeIcon.Lock, held, Palette.Caution);
             return;
         }
 
