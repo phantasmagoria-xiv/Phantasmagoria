@@ -123,7 +123,7 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
         DrawTagFilter();
 
         ImGui.SameLine();
-        if (Kit.IconButton(FontAwesomeIcon.FolderPlus, "New folder, inside the one you're on"))
+        if (Kit.IconButton(FontAwesomeIcon.FolderPlus, "New folder"))
         {
             NewFolder(FolderAtTheCursor(), null);
         }
@@ -145,8 +145,8 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
             bench.SelectEverything();
         }
 
-        DrawKindChip("All", null, "Show every kind of item");
-        DrawKindChip("Furnishings", OutlineKind.Furnishing, "Show only furnishings, with text, pictures and models");
+        DrawKindChip("All", null, null);
+        DrawKindChip("Furnishings", OutlineKind.Furnishing, "Includes text, pictures and models");
         if (bench.Scene.Furnishings.Exists(item => item.Model.IsText) || onlyText)
         {
             DrawKindChip("Text", OutlineKind.Furnishing, "Text signs only", text: true);
@@ -223,7 +223,7 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
     {
         if (bench.Outline.Count == 0 && rows.Count == 0)
         {
-            Kit.EmptyState(FontAwesomeIcon.Cubes, "Nothing placed yet", "Pick a furnishing, light or effect in its panel, then add it where you're standing, or click in the world to place it.");
+            Kit.EmptyState(FontAwesomeIcon.Cubes, "Nothing placed yet", "Place something from the Library.");
             return;
         }
 
@@ -1096,7 +1096,7 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
         ImGui.PushTextWrapPos(0f);
         Kit.Muted(summary);
         ImGui.PopTextWrapPos();
-        Kit.Tip("Click selects one; Ctrl-click adds or removes; Shift-click selects a range. Click a folder to select all in it. Double-click or F2 renames. Drag onto a folder to move. Arrow keys move through the list. Right-click for more.");
+        Kit.Tip("Ctrl-click adds or removes. Shift-click selects a range. Double-click or F2 renames. Drag onto a folder to move. Right-click for more.");
     }
 
     private string Summary()

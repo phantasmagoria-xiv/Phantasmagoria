@@ -37,7 +37,7 @@ internal sealed class YardLandEditor(Workbench bench, LiveStateController liveSt
 
         if (bench.Land is not { } land)
         {
-            Kit.Notice(FontAwesomeIcon.InfoCircle, "The service doesn't know this plot's land, so the yard shows only while standing on it.", Palette.Muted);
+            Kit.Notice(FontAwesomeIcon.InfoCircle, "Plot land unknown: the yard shows only while you stand on it.", Palette.Muted);
             return;
         }
 

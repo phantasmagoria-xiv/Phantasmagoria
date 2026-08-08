@@ -47,7 +47,7 @@ internal sealed class CuePadPanel(CueDeck deck, ShowMaster master, CueFocus focu
             Kit.EmptyState(
                 FontAwesomeIcon.Th,
                 "No cues yet",
-                "A cue is a timed change to the lights, furnishings and sky that plays for everyone here at the same moment. Make one with New cue, then add tracks to it in the Timeline panel.");
+                "A cue is a timed change to the lights, furnishings and sky. It plays for everyone here at the same moment. Make one with New cue, then add tracks to it in the Timeline panel.");
             return;
         }
 
@@ -81,13 +81,13 @@ internal sealed class CuePadPanel(CueDeck deck, ShowMaster master, CueFocus focu
         if (!theToolRowHasThem)
         {
             var whyNotRelease = master.WhyNotRelease;
-            if (Kit.IconTextButton(FontAwesomeIcon.Stop, "Stop all", "Stops every cue at once, for everyone. The scene goes straight back to how it was built.", whyNotRelease, Palette.Bad))
+            if (Kit.IconTextButton(FontAwesomeIcon.Stop, "Stop all", "Stops every cue for everyone. The scene snaps back.", whyNotRelease, Palette.Bad))
             {
                 master.StopAll();
             }
 
             Kit.NextInRow(Kit.IconTextButtonWidth(FontAwesomeIcon.History, "Reset to base") + Kit.Scaled(70f));
-            if (Kit.IconTextButton(FontAwesomeIcon.History, "Reset to base", "Stops every cue and fades the scene back to how it was built, over the time set next to this button.", whyNotRelease))
+            if (Kit.IconTextButton(FontAwesomeIcon.History, "Reset to base", "Stops every cue and fades back to the built scene.", whyNotRelease))
             {
                 master.ResetToBase();
             }
@@ -131,7 +131,7 @@ internal sealed class CuePadPanel(CueDeck deck, ShowMaster master, CueFocus focu
         }
 
         Kit.NextInRow(Kit.IconButtonWidth);
-        if (Kit.IconButton(FontAwesomeIcon.Terminal, "Make a game macro for Blackout, Stop all or Reset to base, to put on a hotbar. Right-click a pad for one that fires its cue."))
+        if (Kit.IconButton(FontAwesomeIcon.Terminal, "Hotbar macros for Blackout, Stop all and Reset to base"))
         {
             ImGui.OpenPopup(MacroMenu);
         }
@@ -376,7 +376,7 @@ internal sealed class CuePadPanel(CueDeck deck, ShowMaster master, CueFocus focu
             deck.Move(cue.Id, -1);
         }
 
-        Kit.Tip("Pads, and the keys that fire them, follow the order of the cues.");
+        Kit.Tip("Pads and keys follow cue order.");
         if (ImGui.MenuItem("Move later", string.Empty, false, deck.CanEdit && index < deck.Cues.Count - 1))
         {
             deck.Move(cue.Id, 1);

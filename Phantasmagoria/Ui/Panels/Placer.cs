@@ -52,7 +52,7 @@ internal sealed class Placer(
         ImGui.SameLine();
         if (bench.Placement.IsArmedBy(owner))
         {
-            if (Kit.Button("Stop placing", "Right-clicking in the world or pressing Esc stops it too."))
+            if (Kit.Button("Stop placing", "Or right-click, or press Esc."))
             {
                 bench.StopPlacing();
             }

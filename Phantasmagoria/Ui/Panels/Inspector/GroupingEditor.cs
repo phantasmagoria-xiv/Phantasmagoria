@@ -16,7 +16,7 @@ internal sealed class GroupingEditor(Workbench bench)
     {
         var selection = bench.Selection;
         Kit.Muted(facts.SharedGroup is { } shared ? $"In group {shared}" : facts.AnyIsGrouped ? "In more than one group" : "Not in a group");
-        Kit.Tip("A group is a folder in the outliner. A slash makes a folder inside a folder: Dance floor/Rig. A chase or pattern animation runs across the lights in the same folder.");
+        Kit.Tip("A folder in the outliner. Dance floor/Rig nests one. Chases run across a folder's lights.");
 
         var buttons = Kit.ButtonWidth("Group") + Kit.ButtonWidth("Ungroup") + ImGui.GetStyle().ItemSpacing.X * 2f;
         ImGui.SetNextItemWidth(MathF.Max(ImGui.GetContentRegionAvail().X - buttons, Kit.Scaled(80f)));

@@ -150,7 +150,7 @@ internal sealed class KeyframeEditor(CueDeck deck, CueWords words, SkyCatalogue 
     {
         var states = words.StatesOf(target.Item);
         var chosen = value.AsState;
-        PropertyGrid.Row("State", "The state the furnishing is switched to at this keyframe. It stays in it until the next keyframe, or until the cue is stopped.");
+        PropertyGrid.Row("State", "Holds until the next keyframe or the cue stops.");
         using var combo = ImRaii.Combo("##value", states.NameOf(chosen));
         if (combo)
         {

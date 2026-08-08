@@ -77,7 +77,7 @@ internal sealed class MotionEditor(Workbench bench, ClubKit club)
         changed = Cadences.Draw(ref rate, ref every, Motion.FastestCyclesPerSecond, "the item completes one cycle", club.Tempo is not null) ?? changed;
 
         var (phase, reversed) = (moving.Phase, moving.Reversed);
-        PropertyGrid.Row("Phase", "How far through its cycle the item starts. The Spread evenly button sets this for several items at once.");
+        PropertyGrid.Row("Phase", "Where in its cycle it starts.");
         if (ImGui.SliderFloat("##phase", ref phase, 0f, 0.999f, "%.2f"))
         {
             changed = "phase";
@@ -94,7 +94,7 @@ internal sealed class MotionEditor(Workbench bench, ClubKit club)
         {
             case MotionKind.Orbit:
                 var centre = moving.Centre;
-                PropertyGrid.Row("Centre", "The point each item circles, measured from where the item was placed: east, up, south.");
+                PropertyGrid.Row("Centre", "From where it was placed: east, up, south.");
                 if (ImGui.DragFloat3("##centre", ref centre, 0.05f, -Motion.FarthestFromRest, Motion.FarthestFromRest, "%.2f"))
                 {
                     changed = "centre";
@@ -179,7 +179,7 @@ internal sealed class MotionEditor(Workbench bench, ClubKit club)
 
         if (motion.Kind == MotionKind.Orbit)
         {
-            if (Kit.Button("Orbit the middle", "Each item circles the middle of the selection, so they turn together as one ring.", ids.Length > 1 ? null : "Select more than one item.")
+            if (Kit.Button("Orbit the middle", "They turn as one ring.", ids.Length > 1 ? null : "Select more than one item.")
                 && scene.CentreOf(ids.ToHashSet()) is { } middle)
             {
                 OrbitAbout(scene, ids, motion, middle);
@@ -194,7 +194,7 @@ internal sealed class MotionEditor(Workbench bench, ClubKit club)
         }
 
         var whyNotSpread = ids.Length < 2 ? "Select more than one item." : ids.Any(id => club.MotionOf(id) is null) ? "Some selected items have no motion." : null;
-        if (Kit.Button("Spread evenly", "Spaces the items evenly through the cycle, in the order they were added to the scene, so a ring of lamps circles evenly.", whyNotSpread))
+        if (Kit.Button("Spread evenly", "Through the cycle, in the order added.", whyNotSpread))
         {
             club.SpreadAlongTheirMotion(ids);
         }
