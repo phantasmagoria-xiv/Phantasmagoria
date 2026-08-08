@@ -12,7 +12,7 @@ internal sealed class LookShelf(Workbench bench, EnvironmentBoard board, LookSto
     public IReadOnlyList<SavedLook> Saved => store.Library.Looks;
 
     public string? WhyNot =>
-        board.IsHeldElsewhere ? "The environment is held elsewhere right now." : bench.WhyNoEditing(CapabilityId.EnvironmentOverride);
+        board.WhyHeld ?? bench.WhyNoEditing(CapabilityId.EnvironmentOverride);
 
     // The saved look the stage wears just now, when it wears one unchanged.
     public string? WornName

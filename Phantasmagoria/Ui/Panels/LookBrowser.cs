@@ -35,9 +35,9 @@ internal sealed class LookBrowser(Workbench bench, EnvironmentBoard board, LookS
 
     public void Draw()
     {
-        if (board.IsHeldElsewhere)
+        if (board.WhyHeld is { } held)
         {
-            Kit.Notice(FontAwesomeIcon.Lock, "The environment is held elsewhere right now.", Palette.Caution);
+            Kit.Notice(FontAwesomeIcon.Lock, held, Palette.Caution);
             return;
         }
 
@@ -162,17 +162,10 @@ internal sealed class LookBrowser(Workbench bench, EnvironmentBoard board, LookS
     private void DrawZones()
     {
         Kit.Heading("Zones");
-        Kit.MutedWrapped($"A zone is a part of the stage with its own environment. Each guest sees it based on where they're standing, and it fades in as they walk into it. {bench.Scene.Zones.Count} of {SceneBudget.Zones} used.");
-        var whyNot = bench.WhyNoZone;
-        if (Kit.IconTextButton(FontAwesomeIcon.StreetView, "Add at my feet", null, whyNot))
+        Kit.MutedWrapped("A zone gives part of the stage its own environment.");
+        if (Kit.IconTextButton(FontAwesomeIcon.Bullseye, "Zones"))
         {
-            bench.AddZoneAtMyFeet();
-        }
-
-        ImGui.SameLine();
-        if (Kit.IconTextButton(FontAwesomeIcon.MousePointer, "Place in the world", "Click in the world to put a zone there.", whyNot))
-        {
-            bench.PlaceAZone();
+            bench.ShowPanel("Zones");
         }
     }
 

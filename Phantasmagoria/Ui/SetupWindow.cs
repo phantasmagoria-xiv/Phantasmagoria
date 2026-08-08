@@ -29,6 +29,7 @@ internal sealed class SetupWindow : ThemedWindow
     private readonly HouseVouching vouching;
     private readonly Action openStudio;
     private readonly Action openPlaybill;
+    private readonly CacheFolderPicker cacheFolder;
     private SetupStep step;
     private SetupFacts seen = SetupFacts.Unlinked;
     private bool hasBeenOffered;
@@ -37,7 +38,7 @@ internal sealed class SetupWindow : ThemedWindow
     private string characterNickname = string.Empty;
     private DateTime askedToAdd = DateTime.MinValue;
 
-    public SetupWindow(SetupStore store, LanternLink link, ConsentGate consent, HouseVouching vouching, IPluginLog log, Action openStudio, Action openPlaybill)
+    public SetupWindow(SetupStore store, LanternLink link, ConsentGate consent, HouseVouching vouching, CacheFolder cache, IPluginLog log, Action openStudio, Action openPlaybill)
         : base("Phantasmagoria — setup###phantasmagoria-setup", log, ImGuiWindowFlags.NoCollapse)
     {
         this.store = store;
@@ -46,6 +47,7 @@ internal sealed class SetupWindow : ThemedWindow
         this.vouching = vouching;
         this.openStudio = openStudio;
         this.openPlaybill = openPlaybill;
+        cacheFolder = new CacheFolderPicker(cache);
         Size = new Vector2(640f, 540f);
         SizeCondition = ImGuiCond.FirstUseEver;
         SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(520f, 400f) };
@@ -134,6 +136,7 @@ internal sealed class SetupWindow : ThemedWindow
         SetupStep.Link => "Link this device",
         SetupStep.Character => "This character",
         SetupStep.Choices => "Your choices",
+        SetupStep.Storage => "Downloads",
         _ => "Done",
     };
 
@@ -193,6 +196,11 @@ internal sealed class SetupWindow : ThemedWindow
                 break;
             case SetupStep.Choices:
                 DrawTheChoices();
+                break;
+            case SetupStep.Storage:
+                ImGui.TextWrapped("Choose where the service keeps what it downloads. The folder it uses now is fine for most people, so you can press Next. You can change it any time in Settings, on the Storage tab.");
+                ImGui.Spacing();
+                cacheFolder.Draw();
                 break;
             default:
                 DrawTheSummary(facts);
@@ -270,6 +278,8 @@ internal sealed class SetupWindow : ThemedWindow
         ImGui.Spacing();
         ImGui.TextWrapped("First, link this device to your account on Lantern, the server Phantasmagoria talks to. The button opens the Phantasmagoria website in your browser. Sign in there with Discord and approve the code this window shows. You'll never type a password into the game.");
         Kit.MutedWrapped("The first time, the website also asks you to prove on the Lodestone that one character is yours.");
+        ImGui.Spacing();
+        DrawPenumbra();
         ImGui.Spacing();
         var hasFailed = hasTriedLinking && link.LastProblem is not null;
         DrawTheLastProblem();
@@ -460,7 +470,25 @@ internal sealed class SetupWindow : ThemedWindow
             Joining.Never => "Venues open to everyone: never.",
             _ => "Venues open to everyone: asked on first visit.",
         });
+        Row(HasPenumbra(), HasPenumbra() ? "Penumbra installed." : NeedsPenumbra);
         DrawTheLastProblem();
+    }
+
+    private const string NeedsPenumbra = "Phantasmagoria needs the Penumbra plugin for everything to work: without it you won't see posters, text signs, a group's own models or pictures on furnishings. Install it from /xlplugins.";
+
+    // Penumbra is how the game is handed the service's own pictures and models.
+    public Func<bool> HasPenumbra { get; set; } = () => true;
+
+    private void DrawPenumbra()
+    {
+        if (HasPenumbra())
+        {
+            Row(true, "Penumbra installed.");
+        }
+        else
+        {
+            Kit.Notice(FontAwesomeIcon.ExclamationTriangle, NeedsPenumbra, Palette.Caution);
+        }
     }
 
     private void DrawHosting()

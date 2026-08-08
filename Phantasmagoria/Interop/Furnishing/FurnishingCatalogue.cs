@@ -51,13 +51,30 @@ internal sealed class FurnishingCatalogue
 
     public IReadOnlyList<CatalogueEntry> KeptOut => keptOut;
 
-    public bool Allows(FurnishingModel model) => allowedByModel.ContainsKey(model.Plain);
+    // Signs are drawn from the game's own fonts, so any may be shown.
+    public bool Allows(FurnishingModel model) => model.IsText || allowedByModel.ContainsKey(model.Plain);
+
+    public Func<string, string?> PictureName { get; set; } = _ => null;
+
+    public Func<string, string?> ModelName { get; set; } = _ => null;
+
+    // Changes whenever pictures' and models' names may have, so the outline is named again.
+    public Func<object?> NamesKnown { get; set; } = () => null;
 
     public string NameOf(FurnishingModel model) =>
         model.IsScenery ? SceneryCatalogue.PrettyName(model.ScenePath ?? "scenery.mdl")
-        : model.IsPoster ? "Poster"
-        : model.IsMade ? "Model"
+        : model.IsPoster ? model.Picture is { } picture && PictureName(picture) is { } pictureName ? $"Poster “{pictureName}”" : "Poster"
+        : model.Text is { } sign ? SignName(sign.Words)
+        : model.IsMade ? model.Shape is { } shape && ModelName(shape) is { } modelName ? modelName : "Model"
         : allowedByModel.TryGetValue(model.Plain, out var entry) ? entry.Name : model.SharedGroupPath;
+
+    private static string SignName(string words)
+    {
+        const int Shortest = 24;
+        var first = words.Split('\n')[0].Trim();
+        var more = first.Length > Shortest || words.Contains('\n');
+        return $"Text \u201c{(first.Length > Shortest ? first[..Shortest] : first)}{(more ? "\u2026" : string.Empty)}\u201d";
+    }
 
     public uint? IconOf(FurnishingModel model) =>
         allowedByModel.TryGetValue(model.Plain, out var entry) ? entry.IconId : null;

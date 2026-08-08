@@ -16,6 +16,17 @@ internal static class ReleaseNotes
     // Newest first, and only what someone using the plugin would notice.
     public static readonly Release[] All =
     [
+        new("0.10",
+        [
+            Highlight("Added text signs in the game's fonts."),
+            Entry("Guests can turn signs off.", 1),
+            Highlight("Venues you have visited now load from a cache, a few things each frame."),
+            Entry("Added a Storage page in settings.", 1),
+            Entry("Reworked the yard editor. A yard is now kept to its own plot."),
+            Entry("Added a Zones panel."),
+            Entry("The plugin now says when Penumbra is missing."),
+            Entry("Lowered the furnishing limit to 512."),
+        ]),
         new("0.9",
         [
             Highlight("Added the workshop: venues share pictures, models, prefabs and whole scenes."),

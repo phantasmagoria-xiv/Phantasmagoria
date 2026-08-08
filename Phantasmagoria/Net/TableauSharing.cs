@@ -6,6 +6,7 @@ using Phantasmagoria.Core.Cues;
 using Phantasmagoria.Core.Lantern;
 using Phantasmagoria.Core.Scenes;
 using Phantasmagoria.Core.Studio;
+using Phantasmagoria.Diagnostics;
 using Phantasmagoria.Interop.Staging;
 using Phantasmagoria.Storage;
 using Wire = Phantasmagoria.V1;
@@ -25,6 +26,8 @@ internal sealed class TableauSharing : IDisposable
     private readonly SceneRealiser realiser;
     private readonly SharedCopyStore copies;
     private readonly ConsentGate consent;
+    private readonly VenueCache venues;
+    private Guid? forgottenVenue;
     private readonly ConcurrentQueue<Action> arrivals = new();
     private readonly Stopwatch sinceLastLiveEdit = Stopwatch.StartNew();
     private SharedCopy? copy;
@@ -41,8 +44,10 @@ internal sealed class TableauSharing : IDisposable
     private Wire.SceneKinds accepting = new();
     private (string? StageKey, Holding Holding) held;
 
-    public TableauSharing(IFramework framework, LanternLink link, LiveLink live, SceneRealiser realiser, SharedCopyStore copies, ConsentGate consent)
+    public TableauSharing(IFramework framework, LanternLink link, LiveLink live, SceneRealiser realiser, SharedCopyStore copies, ConsentGate consent, VenueCache venues)
     {
+        this.venues = venues;
+        live.Have = () => Stage is { } stage ? venues.Peek(stage)?.Digest ?? string.Empty : string.Empty;
         this.framework = framework;
         this.link = link;
         this.live = live;
@@ -53,6 +58,11 @@ internal sealed class TableauSharing : IDisposable
     }
 
     public SharedStage? Stage { get; private set; }
+
+    public Func<bool> PreloadTheWard { get; set; } = () => true;
+
+    // How the last snapshot arrived, for the Diagnostics page.
+    public string LastArrival { get; private set; } = "Nothing yet";
 
     // The venue whose stage the player stands on, joined or not. Who may edit here is asked of this, never of Stage.
     public SharedStage? VenueHere { get; private set; }
@@ -113,7 +123,8 @@ internal sealed class TableauSharing : IDisposable
             return;
         }
 
-        var scene = realiser.Editor.Current;
+        var scene = realiser.Land is { } land ? land.KeptTo(realiser.Editor.Current) : realiser.Editor.Current;
+        var leftOut = realiser.Land is { } yard ? yard.OffTheLand(realiser.Editor.Current).Count() : 0;
         var basedOn = latestOnLantern;
         IsBusy = true;
         link.Do(async (lantern, cancellation) =>
@@ -124,7 +135,9 @@ internal sealed class TableauSharing : IDisposable
                 arrivals.Enqueue(() => WhenStillOn(stage, () =>
                 {
                     Remember(stage, revision, scene);
-                    Notice = $"Published as revision {revision}.";
+                    Notice = leftOut > 0
+                        ? $"Published as revision {revision}, leaving out {leftOut} {(leftOut == 1 ? "thing" : "things")} off the plot."
+                        : $"Published as revision {revision}.";
                 }));
             }
             catch (StaleTableauException stale)
@@ -144,6 +157,7 @@ internal sealed class TableauSharing : IDisposable
 
     private void OnFrameworkUpdate(IFramework _)
     {
+        using var timed = FrameClock.Measure("Venue sharing");
         while (arrivals.TryDequeue(out var arrival))
         {
             arrival();
@@ -152,6 +166,7 @@ internal sealed class TableauSharing : IDisposable
         var venueHere = SharedStage.Of(realiser.Stage, link.Here, link.Me);
         consent.Notice(venueHere, realiser.IsOnThePremises);
         VenueHere = venueHere;
+        KeepOnlyWhatThePlayerJoins(venueHere);
         HoldOnlyWhatThePlayerMay(venueHere);
         var standingOn = consent.IsJoined ? venueHere : null;
         if (standingOn != Stage)
@@ -190,7 +205,31 @@ internal sealed class TableauSharing : IDisposable
         NoticeTheLine();
     }
 
-    // The editor is emptied before a closed stage is shown, on leaving it, and when consent is withdrawn; nothing of it stays on this computer.
+    // Kept venue scenes are read ahead for the ward, and a venue the player leaves or declines takes its own with it.
+    private void KeepOnlyWhatThePlayerJoins(SharedStage? venueHere)
+    {
+        if (venueHere is null)
+        {
+            return;
+        }
+
+        if (PreloadTheWard() && venueHere.StageKey.IndexOf("-plot", StringComparison.Ordinal) is > 0 and var plot)
+        {
+            venues.PreloadTheWard(venueHere.StageKey[..plot]);
+        }
+
+        if (consent.Visit is { Attendance: Attendance.Left or Attendance.Declined } && forgottenVenue != venueHere.VenueId)
+        {
+            forgottenVenue = venueHere.VenueId;
+            venues.Forget(venueHere.VenueId);
+        }
+        else if (consent.IsJoined)
+        {
+            forgottenVenue = null;
+        }
+    }
+
+    // The editor is emptied before a closed stage is shown, on leaving it, and when consent is withdrawn. Nothing of it stays among the player's own scenes.
     private void HoldOnlyWhatThePlayerMay(SharedStage? venueHere)
     {
         var now = (StageKey: realiser.Stage?.Key, Holding: StudioAccess.HoldingAt(venueHere, consent.IsJoined));
@@ -317,6 +356,7 @@ internal sealed class TableauSharing : IDisposable
         }
 
         accepting = WireOf(consent.Book.Grants);
+        venues.Begin(stage);
         live.Attend(stage.VenueId, stage.StageName, accepting);
         Ask(replacingLocalChanges: false);
     }
@@ -379,7 +419,7 @@ internal sealed class TableauSharing : IDisposable
     private bool Settle(SharedStage stage, long revision, Scene published, bool replacingLocalChanges)
     {
         var local = realiser.Editor.Current;
-        if (SharedCopy.DigestOf(published) == SharedCopy.DigestOf(local))
+        if (ReferenceEquals(published, local) || SharedCopy.DigestOf(published) == SharedCopy.DigestOf(local))
         {
             Remember(stage, revision, local);
             return true;
@@ -396,6 +436,36 @@ internal sealed class TableauSharing : IDisposable
         return false;
     }
 
+    // The stage a snapshot shows: the kept copy when Lantern says it is still current, else what it sent, which is kept.
+    private Scene? ShownBy(SharedStage stage, Wire.Snapshot snapshot)
+    {
+        using var timed = FrameClock.Measure("Reading a venue's scene");
+        if (snapshot.Unchanged)
+        {
+            if (venues.Take(stage) is { } kept && kept.Digest == snapshot.Digest)
+            {
+                LastArrival = $"Revision {snapshot.Revision} from this computer: Lantern sent only that it hadn't changed";
+                return kept.Scene;
+            }
+
+            venues.Forget(stage.VenueId);
+            live.Leave();
+            live.Attend(stage.VenueId, stage.StageName, accepting);
+            return null;
+        }
+
+        var shown = TableauWire.FromWire(snapshot.Tableau ?? new Wire.Tableau());
+        if (!SceneBudget.Admits(shown))
+        {
+            Notice = "This version of the plugin can't read what's being shown here. Check for a plugin update.";
+            return null;
+        }
+
+        LastArrival = $"Revision {snapshot.Revision} downloaded whole ({snapshot.Tableau?.CalculateSize() ?? 0:N0} bytes) and kept for next time";
+        venues.Keep(stage, snapshot.Digest, snapshot.Revision, snapshot.Tableau ?? new Wire.Tableau(), shown);
+        return shown;
+    }
+
     private void Hear(Wire.Envelope envelope)
     {
         if (Stage is not { } stage)
@@ -408,10 +478,8 @@ internal sealed class TableauSharing : IDisposable
             case Wire.Envelope.BodyOneofCase.Snapshot when IsOf(stage, envelope.Snapshot):
                 heardFromTheRoom = true;
                 Playing = CueWire.FromWire(envelope.Snapshot.Playing);
-                var shown = TableauWire.FromWire(envelope.Snapshot.Tableau ?? new Wire.Tableau());
-                if (!SceneBudget.Admits(shown))
+                if (ShownBy(stage, envelope.Snapshot) is not { } shown)
                 {
-                    Notice = "This version of the plugin can't read what's being shown here. Check for a plugin update.";
                     return;
                 }
 

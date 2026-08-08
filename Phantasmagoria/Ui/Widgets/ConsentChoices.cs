@@ -33,6 +33,7 @@ internal static class ConsentChoices
         SceneKind.Blocking => "Let scenes block where I can walk",
         SceneKind.Pictures => "Pictures the hosts uploaded",
         SceneKind.Models => "Models the hosts uploaded",
+        SceneKind.Text => "Text signs",
         SceneKind.Flashing => "Flashing and strobing lights",
         _ => kind.ToString(),
     };
@@ -71,6 +72,11 @@ internal static class ConsentChoices
             {
                 Kit.Tip("3D models a venue's own hosts uploaded. When it's off, they're left out of the scene.");
                 DrawAdult(consent, consent.Book.Grants.Pictures || allowed);
+            }
+
+            if (kind == SceneKind.Text)
+            {
+                Kit.Tip("Words the hosts place in the world as signs. When it's off, they're left out of the scene.");
             }
 
             if (kind == SceneKind.Blocking)

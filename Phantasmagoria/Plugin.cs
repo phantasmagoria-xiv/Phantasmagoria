@@ -37,6 +37,8 @@ public sealed class Plugin : IDalamudPlugin
     private const string TableauFolderName = "tableaux";
     private const string LanternSettingsFileName = "lantern.json";
     private const string ConsentFileName = "consent.json";
+    private const string LoadingFileName = "loading.json";
+    private const string VenueFolderName = "venues";
     private const int TransitionLogCapacity = 30;
 
     private readonly IDalamudPluginInterface pluginInterface;
@@ -64,6 +66,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly CharacterEffectDetacher effectDetacher;
     private readonly GoboProjector gobos;
     private readonly PictureCache pictures;
+    private readonly CacheFolder cache;
     private readonly SceneryCatalogue sceneryCatalogue;
     private readonly PenumbraLink penumbra;
     private readonly CoveredItems coveredItems;
@@ -72,6 +75,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly MovingTextures movingOnModels;
     private readonly ModelCache groupModels;
     private readonly ModelPortraits portraits;
+    private readonly SignPanels signs;
     private readonly WorkshopCache workshop;
     private readonly ModelStage modelStage;
     private readonly PhantasmCommand command;
@@ -105,6 +109,8 @@ public sealed class Plugin : IDalamudPlugin
         var panic = new PanicLatch();
         var crashMarker = new CrashMarker(Path.Combine(pluginInterface.ConfigDirectory.FullName, CrashMarkerFileName));
         var transitions = new TransitionLog(TransitionLogCapacity, () => DateTimeOffset.UtcNow);
+        WarmUpTheCodecs();
+        cache = new CacheFolder(new LoadingChoicesStore(Path.Combine(pluginInterface.ConfigDirectory.FullName, LoadingFileName), log), pluginInterface.ConfigDirectory.FullName, log);
         var furnishingCatalogue = new FurnishingCatalogue(data);
         sceneryCatalogue = new SceneryCatalogue(Path.Combine(pluginInterface.ConfigDirectory.FullName, SceneryCatalogueFileName), data, log);
         var scenery = new SceneryStage(sceneryCatalogue, capabilities, transitions, log);
@@ -112,18 +118,20 @@ public sealed class Plugin : IDalamudPlugin
             new LanternSettingsStore(Path.Combine(pluginInterface.ConfigDirectory.FullName, LanternSettingsFileName), log),
             Dalamud.Utility.Util.OpenLink,
             log);
-        pictures = new PictureCache(Path.Combine(pluginInterface.ConfigDirectory.FullName, PictureFolderName), lantern, () => sharing?.VenueHere?.VenueId, log);
+        pictures = new PictureCache(cache.PathOf(PictureFolderName), lantern, () => sharing?.VenueHere?.VenueId, log);
         gobos = new GoboProjector(textures, data, pictures, log);
         penumbra = new PenumbraLink(pluginInterface, log);
         ForgetOldPosters(Path.Combine(pluginInterface.ConfigDirectory.FullName, OldPosterFolderName));
-        var pictureFiles = new PictureTextures(Path.Combine(pluginInterface.ConfigDirectory.FullName, AssetFolderName), textures, readback, pictures);
+        var pictureFiles = new PictureTextures(cache.PathOf(AssetFolderName), textures, readback, pictures);
         var posterAssets = new PosterAssets(data, pictureFiles, penumbra, log);
         coveredItems = new CoveredItems(data, pictureFiles, penumbra, log);
         movingOnPosters = new MovingTextures(gobos, pictureFiles);
         movingOnFurnishings = new MovingTextures(gobos, pictureFiles);
         var furnishings = new FurnishingStage(new SharedGroupFunctions(scanner, capabilities), furnishingCatalogue, coveredItems, movingOnFurnishings, capabilities, transitions, log);
-        var posters = new PosterStage(posterAssets, movingOnPosters, capabilities, transitions, log);
-        groupModels = new ModelCache(Path.Combine(pluginInterface.ConfigDirectory.FullName, ModelFolderName), lantern, () => sharing?.VenueHere?.VenueId, log);
+        var posters = new PosterStage(posterAssets, signs = new SignPanels(data, pictureFiles, log), movingOnPosters, capabilities, transitions, log);
+        groupModels = new ModelCache(cache.PathOf(ModelFolderName), lantern, () => sharing?.VenueHere?.VenueId, log);
+        (furnishingCatalogue.PictureName, furnishingCatalogue.ModelName) = (pictures.NameOf, groupModels.NameOf);
+        furnishingCatalogue.NamesKnown = () => (pictures.NamesKnown, groupModels.NamesKnown);
         portraits = new ModelPortraits(groupModels, pictures, textures, readback, log);
         var modelAssets = new ModelAssets(data, pictureFiles, groupModels, penumbra, log);
         movingOnModels = new MovingTextures(gobos, pictureFiles);
@@ -181,13 +189,17 @@ public sealed class Plugin : IDalamudPlugin
         pictures.FromTheWorkshop = () => workshop.Pictures;
         groupModels.FromTheWorkshop = () => workshop.Models;
         realiser.Admit = scene => workshop.Shelf.Applied(consent.Admit(scene), consent.Book.Grants.Adult && lantern.Me?.IsAdult == true).Without(selection.Hidden);
+        realiser.ObjectsPerFrame = () => cache.Choices.ObjectsPerFrame;
+        var venues = new VenueCache(cache.PathOf(VenueFolderName), log) { Warm = scene => WarmUp(scene, sceneryCatalogue, groupModels) };
         sharing = new TableauSharing(
             framework,
             lantern,
             liveLink,
             realiser,
             new SharedCopyStore(Path.Combine(pluginInterface.ConfigDirectory.FullName, TableauFolderName), log),
-            consent);
+            consent,
+            venues);
+        sharing.PreloadTheWard = () => cache.Choices.PreloadTheWard;
         reporter = new ClientReporter(framework, lantern, sharing, consent, realiser, capabilities);
         cueDeck = new CueDeck(realiser, sharing, director) { RestingStateOf = model => furnishingCatalogue.StatesOf(model).Resting };
         realiser.Perform = cueDeck.Perform;
@@ -234,7 +246,10 @@ public sealed class Plugin : IDalamudPlugin
             coveredItems,
             groupModels,
             portraits,
-            () => modelAssets.WhyNot);
+            () => modelAssets.WhyNot,
+            signs,
+            cache,
+            venues);
         framework.Update += TellLanternWhereWeAre;
         playbillEntry = new PlaybillEntry(dtrBar, framework, consent, suite.Playbill.Toggle);
         command = new PhantasmCommand(
@@ -290,6 +305,7 @@ public sealed class Plugin : IDalamudPlugin
 
     private void TellLanternWhereWeAre(IFramework _)
     {
+        using var timed = FrameClock.Measure("Lantern");
         lantern.Notice(liveState.Location, playerState.ContentId);
         lantern.KeepAnnouncementsCurrent(announcement => chat.Print(AnnouncementBanner.ChatLine(announcement)));
         VouchForTheHousesOfThisCharacter();
@@ -298,6 +314,30 @@ public sealed class Plugin : IDalamudPlugin
         if (groupModels.DropTakenDown() is { Count: > 0 } gone)
         {
             modelStage.TakeDown(gone);
+        }
+    }
+
+    // The first scene read pays for setting up the readers. That happens here, away from the frame, not on arrival.
+    private static void WarmUpTheCodecs() => Task.Run(() =>
+    {
+        TableauCodec.FromJson(TableauCodec.ToJson(Scene.Empty));
+        TableauWire.FromBytes(TableauWire.ToBytes(Scene.Empty));
+        SharedCopy.DigestOf(Scene.Empty);
+    });
+
+    // What a kept venue scene will need, read ahead so arriving there doesn't wait on it.
+    private static void WarmUp(Scene scene, SceneryCatalogue scenery, ModelCache models)
+    {
+        foreach (var model in scene.Furnishings.Select(item => item.Model))
+        {
+            if (model is { IsScenery: true, ScenePath: { } path })
+            {
+                scenery.BoundsOf(path);
+            }
+            else if (model is { IsMade: true, Shape: { } shape })
+            {
+                models.ShapeOf(shape);
+            }
         }
     }
 
@@ -341,6 +381,7 @@ public sealed class Plugin : IDalamudPlugin
 
     public void Dispose()
     {
+        portraits.Dispose();
         pluginInterface.UiBuilder.OpenConfigUi -= suite.Settings.Toggle;
         pluginInterface.UiBuilder.OpenMainUi -= suite.ToggleTheRightWindow;
         pluginInterface.UiBuilder.Draw -= suite.DrawInTheWorld;

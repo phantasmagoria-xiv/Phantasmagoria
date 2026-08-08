@@ -5,6 +5,7 @@ public enum SetupStep
     Link,
     Character,
     Choices,
+    Storage,
     Done,
 }
 

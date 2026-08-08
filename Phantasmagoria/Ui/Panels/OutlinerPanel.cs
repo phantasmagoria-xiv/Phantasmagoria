@@ -2,6 +2,7 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
+using Phantasmagoria.Core.Furnishings;
 using Phantasmagoria.Core.Scenes;
 using Phantasmagoria.Core.Studio;
 using Phantasmagoria.Interop.Furnishing;
@@ -26,6 +27,7 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
 
     private string words = string.Empty;
     private OutlineKind? kindShown;
+    private bool onlyText;
     private int? tagShown;
     private IReadOnlyList<OutlineRow> rows = [];
     private IReadOnlySet<string> folders = new HashSet<string>();
@@ -89,7 +91,7 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
     private void FollowTheOutline()
     {
         var (items, kept) = (bench.Outline, bench.Kept);
-        filter = new OutlineFilter(words, kindShown, tagShown);
+        filter = new OutlineFilter(words, kindShown, tagShown, onlyText);
         if (ReferenceEquals(rowsFor.Items, items) && rowsFor.Filter == filter && ReferenceEquals(rowsFor.Kept, kept))
         {
             return;
@@ -144,7 +146,12 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
         }
 
         DrawKindChip("All", null, "Show every kind of item");
-        DrawKindChip("Furnishings", OutlineKind.Furnishing, "Show only furnishings");
+        DrawKindChip("Furnishings", OutlineKind.Furnishing, "Show only furnishings, with text, pictures and models");
+        if (bench.Scene.Furnishings.Exists(item => item.Model.IsText) || onlyText)
+        {
+            DrawKindChip("Text", OutlineKind.Furnishing, "Text signs only", text: true);
+        }
+
         DrawKindChip("Lights", OutlineKind.Light, null);
         DrawKindChip("Effects", OutlineKind.Effect, null);
         if (bench.Scene.Zones.Count > 0 || kindShown == OutlineKind.Zone)
@@ -153,20 +160,20 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
         }
     }
 
-    private void DrawKindChip(string label, OutlineKind? kind, string tip)
+    private void DrawKindChip(string label, OutlineKind? kind, string? tip, bool text = false)
     {
         if (kind is not null)
         {
             Kit.NextInRow(Kit.ButtonWidth(label));
         }
 
-        var lit = kindShown == kind;
+        var lit = kindShown == kind && onlyText == text;
         using var fill = ImRaii.PushColor(ImGuiCol.Button, lit ? Palette.Faded(Palette.Accent, 0.3f) : Palette.Lifted);
         using var ink = ImRaii.PushColor(ImGuiCol.Text, lit ? Palette.Accent : Palette.Muted);
         using var round = ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, ImGui.GetFrameHeight() / 2f);
         if (ImGui.Button(label))
         {
-            kindShown = kind;
+            (kindShown, onlyText) = (kind, text);
         }
 
         Kit.Tip(tip);
@@ -468,7 +475,8 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
             }
             else
             {
-                DrawIcon(canvas, IconOf(row.Kind), new Vector2(x, textTop), outOfSight ? Palette.Faded(TintOf(row.Kind), 0.5f) : TintOf(row.Kind));
+                var icon = row.Model is { } placed ? IconOf(placed) : IconOf(row.Kind);
+                DrawIcon(canvas, icon, new Vector2(x, textTop), outOfSight ? Palette.Faded(TintOf(row.Kind), 0.5f) : TintOf(row.Kind));
             }
 
             x += iconSide + style.ItemInnerSpacing.X;
@@ -508,6 +516,13 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
             canvas.AddCircleFilled(centre, Kit.Scaled(3.5f), Palette.Packed(new Vector4(colour, 1f)));
         }
     }
+
+    public static FontAwesomeIcon IconOf(FurnishingModel model) =>
+        model.IsText ? FontAwesomeIcon.Font
+        : model.IsPoster ? FontAwesomeIcon.Image
+        : model.IsMade ? FontAwesomeIcon.Cube
+        : model.IsScenery ? FontAwesomeIcon.Mountain
+        : FontAwesomeIcon.Couch;
 
     private static FontAwesomeIcon IconOf(OutlineKind kind) => kind switch
     {
@@ -616,7 +631,7 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
         }
 
         // A filter would hide a folder with nothing in it, and it is about to be named where it appears.
-        (words, kindShown, tagShown) = (string.Empty, null, null);
+        (words, kindShown, tagShown, onlyText) = (string.Empty, null, null, false);
         var gesture = Gesture.AcrossActions($"new folder {++foldersMade}");
         if (holding is { Folder: { } inner })
         {

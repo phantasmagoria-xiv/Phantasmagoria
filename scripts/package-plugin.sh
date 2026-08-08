@@ -22,6 +22,7 @@ jq --arg home "${PLUGIN_HOME_URL:-$public_url}" \
    --arg link "${PLUGIN_DOWNLOAD_URL:-$public_url/plugin/Phantasmagoria.zip}" \
    --arg icon "${PLUGIN_ICON_URL:-$public_url/plugin/icon.png}" \
    --argjson now "$(date +%s)" \
+   --arg changelog "${RELEASE_NOTES:-}" \
    '[{
       Author,
       Name,
@@ -37,6 +38,7 @@ jq --arg home "${PLUGIN_HOME_URL:-$public_url}" \
       IsHide: false,
       IsTestingExclusive: false,
       LastUpdate: $now,
+      Changelog: (if $changelog == "" then null else $changelog end),
       DownloadLinkInstall: $link,
       DownloadLinkUpdate: $link,
       DownloadLinkTesting: $link

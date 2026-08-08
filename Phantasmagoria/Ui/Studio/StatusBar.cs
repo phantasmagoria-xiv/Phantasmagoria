@@ -11,8 +11,8 @@ using Phantasmagoria.Ui.Widgets;
 
 namespace Phantasmagoria.Ui.Studio;
 
-// The studio's bottom row: whether the work is saved and published, how full the stage is, and what the flash limiter is doing.
-internal sealed class StatusBar(Workbench bench, TableauSharing sharing, LiveStateController liveState, ClubKit club)
+// The studio's bottom row, read left to right: is it saved here, what do guests see, and how full is the stage.
+internal sealed class StatusBar(Workbench bench, TableauSharing sharing, LiveStateController liveState)
 {
     private static readonly (string Noun, FontAwesomeIcon Icon)[] Budgets =
     [
@@ -29,10 +29,10 @@ internal sealed class StatusBar(Workbench bench, TableauSharing sharing, LiveSta
         var showsTheStage = bench.Stage is not null && !bench.IsClosed;
         var gauges = showsTheStage ? GaugesOf(bench.Scene) : [];
         var spacing = ImGui.GetStyle().ItemSpacing.X;
-        var limiter = LimiterText();
-        var limiterWidth = Kit.IconWidth(FontAwesomeIcon.ShieldAlt) + ImGui.GetStyle().ItemInnerSpacing.X + ImGui.CalcTextSize(limiter).X;
-        var worded = gauges.Sum(gauge => ImGui.CalcTextSize(Worded(gauge.Noun, gauge.Gauge)).X + spacing * 2f);
-        var inWords = worded + limiterWidth <= ImGui.GetContentRegionAvail().X * 0.6f;
+        var mix = showsTheStage ? FurnishingMix.Of(bench.Scene).Select((kind, at) => (kind.Noun, kind.Count, Icon: MixIcons[at])).Where(kind => kind.Count > 0).ToArray() : [];
+        var mixWidth = mix.Sum(kind => Kit.IconWidth(kind.Icon) + ImGui.GetStyle().ItemInnerSpacing.X + ImGui.CalcTextSize(kind.Count.ToString()).X + spacing);
+        var worded = mixWidth + gauges.Sum(gauge => ImGui.CalcTextSize(Worded(gauge.Noun, gauge.Gauge)).X + spacing * 2f);
+        var inWords = worded <= ImGui.GetContentRegionAvail().X * 0.6f;
         var budgets = inWords ? worded : gauges.Length * (Meter.Width + spacing);
 
         using var table = ImRaii.Table("status", 2, ImGuiTableFlags.NoSavedSettings);
@@ -42,14 +42,16 @@ internal sealed class StatusBar(Workbench bench, TableauSharing sharing, LiveSta
         }
 
         ImGui.TableSetupColumn("standing", ImGuiTableColumnFlags.WidthStretch);
-        ImGui.TableSetupColumn("budgets", ImGuiTableColumnFlags.WidthFixed, budgets + limiterWidth);
+        ImGui.TableSetupColumn("budgets", ImGuiTableColumnFlags.WidthFixed, budgets);
         ImGui.TableNextRow();
         ImGui.TableNextColumn();
         DrawStanding();
         ImGui.TableNextColumn();
-        DrawBudgets(gauges, inWords, spacing);
-        DrawLimiter(limiter);
+        DrawBudgets(gauges, inWords ? mix : [], spacing, inWords);
     }
+
+    // In the order FurnishingMix gives the kinds.
+    private static readonly FontAwesomeIcon[] MixIcons = [FontAwesomeIcon.Couch, FontAwesomeIcon.Mountain, FontAwesomeIcon.Font, FontAwesomeIcon.Image, FontAwesomeIcon.Cube];
 
     private static (string Noun, FontAwesomeIcon Icon, BudgetGauge Gauge)[] GaugesOf(Scene scene) =>
     [
@@ -83,10 +85,12 @@ internal sealed class StatusBar(Workbench bench, TableauSharing sharing, LiveSta
             return;
         }
 
-        ImGui.TextColored(bench.HasUnsavedChanges ? Palette.Muted : Palette.Good, bench.HasUnsavedChanges ? "Saving…" : "Saved");
-        Kit.Tip("Your work on this scene is saved on this computer as you go.");
+        var saved = !bench.HasUnsavedChanges;
+        Labelled(FontAwesomeIcon.Save, saved ? Palette.Good : Palette.Muted, saved ? "Saved on this PC" : "Saving…");
+        Kit.Tip("Your work on this scene is kept on this computer as you go. Saving here doesn't share it: the next part says what guests see.");
         Dot();
         DrawPublished();
+        DrawOffThePlot();
 
         if (bench.Notice is { } notice)
         {
@@ -101,20 +105,38 @@ internal sealed class StatusBar(Workbench bench, TableauSharing sharing, LiveSta
     {
         if (sharing.Stage is not { } shared)
         {
-            Kit.Muted("Local only");
-            Kit.Tip("This house isn't a venue of one of your groups, so only you see it. To share it, register it in Settings, on the Lantern tab.");
+            Labelled(FontAwesomeIcon.UserLock, Palette.Muted, "Only you see this");
+            Kit.Tip("This house isn't a venue of one of your groups, so nobody else sees it. To share it, register it in Settings, on the Lantern tab.");
             return;
         }
 
         var standing = sharing.Standing;
         var inStep = standing == Core.Lantern.Standing.InStep;
-        ImGui.TextColored(
-            sharing.IsBusy ? Palette.Muted : inStep ? Palette.Text : Palette.Caution,
-            sharing.IsBusy ? "Asking Lantern…" : SharingPhrases.InBrief(standing, sharing.IsEditingLive, sharing.LatestOnLantern));
-        Kit.Tip(SharingPhrases.Standing(shared, standing, sharing.IsBusy, sharing.IsEditingLive, sharing.LatestOnLantern));
+        var words = sharing.IsBusy ? "Checking with Lantern…" : SharingPhrases.WhoSees(standing, sharing.IsEditingLive, shared.MayPublish, sharing.LatestOnLantern);
+        Labelled(FontAwesomeIcon.Users, sharing.IsBusy ? Palette.Muted : inStep ? Palette.Text : Palette.Caution, words);
+        var publish = SharingPhrases.PublishLabel(shared, standing, bench.Scene.IsEmpty);
+        Kit.Tip(SharingPhrases.Standing(shared, standing, sharing.IsBusy, sharing.IsEditingLive, sharing.LatestOnLantern)
+            + (publish is null ? string.Empty : $"\n\nTo share your changes, use \"{publish}\" at the top of the studio."));
     }
 
-    private static void DrawBudgets((string Noun, FontAwesomeIcon Icon, BudgetGauge Gauge)[] gauges, bool inWords, float spacing)
+    // What a yard holds off its plot is hidden from everyone, so it is pointed out wherever the host is looking.
+    private void DrawOffThePlot()
+    {
+        if (bench.Land is not { } land || land.OffTheLand(bench.Scene).ToList() is not { Count: > 0 } off)
+        {
+            return;
+        }
+
+        Dot();
+        ImGui.TextColored(Palette.Caution, $"{off.Count} off the plot");
+        Kit.Tip("Nobody sees what stands off the plot, and publishing leaves it out. Click to select it, to move it back on.");
+        if (ImGui.IsItemClicked())
+        {
+            bench.Selection.Select(off);
+        }
+    }
+
+    private void DrawBudgets((string Noun, FontAwesomeIcon Icon, BudgetGauge Gauge)[] gauges, (string Noun, int Count, FontAwesomeIcon Icon)[] mix, float spacing, bool inWords)
     {
         foreach (var (noun, icon, gauge) in gauges)
         {
@@ -124,11 +146,16 @@ internal sealed class StatusBar(Workbench bench, TableauSharing sharing, LiveSta
                 {
                     BudgetLevel.Full => Palette.Bad,
                     BudgetLevel.NearlyFull => Palette.Caution,
-                    _ => Palette.Muted,
+                    _ => Palette.Text,
                 };
                 ImGui.AlignTextToFramePadding();
                 ImGui.TextColored(colour, Worded(noun, gauge));
-                Kit.Tip(gauge.Describe(noun.ToLowerInvariant()));
+                Kit.Tip(TipOf(noun, gauge));
+                if (noun == Budgets[0].Noun)
+                {
+                    DrawMix(mix, spacing);
+                }
+
                 ImGui.SameLine(0f, spacing * 2f);
             }
             else
@@ -139,17 +166,33 @@ internal sealed class StatusBar(Workbench bench, TableauSharing sharing, LiveSta
         }
     }
 
-    private string LimiterText() => club.Limiter is { IsSmoothing: false, LightsHeldBack: 0 } ? "Flash limiter: idle" : "Flash limiter: active";
-
-    private void DrawLimiter(string text)
+    // Each kind sharing the furnishing budget, as an icon and its count.
+    private static void DrawMix((string Noun, int Count, FontAwesomeIcon Icon)[] mix, float spacing)
     {
-        var passing = club.Limiter is { IsSmoothing: false, LightsHeldBack: 0 };
-        var colour = passing ? Palette.Good : Palette.Caution;
-        ImGui.AlignTextToFramePadding();
-        Kit.Icon(FontAwesomeIcon.ShieldAlt, colour);
+        foreach (var (kindNoun, count, icon) in mix)
+        {
+            ImGui.SameLine(0f, spacing);
+            using (ImRaii.Group())
+            {
+                Kit.Icon(icon, Palette.Muted);
+                ImGui.SameLine(0f, ImGui.GetStyle().ItemInnerSpacing.X);
+                Kit.Muted(count.ToString());
+            }
+
+            Kit.Tip(Counted.Of(count, kindNoun));
+        }
+    }
+
+    private string TipOf(string noun, BudgetGauge gauge) =>
+        noun == Budgets[0].Noun
+            ? $"{gauge.Describe("furnishings")}\nShared by every kind. Here: {(bench.Scene.Furnishings.IsEmpty ? "none yet" : FurnishingMix.InWords(bench.Scene))}."
+            : gauge.Describe(noun.ToLowerInvariant());
+
+    private static void Labelled(FontAwesomeIcon icon, System.Numerics.Vector4 colour, string text)
+    {
+        Kit.Icon(icon, colour);
         ImGui.SameLine(0f, ImGui.GetStyle().ItemInnerSpacing.X);
         ImGui.TextColored(colour, text);
-        Kit.Tip($"Phantasmagoria never shows more than {FlashLimiter.MostFlashesPerSecond} flashes a second, whatever a scene asks for. You can't turn this limit off. Right now: {club.LimiterSays}.");
     }
 
     private static void Dot()

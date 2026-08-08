@@ -174,7 +174,7 @@ internal sealed class ModelsPanel : IStudioPanel, IPlaceableSource
         }
         else
         {
-            bench.Say($"Not added: a scene holds at most {SceneBudget.Furnishings} furnishings and models.", isBad: true);
+            bench.Say(SceneBudget.NoRoomForFurnishings, isBad: true);
         }
     }
 }

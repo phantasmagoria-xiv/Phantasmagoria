@@ -80,7 +80,7 @@ internal sealed class FurnishingBrowser : IStudioPanel, IPlaceableSource
 
         using var options = ImRaii.Group();
         DrawChosen();
-        placer.Draw(chosen?.Name, whyNot, AddAround, scene => scene with { Furnishings = [] }, bench.Scene.Furnishings.Count);
+        placer.Draw(chosen?.Name, whyNot, AddAround, scene => scene with { Furnishings = scene.Furnishings.RemoveAll(item => item.Model.IsHousingItem) }, bench.Scene.Furnishings.Count(item => item.Model.IsHousingItem));
     }
 
     private void DrawSearch()
@@ -227,7 +227,7 @@ internal sealed class FurnishingBrowser : IStudioPanel, IPlaceableSource
         }
         else
         {
-            bench.Say($"Not added: a scene holds at most {SceneBudget.Furnishings} furnishings.", isBad: true);
+            bench.Say(SceneBudget.NoRoomForFurnishings, isBad: true);
         }
     }
 }

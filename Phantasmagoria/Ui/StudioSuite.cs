@@ -87,7 +87,10 @@ internal sealed class StudioSuite
         CoveredItems coveredItems,
         ModelCache models,
         ModelPortraits portraits,
-        Func<string?> whyNoModels)
+        Func<string?> whyNoModels,
+        SignPanels signs,
+        CacheFolder cache,
+        VenueCache venues)
     {
         this.log = log;
         this.lantern = lantern;
@@ -126,10 +129,12 @@ internal sealed class StudioSuite
         var furnishingBrowser = new FurnishingBrowser(bench, furnishingCatalogue, icons);
         var sceneryBrowser = new SceneryBrowser(bench, sceneryCatalogue);
         var picturesPanel = new PicturesPanel(bench, textures, pictures, TroupeHere, page => lantern.OpenLightbox(page), whyNoPosters);
+        var textPanel = new TextPanel(bench, signs, textures, () => whyNoPosters() is null ? null : "Text signs need Penumbra. It's what hands the plugin's own files to the game.");
         var modelsPanel = new ModelsPanel(bench, models, portraits, TroupeHere, page => lantern.OpenLightbox(page), whyNoModels);
         var lightBrowser = new LightBrowser(bench, new LightPresetStore(Path.Combine(configDirectory, LightPresetFileName), log));
         var lookBrowser = new LookBrowser(bench, board, looks);
         var effectBrowser = new EffectBrowser(bench, effectCatalogue);
+        var zonesPanel = new ZonesPanel(bench);
         var prefabBrowser = new PrefabBrowser(bench, furnishingCatalogue, new PrefabStore(Path.Combine(configDirectory, PrefabLibraryFileName), log), lantern);
         var shareCodePanel = new ShareCodePanel(bench, furnishingCatalogue, new ShareFileStore(Path.Combine(configDirectory, ShareCodeFolderName), log), lantern);
         var library = new LibraryPanel(
@@ -138,11 +143,13 @@ internal sealed class StudioSuite
             [
                 new LibraryShelf(furnishingBrowser, ShelfGroup.SetDressing, scene => scene.Furnishings.Count(item => item.Model.IsHousingItem)),
                 new LibraryShelf(sceneryBrowser, ShelfGroup.SetDressing, scene => scene.Furnishings.Count(item => item.Model.IsScenery)),
+                new LibraryShelf(textPanel, ShelfGroup.SetDressing, scene => scene.Furnishings.Count(item => item.Model.IsText)),
                 new LibraryShelf(picturesPanel, ShelfGroup.FromYourGroup, scene => scene.Furnishings.Count(item => item.Model.IsPoster) + scene.Lights.Count(light => light.Picture is not null)),
                 new LibraryShelf(modelsPanel, ShelfGroup.FromYourGroup, scene => scene.Furnishings.Count(item => item.Model.IsMade)),
                 new LibraryShelf(lightBrowser, ShelfGroup.Lighting, scene => scene.Lights.Count),
-                new LibraryShelf(lookBrowser, ShelfGroup.Lighting),
-                new LibraryShelf(effectBrowser, ShelfGroup.Lighting, scene => scene.Effects.Count),
+                new LibraryShelf(lookBrowser, ShelfGroup.Atmosphere),
+                new LibraryShelf(zonesPanel, ShelfGroup.Atmosphere, scene => scene.Zones.Count),
+                new LibraryShelf(effectBrowser, ShelfGroup.Atmosphere, scene => scene.Effects.Count),
                 new LibraryShelf(prefabBrowser, ShelfGroup.Saved),
                 new LibraryShelf(shareCodePanel, ShelfGroup.Saved),
             ]);
@@ -157,19 +164,22 @@ internal sealed class StudioSuite
                 new GroupingEditor(bench),
                 new ArrayEditor(bench, gameGui),
                 new EnvironmentEditor(bench, board, skies, weathers, timeAndWeather),
-                new ReachEditor(bench, liveState),
+                new YardLandEditor(bench, liveState),
                 new StateEditor(bench, furnishingCatalogue, furnishings),
                 new ZoneEditor(bench, zoneBoard, new EnvironmentEditor(bench, zoneBoard, skies, weathers, timeAndWeather)),
                 new GoboPicker(textures, pictures, TroupeHere),
-                new CoverEditor(bench, textures, pictures, coveredItems, TroupeHere)),
+                new CoverEditor(bench, textures, pictures, coveredItems, TroupeHere),
+                new SignEditor(bench)),
             library,
             furnishingBrowser,
             sceneryBrowser,
+            textPanel,
             picturesPanel,
             modelsPanel,
             lightBrowser,
             lookBrowser,
             effectBrowser,
+            zonesPanel,
             prefabBrowser,
             shareCodePanel,
             .. ShowPanels.For(bench, cueDeck, clubKit, master, director, skies, weathers, furnishingCatalogue, layouts, macroMaker, () => Settings!.Show<KeysPage>(), panel => host!.BringForward(panel)),
@@ -178,17 +188,18 @@ internal sealed class StudioSuite
         var showingLimits = new ShowingLimitsStore(Path.Combine(configDirectory, ShowingLimitsFileName), log);
         realiser.Limiter.Limits = showingLimits.Load();
         var vouching = new HouseVouching(lantern, data);
-        Setup = new SetupWindow(new SetupStore(Path.Combine(configDirectory, SetupFileName), log), lantern, consent, vouching, log, () => Studio!.IsOpen = true, () => Playbill!.IsOpen = true);
+        Setup = new SetupWindow(new SetupStore(Path.Combine(configDirectory, SetupFileName), log), lantern, consent, vouching, cache, log, () => Studio!.IsOpen = true, () => Playbill!.IsOpen = true) { HasPenumbra = () => whyNoPosters() is null };
         Settings = new SettingsWindow(
             log,
             () => Studio!.IsOpen = true,
             Setup,
             new LanternPage(lantern, sharing, liveState, realiser, vouching),
-            new SafetyPage(capabilities, liveState, panic, crashMarker, consent),
+            new SafetyPage(liveState, panic, crashMarker, consent),
             new ShowingPage(realiser.Limiter, showingLimits),
             new KeysPage(layouts, cueHotkeys, cueDeck, new RememberedIconList(MacroIconKeeper, icons)),
-            new DiagnosticsPage(liveState, realiser, objects, furnishingCatalogue, furnishings, lights, effects, transitions));
-        Playbill = new PlaybillWindow(consent, realiser, lantern, Setup, log, () => Settings.IsOpen = true);
+            new StoragePage(cache, venues, sharing, realiser),
+            new DiagnosticsPage(capabilities, liveState, realiser, objects, furnishingCatalogue, furnishings, lights, effects, transitions) { HasPenumbra = () => whyNoPosters() is null });
+        Playbill = new PlaybillWindow(consent, realiser, lantern, Setup, log, () => Settings.IsOpen = true) { HasPenumbra = () => whyNoPosters() is null };
 
         host = new PanelHost(panels, bench, layouts, log);
         library.Host = host;
@@ -205,7 +216,7 @@ internal sealed class StudioSuite
             bench,
             new TitleBar(bench, sharing, sharingControls, commandBox, realWorld, openSettings, openPlaybill),
             new ToolRow(bench, sharingControls, shelf, snapshots, master),
-            new StatusBar(bench, sharing, liveState, clubKit),
+            new StatusBar(bench, sharing, liveState),
             sharingControls,
             lantern,
             commandBox,

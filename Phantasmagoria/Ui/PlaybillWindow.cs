@@ -213,8 +213,17 @@ internal sealed class PlaybillWindow : ThemedWindow
         }
     }
 
-    private static void DrawWhatIsShown(Scene shown, IReadOnlyList<SceneKind> withheld)
+    // Penumbra hands the game the plugin's own files. Without it posters, signs, the group's models and pictures on
+    // furnishings can't be drawn.
+    public Func<bool> HasPenumbra { get; set; } = () => true;
+
+    private void DrawWhatIsShown(Scene shown, IReadOnlyList<SceneKind> withheld)
     {
+        if (!HasPenumbra() && shown.Furnishings.Exists(item => item.Model is { IsPoster: true } or { IsText: true } or { IsMade: true } or { IsCovered: true }))
+        {
+            Kit.Notice(FontAwesomeIcon.ExclamationTriangle, "This venue uses pictures, signs or models that need the Penumbra plugin, which isn't installed or is turned off, so you won't see them. Everything else shows as usual.", Palette.Caution);
+        }
+
         using var table = ImRaii.Table("shown", 2, ImGuiTableFlags.RowBg | ImGuiTableFlags.NoSavedSettings);
         if (!table)
         {
@@ -239,6 +248,11 @@ internal sealed class PlaybillWindow : ThemedWindow
             {
                 ImGui.TextColored(Palette.Muted, "Off by your choice");
             }
+            else if (consent.ShowsOnlyBecauseTheyHost(kind))
+            {
+                ImGui.TextColored(Palette.Good, "Shown: you host here");
+                Kit.Tip("You've turned this off for venues you visit, but here you can edit the stage, so you see what you build.");
+            }
             else
             {
                 ImGui.TextColored(Palette.Good, Describe(kind, shown));
@@ -261,6 +275,7 @@ internal sealed class PlaybillWindow : ThemedWindow
         SceneKind.Blocking => $"{scene.Furnishings.Count(item => item.Collides)} solid",
         SceneKind.Pictures => $"Showing {scene.Lights.Count(light => light.Picture is not null) + scene.Furnishings.Count(item => item.Model.Picture is not null)}",
         SceneKind.Models => $"Showing {scene.Furnishings.Count(item => item.Model.IsMade)}",
+        SceneKind.Text => $"Showing {scene.Furnishings.Count(item => item.Model.IsText)}",
         _ => "Showing",
     };
 }

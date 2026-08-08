@@ -39,11 +39,12 @@ internal sealed class SceneryCatalogue
 
     private readonly ConcurrentDictionary<string, Vector3?> sizes = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, float> largest = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, (Vector3 Min, Vector3 Max)?> bounds = new(StringComparer.Ordinal);
     private string version = "unknown";
     private Task? reading;
-    private Shelf shelf = new([], [], new HashSet<string>(StringComparer.Ordinal));
+    private Shelf shelf = new([], [], new Dictionary<string, SceneryEntry>(StringComparer.Ordinal));
 
-    private sealed record Shelf(IReadOnlyList<SceneryEntry> All, IReadOnlyList<string> Zones, HashSet<string> Known);
+    private sealed record Shelf(IReadOnlyList<SceneryEntry> All, IReadOnlyList<string> Zones, Dictionary<string, SceneryEntry> ByPath);
 
     private sealed record Cached(string Version, List<SceneryEntry> Entries, Dictionary<string, float>? Largest = null, int Layout = 0);
 
@@ -69,19 +70,21 @@ internal sealed class SceneryCatalogue
     // Unknown until the catalogue is read: a scene's scenery waits rather than being turned away.
     public bool? Allows(FurnishingModel model)
     {
-        var known = Begin().Known;
-        return !model.IsScenery || !FurnishingModel.IsAScenePath(model.ScenePath) ? false : IsReady ? known.Contains(model.ScenePath!) : null;
+        var known = Begin().ByPath;
+        return !model.IsScenery || !FurnishingModel.IsAScenePath(model.ScenePath) ? false : IsReady ? known.ContainsKey(model.ScenePath!) : null;
     }
 
     public string NameOf(FurnishingModel model) =>
-        model.ScenePath is { } path ? $"{Begin().All.FirstOrDefault(entry => entry.Path == path)?.Name ?? PrettyName(path)}" : "Scenery";
+        model.ScenePath is { } path ? $"{Find(path)?.Name ?? PrettyName(path)}" : "Scenery";
 
-    public SceneryEntry? Find(string path) => Begin().All.FirstOrDefault(entry => entry.Path == path);
+    public SceneryEntry? Find(string path) => Begin().ByPath.GetValueOrDefault(path);
 
     public string? CollisionOf(string path) => Find(path)?.Collision;
 
-    // The model's own bounds about its origin, for a box where the zone gives it no collision mesh.
-    public (Vector3 Min, Vector3 Max)? BoundsOf(string path)
+    // The model's own bounds about its origin, for a box where the zone gives it no collision mesh. Read once a model.
+    public (Vector3 Min, Vector3 Max)? BoundsOf(string path) => bounds.GetOrAdd(path, ReadBounds);
+
+    private (Vector3 Min, Vector3 Max)? ReadBounds(string path)
     {
         try
         {
@@ -136,7 +139,7 @@ internal sealed class SceneryCatalogue
             shelf = new Shelf(
                 entries,
                 [.. entries.Select(entry => entry.Zone).Distinct().Order(StringComparer.OrdinalIgnoreCase)],
-                entries.Select(entry => entry.Path).ToHashSet(StringComparer.Ordinal));
+                entries.DistinctBy(entry => entry.Path, StringComparer.Ordinal).ToDictionary(entry => entry.Path, StringComparer.Ordinal));
             IsReady = true;
             log.Information("The scenery catalogue holds {Count} models from {Zones} zones", entries.Count, shelf.Zones.Count);
             Save();

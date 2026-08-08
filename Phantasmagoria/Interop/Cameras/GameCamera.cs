@@ -28,6 +28,10 @@ internal static unsafe class GameCamera
         return new CameraMatrices(Affine(camera->ViewMatrix), Projection(camera->RenderCamera));
     }
 
+    // Where the camera stands in the world, from the inverse of where it looks.
+    public static Vector3? Position() =>
+        Read() is { } camera && Matrix4x4.Invert(camera.View, out var world) ? world.Translation : null;
+
     private static Matrix4x4 Affine(Matrix4x4 view)
     {
         view.M14 = 0f;

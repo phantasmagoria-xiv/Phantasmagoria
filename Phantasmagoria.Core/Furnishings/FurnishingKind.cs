@@ -13,4 +13,7 @@ public enum FurnishingKind
 
     // A group's own model, uploaded by a host and named by its digest. Its picture paints it.
     Model,
+
+    // Words drawn in one of the game's fonts on a plain panel, sized to fit them.
+    Text,
 }

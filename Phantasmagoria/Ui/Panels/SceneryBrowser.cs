@@ -37,7 +37,7 @@ internal sealed class SceneryBrowser : IStudioPanel, IPlaceableSource
     {
         this.bench = bench;
         this.catalogue = catalogue;
-        placer = new Placer(bench, this, "models", LargestBatch, 0.5f, 6f, 2f, whyNoRoom: WhyNoRoom);
+        placer = new Placer(bench, this, "scenery pieces", LargestBatch, 0.5f, 6f, 2f, whyNoRoom: WhyNoRoom);
         drawRow = DrawRow;
     }
 
@@ -224,7 +224,7 @@ internal sealed class SceneryBrowser : IStudioPanel, IPlaceableSource
         }
         else
         {
-            bench.Say($"Not added: a scene holds at most {SceneBudget.Furnishings} furnishings and models.", isBad: true);
+            bench.Say(SceneBudget.NoRoomForFurnishings, isBad: true);
         }
     }
 }

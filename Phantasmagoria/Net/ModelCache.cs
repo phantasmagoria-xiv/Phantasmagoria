@@ -15,9 +15,12 @@ internal sealed class ModelCache(string folder, LanternLink lantern, Func<Guid?>
     private static readonly TimeSpan AskAgainAfter = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan LibraryKeptFor = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan RefusalsCheckedEvery = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan LookAgainAfter = TimeSpan.FromSeconds(1);
 
     private readonly ConcurrentDictionary<string, DateTimeOffset> asked = new();
     private readonly ConcurrentDictionary<string, ModelShape?> shapes = new();
+    private readonly ConcurrentDictionary<string, DateTimeOffset> looked = new();
+    private readonly ConcurrentDictionary<string, byte> reading = new();
     private readonly ConcurrentQueue<string> dropped = new();
     private Shelf shelf = new(default, default, []);
     private DateTimeOffset refusalsChecked;
@@ -27,6 +30,13 @@ internal sealed class ModelCache(string folder, LanternLink lantern, Func<Guid?>
     public Func<IReadOnlyList<GroupModel>> FromTheWorkshop { get; set; } = () => [];
 
     private (IReadOnlyList<GroupModel> Own, IReadOnlyList<GroupModel> Shared, IReadOnlyList<GroupModel> Both) merged = ([], [], []);
+
+    // Changes whenever the names known here may have.
+    public object NamesKnown => (shelf, FromTheWorkshop());
+
+    // A name for something a scene shows, from the group's list or the workshop's, once either has been asked for.
+    public string? NameOf(string digest) =>
+        (shelf.Models.FirstOrDefault(each => each.Digest == digest) ?? FromTheWorkshop().FirstOrDefault(each => each.Digest == digest))?.Name;
 
     // The group's own, then what the venue here subscribes to in the workshop.
     public IReadOnlyList<GroupModel> LibraryOf(Guid troupe)
@@ -60,7 +70,8 @@ internal sealed class ModelCache(string folder, LanternLink lantern, Func<Guid?>
         return current.Models;
     }
 
-    // The shape, once it has arrived and been read; null while it is on its way or if it could not be read.
+    // The shape, once it has arrived and been read. Null while it is on its way or if it could not be read. Reading and
+    // checking happen away from the frame, so a large model never stalls it.
     public ModelShape? ShapeOf(string digest)
     {
         if (shapes.TryGetValue(digest, out var shape))
@@ -68,28 +79,46 @@ internal sealed class ModelCache(string folder, LanternLink lantern, Func<Guid?>
             return shape;
         }
 
-        if (!PictureDigest.IsOne(digest))
+        var now = DateTimeOffset.UtcNow;
+        if (!PictureDigest.IsOne(digest) || (looked.TryGetValue(digest, out var when) && now - when < LookAgainAfter) || !reading.TryAdd(digest, 0))
         {
             return null;
         }
 
-        var path = Path.Combine(folder, digest + Ending);
-        if (!File.Exists(path))
-        {
-            Fetch(digest, path);
-            return null;
-        }
+        _ = Task.Run(() => Read(digest));
+        return null;
+    }
 
-        var bytes = File.ReadAllBytes(path);
-        shape = Convert.ToHexStringLower(SHA256.HashData(bytes)) == digest ? ModelShape.Read(bytes) : null;
-        if (shape is null)
+    private void Read(string digest)
+    {
+        try
         {
-            log.Warning("The model {Digest} could not be read and was dropped", digest);
-            File.Delete(path);
-        }
+            var path = Path.Combine(folder, digest + Ending);
+            if (!File.Exists(path))
+            {
+                Fetch(digest, path);
+                return;
+            }
 
-        shapes[digest] = shape;
-        return shape;
+            var bytes = File.ReadAllBytes(path);
+            var shape = Convert.ToHexStringLower(SHA256.HashData(bytes)) == digest ? ModelShape.Read(bytes) : null;
+            if (shape is null)
+            {
+                log.Warning("The model {Digest} could not be read and was dropped", digest);
+                File.Delete(path);
+            }
+
+            shapes[digest] = shape;
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+        {
+            log.Warning(failure, "Could not read the model {Digest}", digest);
+        }
+        finally
+        {
+            looked[digest] = DateTimeOffset.UtcNow;
+            reading.TryRemove(digest, out _);
+        }
     }
 
     public IReadOnlyList<string> DropTakenDown()
@@ -144,6 +173,7 @@ internal sealed class ModelCache(string folder, LanternLink lantern, Func<Guid?>
             var partial = path + ".part";
             await File.WriteAllBytesAsync(partial, bytes, cancellation);
             File.Move(partial, path, overwrite: true);
+            shapes[digest] = ModelShape.Read(bytes);
             asked.TryRemove(digest, out _);
         });
     }

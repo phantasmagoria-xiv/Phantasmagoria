@@ -5,6 +5,7 @@ using Phantasmagoria.Core.Capabilities;
 using Phantasmagoria.Core.Environment;
 using Phantasmagoria.Core.Lantern;
 using Phantasmagoria.Core.Scenes;
+using Phantasmagoria.Core.Stages;
 using Phantasmagoria.Core.Studio;
 using Phantasmagoria.Interop.Effects;
 using Phantasmagoria.Interop.Furnishing;
@@ -20,6 +21,10 @@ namespace Phantasmagoria.Ui.Studio;
 internal sealed record Brush(object Owner, string Label, Action<Vector3, float> PlaceAt, Func<Scene, string?>? WhyNoRoom = null)
 {
     public Action? Settings { get; init; }
+
+    public string SettingsTitle { get; init; } = "Light";
+
+    public bool CanBeSolid { get; init; } = true;
 
     public Drafted Drafts { get; init; } = Drafted.Everything;
 }
@@ -52,6 +57,7 @@ internal sealed class Workbench(
     private Scene? outlinedScene;
     private bool outlinedForAGuest;
     private int outlinedEffectNames;
+    private object? outlinedFurnishingNames;
     private IReadOnlyList<OutlineItem> outline = [];
     private IReadOnlySet<Guid> onStage = new HashSet<Guid>();
     private StageOutline keptWithoutAStage = StageOutline.Nothing;
@@ -110,6 +116,8 @@ internal sealed class Workbench(
     public Scene Scene => realiser.Editor.Current;
 
     public ActiveStage? Stage => realiser.Stage;
+
+    public PlotLand? Land => realiser.Land;
 
     public bool HasUnsavedChanges => realiser.HasUnsavedChanges;
 
@@ -510,13 +518,13 @@ internal sealed class Workbench(
 
     private void FollowTheScene()
     {
-        var (scene, forAGuest, effectNames) = (Scene, IsClosed, Effects?.Revision ?? 0);
-        if (ReferenceEquals(outlinedScene, scene) && outlinedForAGuest == forAGuest && outlinedEffectNames == effectNames)
+        var (scene, forAGuest, effectNames, furnishingNames) = (Scene, IsClosed, Effects?.Revision ?? 0, furnishings.NamesKnown());
+        if (ReferenceEquals(outlinedScene, scene) && outlinedForAGuest == forAGuest && outlinedEffectNames == effectNames && Equals(outlinedFurnishingNames, furnishingNames))
         {
             return;
         }
 
-        (outlinedScene, outlinedForAGuest, outlinedEffectNames) = (scene, forAGuest, effectNames);
+        (outlinedScene, outlinedForAGuest, outlinedEffectNames, outlinedFurnishingNames) = (scene, forAGuest, effectNames, furnishingNames);
         outline = Core.Studio.Outline.ItemsOf(scene, furnishings.NameOf, withWhatHostsWrote: !forAGuest, nameOfEffect: Effects is null ? null : Effects.NameOf);
         onStage = scene.Ids();
         selection.Forget(id => !onStage.Contains(id));
