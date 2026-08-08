@@ -279,6 +279,8 @@ internal sealed class SetupWindow : ThemedWindow
         ImGui.TextWrapped("First, link this device to your account on Lantern, the server Phantasmagoria talks to. The button opens the Phantasmagoria website in your browser. Sign in there with Discord and approve the code this window shows. You'll never type a password into the game.");
         Kit.MutedWrapped("The first time, the website also asks you to prove on the Lodestone that one character is yours.");
         ImGui.Spacing();
+        DrawPenumbra();
+        ImGui.Spacing();
         var hasFailed = hasTriedLinking && link.LastProblem is not null;
         DrawTheLastProblem();
         if (Kit.IconTextButton(FontAwesomeIcon.Link, hasFailed ? "Try linking again" : "Link this device", "Opens the approval page in your browser and shows the code to approve there.", colour: Palette.Base, fill: Palette.Accent))
@@ -468,7 +470,25 @@ internal sealed class SetupWindow : ThemedWindow
             Joining.Never => "Venues open to everyone: never.",
             _ => "Venues open to everyone: asked on first visit.",
         });
+        Row(HasPenumbra(), HasPenumbra() ? "Penumbra installed." : NeedsPenumbra);
         DrawTheLastProblem();
+    }
+
+    private const string NeedsPenumbra = "Phantasmagoria needs the Penumbra plugin for everything to work: without it you won't see posters, text signs, a group's own models or pictures on furnishings. Install it from /xlplugins.";
+
+    // Penumbra is how the game is handed the service's own pictures and models.
+    public Func<bool> HasPenumbra { get; set; } = () => true;
+
+    private void DrawPenumbra()
+    {
+        if (HasPenumbra())
+        {
+            Row(true, "Penumbra installed.");
+        }
+        else
+        {
+            Kit.Notice(FontAwesomeIcon.ExclamationTriangle, NeedsPenumbra, Palette.Caution);
+        }
     }
 
     private void DrawHosting()

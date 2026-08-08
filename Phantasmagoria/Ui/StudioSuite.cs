@@ -188,7 +188,7 @@ internal sealed class StudioSuite
         var showingLimits = new ShowingLimitsStore(Path.Combine(configDirectory, ShowingLimitsFileName), log);
         realiser.Limiter.Limits = showingLimits.Load();
         var vouching = new HouseVouching(lantern, data);
-        Setup = new SetupWindow(new SetupStore(Path.Combine(configDirectory, SetupFileName), log), lantern, consent, vouching, cache, log, () => Studio!.IsOpen = true, () => Playbill!.IsOpen = true);
+        Setup = new SetupWindow(new SetupStore(Path.Combine(configDirectory, SetupFileName), log), lantern, consent, vouching, cache, log, () => Studio!.IsOpen = true, () => Playbill!.IsOpen = true) { HasPenumbra = () => whyNoPosters() is null };
         Settings = new SettingsWindow(
             log,
             () => Studio!.IsOpen = true,
