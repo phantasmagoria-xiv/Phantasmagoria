@@ -41,10 +41,10 @@ public sealed record MacroIconPick(MacroIconKind Kind, uint Icon, string Name = 
 
     public string? CautionWhen(bool iconsAreSetAgainAtLogin) => Kind switch
     {
-        MacroIconKind.Item => "The game shows an item's icon only while you carry one of it.",
+        MacroIconKind.Item => "The game only shows an item's icon while you carry the item.",
         MacroIconKind.Status or MacroIconKind.Numbered => iconsAreSetAgainAtLogin
-            ? "Phantasmagoria sets this icon again each time you log in, as long as the macro stays the same."
-            : "The game only keeps this icon until you log out. After that, the macro goes back to the plain macro icon.",
+            ? "Phantasmagoria sets this icon again each time you log in, if the macro hasn't changed."
+            : "The game only keeps this icon until you log out. Then the macro goes back to the plain macro icon.",
         _ => null,
     };
 

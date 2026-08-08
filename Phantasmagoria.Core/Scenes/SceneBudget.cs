@@ -7,7 +7,7 @@ public static class SceneBudget
     public const int Effects = 128;
     public const int Zones = Environment.ZoneLimits.Zones;
     public static readonly string NoRoomForFurnishings = $"Not added: a scene holds at most {Furnishings} furnishings, counting text, pictures, models and scenery.";
-    public const string OverTheLimit = "Not done: that would be more than a scene can hold.";
+    public const string OverTheLimit = "Not done: the scene would be too full.";
 
     public static bool Admits(Scene scene) =>
         scene.Furnishings.Count <= Furnishings
