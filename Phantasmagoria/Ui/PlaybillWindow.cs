@@ -213,8 +213,17 @@ internal sealed class PlaybillWindow : ThemedWindow
         }
     }
 
+    // Penumbra hands the game the plugin's own files. Without it posters, signs, the group's models and pictures on
+    // furnishings can't be drawn.
+    public Func<bool> HasPenumbra { get; set; } = () => true;
+
     private void DrawWhatIsShown(Scene shown, IReadOnlyList<SceneKind> withheld)
     {
+        if (!HasPenumbra() && shown.Furnishings.Exists(item => item.Model is { IsPoster: true } or { IsText: true } or { IsMade: true } or { IsCovered: true }))
+        {
+            Kit.Notice(FontAwesomeIcon.ExclamationTriangle, "This venue uses pictures, signs or models that need the Penumbra plugin, which isn't installed or is turned off, so you won't see them. Everything else shows as usual.", Palette.Caution);
+        }
+
         using var table = ImRaii.Table("shown", 2, ImGuiTableFlags.RowBg | ImGuiTableFlags.NoSavedSettings);
         if (!table)
         {

@@ -381,6 +381,7 @@ public sealed class Plugin : IDalamudPlugin
 
     public void Dispose()
     {
+        portraits.Dispose();
         pluginInterface.UiBuilder.OpenConfigUi -= suite.Settings.Toggle;
         pluginInterface.UiBuilder.OpenMainUi -= suite.ToggleTheRightWindow;
         pluginInterface.UiBuilder.Draw -= suite.DrawInTheWorld;

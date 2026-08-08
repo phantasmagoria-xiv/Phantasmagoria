@@ -1,6 +1,7 @@
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Plugin.Services;
+using Phantasmagoria.Core.Capabilities;
 using Phantasmagoria.Core.Diagnostics;
 using Phantasmagoria.Diagnostics;
 using Phantasmagoria.Interop.Effects;
@@ -8,12 +9,14 @@ using Phantasmagoria.Interop.Furnishing;
 using Phantasmagoria.Interop.Lighting;
 using Phantasmagoria.Interop.Staging;
 using Phantasmagoria.Safety;
+using Phantasmagoria.Ui.Theme;
 using Phantasmagoria.Ui.Widgets;
 
 namespace Phantasmagoria.Ui.Settings;
 
 // The numbers behind the stage, for finding out why something is not showing.
 internal sealed class DiagnosticsPage(
+    CapabilityRegistry capabilities,
     LiveStateController liveState,
     SceneRealiser realiser,
     IObjectTable objects,
@@ -43,6 +46,10 @@ internal sealed class DiagnosticsPage(
                 Fact("Zone changes seen", liveState.ZoneChangesSeen.ToString());
             }
         }
+
+        ImGui.Spacing();
+        Kit.Heading("What works in this game version");
+        DrawWhatWorks();
 
         ImGui.Spacing();
         Kit.Heading("Yard anchor");
@@ -81,6 +88,49 @@ internal sealed class DiagnosticsPage(
         Kit.MutedWrapped("Newest last. Alive is how many objects were still in the world when that event ran.");
         DrawTeardownLog();
     }
+
+    private void DrawWhatWorks()
+    {
+        using var table = ImRaii.Table("capabilities", 3, ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersInnerH | ImGuiTableFlags.NoSavedSettings);
+        if (!table)
+        {
+            return;
+        }
+
+        ImGui.TableSetupColumn("Feature", ImGuiTableColumnFlags.WidthStretch, 2f);
+        ImGui.TableSetupColumn("State", ImGuiTableColumnFlags.WidthStretch, 1.4f);
+        ImGui.TableSetupColumn("Detail", ImGuiTableColumnFlags.WidthStretch, 2f);
+        ImGui.TableHeadersRow();
+        foreach (var status in capabilities.All)
+        {
+            ImGui.TableNextRow();
+            ImGui.TableNextColumn();
+            ImGui.TextUnformatted(PlainWords.Of(status.Id));
+            ImGui.TableNextColumn();
+            ImGui.TextColored(ColourOf(status.State), PlainWords.Of(status.State));
+            ImGui.TableNextColumn();
+            ImGui.TextWrapped(status.Detail ?? string.Empty);
+        }
+
+        var hasPenumbra = HasPenumbra();
+        ImGui.TableNextRow();
+        ImGui.TableNextColumn();
+        ImGui.TextUnformatted("Penumbra (optional)");
+        ImGui.TableNextColumn();
+        ImGui.TextColored(hasPenumbra ? Palette.Good : Palette.Caution, hasPenumbra ? "Available" : "Not found");
+        ImGui.TableNextColumn();
+        ImGui.TextWrapped(hasPenumbra ? "Shows posters, text signs, a group's own models and pictures on furnishings." : "Install or turn on Penumbra to see posters, text signs, a group's own models and pictures on furnishings. Everything else works without it.");
+    }
+
+    public Func<bool> HasPenumbra { get; set; } = () => true;
+
+    private static System.Numerics.Vector4 ColourOf(CapabilityState state) => state switch
+    {
+        CapabilityState.Available => Palette.Good,
+        CapabilityState.AwaitingSelfTest => Palette.Caution,
+        CapabilityState.Unresolved => Palette.Muted,
+        _ => Palette.Bad,
+    };
 
     private static void DrawTimings(FrameTimings timings)
     {
