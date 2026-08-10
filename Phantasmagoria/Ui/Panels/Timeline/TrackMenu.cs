@@ -73,7 +73,7 @@ internal sealed class TrackMenu(Workbench bench, CueDeck deck, CueWords words)
         {
             var whose = switchable.Length == 1 ? "State of the selected furnishing" : $"State of the {switchable.Length} selected furnishings";
             Offer(cue, playheadMs, whose, [.. switchable.Select(CueTarget.StateOf)], room);
-            Kit.Tip("Switch a furnishing on cue: a lamp lit or dark, a lid open or closed. It goes back to how it stood when the cue is stopped.");
+            Kit.Tip("A lamp lit or dark, a lid open or closed. Reverts when the cue stops.");
         }
     }
 

@@ -94,7 +94,7 @@ internal sealed class LookBrowser(Workbench bench, EnvironmentBoard board, LookS
         Kit.Heading("Presets");
         if (store.Library.Looks.Count == 0)
         {
-            Kit.MutedWrapped("None yet. Set up the environment in the inspector, then save it here as a preset with a name.");
+            Kit.MutedWrapped("None yet. Set up the environment in the inspector, then name it and save it here.");
         }
 
         foreach (var look in store.Library.Looks)
@@ -116,7 +116,7 @@ internal sealed class LookBrowser(Workbench bench, EnvironmentBoard board, LookS
         var chosenLook = ChosenLook;
         Kit.Heading(chosenStarter?.Name ?? chosenLook?.Name ?? "Nothing chosen");
         var whyNotWear = whyNot ?? (chosenStarter is null && chosenLook is null ? "Choose a starter or preset first." : null);
-        if (Kit.Button("Use", "Uses this for the scene. A starter only changes its own groups. A preset changes all of them. You can also double-click one to use it.", whyNotWear))
+        if (Kit.Button("Use", "Uses this for the scene. A starter changes only its own groups. A preset changes all groups. Double-clicking one also works.", whyNotWear))
         {
             bench.LookAtTheWholeScene();
             if (chosenStarter is not null)
@@ -138,7 +138,7 @@ internal sealed class LookBrowser(Workbench bench, EnvironmentBoard board, LookS
             chosenLookName = null;
         }
 
-        if (Kit.Button("Copy from the game", "Fills the inspector's environment with what the game is showing here right now. It doesn't switch anything on.", whyNot))
+        if (Kit.Button("Copy from the game", "Copies the game's current environment. Switches nothing on.", whyNot))
         {
             bench.LookAtTheWholeScene();
             board.CopyTheRealWorld();
@@ -176,7 +176,7 @@ internal sealed class LookBrowser(Workbench bench, EnvironmentBoard board, LookS
         ImGui.SetNextItemWidth(MathF.Max(ImGui.GetContentRegionAvail().X - saveWidth, Kit.Scaled(80f)));
         ImGui.InputTextWithHint("##look-name", "e.g. Blizzard", ref lookName, LookNameLength);
         ImGui.SameLine();
-        if (Kit.Button("Save", "Saves every group's values as a preset. If a preset already has that name, it gets replaced.", lookName.Trim().Length == 0 ? "Give the preset a name." : null))
+        if (Kit.Button("Save", "Saves every group's values as a preset. A preset with the same name is replaced.", lookName.Trim().Length == 0 ? "Give the preset a name." : null))
         {
             store.Library.Save(lookName, board.Desk.Draft);
             store.Persist();

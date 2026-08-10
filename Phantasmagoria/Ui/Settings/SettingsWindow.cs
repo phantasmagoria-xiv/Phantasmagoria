@@ -80,13 +80,13 @@ internal sealed class SettingsWindow : ThemedWindow
         const string again = "Run setup again";
         var width = Kit.IconTextButtonWidth(FontAwesomeIcon.PaintBrush, studio) + Kit.IconTextButtonWidth(FontAwesomeIcon.Redo, again) + ImGui.GetStyle().ItemSpacing.X;
         ImGui.SetCursorPosX(ImGui.GetCursorPosX() + MathF.Max(0f, ImGui.GetContentRegionAvail().X - width));
-        if (Kit.IconTextButton(FontAwesomeIcon.Redo, again, "Takes you through linking this device, adding your character and choosing what you allow venues to show you. Also: /phantasm setup"))
+        if (Kit.IconTextButton(FontAwesomeIcon.Redo, again, "Linking, your character and what venues may show. Also: /phantasm setup"))
         {
             setup.IsOpen = true;
         }
 
         ImGui.SameLine();
-        if (Kit.IconTextButton(FontAwesomeIcon.PaintBrush, studio, "The Studio's where a venue's hosts change how a house or yard looks. Anyone can try it in a house. Only you see what you build until the house is registered as a venue and you publish."))
+        if (Kit.IconTextButton(FontAwesomeIcon.PaintBrush, studio, "Change how a house or yard looks. Only you see it until you publish at a registered venue."))
         {
             openStudio();
         }

@@ -119,12 +119,12 @@ internal sealed class LibraryPanel : IStudioPanel, IHoldsPanels
             query = string.Empty;
         }
 
-        if (RailRow("recent", FontAwesomeIcon.History, "Recent", null, view == View.Recent && !Searching, withNames, "Whatever you've picked up to place lately, of any kind.").Chosen)
+        if (RailRow("recent", FontAwesomeIcon.History, "Recent", null, view == View.Recent && !Searching, withNames, "Picked up lately").Chosen)
         {
             OpenMarks(View.Recent);
         }
 
-        if (RailRow("favourites", FontAwesomeIcon.Star, "Favourites", marks.Marks.Favourites.Count, view == View.Favourites && !Searching, withNames, "Whatever you've starred, of any kind.").Chosen)
+        if (RailRow("favourites", FontAwesomeIcon.Star, "Favourites", marks.Marks.Favourites.Count, view == View.Favourites && !Searching, withNames, "Starred entries").Chosen)
         {
             OpenMarks(View.Favourites);
         }
@@ -200,7 +200,7 @@ internal sealed class LibraryPanel : IStudioPanel, IHoldsPanels
         switch (view)
         {
             case View.Recent:
-                DrawMarks(marks.Marks.Recent, FontAwesomeIcon.History, "Nothing picked up yet", "Whatever you pick up to place shows up here, newest first, whichever panel it came from.");
+                DrawMarks(marks.Marks.Recent, FontAwesomeIcon.History, "Nothing picked up yet", "What you pick up shows here.");
                 break;
             case View.Favourites:
                 DrawMarks(marks.Marks.Favourites, FontAwesomeIcon.Star, "No favourites yet", "Star an entry to keep it here.");
@@ -224,7 +224,7 @@ internal sealed class LibraryPanel : IStudioPanel, IHoldsPanels
             return;
         }
 
-        Kit.EmptyState(FontAwesomeIcon.WindowRestore, $"{shelf.Panel.Title} is in its own window", "Close that window, or use the button below, to bring it back here.");
+        Kit.EmptyState(FontAwesomeIcon.WindowRestore, $"{shelf.Panel.Title} is in its own window", "Close it to bring it back.");
         if (Kit.Button($"Put {shelf.Panel.Title} back here"))
         {
             host.Dock(shelf.Panel);
@@ -236,7 +236,7 @@ internal sealed class LibraryPanel : IStudioPanel, IHoldsPanels
         Search();
         if (found.Length == 0)
         {
-            Kit.EmptyState(FontAwesomeIcon.Search, "Nothing matches", "Try fewer letters. This searches every panel that can place things, by name.");
+            Kit.EmptyState(FontAwesomeIcon.Search, "Nothing matches", "Try fewer letters.");
             return;
         }
 
@@ -322,7 +322,7 @@ internal sealed class LibraryPanel : IStudioPanel, IHoldsPanels
             }
         }
 
-        Kit.Tip(entry is null ? "Not available here. It might belong to another group, or it's still loading." : "Click to pick it up, then click in the world to place it.");
+        Kit.Tip(entry is null ? "Not available: another group's, or still loading." : "Click, then click in the world.");
         var canvas = ImGui.GetWindowDrawList();
         var textTop = corner.Y + (height - ImGui.GetFontSize()) / 2f;
         using (ImRaii.PushFont(UiBuilder.IconFont))

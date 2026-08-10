@@ -15,7 +15,7 @@ internal sealed class CommandBox(Workbench bench, StudioCommands commands)
     private const int MostShown = 14;
     private const float Width = 460f;
 
-    private static readonly string Hint = $"{Shortcuts.LabelOf(StudioCommand.OpenCommandBox)} — do anything";
+    private static readonly string Hint = $"{Shortcuts.LabelOf(StudioCommand.OpenCommandBox)}: do anything";
 
     private IReadOnlyList<StudioAction> all = [];
     private IReadOnlyList<StudioAction> found = [];

@@ -24,7 +24,7 @@ internal sealed class PosterAssets(IDataManager data, PictureTextures pictureFil
     // The plain square's own size and where its centre lies, so a poster can be sized and stood by its foot.
     public sealed record Template(Vector3 Size, Vector3 Centre);
 
-    public string? WhyNot => !penumbra.IsAvailable ? "Posters need Penumbra. It's what hands the plugin's own files to the game." : null;
+    public string? WhyNot => !penumbra.IsAvailable ? "Posters need the Penumbra plugin." : null;
 
     public Template? Shape => template ??= ReadTemplate();
 

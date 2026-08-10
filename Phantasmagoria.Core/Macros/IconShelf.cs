@@ -39,12 +39,12 @@ public static class IconShelves
 
     public static string About(IconShelf shelf, bool iconsAreSetAgainAtLogin = false) => shelf switch
     {
-        IconShelf.Macro => "The icons the game's own macro window offers. The game keeps these with the macro.",
-        IconShelf.Items => "Shown by a /micon line, the game's own way, and only while you carry one of the item.",
+        IconShelf.Macro => "The icons from the game's own macro window. The game keeps these with the macro.",
+        IconShelf.Items => "Shown by a /micon line. It only shows while you carry the item.",
         IconShelf.StatusEffects or IconShelf.ByNumber => iconsAreSetAgainAtLogin
-            ? "The game doesn't keep these with a macro, so Phantasmagoria sets them again each time you log in, as long as the macro stays the same."
-            : "The game only keeps these until you log out. After that, the macro goes back to the plain macro icon.",
-        _ => "Shown by a /micon line, the game's own way, so the icon stays with the macro.",
+            ? "The game doesn't keep these with a macro. Phantasmagoria sets them again each time you log in, if the macro hasn't changed."
+            : "The game only keeps these until you log out. Then the macro goes back to the plain macro icon.",
+        _ => "Shown by a /micon line, so the icon stays with the macro.",
     };
 
     // The largest shelves list nothing until this many letters of a name are typed.

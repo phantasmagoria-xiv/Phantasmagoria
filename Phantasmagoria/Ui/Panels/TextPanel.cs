@@ -55,7 +55,7 @@ internal sealed class TextPanel : IStudioPanel, IPlaceableSource, IDisposable
         foreach (var (name, starter) in SignControls.Starters)
         {
             ImGui.SameLine();
-            if (Kit.Button(name, "Pick it up to place, then change anything about it here or in the inspector."))
+            if (Kit.Button(name, "Picks it up to place."))
             {
                 Choose(starter);
             }

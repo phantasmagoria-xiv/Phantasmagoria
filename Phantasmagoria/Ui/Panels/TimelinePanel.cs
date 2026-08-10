@@ -193,7 +193,7 @@ internal sealed class TimelinePanel(
             deck.SetDuration(cue.Id, (int)Math.Clamp(MathF.Round(durationDraft * 1000f), 0f, CueLimits.LongestMs));
         }
 
-        Kit.Tip(deck.WhyNotEdit ?? "How long the cue runs. After that it keeps its last values. If you shorten it, keyframes past the end move back to the end.");
+        Kit.Tip(deck.WhyNotEdit ?? "Length. The cue then holds its last values.");
     }
 
     private void DrawTransport(Cue cue)
@@ -206,7 +206,7 @@ internal sealed class TimelinePanel(
                 deck.EndRehearsal();
             }
         }
-        else if (Kit.IconButton(FontAwesomeIcon.Play, "Preview from the start: the cue plays for you only, on top of whatever is playing", deck.WhyNotEdit))
+        else if (Kit.IconButton(FontAwesomeIcon.Play, "Preview from the start, only for you", deck.WhyNotEdit))
         {
             deck.Rehearse(cue.Id);
         }
@@ -219,7 +219,7 @@ internal sealed class TimelinePanel(
 
         ImGui.SameLine();
         var isPerformed = deck.Playing.Any(playing => playing.CueId == cue.Id);
-        if (Kit.IconButton(FontAwesomeIcon.Stop, "Stop this cue: the scene goes straight back to what was showing under it", deck.WhyNotFire ?? (isPerformed ? null : "This cue isn't playing.")))
+        if (Kit.IconButton(FontAwesomeIcon.Stop, "Stop: the scene snaps back", deck.WhyNotFire ?? (isPerformed ? null : "Not playing.")))
         {
             deck.Stop(cue.Id);
         }
@@ -237,7 +237,7 @@ internal sealed class TimelinePanel(
         var whyNoBeat = club.Tempo is null ? "No tempo. Set one in the Beat panel." : null;
         if (Kit.IconButton(
                 FontAwesomeIcon.Music,
-                onTheBeat ? "The ruler shows beats, counted from the start of the cue, with bars drawn stronger. Click to show seconds." : "The ruler shows seconds. Click to show beats.",
+                onTheBeat ? "Ruler in beats. Click for seconds." : "Ruler in seconds. Click for beats.",
                 whyNoBeat,
                 lit: onTheBeat && whyNoBeat is null))
         {
@@ -371,7 +371,7 @@ internal sealed class TimelinePanel(
         }
         else if (ImGui.IsItemHovered())
         {
-            Kit.Tip(deck.WhyNotEdit ?? "Drag to move through the cue. Only you see it, as a preview.");
+            Kit.Tip(deck.WhyNotEdit ?? "Drag to preview. Only you see it.");
         }
 
         var canvas = ImGui.GetWindowDrawList();
@@ -482,9 +482,9 @@ internal sealed class TimelinePanel(
         ImGui.SameLine(0f, 0f);
         ImGui.SetCursorPosY(ImGui.GetCursorPosY() + (rowHeight - ImGui.GetFrameHeight()) / 2f);
         var whyNotCapture = deck.WhyNotEdit
-            ?? (track.Keyframes.Count >= CueLimits.KeyframesInATrack ? $"A track holds at most {CueLimits.KeyframesInATrack} keyframes." : null)
-            ?? (deck.BaseValueOf(target) is null ? "The scene has no value of its own here to capture." : null);
-        if (Kit.IconButton(FontAwesomeIcon.Camera, "Capture: add a keyframe at the playhead with the value the scene itself has here", whyNotCapture, bare: true))
+            ?? (track.Keyframes.Count >= CueLimits.KeyframesInATrack ? $"At most {CueLimits.KeyframesInATrack} keyframes." : null)
+            ?? (deck.BaseValueOf(target) is null ? "Nothing in the scene to capture." : null);
+        if (Kit.IconButton(FontAwesomeIcon.Camera, "Capture the scene's value at the playhead", whyNotCapture, bare: true))
         {
             Capture(cue, target, playheadMs);
         }
@@ -707,8 +707,8 @@ internal sealed class TimelinePanel(
             return;
         }
 
-        Kit.MutedWrapped("Double-click a row to add a keyframe. Click a keyframe to select it. Drag it along its row to move it: it snaps to the lines unless you hold Alt. Right-click a row for more.");
-        Kit.MutedWrapped("Drag the ruler to move through the cue, for yourself only. Ctrl+wheel zooms. Shift+wheel or a middle-button drag scrolls.");
+        Kit.MutedWrapped("Double-click a row to add a keyframe. Drag to move it (Alt: no snap). Right-click for more.");
+        Kit.MutedWrapped("Drag the ruler to preview. Ctrl+wheel zooms. Shift+wheel or middle-drag scrolls.");
     }
 
     // Where the cue is, when it is being rehearsed or is running for everyone. Otherwise where the playhead was last put.

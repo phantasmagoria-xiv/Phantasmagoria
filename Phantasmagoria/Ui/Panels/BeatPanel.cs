@@ -109,13 +109,13 @@ internal sealed class BeatPanel(Workbench bench, ClubKit club, AnimatorEditor an
         Kit.Icon(FontAwesomeIcon.ShieldAlt, working ? Palette.Caution : Palette.Good);
         ImGui.SameLine();
         ImGui.TextColored(working ? Palette.Caution : Palette.Muted, $"Flash limiter, always on: {club.LimiterSays}");
-        Kit.Tip("On every viewer's own computer, the plugin keeps changes in brightness to a rate that's safe to look at, whatever a scene asks for. This shows what it's doing on yours.");
+        Kit.Tip("Runs on every viewer's own computer. It keeps brightness changes to a safe rate, whatever a scene asks for. This shows what it's doing on yours.");
 
         if (club.IsSoftenedHere)
         {
             Kit.Notice(
                 FontAwesomeIcon.EyeSlash,
-                "This scene uses strobes or hard-edged chases, and you haven't allowed flashing, so you see the softened version: strobes stay steady and hard edges fade. Guests who allow flashing see them as made, within the flash limiter. You can change your own choice in the Playbill.",
+                "This scene uses strobes or hard-edged chases. You haven't allowed flashing, so you see a softened version: strobes stay steady and hard edges fade. Guests who allow flashing see them as made, within the flash limiter. You can change your choice in the Playbill.",
                 Palette.Caution);
         }
         else if (club.UsesFlashing)
@@ -141,7 +141,7 @@ internal sealed class BeatPanel(Workbench bench, ClubKit club, AnimatorEditor an
             }
         }
 
-        Kit.Tip($"Tap along with the music. The first tap marks the first beat of the bar. From tap {TapTempo.FewestTaps} on, the tempo follows your taps. After a long pause, the count starts again.");
+        Kit.Tip($"Tap along to the music. The first tap marks the first beat of the bar. From tap {TapTempo.FewestTaps} on, the tempo follows your taps. A long pause starts the count again.");
 
         using (var grid = new PropertyGrid("tempo"))
         {
@@ -158,7 +158,7 @@ internal sealed class BeatPanel(Workbench bench, ClubKit club, AnimatorEditor an
         }
 
         ImGui.SameLine();
-        if (Kit.Button("Clear", "Removes the tempo. Everything that follows the beat runs at its own rate. Undo brings the tempo back.", none))
+        if (Kit.Button("Clear", "Removes the tempo.", none))
         {
             club.Clear();
         }
@@ -187,8 +187,8 @@ internal sealed class BeatPanel(Workbench bench, ClubKit club, AnimatorEditor an
         }
 
         Kit.Tip(club.BeatIsShared
-            ? "Timed by Lantern's clock, so the beat lands at the same moment for everyone here."
-            : "Timed by this computer's clock until the live connection to Lantern is open.");
+            ? "Lantern's clock: the beat lands together for everyone."
+            : "This computer's clock, until Lantern connects.");
     }
 
     // A line sweeps across the bar and the beat now sounding glows and fades: nothing here blinks.
@@ -222,7 +222,7 @@ internal sealed class BeatPanel(Workbench bench, ClubKit club, AnimatorEditor an
     private void DrawNumbers(Tempo? tempo)
     {
         var bpm = tempo?.BeatsPerMinute ?? StartingBpm;
-        PropertyGrid.Row("BPM", "Beats per minute. Typing a new speed keeps the start of the bar where it was.");
+        PropertyGrid.Row("BPM", "Beats per minute.");
         var width = ImGui.GetContentRegionAvail().X - (Kit.ButtonWidth("/2") + Kit.ButtonWidth("x2") + ImGui.GetStyle().ItemSpacing.X * 2f);
         ImGui.SetNextItemWidth(MathF.Max(width, Kit.Scaled(50f)));
         if (ImGui.DragFloat("##bpm", ref bpm, 0.1f, Tempo.Slowest, Tempo.Fastest, "%.1f"))
@@ -253,7 +253,7 @@ internal sealed class BeatPanel(Workbench bench, ClubKit club, AnimatorEditor an
     private void DrawDiscoBall()
     {
         Kit.Heading(DiscoBall.Name);
-        Kit.MutedWrapped("A ring of coloured spot lights around one point, turning together once every two bars. Nothing in it flashes.");
+        Kit.MutedWrapped("A ring of coloured spots, turning once every two bars. No flashing.");
         ImGui.SetNextItemWidth(-float.Epsilon);
         ImGui.SliderInt("##spots", ref spots, DiscoBall.FewestSpots, DiscoBall.MostSpots, "%d spots");
 

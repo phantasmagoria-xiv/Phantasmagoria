@@ -52,19 +52,19 @@ internal sealed class LanternPage(LanternLink link, TableauSharing sharing, Live
     private void DrawUnlinked()
     {
         Kit.Heading("Link this device");
-        ImGui.TextWrapped("Lantern is the server Phantasmagoria talks to. It sends a venue's scene to its guests. Linking opens the Phantasmagoria website in your browser. Sign in there with Discord and approve the code shown here. You'll never type a password into the game.");
+        ImGui.TextWrapped("Lantern is the Phantasmagoria server. It sends a venue's scene to its guests. Linking opens the Phantasmagoria website in your browser. Sign in with Discord and approve the code shown here. You never type a password into the game.");
         ImGui.Spacing();
         using (var grid = new PropertyGrid("linking"))
         {
             if (grid.Shown)
             {
-                PropertyGrid.Row("Lantern address", "The address of the Lantern server. Leave it as it is unless your group runs its own.");
+                PropertyGrid.Row("Lantern address", "The Lantern server's address. Leave it unless your group runs its own server.");
                 if (ImGui.InputText("##address", ref serverAddress, 256))
                 {
                     link.UseServer(serverAddress);
                 }
 
-                PropertyGrid.Row("Name this device", "How the Phantasmagoria website lists this device, so you can tell your computers apart.");
+                PropertyGrid.Row("Name this device", "Tells your computers apart on the website.");
                 ImGui.InputTextWithHint("##device-name", "Home computer", ref deviceName, NameLength);
             }
         }
@@ -84,7 +84,7 @@ internal sealed class LanternPage(LanternLink link, TableauSharing sharing, Live
         }
         else
         {
-            ImGui.TextWrapped("The Phantasmagoria website has opened in your browser. Sign in there and approve this code:");
+            ImGui.TextWrapped("The Phantasmagoria website is open in your browser. Sign in and approve this code:");
             ImGui.TextColored(Palette.Accent, code);
             if (Kit.Button("Open the website again", whyNot: link.ApprovalPage is null ? "No page from Lantern yet." : null))
             {
@@ -142,7 +142,7 @@ internal sealed class LanternPage(LanternLink link, TableauSharing sharing, Live
                 Kit.Notice(FontAwesomeIcon.CheckCircle, "Added to your account.", Palette.Good);
                 return true;
             case false:
-                ImGui.TextWrapped("This character isn't added to your account. While you play it, Phantasmagoria doesn't share anything or send anything to Lantern.");
+                ImGui.TextWrapped("Not added to your account. Nothing is shared or sent to Lantern while you play it.");
                 ImGui.SetNextItemWidth(Kit.Scaled(200f));
                 ImGui.InputTextWithHint("##nickname", "Nickname, e.g. Main", ref characterNickname, NameLength);
                 ImGui.SameLine();
@@ -152,7 +152,7 @@ internal sealed class LanternPage(LanternLink link, TableauSharing sharing, Live
                     characterNickname = string.Empty;
                 }
 
-                Kit.MutedWrapped("The nickname is how the Phantasmagoria website lists this character. Lantern never learns its real name.");
+                Kit.MutedWrapped("Lantern never learns its real name.");
                 return false;
             default:
                 Kit.Muted(link.IsPlayingACharacter ? "Asking Lantern about this character…" : "Log in to a character to use Lantern.");
@@ -162,13 +162,13 @@ internal sealed class LanternPage(LanternLink link, TableauSharing sharing, Live
 
     private void DrawRefreshAndUnlink()
     {
-        if (Kit.IconTextButton(FontAwesomeIcon.Sync, "Refresh", "Get your account, groups and the venues here from Lantern again."))
+        if (Kit.IconTextButton(FontAwesomeIcon.Sync, "Refresh", "Reloads account, groups and venues from Lantern."))
         {
             link.Refresh();
         }
 
         ImGui.SameLine();
-        if (Confirm.Button("Unlink", "This unlinks the device from your Lantern account. Guests stop seeing what you host from here until you link it again.", "Unlink"))
+        if (Confirm.Button("Unlink", "Unlink this device? Guests stop seeing what you host from here.", "Unlink"))
         {
             link.Unlink();
         }
@@ -178,7 +178,7 @@ internal sealed class LanternPage(LanternLink link, TableauSharing sharing, Live
     {
         if (me.Troupes.Count == 0)
         {
-            Kit.Muted("You're not in a group yet. Ask a group for an invite code, or make one on the Phantasmagoria website.");
+            Kit.Muted("No groups yet. Join with an invite code, or make one on the website.");
         }
         else
         {
@@ -233,7 +233,7 @@ internal sealed class LanternPage(LanternLink link, TableauSharing sharing, Live
 
         ImGui.TextWrapped(SharingPhrases.Standing(stage, sharing.Standing, sharing.IsBusy, sharing.IsEditingLive, sharing.LatestOnLantern));
         Kit.MutedWrapped(SharingPhrases.LiveLine(sharing.IsLive, stage.MayPublish, sharing.Audience));
-        if (Kit.Button("Check again", "Asks Lantern whether a newer version's been published.", sharing.IsBusy ? "Asking Lantern…" : null))
+        if (Kit.Button("Check again", "Looks for a newer published version.", sharing.IsBusy ? "Asking Lantern…" : null))
         {
             sharing.CheckAgain();
         }
@@ -267,7 +267,7 @@ internal sealed class LanternPage(LanternLink link, TableauSharing sharing, Live
 
         ImGui.Spacing();
         Kit.Heading("Register this house as a venue");
-        Kit.MutedWrapped($"Ward {location.Ward + 1}, plot {location.Plot + 1}. Once it's registered, the group's members get asked when they visit whether they want to see your changes here.");
+        Kit.MutedWrapped($"Ward {location.Ward + 1}, plot {location.Plot + 1}. Once it's registered, group members who visit are asked if they want to see your changes.");
         troupeIndex = Math.Clamp(troupeIndex, 0, hosting.Length - 1);
         using (var grid = new PropertyGrid("venue"))
         {

@@ -65,7 +65,7 @@ internal sealed class PicturesPanel : IStudioPanel, IPlaceableSource
     {
         if (troupeHere() is not { } troupe)
         {
-            Kit.EmptyState(FontAwesomeIcon.MapMarkerAlt, "Stand in one of your group's venues", "Pictures belong to a group, so they show up here once you're in one of its venues.");
+            Kit.EmptyState(FontAwesomeIcon.MapMarkerAlt, "Stand in one of your group's venues", "Pictures belong to a group. They show up here when you're in one of its venues.");
             return;
         }
 
@@ -133,7 +133,7 @@ internal sealed class PicturesPanel : IStudioPanel, IPlaceableSource
     {
         if (chosen is null)
         {
-            Kit.MutedWrapped("Click a picture to pick it up, then click in the world to hang it or to light it onto the floor.");
+            Kit.MutedWrapped("Click a picture, then click in the world.");
             return;
         }
 
@@ -146,14 +146,14 @@ internal sealed class PicturesPanel : IStudioPanel, IPlaceableSource
             use = PictureUse.Poster;
         }
 
-        Kit.Tip("A flat picture standing where you click, lit by the scene like the furnishings around it. Turn it to hang it on a wall.");
+        Kit.Tip("A flat picture where you click, lit like the furnishings around it. Turn it to hang it on a wall.");
         ImGui.SameLine();
         if (ImGui.RadioButton("Lit by a spot light", use == PictureUse.Projected))
         {
             use = PictureUse.Projected;
         }
 
-        Kit.Tip("A spot light above where you click throws the picture onto the floor and anything in its way.");
+        Kit.Tip("Shines the picture onto the floor from above.");
         if (use == PictureUse.Poster && posters is not null)
         {
             Kit.Notice(FontAwesomeIcon.InfoCircle, posters, Palette.Caution);
@@ -161,7 +161,7 @@ internal sealed class PicturesPanel : IStudioPanel, IPlaceableSource
 
         ImGui.SetNextItemWidth(Kit.Scaled(160f));
         ImGui.SliderFloat("Size", ref size, 0.5f, 12f, "%.1f yalms");
-        Kit.Tip(use == PictureUse.Poster ? "How wide the poster is. Its height follows the picture." : "How wide the picture lands on the floor. The light gets raised to match.");
+        Kit.Tip(use == PictureUse.Poster ? "Width. Height follows the picture." : "Width on the floor.");
         placer.Draw(chosen.Name, WhyNot(), AddAround, WithoutPictures, bench.Scene.Furnishings.Count(item => item.Model.IsPoster) + bench.Scene.Lights.Count(light => light.Picture is not null));
     }
 

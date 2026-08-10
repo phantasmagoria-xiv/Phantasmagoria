@@ -18,8 +18,7 @@ internal sealed class CacheFolderPicker(CacheFolder cache)
     public void Draw()
     {
         typed ??= cache.Choices.MovingTo ?? cache.Root;
-        Kit.MutedWrapped("Pictures, models and venue scenes the service downloads are kept here, so a venue you've visited loads at once next time. "
-            + "Pick a folder on a fast drive with room to spare, with a short path of plain letters, like D:\\Phantasmagoria. It can be beside your Penumbra or Mare cache, but not inside it.");
+        Kit.MutedWrapped("Where downloaded pictures, models and scenes are kept. Use a fast drive and a short path, like D:\\Phantasmagoria. Not inside a Penumbra or Mare cache.");
         Kit.Muted($"In use: {cache.Root}");
         if (cache.LastProblem is { } problem)
         {
@@ -35,8 +34,8 @@ internal sealed class CacheFolderPicker(CacheFolder cache)
         }
 
         var isInUse = string.Equals(Path.TrimEndingDirectorySeparator(typed), Path.TrimEndingDirectorySeparator(cache.Root), StringComparison.OrdinalIgnoreCase);
-        var whyNot = LoadingChoices.WhyNot(typed) ?? (isInUse && cache.Choices.MovingTo is null ? "That's the folder in use already." : null);
-        if (Kit.Button("Use this folder", "What's kept now moves there the next time the plugin loads.", whyNot))
+        var whyNot = LoadingChoices.WhyNot(typed) ?? (isInUse && cache.Choices.MovingTo is null ? "Already in use." : null);
+        if (Kit.Button("Use this folder", "Downloads move there when the plugin next loads.", whyNot))
         {
             cache.Change(cache.Choices with { MovingTo = isInUse ? null : typed });
         }

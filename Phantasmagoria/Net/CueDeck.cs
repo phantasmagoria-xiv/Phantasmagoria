@@ -40,7 +40,7 @@ internal sealed class CueDeck(SceneRealiser realiser, TableauSharing sharing, En
 
     public string? WhyNotFire =>
         sharing.IsClosedHere ? "Only the venue's hosts can fire cues."
-        : sharing.Stage is not { } stage ? "This house isn't a venue of one of your groups, so you can only preview cues here."
+        : sharing.Stage is not { } stage ? "This house isn't one of your groups' venues. You can only preview cues here."
         : !stage.MayPublish ? "Only the venue's hosts can fire cues."
         : !sharing.IsLive ? "The live connection to Lantern isn't open."
         : null;

@@ -87,7 +87,7 @@ internal sealed class StatusBar(Workbench bench, TableauSharing sharing, LiveSta
 
         var saved = !bench.HasUnsavedChanges;
         Labelled(FontAwesomeIcon.Save, saved ? Palette.Good : Palette.Muted, saved ? "Saved on this PC" : "Saving…");
-        Kit.Tip("Your work on this scene is kept on this computer as you go. Saving here doesn't share it: the next part says what guests see.");
+        Kit.Tip("Your work is saved on this computer as you go. This doesn't share it: the next part shows what guests see.");
         Dot();
         DrawPublished();
         DrawOffThePlot();
@@ -129,7 +129,7 @@ internal sealed class StatusBar(Workbench bench, TableauSharing sharing, LiveSta
 
         Dot();
         ImGui.TextColored(Palette.Caution, $"{off.Count} off the plot");
-        Kit.Tip("Nobody sees what stands off the plot, and publishing leaves it out. Click to select it, to move it back on.");
+        Kit.Tip("Hidden from everyone and left out of publishing. Click to select them.");
         if (ImGui.IsItemClicked())
         {
             bench.Selection.Select(off);

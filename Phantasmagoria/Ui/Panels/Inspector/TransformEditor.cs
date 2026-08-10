@@ -93,7 +93,7 @@ internal sealed class TransformEditor(Workbench bench)
 
         ImGui.SameLine(0f, ImGui.GetStyle().ItemInnerSpacing.X);
         ImGui.Checkbox("##evenly", ref scaleEvenly);
-        Kit.Tip("Scale evenly in every direction. An item that isn't even yet becomes even the next time you drag its scale.");
+        Kit.Tip("Scale evenly. An uneven item evens out when next dragged.");
         return scale;
     }
 
