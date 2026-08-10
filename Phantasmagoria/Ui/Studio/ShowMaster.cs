@@ -51,8 +51,8 @@ internal sealed class ShowMaster(Workbench bench, CueDeck deck)
     private Cue? TheBlackout => Blackout.In(deck.Cues);
 
     public static string BlackoutTip(bool isDark) => isDark
-        ? "End the blackout. The lights come back over the fade time set next to Reset to base."
-        : "Fades every light in the scene to dark and keeps it dark. The first press adds a Blackout cue to this scene. You can change its timing in the timeline.";
+        ? "End the blackout, fading back in over the reset fade."
+        : "Fade every light to dark. The first press adds a Blackout cue.";
 
     public void StopAll() => deck.StopAll();
 

@@ -77,7 +77,7 @@ internal sealed class DiagnosticsPage(
         ImGui.Spacing();
         Kit.Heading("What's shown");
         DrawStages();
-        Kit.MutedWrapped($"Furnishings loaded {furnishings.LoadedCount}, blocked by the allowlist {furnishings.KeptOutByTheAllowlist}. Effect loop refreshes {effects.LoopRefreshes}. Catalogue: {catalogue.AllowedCount} furnishings allowed, {catalogue.KeptOut.Count} left out because players can't get them in the game.");
+        Kit.MutedWrapped($"Furnishings loaded {furnishings.LoadedCount}, blocked by allowlist {furnishings.KeptOutByTheAllowlist}. Effect loop refreshes {effects.LoopRefreshes}. Catalogue: {catalogue.AllowedCount} allowed, {catalogue.KeptOut.Count} unobtainable left out.");
 
         ImGui.Spacing();
         Kit.Heading("Frame time");
@@ -85,7 +85,7 @@ internal sealed class DiagnosticsPage(
 
         ImGui.Spacing();
         Kit.Heading("Removal log");
-        Kit.MutedWrapped("Newest last. Alive is how many objects were still in the world when that event ran.");
+        Kit.MutedWrapped("Newest last. Alive: objects still in the world then.");
         DrawTeardownLog();
     }
 
@@ -119,7 +119,7 @@ internal sealed class DiagnosticsPage(
         ImGui.TableNextColumn();
         ImGui.TextColored(hasPenumbra ? Palette.Good : Palette.Caution, hasPenumbra ? "Available" : "Not found");
         ImGui.TableNextColumn();
-        ImGui.TextWrapped(hasPenumbra ? "Shows posters, text signs, a group's own models and pictures on furnishings." : "Install or turn on Penumbra to see posters, text signs, a group's own models and pictures on furnishings. Everything else works without it.");
+        ImGui.TextWrapped(hasPenumbra ? "Posters, text signs, custom models and pictures." : "Needed for posters, text signs, custom models and pictures.");
     }
 
     public Func<bool> HasPenumbra { get; set; } = () => true;
@@ -134,9 +134,9 @@ internal sealed class DiagnosticsPage(
 
     private static void DrawTimings(FrameTimings timings)
     {
-        Kit.MutedWrapped($"The service's own work takes {timings.AverageFrame:0.00} ms a frame on average ({timings.LastFrame:0.00} ms in the last). "
-            + $"At 60 frames a second a frame lasts 16.7 ms. A frame where it took {FrameTimings.SpikeMilliseconds:0} ms or more is listed below as a hitch.");
-        if (Kit.Button("Start over", "Clears the figures and the hitches below."))
+        Kit.MutedWrapped($"Average {timings.AverageFrame:0.00} ms a frame, last {timings.LastFrame:0.00} ms (a 60 fps frame is 16.7 ms). "
+            + $"Hitches: frames of {FrameTimings.SpikeMilliseconds:0} ms or more.");
+        if (Kit.Button("Start over", "Clears the figures and hitches."))
         {
             timings.Clear();
         }

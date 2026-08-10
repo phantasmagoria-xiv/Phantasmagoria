@@ -13,7 +13,7 @@ internal sealed record PhantasmShow(Func<string, string?> Fire, Func<string, str
 internal sealed class PhantasmCommand : IDisposable
 {
     private const string Name = "/phantasm";
-    private const string Help = "Opens Phantasmagoria: the Studio for hosts, the Playbill for guests. \"/phantasm off\" hides everything Phantasmagoria shows you at once; \"/phantasm on\" allows scenes again; \"/phantasm playbill\" shows who's changing what you see here; \"/phantasm leave\" leaves the venue you're in; \"/phantasm studio\" opens the Studio; \"/phantasm settings\" opens Settings and your Lantern account; \"/phantasm setup\" helps you link this device and add your character. For hosts, to use in macros: \"/phantasm cue <name>\" fires a cue and \"/phantasm cue stop <name>\" stops it; there are also \"/phantasm blackout\", \"/phantasm stopall\" and \"/phantasm reset\".";
+    private const string Help = "Opens Phantasmagoria: the Studio for hosts, the Playbill for guests. \"/phantasm off\" hides everything Phantasmagoria shows you at once. \"/phantasm on\" allows scenes again. \"/phantasm playbill\" shows who's changing what you see here. \"/phantasm leave\" leaves the venue you're in. \"/phantasm studio\" opens the Studio. \"/phantasm settings\" opens Settings and your Lantern account. \"/phantasm setup\" helps you link this device and add your character. For hosts' macros: \"/phantasm cue <name>\" fires a cue and \"/phantasm cue stop <name>\" stops it. \"/phantasm blackout\", \"/phantasm stopall\" and \"/phantasm reset\" work like their buttons.";
 
     private readonly ICommandManager commands;
     private readonly PanicLatch panic;

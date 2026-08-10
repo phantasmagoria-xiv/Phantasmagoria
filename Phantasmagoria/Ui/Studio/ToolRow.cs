@@ -104,7 +104,7 @@ internal sealed class ToolRow(Workbench bench, SharingControls sharing, LookShel
                 bench.PlaceAgain();
             }
         }
-        else if (Kit.IconTextButton(FontAwesomeIcon.Crosshairs, "Place", "Choose what to place: opens the Library, where furnishings, text, pictures, lights, zones and the rest are kept. Click an entry to pick it up.", whyNot))
+        else if (Kit.IconTextButton(FontAwesomeIcon.Crosshairs, "Place", "Choose what to place. Opens the Library with furnishings, text, pictures, lights, zones and more. Click an entry to pick it up.", whyNot))
         {
             bench.ShowPanel(Workspaces.Library);
         }
@@ -118,25 +118,25 @@ internal sealed class ToolRow(Workbench bench, SharingControls sharing, LookShel
         var none = whyNot ?? (movable == 0 ? "Select something unlocked." : null);
 
         Kit.NextInRow(Kit.IconButtonWidth);
-        if (Kit.IconButton(FontAwesomeIcon.GripLinesVertical, "Align on X: moves every selected item to the side-to-side position of the first one selected", fewerThanTwo))
+        if (Kit.IconButton(FontAwesomeIcon.GripLinesVertical, "Align on X to the first selected", fewerThanTwo))
         {
             bench.AlignSelection(AlignAxis.X);
         }
 
         Kit.NextInRow(Kit.IconButtonWidth);
-        if (Kit.IconButton(FontAwesomeIcon.GripLines, "Align on Z: moves every selected item to the front-to-back position of the first one selected", fewerThanTwo))
+        if (Kit.IconButton(FontAwesomeIcon.GripLines, "Align on Z to the first selected", fewerThanTwo))
         {
             bench.AlignSelection(AlignAxis.Z);
         }
 
         Kit.NextInRow(Kit.IconButtonWidth);
-        if (Kit.IconButton(FontAwesomeIcon.EllipsisH, "Distribute: spaces the selected items evenly between the two that are furthest apart", fewerThanThree))
+        if (Kit.IconButton(FontAwesomeIcon.EllipsisH, "Space evenly", fewerThanThree))
         {
             bench.DistributeSelection();
         }
 
         Kit.NextInRow(Kit.IconButtonWidth);
-        if (Kit.IconButton(FontAwesomeIcon.LevelDownAlt, "Drop to the floor: moves each selected item down onto the ground under it", none))
+        if (Kit.IconButton(FontAwesomeIcon.LevelDownAlt, "Drop to the floor", none))
         {
             bench.DropSelection();
         }
@@ -211,7 +211,7 @@ internal sealed class ToolRow(Workbench bench, SharingControls sharing, LookShel
     {
         var whyNotRelease = master.WhyNotRelease;
         Kit.NextInRow(Kit.IconTextButtonWidth(FontAwesomeIcon.Stop, "Stop all"));
-        if (Kit.IconTextButton(FontAwesomeIcon.Stop, "Stop all", "Stops every cue at once, for everyone. The scene goes straight back to how it was built.", whyNotRelease, colour: Palette.Base, fill: Palette.Bad))
+        if (Kit.IconTextButton(FontAwesomeIcon.Stop, "Stop all", "Stops every cue at once for everyone. The scene snaps back to how it was built.", whyNotRelease, colour: Palette.Base, fill: Palette.Bad))
         {
             master.StopAll();
         }
@@ -283,9 +283,9 @@ internal sealed class ToolRow(Workbench bench, SharingControls sharing, LookShel
             }
         }
 
-        Kit.Tip(whyNot ?? "The look the scene uses: its fog, sky, light and weather. Choose a preset or a starter to use it.");
+        Kit.Tip(whyNot ?? "The scene's look: fog, sky, light and weather. Choose a preset or starter to use it.");
         ImGui.SameLine();
-        if (Kit.IconTextOrIconButton(roomy, FontAwesomeIcon.Camera, "Snapshot", "Save the whole scene so you can come back to it, or restore one you saved earlier. An environment preset only keeps the environment.", snapshots.WhyNot))
+        if (Kit.IconTextOrIconButton(roomy, FontAwesomeIcon.Camera, "Snapshot", "Save the whole scene to come back to later, or restore a saved one. An environment preset keeps only the environment.", snapshots.WhyNot))
         {
             snapshotName = snapshots.Library.NextName();
             ImGui.OpenPopup(SnapshotMenu);

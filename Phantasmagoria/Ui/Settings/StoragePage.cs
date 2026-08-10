@@ -25,7 +25,7 @@ internal sealed class StoragePage(CacheFolder cache, VenueCache venues, TableauS
             cache.Change(choices with { PreloadTheWard = preload });
         }
 
-        Kit.Tip("Standing in a ward, the service reads the scenes you've kept of every venue there, so walking into one doesn't wait on it.");
+        Kit.Tip("Venues open faster when you walk in.");
         var perFrame = choices.ObjectsPerFrame;
         ImGui.SetNextItemWidth(Kit.Scaled(220f));
         if (ImGui.SliderInt("Objects placed per frame", ref perFrame, LoadingChoices.FewestObjectsPerFrame, LoadingChoices.MostObjectsPerFrame))
@@ -33,7 +33,7 @@ internal sealed class StoragePage(CacheFolder cache, VenueCache venues, TableauS
             cache.Change(choices with { ObjectsPerFrame = perFrame });
         }
 
-        Kit.Tip($"Arriving somewhere, a scene goes into the world this many objects a frame. Fewer is smoother, more fills in faster. Usually {LoadingChoices.DefaultObjectsPerFrame}.");
+        Kit.Tip($"Fewer is smoother, more fills in faster. Default {LoadingChoices.DefaultObjectsPerFrame}.");
         var megabytes = choices.MostMegabytes;
         ImGui.SetNextItemWidth(Kit.Scaled(220f));
         if (ImGui.SliderInt("Cache limit (MB)", ref megabytes, LoadingChoices.FewestMegabytes, LoadingChoices.MostAllowedMegabytes, "%d MB", ImGuiSliderFlags.Logarithmic))
@@ -41,7 +41,7 @@ internal sealed class StoragePage(CacheFolder cache, VenueCache venues, TableauS
             cache.Change(choices with { MostMegabytes = megabytes });
         }
 
-        Kit.Tip("When the plugin loads, the downloads used longest ago are removed until the cache fits. Venue scenes are small and always kept.");
+        Kit.Tip("Oldest unused downloads are removed at load. Venue scenes are always kept.");
         DrawUse();
 
         ImGui.Spacing();
@@ -66,7 +66,7 @@ internal sealed class StoragePage(CacheFolder cache, VenueCache venues, TableauS
         }
 
         ImGui.SameLine();
-        if (Confirm.Button("Empty the cache", "This removes every downloaded picture, model and kept venue scene. What a scene still needs is downloaded again, so venues load slower once.", "Empty it"))
+        if (Confirm.Button("Empty the cache", "Remove every downloaded picture, model and venue scene? They download again when needed.", "Empty it"))
         {
             venues.Clear();
             cache.Empty();

@@ -166,7 +166,7 @@ internal sealed unsafe class GameMacros(IPlayerState player, IGameGui gameGui, I
 
             if (!Everything(written).SaysWhat(shown))
             {
-                return "That slot changed while you were choosing. Look at it again before writing to it.";
+                return "That slot changed while you were choosing. Check it, then try again.";
             }
 
             written->Name.SetString(macro.Name);
@@ -179,7 +179,7 @@ internal sealed unsafe class GameMacros(IPlayerState player, IGameGui gameGui, I
 
             module->SetSavePendingFlag(true, (uint)set);
             ShowOnHotbars(set, slot);
-            return Facts(written) == new MacroSlot(macro.Name, macro.Lines[0]) ? null : "The game didn't keep the macro as written. Check that slot in the User Macros window.";
+            return Facts(written) == new MacroSlot(macro.Name, macro.Lines[0]) ? null : "The game didn't save the macro as written. Check that slot in the User Macros window.";
         }
         catch (Exception failure)
         {

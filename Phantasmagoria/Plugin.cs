@@ -292,7 +292,7 @@ public sealed class Plugin : IDalamudPlugin
             }
 
             var cue = Core.Studio.Blackout.In(cueDeck.Cues);
-            return cue is null ? "this scene doesn't have a Blackout cue yet. Press Blackout on the cue pad once to make one." : Done(cueDeck.Fire(cue.Id));
+            return cue is null ? "no Blackout cue yet. Press Blackout on the cue pad to make one." : Done(cueDeck.Fire(cue.Id));
         }
 
         return new PhantasmShow(

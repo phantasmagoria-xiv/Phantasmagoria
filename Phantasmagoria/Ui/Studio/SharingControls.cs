@@ -161,7 +161,7 @@ internal sealed class SharingControls(Workbench bench, TableauSharing sharing, L
             ImGui.SameLine();
         }
 
-        if (Kit.Button("Check again", "Ask Lantern whether anyone's published a newer version.", busy))
+        if (Kit.Button("Check again", "Look for a newer published version.", busy))
         {
             sharing.CheckAgain();
         }
