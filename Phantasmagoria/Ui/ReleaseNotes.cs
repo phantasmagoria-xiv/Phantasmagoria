@@ -16,6 +16,10 @@ internal static class ReleaseNotes
     // Newest first, and only what someone using the plugin would notice.
     public static readonly Release[] All =
     [
+        new("0.10.1",
+        [
+            Entry("Shortened text throughout."),
+        ]),
         new("0.10",
         [
             Highlight("Added text signs in the game's fonts."),

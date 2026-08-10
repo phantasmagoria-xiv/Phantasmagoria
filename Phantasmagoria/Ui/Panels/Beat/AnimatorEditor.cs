@@ -90,7 +90,7 @@ internal sealed class AnimatorEditor(Workbench bench, ClubKit club)
             }
         }
 
-        Kit.Tip("The lights this animation applies to. They all get the same animation.");
+        Kit.Tip("They all share one animation.");
         return group is { } wholeGroup ? [.. scene.Lights.Where(light => light.Group == wholeGroup)] : selected;
     }
 
@@ -178,7 +178,7 @@ internal sealed class AnimatorEditor(Workbench bench, ClubKit club)
         var seed = unchecked((int)animation.Seed);
         if ((LightPattern)pattern == LightPattern.Random)
         {
-            PropertyGrid.Row("Seed", "Every guest gets the same random pattern from this number. A different seed gives a different pattern.");
+            PropertyGrid.Row("Seed", "Every guest sees the same pattern.");
             ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X - Kit.IconButtonWidth - ImGui.GetStyle().ItemSpacing.X);
             if (ImGui.InputInt("##seed", ref seed, 0, 0))
             {
@@ -201,7 +201,7 @@ internal sealed class AnimatorEditor(Workbench bench, ClubKit club)
     {
         string? changed = null;
         var (around, hard) = (animation.Around, animation.HardEdged);
-        PropertyGrid.Row("Around", "Treats the group as a ring around its centre, instead of a line from one end to the other.");
+        PropertyGrid.Row("Around", "Treats the group as a ring, not a line.");
         if (ImGui.Checkbox("##around", ref around))
         {
             changed = "around";
@@ -234,14 +234,14 @@ internal sealed class AnimatorEditor(Workbench bench, ClubKit club)
     {
         if (animation.RunsOverAGroup && lights.Any(light => light.Group is null))
         {
-            Kit.Notice(FontAwesomeIcon.InfoCircle, "A chase or pattern runs over the lights of one group. A light that is in no group runs on its own. Group lights in the inspector.", Palette.Caution);
+            Kit.Notice(FontAwesomeIcon.InfoCircle, "A chase or pattern runs over one group. Ungrouped lights run alone. Group them in the inspector.", Palette.Caution);
         }
 
         if (animation.Flashes)
         {
             Kit.Notice(
                 FontAwesomeIcon.ExclamationTriangle,
-                "This is flashing. Only guests who allow flashing see it as you made it. Everyone else sees a softened version, and the flash limiter keeps it to a safe rate for everyone.",
+                "This is flashing. Only guests who allow flashing see it as you made it. Everyone else sees a softened version. The flash limiter keeps it to a safe rate for everyone.",
                 Palette.Caution);
         }
     }
@@ -261,7 +261,7 @@ internal sealed class AnimatorEditor(Workbench bench, ClubKit club)
         var size = new Vector2(width, Kit.Scaled(24f));
         var corner = ImGui.GetCursorScreenPos();
         ImGui.Dummy(size);
-        Kit.Tip("A preview of the lights, in the order the animation uses them. A notch marks the second colour of a checker pattern. Strobes and hard edges are shown softened here.");
+        Kit.Tip("Lights in animation order. A notch marks a checker's second colour. Flashing shows softened.");
         if (cell < 1f)
         {
             return;

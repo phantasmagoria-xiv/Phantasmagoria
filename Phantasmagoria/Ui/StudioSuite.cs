@@ -129,7 +129,7 @@ internal sealed class StudioSuite
         var furnishingBrowser = new FurnishingBrowser(bench, furnishingCatalogue, icons);
         var sceneryBrowser = new SceneryBrowser(bench, sceneryCatalogue);
         var picturesPanel = new PicturesPanel(bench, textures, pictures, TroupeHere, page => lantern.OpenLightbox(page), whyNoPosters);
-        var textPanel = new TextPanel(bench, signs, textures, () => whyNoPosters() is null ? null : "Text signs need Penumbra. It's what hands the plugin's own files to the game.");
+        var textPanel = new TextPanel(bench, signs, textures, () => whyNoPosters() is null ? null : "Text signs need the Penumbra plugin.");
         var modelsPanel = new ModelsPanel(bench, models, portraits, TroupeHere, page => lantern.OpenLightbox(page), whyNoModels);
         var lightBrowser = new LightBrowser(bench, new LightPresetStore(Path.Combine(configDirectory, LightPresetFileName), log));
         var lookBrowser = new LookBrowser(bench, board, looks);

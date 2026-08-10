@@ -35,15 +35,15 @@ public sealed record ShowMacro(string Name, IReadOnlyList<string> Lines)
     {
         MacroDeed.FireCue => $"Fires the cue \"{label}\" for everyone here, same as clicking its pad.",
         MacroDeed.StopCue => $"Stops the cue \"{label}\" for everyone here.",
-        MacroDeed.Blackout => "Takes every light on the stage down to nothing and holds it there, same as the Blackout button.",
-        MacroDeed.StopAll => "Cuts straight back to the stage as it's dressed, same as Stop all.",
-        _ => "Lets every cue go and fades the stage back to how it's dressed, same as Reset to base.",
+        MacroDeed.Blackout => "Turns every light on the stage off and keeps it off, same as the Blackout button.",
+        MacroDeed.StopAll => "Snaps the stage straight back to its base look, same as Stop all.",
+        _ => "Ends every cue and fades the stage back to its base look, same as Reset to base.",
     };
 
     // Why the macro would not find its cue, when it would not.
     public static string? WhyNot(MacroDeed deed, string label) =>
         deed is MacroDeed.FireCue or MacroDeed.StopCue && CueCommand.IsRewrittenByMacros(label)
-            ? "The game rewrites words in <angle brackets> inside macros, so the macro wouldn't find this cue. Rename the cue first."
+            ? "The game changes words in <angle brackets> inside macros, so the macro couldn't find this cue. Rename the cue first."
             : null;
 
     public static string TidiedName(string? name)

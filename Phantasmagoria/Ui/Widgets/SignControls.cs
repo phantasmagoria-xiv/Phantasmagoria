@@ -52,7 +52,7 @@ internal static class SignControls
         PropertyGrid.Row("Fade to", "Top to bottom.");
         sign = sign with { FadeTo = Optional("fade", sign.FadeTo, sign.Colour) };
 
-        PropertyGrid.Row("Outline", "A line around each letter, as thick as a share of a letter's height.");
+        PropertyGrid.Row("Outline", "Thickness in letter heights.");
         (var outlineColour, var outline) = Effect("outline", sign.OutlineColour, sign.Outline, TextSign.ThickestOutline, TextSign.Black, 0.06f);
         sign = sign with { OutlineColour = outlineColour, Outline = outline };
         PropertyGrid.Row("Shadow");
@@ -65,15 +65,15 @@ internal static class SignControls
         sign = sign with { BackingColour = Optional("backing", sign.BackingColour, 0x101010D0) };
 
         var spacing = new Vector2(sign.LetterSpacing, sign.LineSpacing);
-        PropertyGrid.Row("Spacing", "Room between letters, in letter heights, and between lines, in lines.");
+        PropertyGrid.Row("Spacing", "Letters (in letter heights), lines (in lines).");
         ImGui.DragFloat2("##spacing", ref spacing, 0.005f, TextSign.TightestLetters, TextSign.LoosestLines, "%.2f");
         sign = sign with { LetterSpacing = spacing.X, LineSpacing = spacing.Y };
 
         var shines = sign.SelfLit;
-        PropertyGrid.Row("Shines", "How brightly the letters light themselves, in their own colour, so they read in the dark and bloom like neon. None leaves them lit by the scene.");
+        PropertyGrid.Row("Shines", "Lit in their own colour, readable in the dark. None: scene light only.");
         ImGui.SliderFloat("##shines", ref shines, 0f, 1f, shines <= 0f ? "None" : "%.2f");
         var faces = sign.FacesViewer;
-        PropertyGrid.Row("Face the viewer", "Turns to face each guest's camera, upright, wherever they stand. Its own heading is ignored.");
+        PropertyGrid.Row("Face the viewer", "Turns to each guest's camera, ignoring its rotation.");
         ImGui.Checkbox("##faces", ref faces);
         return (sign with { SelfLit = shines, FacesViewer = faces }).Clean();
     }

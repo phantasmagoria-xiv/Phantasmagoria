@@ -178,7 +178,7 @@ internal sealed class WorkshopLayoutSharer(LanternLink lantern, string kind)
 
         if (shareable is { LeftOut: > 0 } leaving)
         {
-            Kit.MutedWrapped($"{Counted.Of(leaving.LeftOut, "item")} {Counted.WasOrWere(leaving.LeftOut)} made from the group's own pictures or models, so {(leaving.LeftOut == 1 ? "it's" : "they're")} shared plain or left out. Other venues can't see them.");
+            Kit.MutedWrapped($"{Counted.Of(leaving.LeftOut, "item")} with the group's own pictures or models: shared plain or left out.");
         }
 
         var chosenName = name.Trim().Length > 0 ? name.Trim() : suggestedName.Trim();

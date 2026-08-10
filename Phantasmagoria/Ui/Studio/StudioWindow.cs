@@ -126,7 +126,7 @@ internal sealed class StudioWindow : ThemedWindow
         canvas.AddRect(corner, corner + size, Palette.Packed(Palette.Accent), rounding);
 
         var stopWidth = Kit.ButtonWidth("Stop");
-        var what = $"Placing {placement.Label} — click in the world to place one";
+        var what = $"Placing {placement.Label}: click in the world to place one";
         ImGui.SetCursorScreenPos(corner + padding);
         ImGui.AlignTextToFramePadding();
         Kit.Icon(FontAwesomeIcon.HandPointer, Palette.Accent);
@@ -164,7 +164,7 @@ internal sealed class StudioWindow : ThemedWindow
             Kit.EmptyState(
                 FontAwesomeIcon.DoorOpen,
                 "Not in a house",
-                "You can only build scenes inside a house or in its yard. Walk into a house, or onto its plot, and the Studio opens the scene for that place.");
+                "You can only build scenes inside a house or in its yard. Go into a house or onto its plot and the Studio opens that scene.");
             return;
         }
 

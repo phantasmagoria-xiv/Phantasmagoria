@@ -86,7 +86,7 @@ internal sealed class LabelEditor(Workbench bench)
     private void DrawSeveral()
     {
         var ids = bench.Selection.All.ToHashSet();
-        PropertyGrid.Row("Name all", "Names the selected items in the order the outliner lists them. # stands for each one's number: \"Candle #\" gives Candle 1, Candle 2 and so on.");
+        PropertyGrid.Row("Name all", "# is each one's number, in outliner order.");
         var clearing = ItemName.Clean(pattern) is null;
         var button = clearing ? "Clear names" : "Rename";
         ImGui.SetNextItemWidth(MathF.Max(ImGui.GetContentRegionAvail().X - Kit.ButtonWidth(button) - ImGui.GetStyle().ItemSpacing.X, Kit.Scaled(60f)));

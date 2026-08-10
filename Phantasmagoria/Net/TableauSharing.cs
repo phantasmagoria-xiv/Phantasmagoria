@@ -136,7 +136,7 @@ internal sealed class TableauSharing : IDisposable
                 {
                     Remember(stage, revision, scene);
                     Notice = leftOut > 0
-                        ? $"Published as revision {revision}, leaving out {leftOut} {(leftOut == 1 ? "thing" : "things")} off the plot."
+                        ? $"Published as revision {revision}. Left out {leftOut} {(leftOut == 1 ? "thing" : "things")} outside the plot."
                         : $"Published as revision {revision}.";
                 }));
             }
@@ -409,7 +409,7 @@ internal sealed class TableauSharing : IDisposable
 
         if (TableauWire.FromBytes(answer.Document) is not { } published)
         {
-            Notice = "This version of the plugin can't read the published version of this scene. Check for a plugin update.";
+            Notice = "This plugin version can't read the published scene. Check for a plugin update.";
             return;
         }
 
@@ -444,7 +444,7 @@ internal sealed class TableauSharing : IDisposable
         {
             if (venues.Take(stage) is { } kept && kept.Digest == snapshot.Digest)
             {
-                LastArrival = $"Revision {snapshot.Revision} from this computer: Lantern sent only that it hadn't changed";
+                LastArrival = $"Revision {snapshot.Revision} kept on this computer: it hadn't changed";
                 return kept.Scene;
             }
 
@@ -457,11 +457,11 @@ internal sealed class TableauSharing : IDisposable
         var shown = TableauWire.FromWire(snapshot.Tableau ?? new Wire.Tableau());
         if (!SceneBudget.Admits(shown))
         {
-            Notice = "This version of the plugin can't read what's being shown here. Check for a plugin update.";
+            Notice = "This plugin version can't read the scene here. Check for a plugin update.";
             return null;
         }
 
-        LastArrival = $"Revision {snapshot.Revision} downloaded whole ({snapshot.Tableau?.CalculateSize() ?? 0:N0} bytes) and kept for next time";
+        LastArrival = $"Revision {snapshot.Revision} downloaded ({snapshot.Tableau?.CalculateSize() ?? 0:N0} bytes) and kept for next time";
         venues.Keep(stage, snapshot.Digest, snapshot.Revision, snapshot.Tableau ?? new Wire.Tableau(), shown);
         return shown;
     }

@@ -20,8 +20,8 @@ internal sealed class SafetyPage(LiveStateController liveState, PanicLatch panic
             Kit.Notice(
                 FontAwesomeIcon.PowerOff,
                 crashMarker.PreviousSessionEndedWhileLive && !panic.IsEngaged
-                    ? "The game closed last time while a scene was showing, so scenes stay off until you allow them."
-                    : "Scenes are off. You're seeing the game as it normally looks.",
+                    ? "The game closed mid-scene last time. Scenes stay off until allowed."
+                    : "Scenes are off.",
                 Palette.Caution);
             if (Kit.IconTextButton(FontAwesomeIcon.Play, "Allow scenes again", "Also: /phantasm on", colour: Palette.Base, fill: Palette.Good))
             {
@@ -39,7 +39,7 @@ internal sealed class SafetyPage(LiveStateController liveState, PanicLatch panic
         {
             if (grid.Shown)
             {
-                PropertyGrid.Row("Scene strength", "How strongly the scene's showing right now. It fades in and out rather than switching all at once.");
+                PropertyGrid.Row("Scene strength", "Scenes fade in and out rather than switch.");
                 ImGui.AlignTextToFramePadding();
                 ImGui.TextUnformatted($"{liveState.Weight * liveState.YardWeight:P0}");
                 PropertyGrid.Row("Paused", "Off in combat, duties, cutscenes, PvP, group pose and while arranging housing.");
@@ -67,7 +67,7 @@ internal sealed class SafetyPage(LiveStateController liveState, PanicLatch panic
             consent.ShowInServerInfoBar(inTheBar);
         }
 
-        Kit.Tip("The \"Watching: venue\" entry by the clock. Clicking it opens the Playbill. Hidden, the Playbill still opens to ask before a venue shows you anything, and \"/phantasm playbill\" opens it any time.");
-        Kit.MutedWrapped("These choices are saved on this computer. To change what you chose for one venue, use the Playbill while you're there.");
+        Kit.Tip("Shows \"Watching: venue\" by the clock; click it for the Playbill.");
+        Kit.MutedWrapped("Saved on this computer. For one venue, use the Playbill there.");
     }
 }

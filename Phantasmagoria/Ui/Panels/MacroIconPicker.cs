@@ -155,7 +155,7 @@ internal sealed class MacroIconPicker(IconCatalogue catalogue, GameIcon icons, S
             Kit.EmptyState(
                 FontAwesomeIcon.Search,
                 "Search for one",
-                $"Type {IconShelves.LettersBeforeListing(shelf)} letters or more of its name. There are too many here to show at once.");
+                $"Type at least {IconShelves.LettersBeforeListing(shelf)} letters.");
             return;
         }
 

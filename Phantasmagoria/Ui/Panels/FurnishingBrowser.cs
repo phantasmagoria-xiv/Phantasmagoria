@@ -102,14 +102,14 @@ internal sealed class FurnishingBrowser : IStudioPanel, IPlaceableSource
         ImGui.SameLine();
         ImGui.AlignTextToFramePadding();
         Kit.Muted($"{found.Length} of {catalogue.AllowedCount}");
-        Kit.Tip($"Only furnishings players can actually get in the game are listed. {catalogue.KeptOut.Count} others are left out.");
+        Kit.Tip($"Obtainable furnishings only. {catalogue.KeptOut.Count} hidden.");
     }
 
     private void DrawCatalogue()
     {
         if (found.Length == 0)
         {
-            Kit.EmptyState(FontAwesomeIcon.Search, "Nothing matches", "Try fewer letters. Only furnishings players can actually get in the game are listed.");
+            Kit.EmptyState(FontAwesomeIcon.Search, "Nothing matches", "Try fewer letters.");
             return;
         }
 
@@ -197,7 +197,7 @@ internal sealed class FurnishingBrowser : IStudioPanel, IPlaceableSource
     {
         if (chosen is null)
         {
-            Kit.MutedWrapped("Click a furnishing to pick it up, then click in the world to place it.");
+            Kit.MutedWrapped("Click a furnishing, then click in the world.");
             return;
         }
 

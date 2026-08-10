@@ -55,7 +55,7 @@ internal sealed class ShareCodePanel(Workbench bench, FurnishingCatalogue catalo
         {
             workshop.Draw("Open", (item, document) => Take(TableauWire.FromBytes(document) is { } scene
                 ? new ShareCodeReading(scene, null)
-                : new ShareCodeReading(null, $"{item.Name} couldn't be read. It might be from a newer version of the plugin.")));
+                : new ShareCodeReading(null, $"{item.Name} couldn't be read. It might be from a newer version of Phantasmagoria.")));
         }
 
         if (ImGui.CollapsingHeader("Share this scene in the workshop"))
@@ -92,7 +92,7 @@ internal sealed class ShareCodePanel(Workbench bench, FurnishingCatalogue catalo
     private void DrawImport()
     {
         Kit.Heading("Import into this scene");
-        if (Kit.IconTextButton(FontAwesomeIcon.Paste, "Paste share code", "Reads a share code from the clipboard. Nothing changes until you decide what to do with it."))
+        if (Kit.IconTextButton(FontAwesomeIcon.Paste, "Paste share code"))
         {
             Take(ShareCode.Read(ImGui.GetClipboardText()));
         }
@@ -124,7 +124,7 @@ internal sealed class ShareCodePanel(Workbench bench, FurnishingCatalogue catalo
         }
 
         ImGui.SameLine();
-        if (Kit.Button("Load", "Reads the chosen file. Nothing changes until you decide what to do with it.", chosenFile is null ? "Choose a saved code first." : null) && chosenFile is not null)
+        if (Kit.Button("Load", null, chosenFile is null ? "Choose a saved code first." : null) && chosenFile is not null)
         {
             if (files.Load(chosenFile) is { } text)
             {

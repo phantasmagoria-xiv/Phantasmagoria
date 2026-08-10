@@ -59,7 +59,7 @@ public static class ShareCode
 
         return TableauWire.FromBytes(tableau) switch
         {
-            null => Refused("That share code holds more than a scene allows, or isn't a scene."),
+            null => Refused("That share code is too big for a scene, or isn't a scene."),
             { IsEmpty: true } => Refused("That share code holds an empty scene."),
             var scene => new ShareCodeReading(scene, null),
         };

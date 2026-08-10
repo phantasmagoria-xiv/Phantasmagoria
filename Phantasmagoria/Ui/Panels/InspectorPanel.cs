@@ -125,8 +125,8 @@ internal sealed class InspectorPanel(
         Kit.Icon(FontAwesomeIcon.Crosshairs, Palette.Accent);
         ImGui.SameLine();
         ImGui.TextWrapped($"Next: {brush.Label}");
-        Kit.MutedWrapped("Set it up here, then click in the world. Everything you place from now on comes out like this.");
-        if (Kit.Button("Show the selection", "Look at what's selected instead. Picking something new to place brings this back."))
+        Kit.MutedWrapped("Set it up, then click in the world.");
+        if (Kit.Button("Show the selection", "Picking something new to place brings this back."))
         {
             lookedPast = brush;
         }
@@ -151,7 +151,7 @@ internal sealed class InspectorPanel(
             settings();
         }
 
-        if (!draft.IsPlain && Kit.Button("Reset", "Put these settings back how they started."))
+        if (!draft.IsPlain && Kit.Button("Reset"))
         {
             bench.Draft = PlacingDraft.Plain;
         }
@@ -162,13 +162,13 @@ internal sealed class InspectorPanel(
         if (drafts >= Drafted.NameAndLift)
         {
             var name = draft.Name;
-            PropertyGrid.Row("Name", "What it's called in the outliner. Leave it empty to use the usual name.");
+            PropertyGrid.Row("Name", "Its name in the outliner.");
             ImGui.InputTextWithHint("##name", "The usual name", ref name, NameLength);
             draft = draft with { Name = name };
         }
 
         var lift = draft.Lift;
-        PropertyGrid.Row("Height", "How far above the spot you click it goes, in metres.");
+        PropertyGrid.Row("Height", "Metres above the clicked spot.");
         ImGui.DragFloat("##lift", ref lift, 0.02f, -10f, 10f, "%.2f m");
         draft = draft with { Lift = lift };
         if (drafts < Drafted.Everything)
@@ -180,12 +180,12 @@ internal sealed class InspectorPanel(
         PropertyGrid.Row("Tilt and roll", "Degrees. Ctrl+scroll sets the facing.");
         ImGui.DragFloat2("##tilt", ref turn, 0.5f, -180f, 180f, "%.1f°");
         var scale = draft.Scale.X;
-        PropertyGrid.Row("Scale", "How big it is compared to normal. Once it's placed, you can stretch it one way in the Transform section.");
+        PropertyGrid.Row("Scale", "Stretch it one way later, in Transform.");
         ImGui.DragFloat("##scale", ref scale, 0.01f, 0.05f, 20f, "%.2f");
         var solid = draft.Solid;
         if (canBeSolid)
         {
-            PropertyGrid.Row("Solid", "On, it blocks movement for guests who allow it. Off, people walk through it.");
+            PropertyGrid.Row("Solid", "Blocks movement for guests who allow it.");
             ImGui.Checkbox("##solid", ref solid);
         }
 
@@ -231,7 +231,7 @@ internal sealed class InspectorPanel(
         var allLocked = selection.All.All(selection.Locked.Contains);
         if (Kit.IconButton(
                 allLocked ? FontAwesomeIcon.Lock : FontAwesomeIcon.LockOpen,
-                allLocked ? "Unlock, so it can be moved, changed and deleted again" : "Lock: it can't be moved, changed or deleted until you unlock it",
+                allLocked ? "Unlock" : "Lock against moves, changes and deleting",
                 lit: allLocked))
         {
             bench.LockOrUnlock([.. selection.All]);
@@ -244,7 +244,7 @@ internal sealed class InspectorPanel(
         }
 
         ImGui.SameLine();
-        if (Kit.IconButton(FontAwesomeIcon.Times, "Clear the selection, to see the scene's own settings and environment"))
+        if (Kit.IconButton(FontAwesomeIcon.Times, "Clear the selection: show the scene's settings"))
         {
             selection.Select([]);
         }
@@ -292,7 +292,7 @@ internal sealed class InspectorPanel(
 
         if (GoboCatalogue.Takes(light.Shape))
         {
-            PropertyGrid.Row("Pattern", "A mask the light projects onto floors and walls, such as a stained glass window or dappled leaves, or a picture your group uploaded on the website. Spot and flat lights only.");
+            PropertyGrid.Row("Pattern", "Cast on floors and walls. Spot and flat lights only.");
             if (gobos.Draw(light.Gobo, light.Picture) is { } pattern)
             {
                 bench.Apply(scene => scene.Relit(ids, each => GoboCatalogue.Takes(each.Shape) ? each with { Gobo = pattern.Gobo, Picture = pattern.Picture } : each));
@@ -316,8 +316,8 @@ internal sealed class InspectorPanel(
 
         PropertyGrid.Row(
             "Solid",
-            "Off, people walk through it. On, it blocks movement for guests who allow it. "
-            + "Only you and your guests see it, so other players may see someone standing on nothing.");
+            "Off: people walk through it. On: it blocks movement for guests who allow it. "
+            + "Only you and your guests see it. Other players may see someone standing on nothing.");
         var solid = solidity == Solidity.All;
         ImGuiP.PushItemFlag(ImGuiItemFlags.MixedValue, solidity == Solidity.Some);
         var clicked = ImGui.Checkbox("##solid", ref solid);
@@ -334,9 +334,9 @@ internal sealed class InspectorPanel(
         if (bench.Selection.Selected is { } id && bench.Scene.Effects.Find(effect => effect.Id == id) is { } effect)
         {
             ImGui.TextWrapped(bench.Effects?.NameOf(effect.Path) ?? effect.Path);
-            Kit.Tip("What this effect looks like and which abilities or statuses play it, as far as the game says.");
+            Kit.Tip("From the game's data.");
             Kit.MutedWrapped(effect.Path);
-            Kit.Tip("The game file this effect plays. An effect only has a position. You can't turn or scale it.");
+            Kit.Tip("The game file this effect plays. Effects only have a position: you can't turn or scale them.");
         }
     }
 
@@ -347,7 +347,7 @@ internal sealed class InspectorPanel(
         ImGui.TextWrapped(bench.Stage is { } stage ? StageTitle.Of(stage.Location) : "Not in a house");
         if (facts.IsEmpty)
         {
-            Kit.MutedWrapped("Nothing's selected, so these are the whole scene's settings. Select an item in the outliner to see its properties.");
+            Kit.MutedWrapped("Nothing selected: scene settings.");
         }
         else if (Kit.Button("Back to the selection", $"Show {facts.Describe()} again."))
         {

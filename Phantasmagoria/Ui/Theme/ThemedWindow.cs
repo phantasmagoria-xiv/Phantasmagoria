@@ -36,7 +36,7 @@ internal abstract class ThemedWindow(string name, IPluginLog log, ImGuiWindowFla
 
         if (fault is not null)
         {
-            ImGui.TextColored(Palette.Bad, "This window couldn't be drawn. The details are in the plugin log (/xllog).");
+            ImGui.TextColored(Palette.Bad, "Couldn't draw this window. Details in /xllog.");
         }
     }
 

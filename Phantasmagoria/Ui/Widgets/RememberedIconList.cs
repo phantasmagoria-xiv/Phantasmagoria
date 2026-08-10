@@ -17,8 +17,8 @@ internal sealed class RememberedIconList(MacroIconKeeper keeper, GameIcon icons)
             keeper.IsWanted = wanted;
         }
 
-        Kit.Tip("The game doesn't keep a status effect's icon, or an icon picked by its number, with a macro. After you log in, the macro shows the plain macro icon. On: Phantasmagoria sets the icon again and doesn't change anything else in the macro. Off: Phantasmagoria only touches your macros when you make one.");
-        Kit.MutedWrapped("For macros made with \"Make a macro\" under a status effect's icon or an icon picked by its number. The icon is set again each time you log in and when you close the game's User Macros window, as long as the macro's name and lines haven't changed. If you edit, move or delete a macro in the game, it's dropped from this list and left alone.");
+        Kit.Tip("The game forgets status effect icons and icons picked by number. On: they're set again at login. Nothing else changes.");
+        Kit.MutedWrapped("Set again at login and when User Macros closes. A macro edited, moved or deleted in the game leaves this list.");
 
         var remembered = keeper.Remembered;
         if (remembered.Count == 0)
@@ -45,7 +45,7 @@ internal sealed class RememberedIconList(MacroIconKeeper keeper, GameIcon icons)
             }
         }
 
-        if (Kit.Button("Forget all", "Stops setting every one of these icons again. The macros stay as they are."))
+        if (Kit.Button("Forget all", "Stops setting these icons. Macros stay."))
         {
             keeper.ForgetAll();
         }
@@ -74,7 +74,7 @@ internal sealed class RememberedIconList(MacroIconKeeper keeper, GameIcon icons)
         ImGui.TextUnformatted(macro.IconName.Length > 0 ? macro.IconName : $"Icon {macro.Icon}");
         Kit.Tip($"Icon {macro.Icon}");
         ImGui.TableNextColumn();
-        if (Kit.Button("Forget", "Stops setting this icon again. The macro stays as it is."))
+        if (Kit.Button("Forget", "Stops setting this icon. The macro stays."))
         {
             keeper.Forget(macro);
         }

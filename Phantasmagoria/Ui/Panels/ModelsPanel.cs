@@ -55,7 +55,7 @@ internal sealed class ModelsPanel : IStudioPanel, IPlaceableSource
     {
         if (troupeHere() is not { } troupe)
         {
-            Kit.EmptyState(FontAwesomeIcon.MapMarkerAlt, "Stand in one of your group's venues", "Models belong to a group, so they show up here once you're in one of its venues.");
+            Kit.EmptyState(FontAwesomeIcon.MapMarkerAlt, "Stand in one of your group's venues", "Models belong to a group. They show up here when you're in one of its venues.");
             return;
         }
 
@@ -96,7 +96,7 @@ internal sealed class ModelsPanel : IStudioPanel, IPlaceableSource
         using var options = ImRaii.Group();
         if (chosen is null)
         {
-            Kit.MutedWrapped("Click a model to pick it up, then click in the world to put it down. Choose its picture and tint in the Inspector.");
+            Kit.MutedWrapped("Click a model, then click in the world.");
             return;
         }
 

@@ -23,7 +23,7 @@ internal sealed class ZonesPanel(Workbench bench) : IStudioPanel, IPlaceableSour
     public void Draw()
     {
         var zones = bench.Scene.Zones;
-        Kit.MutedWrapped($"A zone is a part of the stage with its own fog, sky, light or weather. Each guest sees it from where they stand, and it fades in as they walk into it. {zones.Count} of {SceneBudget.Zones} used.");
+        Kit.MutedWrapped($"A zone is an area of the stage with its own fog, sky, light or weather. It fades in as each guest walks into it. {zones.Count} of {SceneBudget.Zones} used.");
         var whyNot = bench.WhyNoZone;
         if (Kit.IconTextButton(FontAwesomeIcon.StreetView, "Add at my feet", null, whyNot))
         {
@@ -39,7 +39,7 @@ internal sealed class ZonesPanel(Workbench bench) : IStudioPanel, IPlaceableSour
         ImGui.Spacing();
         if (zones.IsEmpty)
         {
-            Kit.EmptyState(FontAwesomeIcon.Bullseye, "No zones yet", "Add one, then choose its shape and what changes inside it in the inspector.");
+            Kit.EmptyState(FontAwesomeIcon.Bullseye, "No zones yet", "Add one, then set it up in the inspector.");
             return;
         }
 
@@ -52,7 +52,6 @@ internal sealed class ZonesPanel(Workbench bench) : IStudioPanel, IPlaceableSour
                 bench.Selection.Selected = zone.Id;
             }
 
-            Kit.Tip("Select it, to set it up in the inspector.");
         }
 
         ImGui.Spacing();

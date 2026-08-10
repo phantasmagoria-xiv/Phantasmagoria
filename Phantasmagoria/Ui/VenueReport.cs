@@ -62,8 +62,8 @@ internal sealed class VenueReport(LanternLink link)
             ref remarks,
             VenueReports.MostRemarkLength,
             new System.Numerics.Vector2(-float.Epsilon, ImGui.GetTextLineHeight() * 4f));
-        Kit.Muted($"Describe what happened, if you want to. {remarks.Length} of {VenueReports.MostRemarkLength} characters.");
-        if (Kit.IconTextButton(FontAwesomeIcon.PaperPlane, "Send report", "The report goes to the operators with your account's handle, so an operator can follow up with you.", colour: Palette.Base, fill: Palette.Bad))
+        Kit.Muted($"What happened (optional). {remarks.Length}/{VenueReports.MostRemarkLength}");
+        if (Kit.IconTextButton(FontAwesomeIcon.PaperPlane, "Send report", "Includes your handle so operators can follow up.", colour: Palette.Base, fill: Palette.Bad))
         {
             Send(visit.VenueId, VenueReports.Categories[category].OnTheWire, VenueReports.Remarks(remarks));
             (isWriting, remarks) = (false, string.Empty);

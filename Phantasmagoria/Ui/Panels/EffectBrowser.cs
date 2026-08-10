@@ -76,7 +76,7 @@ internal sealed class EffectBrowser : IStudioPanel, IPlaceableSource
         using var options = ImRaii.Group();
         if (chosen is null)
         {
-            Kit.MutedWrapped("Click an effect to pick it up, then click in the world to place it.");
+            Kit.MutedWrapped("Click an effect, then click in the world.");
         }
         else
         {
