@@ -95,7 +95,7 @@ internal static class ConsentChoices
             }
         }
 
-        Kit.Tip("Pictures and models their creators marked as adult content. They only show if your Lantern account is confirmed as an adult, even with this on. To get confirmed, ask an operator on the Discord server.");
+        Kit.Tip("Pictures and models marked adult. Needs an adult-confirmed account: get the adult role on the Discord server, then sign in on the website again.");
     }
 
     public static void DrawPublicVenues(ConsentGate consent)

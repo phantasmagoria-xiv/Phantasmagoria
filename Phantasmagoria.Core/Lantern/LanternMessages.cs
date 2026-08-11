@@ -9,7 +9,7 @@ public sealed record TroupeMembership(Guid TroupeId, string Name, string Role)
     public bool MayRegisterVenues => Role is "owner" or "projectionist";
 }
 
-// Whether Discord or an operator has confirmed the person is an adult; nobody else is taken for one.
+// Whether the Discord server's adult role or an operator has confirmed the person is an adult. Nobody else is taken for one.
 public sealed record Adulthood(bool Adult = false, string? ConfirmedBy = null, bool ShowsAdult = false);
 
 public sealed record Me(AccountSummary Account, IReadOnlyList<TroupeMembership> Troupes, Adulthood? Adulthood = null)
