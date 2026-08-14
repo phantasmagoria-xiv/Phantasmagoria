@@ -98,7 +98,6 @@ public sealed record Grants(
         return scene with
         {
             Environment = environment,
-            Reach = Environment ? scene.Reach : null,
             Furnishings = !Furnishings ? [] : Unpostered(Blocking ? scene.Furnishings : Walkable(scene.Furnishings)),
             Lights = !Lights ? [] : Pictures ? scene.Lights : Unpictured(scene.Lights),
             Effects = Effects ? scene.Effects : [],

@@ -42,11 +42,6 @@ public static class TableauWire
             tableau.Environment = ToWire(scene.Environment);
         }
 
-        if (scene.Reach is { } reach)
-        {
-            tableau.Reach = new Wire.Reach { Centre = ToWire(reach.Centre), FullRadius = reach.FullRadius, FadeDistance = reach.FadeDistance };
-        }
-
         tableau.Entities.AddRange(scene.Furnishings.Select(ToWire));
         tableau.Entities.AddRange(scene.Lights.Select(ToWire));
         tableau.Entities.AddRange(scene.Effects.Select(ToWire).OfType<Wire.Entity>());
@@ -67,9 +62,6 @@ public static class TableauWire
         return new Scene
         {
             Environment = tableau.Environment is { } environment ? FromWire(environment) : EnvironmentOverride.Nothing,
-            Reach = tableau.Reach is { Centre: { } centre } reach && IsFinite(centre)
-                ? new ProximityVolume(FromWire(centre), reach.FullRadius, reach.FadeDistance)
-                : null,
             Furnishings = entities.Select(FurnishingFrom).OfType<SceneFurnishing>().ToImmutableList(),
             Lights = entities.Select(LightFrom).OfType<SceneLight>().ToImmutableList(),
             Effects = entities.Select(EffectFrom).OfType<SceneEffect>().ToImmutableList(),

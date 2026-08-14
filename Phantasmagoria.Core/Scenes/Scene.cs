@@ -91,8 +91,6 @@ public sealed record Scene
 
     public EnvironmentOverride Environment { get; init; } = EnvironmentOverride.Nothing;
 
-    public ProximityVolume? Reach { get; init; }
-
     public ImmutableList<SceneFurnishing> Furnishings { get; init; } = [];
 
     public ImmutableList<SceneLight> Lights { get; init; } = [];
@@ -108,5 +106,5 @@ public sealed record Scene
     public Tempo? Tempo { get; init; }
 
     public bool IsEmpty =>
-        Tempo is null && Environment.IsEmpty && Reach is null && Furnishings.IsEmpty && Lights.IsEmpty && Effects.IsEmpty && Cues.IsEmpty && Zones.IsEmpty;
+        Tempo is null && Environment.IsEmpty && Furnishings.IsEmpty && Lights.IsEmpty && Effects.IsEmpty && Cues.IsEmpty && Zones.IsEmpty;
 }
