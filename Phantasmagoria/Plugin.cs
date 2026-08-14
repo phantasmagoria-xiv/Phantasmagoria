@@ -33,7 +33,6 @@ public sealed class Plugin : IDalamudPlugin
     private const string ModelFolderName = "models";
     private const string SceneryCatalogueFileName = "scenery.json";
     private const string AssetFolderName = "assets";
-    private const string OldPosterFolderName = "posters";
     private const string TableauFolderName = "tableaux";
     private const string LanternSettingsFileName = "lantern.json";
     private const string ConsentFileName = "consent.json";
@@ -121,7 +120,6 @@ public sealed class Plugin : IDalamudPlugin
         pictures = new PictureCache(cache.PathOf(PictureFolderName), lantern, () => sharing?.VenueHere?.VenueId, log);
         gobos = new GoboProjector(textures, data, pictures, log);
         penumbra = new PenumbraLink(pluginInterface, log);
-        ForgetOldPosters(Path.Combine(pluginInterface.ConfigDirectory.FullName, OldPosterFolderName));
         var pictureFiles = new PictureTextures(cache.PathOf(AssetFolderName), textures, readback, pictures);
         var posterAssets = new PosterAssets(data, pictureFiles, penumbra, log);
         coveredItems = new CoveredItems(data, pictureFiles, penumbra, log);
@@ -338,21 +336,6 @@ public sealed class Plugin : IDalamudPlugin
             {
                 models.ShapeOf(shape);
             }
-        }
-    }
-
-    // Posters were once kept in a folder of their own, made from a panel that could not show transparency.
-    private static void ForgetOldPosters(string folder)
-    {
-        try
-        {
-            if (Directory.Exists(folder))
-            {
-                Directory.Delete(folder, true);
-            }
-        }
-        catch (IOException)
-        {
         }
     }
 
