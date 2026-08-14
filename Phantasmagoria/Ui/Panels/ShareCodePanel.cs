@@ -177,12 +177,12 @@ internal sealed class ShareCodePanel(Workbench bench, FurnishingCatalogue catalo
         outcome = keptOut == 0 ? null : $"Left out {Counted.Of(keptOut, "unplaceable furnishing")}.";
     }
 
-    // The reach belongs to the plot the code came from, so the stage keeps its own; either way it is one step to undo.
+    // Either way it is one step to undo.
     private void Bring(Scene scene, bool replacing)
     {
         var fresh = scene.WithFreshIds(Guid.NewGuid);
         var brought = replacing
-            ? bench.Apply(current => fresh with { Reach = current.Reach })
+            ? bench.Apply(_ => fresh)
             : bench.Apply(current => current.Joined(fresh));
         if (!brought)
         {

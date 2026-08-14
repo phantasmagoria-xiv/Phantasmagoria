@@ -7,7 +7,9 @@ import "phantasmagoria/v1/cues.proto";
 
 message Tableau {
   Environment environment = 1;
-  Reach reach = 2;
+  // Once a yard's reach. Yards are now bounded by their plot's land.
+  reserved 2;
+  reserved "reach";
   repeated Entity entities = 3;
   repeated Cue cues = 4;
   Tempo tempo = 5;
@@ -129,13 +131,6 @@ message Wind {
   float direction = 1;
   float angle = 2;
   float speed = 3;
-}
-
-// How far from a yard its environment is felt: whole inside full_radius, fading out over fade_distance.
-message Reach {
-  Vec3 centre = 1;
-  float full_radius = 2;
-  float fade_distance = 3;
 }
 
 enum ZoneShape {

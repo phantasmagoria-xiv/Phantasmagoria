@@ -60,10 +60,6 @@ public readonly record struct PlotLand(int Territory, int Plot, Vector2 Middle, 
             .Concat(scene.Zones.Where(item => !land.Holds(item.Placement().Position)).Select(item => item.Id));
     }
 
-    // The yard as it may be shown and shared: what stands off the land is left out, and the old hand-placed anchor with it.
-    public Scene KeptTo(Scene scene)
-    {
-        var off = OffTheLand(scene).ToList();
-        return off.Count == 0 && scene.Reach is null ? scene : off.Aggregate(scene with { Reach = null }, (kept, id) => kept.Without(id));
-    }
+    // The yard as it may be shown and shared: what stands off the land is left out.
+    public Scene KeptTo(Scene scene) => OffTheLand(scene).ToList() is { Count: > 0 } off ? off.Aggregate(scene, (kept, id) => kept.Without(id)) : scene;
 }

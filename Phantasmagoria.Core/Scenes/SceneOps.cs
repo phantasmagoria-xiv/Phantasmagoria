@@ -19,11 +19,6 @@ public static class SceneOps
             ops.Add(new Wire.Op { SetEnvironment = to.Environment ?? new Wire.Environment() });
         }
 
-        if (!Equals(from.Reach, to.Reach))
-        {
-            ops.Add(to.Reach is { } reach ? new Wire.Op { SetReach = reach } : new Wire.Op { ClearReach = true });
-        }
-
         if (!Equals(from.Tempo, to.Tempo))
         {
             ops.Add(new Wire.Op { SetTempo = to.Tempo ?? new Wire.Tempo() });
@@ -66,8 +61,6 @@ public static class SceneOps
             Wire.Op.KindOneofCase.PutEntity => With(scene, op.PutEntity),
             Wire.Op.KindOneofCase.RemoveEntity when op.RemoveEntity.Length == 16 => scene.Without(new Guid(op.RemoveEntity.Span, bigEndian: true)),
             Wire.Op.KindOneofCase.SetEnvironment => scene with { Environment = Read(new Wire.Tableau { Environment = op.SetEnvironment }).Environment },
-            Wire.Op.KindOneofCase.SetReach => scene with { Reach = Read(new Wire.Tableau { Reach = op.SetReach }).Reach },
-            Wire.Op.KindOneofCase.ClearReach => scene with { Reach = null },
             Wire.Op.KindOneofCase.SetTempo => scene with { Tempo = PerformanceWire.TempoFrom(op.SetTempo) },
             Wire.Op.KindOneofCase.PutCue or Wire.Op.KindOneofCase.RemoveCue => Cues.CueOps.Apply(scene, op),
             Wire.Op.KindOneofCase.PutZone when TableauWire.ZoneFrom(op.PutZone) is { } zone =>
