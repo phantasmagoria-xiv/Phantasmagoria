@@ -249,6 +249,15 @@ message Furnishing {
   uint32 tint = 8;
   // For text: the words and how they're drawn.
   TextSign text = 9;
+  // Drawn see-through, as a hologram. Unset, it is solid to the eye.
+  Hologram hologram = 10;
+}
+
+message Hologram {
+  // From 0.1 (barely faded) to 0.9 (a faint ghost).
+  float see_through = 1;
+  // Shimmers and now and then drops out, in step for everyone from the show clock.
+  bool flickers = 2;
 }
 
 enum LightShape {
