@@ -111,6 +111,8 @@ internal sealed class SceneRealiser : IDisposable
     public ActiveStage? Stage => follower.Active;
 
     // The yard's own land. Rooms have none: indoors a scene may go anywhere.
+    public int SceneryLoading => scenery.Loading;
+
     public PlotLand? Land => follower.Active is { Location.Kind: StageKind.Yard } yard ? PlotLand.Of(yard.Location) : null;
 
     public bool IsOnThePremises => follower.Active is { } active && StageKey.For(liveState.Location) == active.Key;

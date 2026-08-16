@@ -141,6 +141,12 @@ internal sealed class ToolRow(Workbench bench, SharingControls sharing, LookShel
             bench.DropSelection();
         }
 
+        Kit.NextInRow(Kit.IconButtonWidth);
+        if (Kit.IconButton(FontAwesomeIcon.Expand, Shortcuts.WithShortcut("Frame the selection", StudioCommand.FrameSelection), bench.WhyNoFraming))
+        {
+            bench.FrameSelection();
+        }
+
         DrawSnapping();
     }
 

@@ -34,6 +34,9 @@ internal static unsafe class SceneryFunctions
 
     public static void SetVisible(BgObject* model, bool visible) => model->IsVisible = visible;
 
+    // The game sets 3 once the model and its textures are in. 2 while they are on their way.
+    public static bool IsLoaded(BgObject* model) => model->LoadState >= 3;
+
     public static void Destroy(BgObject* model)
     {
         model->CleanupRender();

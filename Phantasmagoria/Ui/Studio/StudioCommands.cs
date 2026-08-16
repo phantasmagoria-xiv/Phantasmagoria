@@ -87,6 +87,7 @@ internal sealed class StudioCommands(
         yield return new StudioAction("Align the selection on Z", "arrange", () => bench.AlignSelection(AlignAxis.Z), WhyNot: fewerThanTwo);
         yield return new StudioAction("Distribute the selection evenly", "arrange", bench.DistributeSelection, WhyNot: fewerThanThree);
         yield return new StudioAction("Drop the selection to the floor", "arrange", bench.DropSelection, WhyNot: nothing);
+        yield return new StudioAction("Frame the selection", "camera", bench.FrameSelection, Shortcuts.LabelOf(StudioCommand.FrameSelection), bench.WhyNoFraming);
         yield return new StudioAction(
             bench.Layouts.Layout.Snapping.IsOn ? "Turn snapping off" : "Turn snapping on",
             "arrange",
@@ -148,7 +149,7 @@ internal sealed class StudioCommands(
     private IEnumerable<StudioAction> Placeables() =>
         panels.OfType<IPlaceableSource>()
             .OrderBy(source => source.Noun == "furnishing" || source.Noun == "effect")
-            .SelectMany(source => source.Placeables.Select(placeable => new StudioAction($"Place {placeable.Name}", source.Noun, placeable.Arm)));
+            .SelectMany(source => source.Placeables.Select(placeable => new StudioAction($"Place {placeable.Name}", placeable.Kind ?? source.Noun, placeable.Arm)));
 
     private static string KindOf(OutlineKind kind) => kind switch
     {
