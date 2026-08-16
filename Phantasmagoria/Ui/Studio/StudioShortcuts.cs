@@ -83,6 +83,9 @@ internal sealed class StudioShortcuts(IKeyState keys, Workbench bench)
             case StudioCommand.PlaceAgain:
                 bench.PlaceAgain();
                 break;
+            case StudioCommand.FrameSelection:
+                bench.FrameSelection();
+                break;
         }
     }
 }

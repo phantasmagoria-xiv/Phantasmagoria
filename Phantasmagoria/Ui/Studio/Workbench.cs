@@ -72,6 +72,8 @@ internal sealed class Workbench(
     // The height of the game's ground under a point, when it has any there.
     public Func<Vector3, float?> GroundUnder { get; init; } = _ => null;
 
+    public Func<Vector3, Vector3, float, bool> FrameCamera { get; init; } = (_, _, _) => false;
+
     // What the game's effect files are called on screen.
     public EffectCatalogue? Effects { get; init; }
 
@@ -118,6 +120,8 @@ internal sealed class Workbench(
     public ActiveStage? Stage => realiser.Stage;
 
     public PlotLand? Land => realiser.Land;
+
+    public int SceneryLoading => realiser.SceneryLoading;
 
     public bool HasUnsavedChanges => realiser.HasUnsavedChanges;
 
@@ -478,6 +482,20 @@ internal sealed class Workbench(
     }
 
     public void DistributeSelection() => Arrange(Arranging.Distributed, "Spaced evenly.");
+
+    public string? WhyNoFraming => selection.All.Count == 0 ? "Nothing is selected." : null;
+
+    public void FrameSelection()
+    {
+        if (Scene.SphereAround(selection.All) is not { } sphere)
+        {
+            Say("Nothing is selected.", isBad: true);
+        }
+        else if (objects.LocalPlayer is not { } player || !FrameCamera(player.Position, sphere.Centre, sphere.Radius))
+        {
+            Say("Can't move the camera now.", isBad: true);
+        }
+    }
 
     // Each item comes down to the game's ground under it, as one step to undo. One with no ground under it stays where it is.
     public void DropSelection()

@@ -60,6 +60,19 @@ public static class SceneGroups
         return positions.Count == 0 ? null : positions.Aggregate(Vector3.Zero, (sum, position) => sum + position) / positions.Count;
     }
 
+    // A ball holding every item, padded since each item has some size of its own.
+    public static (Vector3 Centre, float Radius)? SphereAround(this Scene scene, IReadOnlySet<Guid> ids, float padding = 1f)
+    {
+        var positions = scene.PositionsOf(ids);
+        if (positions.Count == 0)
+        {
+            return null;
+        }
+
+        var (lowest, highest) = (positions.Aggregate(Vector3.Min), positions.Aggregate(Vector3.Max));
+        return ((lowest + highest) / 2f, Vector3.Distance(lowest, highest) / 2f + padding);
+    }
+
     // Where an arrangement stands: the middle of its footprint, at the height of its lowest item.
     public static Vector3? FootingOf(this Scene scene, IReadOnlySet<Guid> ids)
     {

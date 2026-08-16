@@ -13,6 +13,7 @@ public enum StudioCommand
     BuildWorkspace,
     LightWorkspace,
     PerformWorkspace,
+    FrameSelection,
 }
 
 // Keys are Windows virtual-key codes.
@@ -38,6 +39,7 @@ public static class Shortcuts
         (new Shortcut(0x48, "H", Ctrl: true), StudioCommand.HideOrShowSelection),
         (new Shortcut(0x4B, "K", Ctrl: true), StudioCommand.OpenCommandBox),
         (new Shortcut(0x50, "P", Ctrl: true), StudioCommand.PlaceAgain),
+        (new Shortcut(0x46, "F", Ctrl: true), StudioCommand.FrameSelection),
         (new Shortcut(0x31, "1", Ctrl: true), StudioCommand.BuildWorkspace),
         (new Shortcut(0x32, "2", Ctrl: true), StudioCommand.LightWorkspace),
         (new Shortcut(0x33, "3", Ctrl: true), StudioCommand.PerformWorkspace),
@@ -62,6 +64,7 @@ public static class Shortcuts
         StudioCommand.HideOrShowSelection => "Hide or show",
         StudioCommand.OpenCommandBox => "the command box",
         StudioCommand.PlaceAgain => "Place again",
+        StudioCommand.FrameSelection => "Frame the selection",
         StudioCommand.BuildWorkspace => "the Build workspace",
         StudioCommand.LightWorkspace => "the Light workspace",
         _ => "the Perform workspace",
