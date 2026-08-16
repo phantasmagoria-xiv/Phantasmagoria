@@ -28,6 +28,7 @@ internal sealed class EffectBrowser : IStudioPanel, IPlaceableSource
     private (int Source, string Search, int Names)? searched;
     private EffectEntry[] found = [];
     private EffectEntry? chosen;
+    private (int Names, Placeable[] All)? placeables;
 
     public EffectBrowser(Workbench bench, EffectCatalogue catalogue)
     {
@@ -46,9 +47,19 @@ internal sealed class EffectBrowser : IStudioPanel, IPlaceableSource
 
     public string Noun => "effect";
 
-    // Ground markers only: they are the effects made to sit on a floor, and few enough to search as one types.
-    public IEnumerable<Placeable> Placeables =>
-        catalogue.Search(EffectSource.GroundMarker, string.Empty, MostShown).Select(entry => new Placeable(entry.Name, () => Choose(entry)));
+    // Every source, kept until the effects are named again: a few thousand, which the command box ranks as one types.
+    public IEnumerable<Placeable> Placeables
+    {
+        get
+        {
+            if (placeables?.Names != catalogue.Revision)
+            {
+                placeables = (catalogue.Revision, [.. Sources.SelectMany(source => catalogue.Search(source, string.Empty, int.MaxValue).Select(entry => new Placeable(entry.Name, () => Choose(entry), KindOf(source))))]);
+            }
+
+            return placeables.Value.All;
+        }
+    }
 
     public void Draw()
     {
@@ -93,6 +104,13 @@ internal sealed class EffectBrowser : IStudioPanel, IPlaceableSource
         EffectSource.GroundMarker => "Ground markers",
         EffectSource.Status => "Status effects",
         _ => "Common effects",
+    };
+
+    private static string KindOf(EffectSource source) => source switch
+    {
+        EffectSource.GroundMarker => "ground marker",
+        EffectSource.Status => "status effect",
+        _ => "effect",
     };
 
     private void DrawSearch()

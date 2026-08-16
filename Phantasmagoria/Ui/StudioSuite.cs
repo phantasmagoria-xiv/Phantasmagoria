@@ -106,6 +106,7 @@ internal sealed class StudioSuite
             Effects = effectCatalogue,
             Shared = () => sharing.VenueHere,
             GroundUnder = new GroundProbe(log).HeightUnder,
+            FrameCamera = Interop.Cameras.GameCamera.Frame,
         };
         realiser.Editor.Locked = () => bench.Kept.Locked;
         cueDeck.SayWhyNot = whyNot => bench.Say(whyNot, isBad: true);
