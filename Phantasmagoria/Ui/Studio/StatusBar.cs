@@ -91,6 +91,7 @@ internal sealed class StatusBar(Workbench bench, TableauSharing sharing, LiveSta
         Dot();
         DrawPublished();
         DrawOffThePlot();
+        DrawSceneryLoading();
 
         if (bench.Notice is { } notice)
         {
@@ -134,6 +135,18 @@ internal sealed class StatusBar(Workbench bench, TableauSharing sharing, LiveSta
         {
             bench.Selection.Select(off);
         }
+    }
+
+    private void DrawSceneryLoading()
+    {
+        if (bench.SceneryLoading is not (> 0 and var loading))
+        {
+            return;
+        }
+
+        Dot();
+        Labelled(FontAwesomeIcon.Hourglass, Palette.Muted, $"Loading scenery: {loading}");
+        Kit.Tip("These pieces of scenery are still loading from the game's files. They appear on their own when they're ready.");
     }
 
     private void DrawBudgets((string Noun, FontAwesomeIcon Icon, BudgetGauge Gauge)[] gauges, (string Noun, int Count, FontAwesomeIcon Icon)[] mix, float spacing, bool inWords)

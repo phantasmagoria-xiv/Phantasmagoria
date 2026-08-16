@@ -27,6 +27,8 @@ internal sealed class ModelsPanel : IStudioPanel, IPlaceableSource
     private readonly Func<string?> whyNoModels;
     private readonly Placer placer;
 
+    private readonly Dictionary<string, string> sizes = [];
+
     private GroupModel? chosen;
     private string search = string.Empty;
 
@@ -134,8 +136,19 @@ internal sealed class ModelsPanel : IStudioPanel, IPlaceableSource
         }
     }
 
-    private static string Describe(GroupModel model) =>
-        $"{model.Triangles:N0} triangles{(model.Frames > 1 ? $", {model.Frames} shapes in a loop" : string.Empty)}{(model.Picture is null ? string.Empty : ", painted")}";
+    private string Describe(GroupModel model) =>
+        $"{model.Triangles:N0} triangles{(model.Frames > 1 ? $", {model.Frames}-shape loop" : string.Empty)}{(model.Picture is null ? string.Empty : ", painted")}{(SizeOf(model) is { } size ? $"\n{size}" : string.Empty)}";
+
+    // Known once the model has arrived. Measured once, since a model holds many thousand points.
+    private string? SizeOf(GroupModel model)
+    {
+        if (!sizes.TryGetValue(model.Digest, out var size) && models.ShapeOf(model.Digest) is { } shape)
+        {
+            sizes[model.Digest] = size = shape.DescribeSize();
+        }
+
+        return size;
+    }
 
     private string? WhyNot() => bench.WhyNoEditing(CapabilityId.Furnishing) ?? whyNoModels();
 
