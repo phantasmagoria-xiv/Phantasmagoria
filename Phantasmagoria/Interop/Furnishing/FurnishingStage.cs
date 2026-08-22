@@ -40,6 +40,7 @@ internal sealed unsafe class FurnishingStage(
     }
 
     private readonly Dictionary<Guid, Placed> placed = [];
+    private readonly Holograms holograms = new();
     private readonly HashSet<Guid> refused = [];
     private readonly Dictionary<Guid, int> tried = [];
     private readonly List<Guid> leftToThemselves = [];
@@ -135,6 +136,7 @@ internal sealed unsafe class FurnishingStage(
 
             loaded++;
             instance->Instances.SetCollidersActive(visible && furnishing.Item.Collides);
+            holograms.Tend(furnishing.Item.Id, furnishing.Item.Hologram, Show.Seconds, PartsOf(instance, furnishing.Worn));
 
             var wanted = StateWantedOf(furnishing);
             if (wanted?.Index != furnishing.StateShown)
@@ -245,6 +247,21 @@ internal sealed unsafe class FurnishingStage(
         }
 
         moving.Play(worn, Show.Seconds, FlashingGranted());
+    }
+
+    private static List<nint> PartsOf(SharedGroupLayoutInstance* instance, nint worn)
+    {
+        List<nint> parts = [worn];
+        foreach (var child in instance->Instances.Instances.AsSpan())
+        {
+            var layout = child.Value == null ? null : child.Value->Instance;
+            if (layout != null && layout->Id.Type == InstanceType.BgPart && layout->GetGraphics() is var graphics && graphics != null)
+            {
+                parts.Add((nint)graphics);
+            }
+        }
+
+        return parts;
     }
 
     private static nint? PartOf(SharedGroupLayoutInstance* instance, string model)
