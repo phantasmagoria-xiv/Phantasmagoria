@@ -110,6 +110,9 @@ internal sealed class SceneRealiser : IDisposable
 
     public ActiveStage? Stage => follower.Active;
 
+    // Shown on this client alone and never kept: what a click would place, while it is on the pointer.
+    public IReadOnlyList<SceneFurnishing> Preview { get; set; } = [];
+
     // The yard's own land. Rooms have none: indoors a scene may go anywhere.
     public int SceneryLoading => scenery.Loading;
 
@@ -275,7 +278,8 @@ internal sealed class SceneRealiser : IDisposable
         Timed("Fading the scene in and out", () => FadeTheDressing(Shown));
         furnishings.Show.Tempo = lights.Show.Tempo = effects.Show.Tempo = dressing.Tempo;
         var perFrame = ObjectsPerFrame();
-        var placed = furnishingsComing.Next(dressing.Furnishings, perFrame);
+        var arrived = furnishingsComing.Next(dressing.Furnishings, perFrame);
+        IReadOnlyList<SceneFurnishing> placed = Preview.Count == 0 ? arrived : [.. arrived, .. Preview];
         Timed("Placing furnishings", () => furnishings.Reconcile(placed));
         Timed("Placing scenery", () => scenery.Reconcile(placed));
         Timed("Placing posters and signs", () => posters.Reconcile(placed));
