@@ -56,6 +56,16 @@ public static class StudioEdits
     public static Scene MadeSolid(this Scene scene, IReadOnlySet<Guid> ids, bool solid) =>
         scene with { Furnishings = scene.Furnishings.ConvertAll(item => ids.Contains(item.Id) && item.Model.CanCollide && item.Collides != solid ? item with { Collides = solid } : item) };
 
+    public static Scene MadeHolograms(this Scene scene, IReadOnlySet<Guid> ids, Hologram? hologram) =>
+        scene with { Furnishings = scene.Furnishings.ConvertAll(item => ids.Contains(item.Id) && item.Hologram != hologram ? item with { Hologram = hologram } : item) };
+
+    // The hologram the chosen items share, null when none is one, and whether they disagree.
+    public static (Hologram? Shared, bool Mixed, bool Any) HologramOf(this Scene scene, IReadOnlySet<Guid> ids)
+    {
+        var chosen = scene.Furnishings.Where(item => ids.Contains(item.Id)).Select(item => item.Hologram).ToArray();
+        return chosen.Length == 0 ? (null, false, false) : (chosen.FirstOrDefault(each => each is not null), chosen.Distinct().Count() > 1, true);
+    }
+
     public static Solidity? SolidityOf(this Scene scene, IReadOnlySet<Guid> ids)
     {
         var chosen = scene.Furnishings.Where(item => ids.Contains(item.Id) && item.Model.CanCollide).ToArray();
