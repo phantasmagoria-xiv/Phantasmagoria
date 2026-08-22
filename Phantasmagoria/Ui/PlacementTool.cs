@@ -29,6 +29,7 @@ internal sealed partial class PlacementTool(IGameGui gameGui)
     private readonly PlacingGesture gesture = new();
     private object? owner;
     private Action<Vector3, float>? place;
+    private Action<Vector3?, float>? hover;
     private bool swallowsEscape;
 
     public bool IsArmed => place is not null;
@@ -40,14 +41,20 @@ internal sealed partial class PlacementTool(IGameGui gameGui)
 
     public bool IsArmedBy(object candidate) => ReferenceEquals(owner, candidate);
 
-    // The heading handed to placeAt is in degrees about the vertical axis.
-    public void Arm(object newOwner, string what, Action<Vector3, float> placeAt)
+    // The heading handed to placeAt is in degrees about the vertical axis. hoverAt hears each frame where a click would
+    // place, and null once there is nowhere to place or the placing stops.
+    public void Arm(object newOwner, string what, Action<Vector3, float> placeAt, Action<Vector3?, float>? hoverAt = null)
     {
-        (owner, Label, place) = (newOwner, what, placeAt);
+        hover?.Invoke(null, 0f);
+        (owner, Label, place, hover) = (newOwner, what, placeAt, hoverAt);
         gesture.Begin();
     }
 
-    public void Disarm() => (owner, place) = (null, null);
+    public void Disarm()
+    {
+        hover?.Invoke(null, 0f);
+        (owner, place, hover) = (null, null, null);
+    }
 
     public Vector3? WorldUnder(Vector2 screenPoint) =>
         gameGui.ScreenToWorld(screenPoint, out var world) ? world : null;
@@ -76,9 +83,11 @@ internal sealed partial class PlacementTool(IGameGui gameGui)
 
         if (overAWindow || WorldUnder(pointer) is not { } target)
         {
+            hover?.Invoke(null, 0f);
             return;
         }
 
+        hover?.Invoke(target, gesture.HeadingDegrees);
         Mark(target, pointer);
         if (step is PlacingStep.Place or PlacingStep.PlaceAndStop)
         {

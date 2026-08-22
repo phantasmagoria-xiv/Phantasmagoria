@@ -134,6 +134,8 @@ internal sealed class Workbench(
     public PlacingDraft Draft { get; set; } = PlacingDraft.Plain;
 
     private PlacingDraft? placingWith;
+    private Scene? rehearsed;
+    private bool rehearsing;
 
     // A panel holding something of its own that Delete should remove offers this each frame. The key then leaves the selection alone.
     public Action? DeleteInstead { get; set; }
@@ -144,6 +146,11 @@ internal sealed class Workbench(
     // Words said about an edit that skipped locked items, in the frame it was made, end with how many were skipped.
     public void Say(string text, bool isBad = false)
     {
+        if (rehearsing)
+        {
+            return;
+        }
+
         var skipped = !isBad && lockedSkipped.Frame == ImGui.GetFrameCount() ? lockedSkipped.Count : 0;
         lockedSkipped = default;
         (notice, noticeIsBad, noticeGivenAt) = (LockedItems.With(text, skipped), isBad, System.Environment.TickCount64);
@@ -200,7 +207,7 @@ internal sealed class Workbench(
     {
         var before = Scene;
         var applied = Apply(change, gesture);
-        if (applied)
+        if (applied && !rehearsing)
         {
             var after = Scene;
             Keep(kept => kept.Following(before, after));
@@ -244,6 +251,12 @@ internal sealed class Workbench(
         }
 
         var drafting = placingWith;
+        if (rehearsing)
+        {
+            rehearsed = drafting is null ? change(Scene) : drafting.Onto(Scene, change(Scene));
+            return true;
+        }
+
         var applied = Editor.Apply(drafting is null ? change : scene => drafting.Onto(scene, change(scene)), gesture);
         if (!applied)
         {
@@ -402,7 +415,32 @@ internal sealed class Workbench(
             return;
         }
 
-        placement.Arm(brush.Owner, brush.Label, (ground, heading) => Drafting(brush.Owner, () => brush.PlaceAt(ground, heading)));
+        placement.Arm(brush.Owner, brush.Label, (ground, heading) => Drafting(brush.Owner, () => brush.PlaceAt(ground, heading)), (ground, heading) => Rehearse(brush, ground, heading));
+    }
+
+    // What a click here would add, shown as a hologram until the click. The panel's own adding runs against a copy of the
+    // scene, with the selection held and the status line quiet. The new items keep the same names from frame to frame,
+    // so the game moves them rather than making them again.
+    private void Rehearse(Brush brush, Vector3? ground, float heading)
+    {
+        if (ground is not { } at || IsClosed)
+        {
+            realiser.Preview = [];
+            return;
+        }
+
+        var before = Scene;
+        (rehearsed, rehearsing, selection.IsHeld) = (null, true, true);
+        try
+        {
+            Drafting(brush.Owner, () => brush.PlaceAt(at, heading));
+        }
+        finally
+        {
+            (rehearsing, selection.IsHeld) = (false, false);
+        }
+
+        realiser.Preview = rehearsed is { } after ? PlacingPreview.Of(before, after) : [];
     }
 
     // Adds what a panel adds as the inspector drafted it, when the panel holds the brush the draft was made for.
