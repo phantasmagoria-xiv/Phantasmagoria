@@ -19,6 +19,7 @@ internal sealed unsafe class ModelStage(ModelAssets assets, MovingTextures movin
     }
 
     private readonly Dictionary<Guid, Placed> placed = [];
+    private readonly Holograms holograms = new();
     private List<SceneFurnishing> wanted = [];
     private bool visible = true;
     private float presence = 1f;
@@ -72,6 +73,11 @@ internal sealed unsafe class ModelStage(ModelAssets assets, MovingTextures movin
 
     public void Tend(TimeSpan elapsed)
     {
+        foreach (var model in placed.Values)
+        {
+            holograms.Tend(model.Item.Id, model.Item.Hologram, Show.Seconds, model.Frames);
+        }
+
         if (!capabilities.IsUsable(CapabilityId.Furnishing) || !CanCreate)
         {
             return;

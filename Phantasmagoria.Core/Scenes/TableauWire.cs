@@ -161,6 +161,7 @@ public static class TableauWire
             Picture = PictureDigest.ToWire(furnishing.Model.Picture),
             Surface = furnishing.Model.IsCovered ? (uint)furnishing.Model.Surface : 0,
             Collides = furnishing.Collides && furnishing.Model.CanCollide,
+            Hologram = furnishing.Hologram is { } hologram ? new Wire.Hologram { SeeThrough = hologram.SeeThrough, Flickers = hologram.Flickers } : null,
         },
     })));
 
@@ -286,6 +287,7 @@ public static class TableauWire
             Tag = TagOf(entity),
             Note = NoteOf(entity),
             Collides = furnishing.Collides && model.CanCollide,
+            Hologram = furnishing.Hologram is { } hologram ? Hologram.Of(hologram.SeeThrough, hologram.Flickers) : null,
         };
     }
 

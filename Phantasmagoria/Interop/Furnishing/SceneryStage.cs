@@ -18,6 +18,7 @@ internal sealed unsafe class SceneryStage(SceneryCatalogue catalogue, Capability
 
     private readonly Dictionary<Guid, Placed> placed = [];
     private readonly HashSet<Guid> refused = [];
+    private readonly Holograms holograms = new();
     private IReadOnlyList<SceneFurnishing>? given;
     private List<SceneFurnishing> wanted = [];
     private bool waitingForTheCatalogue;
@@ -99,6 +100,11 @@ internal sealed unsafe class SceneryStage(SceneryCatalogue catalogue, Capability
 
     public void Tend(TimeSpan elapsed)
     {
+        foreach (var model in placed.Values)
+        {
+            holograms.Tend(model.Item.Id, model.Item.Hologram, Show.Seconds, [model.Address]);
+        }
+
         if (waitingForTheCatalogue && catalogue.IsReady && given is not null)
         {
             Reconcile(given);

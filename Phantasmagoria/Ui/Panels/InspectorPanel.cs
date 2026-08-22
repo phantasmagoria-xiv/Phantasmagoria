@@ -302,8 +302,9 @@ internal sealed class InspectorPanel(
 
     private void DrawFurnishings()
     {
-        var selection = bench.Selection;
-        if (bench.Scene.SolidityOf(selection.All) is not { } solidity)
+        var ids = bench.Selection.All.ToHashSet();
+        var hologram = bench.Scene.HologramOf(ids);
+        if (!hologram.Any)
         {
             return;
         }
@@ -314,18 +315,54 @@ internal sealed class InspectorPanel(
             return;
         }
 
-        PropertyGrid.Row(
-            "Solid",
-            "Off: people walk through it. On: it blocks movement for guests who allow it. "
-            + "Only you and your guests see it. Other players may see someone standing on nothing.");
-        var solid = solidity == Solidity.All;
-        ImGuiP.PushItemFlag(ImGuiItemFlags.MixedValue, solidity == Solidity.Some);
-        var clicked = ImGui.Checkbox("##solid", ref solid);
+        if (bench.Scene.SolidityOf(ids) is { } solidity)
+        {
+            PropertyGrid.Row(
+                "Solid",
+                "Blocks movement for guests who allow it. Other players may see someone standing on nothing.");
+            var solid = solidity == Solidity.All;
+            ImGuiP.PushItemFlag(ImGuiItemFlags.MixedValue, solidity == Solidity.Some);
+            var clicked = ImGui.Checkbox("##solid", ref solid);
+            ImGuiP.PopItemFlag();
+            if (clicked)
+            {
+                bench.Apply(scene => scene.MadeSolid(ids, solid));
+            }
+        }
+
+        DrawHologram(ids, hologram.Shared, hologram.Mixed);
+    }
+
+    private void DrawHologram(IReadOnlySet<Guid> ids, Hologram? shared, bool mixed)
+    {
+        PropertyGrid.Row("Hologram", "Drawn see-through, like a projection. Guests see it the same way.");
+        var on = shared is not null;
+        ImGuiP.PushItemFlag(ImGuiItemFlags.MixedValue, mixed);
+        var clicked = ImGui.Checkbox("##hologram", ref on);
         ImGuiP.PopItemFlag();
         if (clicked)
         {
-            var ids = selection.All.ToHashSet();
-            bench.Apply(scene => scene.MadeSolid(ids, solid));
+            bench.Apply(scene => scene.MadeHolograms(ids, on ? shared ?? new Hologram(Hologram.Usual, Flickers: true) : null));
+        }
+
+        if (shared is not { } look)
+        {
+            return;
+        }
+
+        PropertyGrid.Row("See-through", "How faint it is: from barely faded to a ghost.");
+        var amount = look.SeeThrough * 100f;
+        ImGui.SetNextItemWidth(-1);
+        if (ImGui.SliderFloat("##see-through", ref amount, Hologram.Least * 100f, Hologram.Most * 100f, "%.0f%%"))
+        {
+            bench.Apply(scene => scene.MadeHolograms(ids, look with { SeeThrough = amount / 100f }), gesture: $"see-through {bench.Selection.Changes}");
+        }
+
+        PropertyGrid.Row("Flicker", "Shimmers and drops out, in step for every guest.");
+        var flickers = look.Flickers;
+        if (ImGui.Checkbox("##flicker", ref flickers))
+        {
+            bench.Apply(scene => scene.MadeHolograms(ids, look with { Flickers = flickers }));
         }
     }
 

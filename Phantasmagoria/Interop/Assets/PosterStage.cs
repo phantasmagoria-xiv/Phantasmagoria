@@ -24,6 +24,7 @@ internal sealed unsafe class PosterStage(PosterAssets assets, SignPanels signs, 
     private const float LitInFront = 0.004f;
 
     private readonly Dictionary<Guid, Placed> placed = [];
+    private readonly Holograms holograms = new();
     private List<SceneFurnishing> wanted = [];
     private bool visible = true;
     private float presence = 1f;
@@ -75,6 +76,11 @@ internal sealed unsafe class PosterStage(PosterAssets assets, SignPanels signs, 
     // Each frame: the posters still to make are made once their files are served.
     public void Tend(TimeSpan elapsed)
     {
+        foreach (var poster in placed.Values)
+        {
+            holograms.Tend(poster.Item.Id, poster.Item.Hologram, Show.Seconds, [poster.Address, poster.Lit]);
+        }
+
         if (!capabilities.IsUsable(CapabilityId.Furnishing) || !CanCreate)
         {
             return;
