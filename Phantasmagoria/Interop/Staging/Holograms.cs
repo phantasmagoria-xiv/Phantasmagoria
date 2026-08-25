@@ -3,7 +3,7 @@ using BgObject = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.BgObject;
 
 namespace Phantasmagoria.Interop.Staging;
 
-// Each frame every part of a hologram is drawn as see-through as it is at that moment; an item that stops being one is
+// Each frame every part of a hologram is drawn as faded as it is at that moment. An item that stops being one is
 // made solid again, once. The game keeps what it is given until it is told otherwise, and a part made afresh starts solid.
 internal sealed unsafe class Holograms
 {
@@ -14,7 +14,7 @@ internal sealed unsafe class Holograms
         if (hologram is { } look)
         {
             shown.Add(id);
-            Draw(parts, look.SeeThroughAt(seconds));
+            Draw(parts, 1f - look.OpacityAt(seconds));
         }
         else if (shown.Remove(id))
         {
@@ -22,13 +22,14 @@ internal sealed unsafe class Holograms
         }
     }
 
-    private static void Draw(IReadOnlyList<nint> parts, float seeThrough)
+    // The game counts the other way: 0 is solid and 1 is gone.
+    private static void Draw(IReadOnlyList<nint> parts, float transparency)
     {
         foreach (var part in parts)
         {
             if (part != 0)
             {
-                ((BgObject*)part)->SetTransparency(seeThrough);
+                ((BgObject*)part)->SetTransparency(transparency);
             }
         }
     }

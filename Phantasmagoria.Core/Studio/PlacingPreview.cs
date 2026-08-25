@@ -2,11 +2,11 @@ using Phantasmagoria.Core.Scenes;
 
 namespace Phantasmagoria.Core.Studio;
 
-// The furnishings a placing would add, as see-through stand-ins that walk through nothing. Each takes a fixed name by
+// The furnishings a placing would add, as faded stand-ins that walk through nothing. Each takes a fixed name by
 // its place in the list, so the same preview a frame later is the same items moved.
 public static class PlacingPreview
 {
-    public static readonly Hologram Look = new(0.55f, Flickers: true);
+    public static readonly Hologram Look = new(0.45f, Flickers: true);
 
     private static readonly byte[] Mark = [0x9e, 0x51, 0x0b, 0x6e];
 

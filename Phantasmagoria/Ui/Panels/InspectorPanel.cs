@@ -335,7 +335,7 @@ internal sealed class InspectorPanel(
 
     private void DrawHologram(IReadOnlySet<Guid> ids, Hologram? shared, bool mixed)
     {
-        PropertyGrid.Row("Hologram", "Drawn see-through, like a projection. Guests see it the same way.");
+        PropertyGrid.Row("Hologram", "Faded, like a projection.");
         var on = shared is not null;
         ImGuiP.PushItemFlag(ImGuiItemFlags.MixedValue, mixed);
         var clicked = ImGui.Checkbox("##hologram", ref on);
@@ -350,12 +350,12 @@ internal sealed class InspectorPanel(
             return;
         }
 
-        PropertyGrid.Row("See-through", "How faint it is: from barely faded to a ghost.");
-        var amount = look.SeeThrough * 100f;
+        PropertyGrid.Row("Opacity", null);
+        var amount = look.Opacity * 100f;
         ImGui.SetNextItemWidth(-1);
-        if (ImGui.SliderFloat("##see-through", ref amount, Hologram.Least * 100f, Hologram.Most * 100f, "%.0f%%"))
+        if (ImGui.SliderFloat("##opacity", ref amount, 0f, 100f, "%.0f%%"))
         {
-            bench.Apply(scene => scene.MadeHolograms(ids, look with { SeeThrough = amount / 100f }), gesture: $"see-through {bench.Selection.Changes}");
+            bench.Apply(scene => scene.MadeHolograms(ids, look with { Opacity = amount / 100f }), gesture: $"opacity {bench.Selection.Changes}");
         }
 
         PropertyGrid.Row("Flicker", "Shimmers and drops out, in step for every guest.");
