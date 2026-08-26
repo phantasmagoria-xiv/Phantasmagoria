@@ -95,4 +95,15 @@ internal sealed unsafe class SharedGroupFunctions
     }
 
     public static bool IsLoaded(SharedGroupLayoutInstance* instance) => instance != null && instance->IsPrimaryLoaded();
+
+    public static bool CanDye =>
+        SharedGroupLayoutInstance.MemberFunctionPointers.ReapplyStain != null && SharedGroupLayoutInstance.MemberFunctionPointers.GetObjectStainColorByIndex != null;
+
+    // Zero gives the item back its own colour. The game says no to an item it cannot dye.
+    public static bool Dye(SharedGroupLayoutInstance* instance, int dye) =>
+        instance != null
+        && CanDye
+        && dye is >= 0 and < SharedGroupLayoutInstance.ObjectStainCount
+        && instance->StainInfo != null
+        && instance->TryApplyStain((byte)dye);
 }

@@ -37,6 +37,9 @@ internal sealed unsafe class FurnishingStage(
         public nint Worn { get; set; }
 
         public string? WornModel { get; set; }
+
+        // Every item is made undyed.
+        public int DyeShown { get; set; }
     }
 
     private readonly Dictionary<Guid, Placed> placed = [];
@@ -46,6 +49,7 @@ internal sealed unsafe class FurnishingStage(
     private readonly List<Guid> leftToThemselves = [];
     private bool saidAStateWouldNotPlay;
     private bool saidStatesAreListedOtherwise;
+    private bool saidADyeWouldNotTake;
     private IReadOnlyList<SceneFurnishing>? realised;
     private bool visible = true;
     private float presence = 1f;
@@ -55,6 +59,10 @@ internal sealed unsafe class FurnishingStage(
     public Func<bool> FlashingGranted { get; set; } = () => false;
 
     public int LiveCount => placed.Count;
+
+    public nint AddressOf(Guid id) => placed.TryGetValue(id, out var furnishing) ? furnishing.Address : 0;
+
+    public int? DyeGivenTo(Guid id) => placed.TryGetValue(id, out var furnishing) ? furnishing.DyeShown : null;
 
     // Furnishings cannot be made translucent, so they grow into place and shrink away instead.
     public float Presence
@@ -137,6 +145,10 @@ internal sealed unsafe class FurnishingStage(
             loaded++;
             instance->Instances.SetCollidersActive(visible && furnishing.Item.Collides);
             holograms.Tend(furnishing.Item.Id, furnishing.Item.Hologram, Show.Seconds, PartsOf(instance, furnishing.Worn));
+            if (furnishing.DyeShown != furnishing.Item.Dye && PartsHaveLoaded(instance))
+            {
+                Dye(furnishing, instance);
+            }
 
             var wanted = StateWantedOf(furnishing);
             if (wanted?.Index != furnishing.StateShown)
@@ -247,6 +259,43 @@ internal sealed unsafe class FurnishingStage(
         }
 
         moving.Play(worn, Show.Seconds, FlashingGranted());
+    }
+
+    // The game colours the parts' models, so a dye given before they have loaded would have nothing to land on.
+    private static bool PartsHaveLoaded(SharedGroupLayoutInstance* instance)
+    {
+        foreach (var child in instance->Instances.Instances.AsSpan())
+        {
+            var layout = child.Value == null ? null : child.Value->Instance;
+            var part = layout == null || layout->Id.Type != InstanceType.BgPart ? null : (BgObject*)layout->GetGraphics();
+            if (part != null && (part->ModelResourceHandle == null || part->ModelResourceHandle->LoadState != MovingTextures.Loaded))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private void Dye(Placed furnishing, SharedGroupLayoutInstance* instance)
+    {
+        furnishing.DyeShown = furnishing.Item.Dye;
+        try
+        {
+            if (!SharedGroupFunctions.Dye(instance, furnishing.Item.Dye) && !saidADyeWouldNotTake)
+            {
+                saidADyeWouldNotTake = true;
+                log.Warning("The game would not dye {Model} with dye {Dye}", furnishing.Item.Model.SharedGroupPath, furnishing.Item.Dye);
+            }
+        }
+        catch (Exception failure)
+        {
+            if (!saidADyeWouldNotTake)
+            {
+                saidADyeWouldNotTake = true;
+                log.Error(failure, "Dyeing {Model} with dye {Dye} failed", furnishing.Item.Model.SharedGroupPath, furnishing.Item.Dye);
+            }
+        }
     }
 
     private static List<nint> PartsOf(SharedGroupLayoutInstance* instance, nint worn)

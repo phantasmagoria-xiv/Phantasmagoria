@@ -30,6 +30,10 @@ public sealed record SceneFurnishing(Guid Id, FurnishingModel Model, Placement P
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Hologram? Hologram { get; init; }
 
+    // Only a dyeable housing item takes one. See FurnishingDye.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Dye { get; init; }
+
     // Set only while a cue holds the furnishing in one of its states. Never stored or sent.
     [JsonIgnore]
     public HeldState? State { get; init; }
@@ -65,6 +69,9 @@ public sealed record SceneLight(
     // A picture the venue's hosts uploaded, named by the hex SHA-256 of the PNG Lantern holds. It is projected in place of Gobo.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Picture { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public LightShadows Shadows { get; init; }
 
     [JsonIgnore]
     public Gobo? Pattern => GoboCatalogue.Takes(Shape) ? GoboCatalogue.Find(Gobo) : null;

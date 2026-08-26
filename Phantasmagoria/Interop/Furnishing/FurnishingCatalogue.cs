@@ -1,3 +1,4 @@
+using System.Numerics;
 using Dalamud.Plugin.Services;
 using Lumina.Excel.Sheets;
 using Phantasmagoria.Core.Furnishings;
@@ -6,12 +7,16 @@ namespace Phantasmagoria.Interop.Furnishing;
 
 internal sealed record CatalogueEntry(string Name, FurnishingModel Model, uint IconId);
 
+internal sealed record GameDye(int Id, string Name, Vector4 Colour);
+
 internal sealed class FurnishingCatalogue
 {
     private readonly CatalogueEntry[] allowed;
     private readonly CatalogueEntry[] keptOut;
     private readonly Dictionary<FurnishingModel, CatalogueEntry> allowedByModel;
     private readonly Dictionary<FurnishingModel, FurnishingStates> statesByModel = [];
+    private readonly HashSet<FurnishingModel> dyeable;
+    private readonly Dictionary<int, GameDye> dyesById;
     private readonly IDataManager data;
 
     public FurnishingCatalogue(IDataManager data)
@@ -45,7 +50,35 @@ internal sealed class FurnishingCatalogue
         allowed = [.. known[true]];
         keptOut = [.. known[false]];
         allowedByModel = allowed.DistinctBy(entry => entry.Model).ToDictionary(entry => entry.Model);
+        dyeable = indoor.Concat(outdoor)
+            .Where(furnishing => furnishing.ValueNullable is { DyeCount: > 0 } && furnishing.Model.ModelKey > 0)
+            .Select(furnishing => furnishing.Model)
+            .ToHashSet();
+        Dyes = DyesFor(data);
+        dyesById = Dyes.ToDictionary(dye => dye.Id);
     }
+
+    // The dyes the game offers for housing items, in the order its dye list shows them.
+    public IReadOnlyList<GameDye> Dyes { get; }
+
+    public bool CanBeDyed(FurnishingModel model) => model.IsHousingItem && dyeable.Contains(model.Plain);
+
+    public GameDye? DyeOf(int id) => dyesById.GetValueOrDefault(id);
+
+    private static GameDye[] DyesFor(IDataManager data)
+    {
+        var named = data.GetExcelSheet<Stain>()
+            .Where(stain => stain.RowId is > FurnishingDye.None and <= FurnishingDye.Most && !stain.Name.IsEmpty)
+            .OrderBy(stain => stain.Shade)
+            .ThenBy(stain => stain.SubOrder)
+            .ToArray();
+        var forHousing = named.Where(stain => stain.IsHousingApplicable).ToArray();
+
+        // Should the sheet's housing column ever read as empty, every dye is offered and the game refuses any it won't take.
+        return [.. (forHousing.Length > 0 ? forHousing : named).Select(stain => new GameDye((int)stain.RowId, stain.Name.ExtractText(), ColourOf(stain.Color)))];
+    }
+
+    private static Vector4 ColourOf(uint rgb) => new(((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f, 1f);
 
     public int AllowedCount => allowed.Length;
 

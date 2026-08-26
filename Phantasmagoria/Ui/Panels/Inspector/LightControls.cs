@@ -1,5 +1,7 @@
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility.Raii;
 using Phantasmagoria.Core.Lights;
+using Phantasmagoria.Core.Scenes;
 using Phantasmagoria.Ui.Widgets;
 
 namespace Phantasmagoria.Ui.Panels.Inspector;
@@ -10,6 +12,13 @@ internal static class LightControls
     public static readonly string[] ShapeNames = Enum.GetNames<LightShape>();
     private static readonly string[] AnimationNames = Enum.GetNames<LightAnimationKind>();
     private static readonly LightAnimationKind[] AnimationKinds = Enum.GetValues<LightAnimationKind>();
+
+    private static readonly (LightShadows Shadows, string Name, string Tip)[] ShadowChoices =
+    [
+        (LightShadows.None, "None", "No shadows."),
+        (LightShadows.People, "People", "Characters cast shadows."),
+        (LightShadows.Everything, "Everything", "Characters, furnishings and the room. Costliest to draw."),
+    ];
 
     public static LightShape Shape(LightShape shape)
     {
@@ -33,6 +42,34 @@ internal static class LightControls
         PropertyGrid.Row("Cone angle", "Spot lights, in degrees.");
         ImGui.DragFloat("##cone", ref cone, 0.5f, 1f, 90f, "%.0f°");
         return look with { Color = colour, Intensity = intensity, Range = range, FalloffFactor = falloff, ConeAngleDegrees = cone };
+    }
+
+    // Gives the shadows chosen this frame, or null when nothing was. Casting shadows is offered only while the scene has room.
+    public static LightShadows? Shadows(LightShadows shadows, bool mixed, bool roomForMore)
+    {
+        PropertyGrid.Row(
+            "Shadows",
+            $"At most {SceneBudget.ShadowedLights} lights per scene. Guests can turn them off.");
+        var label = mixed ? "Mixed" : ShadowChoices.First(choice => choice.Shadows == shadows).Name;
+        using var combo = ImRaii.Combo("##shadows", label);
+        if (!combo)
+        {
+            return null;
+        }
+
+        LightShadows? picked = null;
+        foreach (var (choice, name, tip) in ShadowChoices)
+        {
+            var blocked = choice != LightShadows.None && !roomForMore;
+            if (ImGui.Selectable(name, !mixed && choice == shadows, blocked ? ImGuiSelectableFlags.Disabled : ImGuiSelectableFlags.None))
+            {
+                picked = choice;
+            }
+
+            Kit.Tip(blocked ? $"{SceneBudget.ShadowedLights} lights already cast shadows." : tip);
+        }
+
+        return picked;
     }
 
     public static LightAnimation Animation(LightAnimation animation)

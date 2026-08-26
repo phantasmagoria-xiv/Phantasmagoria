@@ -251,6 +251,8 @@ message Furnishing {
   TextSign text = 9;
   // Drawn faded, as a hologram. Unset, it is fully visible.
   Hologram hologram = 10;
+  // For a dyeable housing item: one of the game's dyes, by its row in the game's Stain sheet, from 1 to 200. Unset, it keeps its own colour.
+  uint32 dye = 11;
 }
 
 message Hologram {
@@ -301,6 +303,16 @@ message Light {
   uint32 gobo = 21;
   // A picture the venue's group uploaded to Lantern, named by the SHA-256 of the PNG Lantern holds. Projected in place of gobo.
   bytes picture = 22;
+  // What casts shadows in this light. Unset, nothing does. A scene has at most four lights that cast shadows.
+  LightShadows shadows = 23;
+}
+
+enum LightShadows {
+  LIGHT_SHADOWS_UNSPECIFIED = 0;
+  // Characters cast shadows.
+  LIGHT_SHADOWS_PEOPLE = 1;
+  // Characters, furnishings and the room cast shadows.
+  LIGHT_SHADOWS_EVERYTHING = 2;
 }
 
 // Chase and pattern run over the lights that share a group. One cycle is one step.

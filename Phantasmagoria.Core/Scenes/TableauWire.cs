@@ -63,7 +63,7 @@ public static class TableauWire
         {
             Environment = tableau.Environment is { } environment ? FromWire(environment) : EnvironmentOverride.Nothing,
             Furnishings = entities.Select(FurnishingFrom).OfType<SceneFurnishing>().ToImmutableList(),
-            Lights = entities.Select(LightFrom).OfType<SceneLight>().ToImmutableList(),
+            Lights = SceneBudget.ShadowsTrimmed(entities.Select(LightFrom).OfType<SceneLight>().ToImmutableList()),
             Effects = entities.Select(EffectFrom).OfType<SceneEffect>().ToImmutableList(),
             Cues = Cues.CueWire.FromWire(tableau.Cues),
             Tempo = PerformanceWire.TempoFrom(tableau.Tempo),
@@ -162,6 +162,7 @@ public static class TableauWire
             Surface = furnishing.Model.IsCovered ? (uint)furnishing.Model.Surface : 0,
             Collides = furnishing.Collides && furnishing.Model.CanCollide,
             Hologram = furnishing.Hologram is { } hologram ? new Wire.Hologram { Opacity = hologram.Opacity, Flickers = hologram.Flickers } : null,
+            Dye = (uint)FurnishingDye.Clean(furnishing.Dye, furnishing.Model),
         },
     })));
 
@@ -288,6 +289,7 @@ public static class TableauWire
             Note = NoteOf(entity),
             Collides = furnishing.Collides && model.CanCollide,
             Hologram = furnishing.Hologram is { } hologram ? Hologram.Of(hologram.Opacity, hologram.Flickers) : null,
+            Dye = furnishing.Dye <= FurnishingDye.Most ? FurnishingDye.Clean((int)furnishing.Dye, model) : FurnishingDye.None,
         };
     }
 
@@ -327,6 +329,12 @@ public static class TableauWire
                 AnimationDepth = light.Animation.Depth,
                 Gobo = (uint)light.Gobo,
                 Picture = PictureDigest.ToWire(light.Picture),
+                Shadows = light.Shadows switch
+                {
+                    LightShadows.People => Wire.LightShadows.People,
+                    LightShadows.Everything => Wire.LightShadows.Everything,
+                    _ => Wire.LightShadows.Unspecified,
+                },
             },
         });
         PerformanceWire.Write(light.Animation, entity.Light);
@@ -370,6 +378,12 @@ public static class TableauWire
             Note = NoteOf(entity),
             Gobo = GoboCatalogue.Known((int)Math.Min(light.Gobo, int.MaxValue)),
             Picture = PictureDigest.FromWire(light.Picture),
+            Shadows = light.Shadows switch
+            {
+                Wire.LightShadows.People => LightShadows.People,
+                Wire.LightShadows.Everything => LightShadows.Everything,
+                _ => LightShadows.None,
+            },
         };
     }
 
