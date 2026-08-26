@@ -102,6 +102,25 @@ internal sealed unsafe class LightFunctions
 
     public static void SetVisible(GameLight* light, bool visible) => light->IsVisible = visible;
 
+    public static void Shadow(GameLight* light, LightShadows shadows)
+    {
+        var render = light->RenderLight;
+        if (render == null)
+        {
+            return;
+        }
+
+        render->LightFlags = shadows switch
+        {
+            LightShadows.People => LightFlags.SpecularHighlights | LightFlags.DynamicShadows | LightFlags.CharacterShadows,
+            LightShadows.Everything => LightFlags.SpecularHighlights | LightFlags.DynamicShadows | LightFlags.CharacterShadows | LightFlags.ObjectShadows,
+            _ => LightFlags.SpecularHighlights,
+        };
+        light->UpdateMaterials();
+    }
+
+    public static LightFlags FlagsOf(GameLight* light) => light->RenderLight == null ? default : light->RenderLight->LightFlags;
+
     public static void Destroy(GameLight* light)
     {
         light->CleanupRender();

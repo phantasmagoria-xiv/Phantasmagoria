@@ -17,12 +17,13 @@ internal sealed unsafe class LightStage(
     TransitionLog transitions,
     IPluginLog log) : ISceneStage
 {
-    private sealed record Placed(nint Address, LightShape Shape, Vector3 Position, Quaternion Aim, LightPattern? Pattern = null);
+    private sealed record Placed(nint Address, LightShape Shape, Vector3 Position, Quaternion Aim, LightPattern? Pattern = null, LightShadows Shadows = LightShadows.None);
 
     private readonly Dictionary<Guid, Placed> placed = [];
     private readonly Dictionary<Guid, LightShape> shapes = [];
 
     private readonly Dictionary<Guid, LightPattern> patterns = [];
+    private readonly Dictionary<Guid, LightShadows> shadows = [];
     private readonly HashSet<Guid> refused = [];
     private readonly HashSet<Guid> shown = [];
     private IReadOnlyList<SceneLight> realised = [];
@@ -37,6 +38,8 @@ internal sealed unsafe class LightStage(
     public int LiveCount => placed.Count;
 
     public nint AddressOf(Guid id) => placed.TryGetValue(id, out var light) ? light.Address : 0;
+
+    public int CastingShadows => placed.Values.Count(light => light.Shadows != LightShadows.None);
 
     public float Presence { get; set; } = 1f;
 
@@ -56,9 +59,14 @@ internal sealed unsafe class LightStage(
         realised = wanted;
         shapes.Clear();
         patterns.Clear();
+        shadows.Clear();
+        var casting = 0;
         foreach (var light in wanted)
         {
             shapes[light.Id] = light.Shape;
+
+            // The budget holds however the scene arrived.
+            shadows[light.Id] = light.Shadows != LightShadows.None && ++casting > SceneBudget.ShadowedLights ? LightShadows.None : light.Shadows;
             if (light.Pattern is not null || light.ProjectedPicture is not null)
             {
                 patterns[light.Id] = new LightPattern(light.Pattern, light.ProjectedPicture);
@@ -119,6 +127,7 @@ internal sealed unsafe class LightStage(
         realised = [];
         shapes.Clear();
         patterns.Clear();
+        shadows.Clear();
         refused.Clear();
         Desk.Blackout();
         if (placed.Count == 0)
@@ -164,6 +173,17 @@ internal sealed unsafe class LightStage(
 
         LightFunctions.Apply(light, frame.Look);
         Pattern(frame.Id, placed[frame.Id]);
+        Shadow(frame.Id, placed[frame.Id]);
+    }
+
+    // A light the desk is still fading out of the scene keeps the shadows it had.
+    private void Shadow(Guid id, Placed existing)
+    {
+        if (shadows.TryGetValue(id, out var wanted) && wanted != existing.Shadows)
+        {
+            LightFunctions.Shadow((GameLight*)existing.Address, wanted);
+            placed[id] = existing with { Shadows = wanted };
+        }
     }
 
     private void Pattern(Guid id, Placed existing)
@@ -210,6 +230,7 @@ internal sealed unsafe class LightStage(
 
         placed[frame.Id] = new Placed((nint)light, shape, frame.Position, frame.Aim);
         Pattern(frame.Id, placed[frame.Id]);
+        Shadow(frame.Id, placed[frame.Id]);
         TotalSpawned++;
         capabilities.ConfirmSelfTest(CapabilityId.Light);
     }
