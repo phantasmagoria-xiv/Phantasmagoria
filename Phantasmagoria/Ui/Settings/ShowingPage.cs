@@ -30,6 +30,13 @@ internal sealed class ShowingPage(ShowingLimiter limiter, ShowingLimitsStore sto
                 changed = changed with { Furnishings = Count("Furnishings", "##furnishings", changed.Furnishings, SceneBudget.Furnishings, ref finished) };
                 changed = changed with { Lights = Count("Lights", "##lights", changed.Lights, SceneBudget.Lights, ref finished, "The costliest to draw. Lower this first.") };
                 changed = changed with { Effects = Count("Effects", "##effects", changed.Effects, SceneBudget.Effects, ref finished) };
+
+                PropertyGrid.Row("Light shadows", "Costly to draw. Off: lights still shine.");
+                var shadows = changed.Shadows;
+                if (ImGui.Checkbox("##shadows", ref shadows))
+                {
+                    (changed, finished) = (changed with { Shadows = shadows }, true);
+                }
             }
         }
 

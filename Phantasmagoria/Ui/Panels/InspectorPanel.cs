@@ -23,7 +23,8 @@ internal sealed class InspectorPanel(
     ZoneEditor zones,
     GoboPicker gobos,
     CoverEditor cover,
-    SignEditor sign) : IStudioPanel
+    SignEditor sign,
+    DyePicker dyes) : IStudioPanel
 {
     private readonly LabelEditor labels = new(bench);
     private (Scene? Scene, int Changes) lightsFor;
@@ -298,6 +299,15 @@ internal sealed class InspectorPanel(
                 bench.Apply(scene => scene.Relit(ids, each => GoboCatalogue.Takes(each.Shape) ? each with { Gobo = pattern.Gobo, Picture = pattern.Picture } : each));
             }
         }
+
+        if (bench.Scene.ShadowsOf(ids) is var (shadows, mixedShadows))
+        {
+            var room = SceneBudget.Admits(bench.Scene.Relit(ids, each => each.Shadows == LightShadows.None ? each with { Shadows = LightShadows.People } : each));
+            if (LightControls.Shadows(shadows, mixedShadows, room) is { } picked)
+            {
+                bench.Apply(scene => scene.Relit(ids, each => each with { Shadows = picked }));
+            }
+        }
     }
 
     private void DrawFurnishings()
@@ -327,6 +337,15 @@ internal sealed class InspectorPanel(
             if (clicked)
             {
                 bench.Apply(scene => scene.MadeSolid(ids, solid));
+            }
+        }
+
+        if (bench.Scene.DyeOf(ids, dyes.CanBeDyed) is var (dye, mixedDyes))
+        {
+            PropertyGrid.Row("Dye", "Only items the game lets you dye take one.");
+            if (dyes.Draw(dye, mixedDyes) is { } picked)
+            {
+                bench.Apply(scene => scene.Dyed(ids, picked, dyes.CanBeDyed));
             }
         }
 
