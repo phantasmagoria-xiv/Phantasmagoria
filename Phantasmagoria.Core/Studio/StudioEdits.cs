@@ -66,6 +66,27 @@ public static class StudioEdits
         return chosen.Length == 0 ? (null, false, false) : (chosen.FirstOrDefault(each => each is not null), chosen.Distinct().Count() > 1, true);
     }
 
+    // Only the chosen items the game can dye take the dye. The rest stay as they are.
+    public static Scene Dyed(this Scene scene, IReadOnlySet<Guid> ids, int dye, Func<FurnishingModel, bool> dyeable) =>
+        scene with
+        {
+            Furnishings = scene.Furnishings.ConvertAll(item =>
+                ids.Contains(item.Id) && dyeable(item.Model) && item.Dye != FurnishingDye.Clean(dye, item.Model) ? item with { Dye = FurnishingDye.Clean(dye, item.Model) } : item),
+        };
+
+    // The dye the chosen dyeable items share and whether they disagree. Null when none of them can be dyed.
+    public static (int Shared, bool Mixed)? DyeOf(this Scene scene, IReadOnlySet<Guid> ids, Func<FurnishingModel, bool> dyeable)
+    {
+        var dyes = scene.Furnishings.Where(item => ids.Contains(item.Id) && dyeable(item.Model)).Select(item => item.Dye).ToArray();
+        return dyes.Length == 0 ? null : (dyes[0], dyes.Distinct().Count() > 1);
+    }
+
+    public static (LightShadows Shared, bool Mixed)? ShadowsOf(this Scene scene, IReadOnlySet<Guid> ids)
+    {
+        var shadows = scene.Lights.Where(light => ids.Contains(light.Id)).Select(light => light.Shadows).ToArray();
+        return shadows.Length == 0 ? null : (shadows[0], shadows.Distinct().Count() > 1);
+    }
+
     public static Solidity? SolidityOf(this Scene scene, IReadOnlySet<Guid> ids)
     {
         var chosen = scene.Furnishings.Where(item => ids.Contains(item.Id) && item.Model.CanCollide).ToArray();

@@ -62,6 +62,11 @@ public sealed class ShowingLimiter
             limited = limited with { Lights = limited.Lights.ConvertAll(item => item.Animation.Kind == LightAnimationKind.Steady ? item : item with { Animation = LightAnimation.Steady }) };
         }
 
+        if (!Limits.Shadows)
+        {
+            limited = limited with { Lights = limited.Lights.ConvertAll(item => item.Shadows == LightShadows.None ? item : item with { Shadows = LightShadows.None }) };
+        }
+
         return limited;
     }
 

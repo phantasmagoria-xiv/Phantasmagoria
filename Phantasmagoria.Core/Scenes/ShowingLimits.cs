@@ -24,6 +24,9 @@ public sealed record ShowingLimits
 
     public bool LightAnimation { get; init; } = true;
 
+    // Shadows cast by a scene's lights, the costliest part of them to draw.
+    public bool Shadows { get; init; } = true;
+
     public bool AlsoForMyOwnScenes { get; init; }
 
     public bool ChangesNothing => Tidied() with { AlsoForMyOwnScenes = false } == Everything;
