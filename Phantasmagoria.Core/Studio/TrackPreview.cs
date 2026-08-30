@@ -20,7 +20,7 @@ public sealed class TrackPreview
     private TrackPreview(CueTarget target, Scene stage, CuePlan plan, RealEnvironment real) =>
         (this.target, this.stage, this.plan, this.real) = (target, stage, plan, real);
 
-    // Nothing when the track's light, item or group is not on the stage: such a track is ignored when the cue plays.
+    // Nothing when the track's light, item, group or zone is not on the stage: such a track is ignored when the cue plays.
     public static TrackPreview? Of(Scene scene, CueTrack track, RealEnvironment real = default)
     {
         var target = track.Target;
@@ -34,6 +34,8 @@ public sealed class TrackPreview
             CueTargetKind.HouseLights => Scene.Empty with { Lights = [Probe(ProbeCue, null)] },
             CueTargetKind.FurnishingState =>
                 scene.Furnishings.Find(furnishing => furnishing.Id == target.Item) is { } furnishing ? Scene.Empty with { Furnishings = [furnishing with { Group = null }] } : null,
+            _ when target.IsOfAZone =>
+                scene.ZoneWith(target.Item) is { } zone ? Scene.Empty with { Environment = scene.Environment, Zones = [zone] } : null,
             _ => null,
         };
         if (stage is null)
@@ -56,6 +58,8 @@ public sealed class TrackPreview
             CueTargetKind.LightColour => CueValue.Colour(shown.Lights[0].Look.Color),
             CueTargetKind.ItemShown or CueTargetKind.GroupShown => CueValue.Shown(!shown.Lights.IsEmpty),
             CueTargetKind.FurnishingState => shown.Furnishings[0].State is { } held ? CueValue.InState(held.Index) : null,
+            CueTargetKind.ZoneEnvironment or CueTargetKind.ZoneStrength or CueTargetKind.ZoneCentre or CueTargetKind.ZoneExtent =>
+                CueEvaluator.BaseValue(shown, target, real),
             _ => CueValue.Number(shown.Lights[0].Look.Intensity),
         };
     }

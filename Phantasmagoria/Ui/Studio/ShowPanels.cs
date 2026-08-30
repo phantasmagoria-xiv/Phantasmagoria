@@ -28,7 +28,7 @@ internal static class ShowPanels
     {
         var focus = new CueFocus();
         var words = new CueWords(bench, weathers, furnishings);
-        var timeline = new TimelinePanel(bench, deck, club, focus, words, new KeyframeEditor(deck, words, skies, weathers), new TrackMenu(bench, deck, words), director);
+        var timeline = new TimelinePanel(bench, deck, club, focus, words, new KeyframeEditor(bench, deck, words, skies, weathers), new TrackMenu(bench, deck, words), director);
         return
         [
             new CuePadPanel(deck, master, focus, layouts, macroMaker, openKeySettings, () => bringForward(timeline)),

@@ -235,14 +235,15 @@ internal sealed class SceneRealiser : IDisposable
         }
 
         var admitted = Admitted(Editor.Current);
-        var performedEnvironment = Perform(admitted).Environment;
-        if (!zones.AreOf(admitted.Zones))
+        var shown = Perform(admitted);
+        var shownZones = Land is { } land ? land.KeptTo(shown.Zones) : shown.Zones;
+        if (!zones.AreOf(shownZones))
         {
-            zones = new ZoneLayers(admitted.Zones, zones);
+            zones = new ZoneLayers(shownZones, zones);
         }
 
         // The last look is kept while it fades out, so leaving a show never snaps back to the real sky.
-        var isWanted = !performedEnvironment.IsEmpty || !zones.IsEmpty;
+        var isWanted = !shown.Environment.IsEmpty || !zones.IsEmpty;
         if (isWanted || liveState.Weight <= 0f)
         {
             var (performed, atMs) = Performed();

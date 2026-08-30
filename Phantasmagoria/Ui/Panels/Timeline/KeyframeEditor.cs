@@ -4,16 +4,18 @@ using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using Phantasmagoria.Core.Cues;
 using Phantasmagoria.Core.Environment;
+using Phantasmagoria.Core.Scenes;
 using Phantasmagoria.Core.Studio;
 using Phantasmagoria.Interop.Atmosphere;
 using Phantasmagoria.Net;
+using Phantasmagoria.Ui.Studio;
 using Phantasmagoria.Ui.Theme;
 using Phantasmagoria.Ui.Widgets;
 
 namespace Phantasmagoria.Ui.Panels.Timeline;
 
 // The chosen keyframe: when it falls, the value it brings, and how that value is approached.
-internal sealed class KeyframeEditor(CueDeck deck, CueWords words, SkyCatalogue skies, WeatherCatalogue weathers)
+internal sealed class KeyframeEditor(Workbench bench, CueDeck deck, CueWords words, SkyCatalogue skies, WeatherCatalogue weathers)
 {
     private const float SecondsPerHour = 3600f;
     private static readonly Easing[] Easings = Enum.GetValues<Easing>();
@@ -79,6 +81,8 @@ internal sealed class KeyframeEditor(CueDeck deck, CueWords words, SkyCatalogue 
                 return DrawChoice(target, value);
             case CueValueKind.State:
                 return DrawState(target, value);
+            case CueValueKind.Point:
+                return target.Kind == CueTargetKind.ZoneExtent ? DrawExtent(target, value) : DrawPlace(value);
             default:
                 return DrawNumber(target, value);
         }
@@ -87,7 +91,15 @@ internal sealed class KeyframeEditor(CueDeck deck, CueWords words, SkyCatalogue 
     private static CueValue DrawNumber(CueTarget target, CueValue value)
     {
         var number = value.AsNumber;
-        PropertyGrid.Row("Value");
+        if (target.Kind == CueTargetKind.ZoneStrength)
+        {
+            PropertyGrid.Row("Strength", "0 is off, 1 is full. Step easing switches instead of fading.");
+        }
+        else
+        {
+            PropertyGrid.Row("Value");
+        }
+
         if (target.Channel == EnvironmentChannel.DayTime)
         {
             var hour = number / SecondsPerHour;
@@ -111,6 +123,49 @@ internal sealed class KeyframeEditor(CueDeck deck, CueWords words, SkyCatalogue 
 
         return float.IsFinite(number) && number != value.AsNumber ? CueValue.Number(number) : value;
     }
+
+    private CueValue DrawPlace(CueValue value)
+    {
+        var place = value.AsPoint;
+        PropertyGrid.Row("Middle", "Glides here from the keyframe before.");
+        ImGui.DragFloat3("##value", ref place, 0.05f, -ZoneLimits.FarthestCoordinate, ZoneLimits.FarthestCoordinate, "%.2f");
+        PropertyGrid.Row(string.Empty);
+        if (Kit.IconTextButton(FontAwesomeIcon.Male, "Where you stand", "Move the middle to your feet.", bench.PlayerPosition is null ? "Can't see where you are." : null)
+            && bench.PlayerPosition is { } feet)
+        {
+            place = feet;
+        }
+
+        return IsFinite(place) && place != value.AsPoint ? CueValue.Point(place) : value;
+    }
+
+    // A sphere has one radius. A box is sized by its width, height and depth, as in the zone's own editor.
+    private CueValue DrawExtent(CueTarget target, CueValue value)
+    {
+        var extent = value.AsPoint;
+        if (bench.Scene.ZoneWith(target.Item) is not { Shape: ZoneShape.Box })
+        {
+            var radius = extent.X;
+            PropertyGrid.Row("Radius", "In yalms.");
+            if (ImGui.DragFloat("##value", ref radius, 0.05f, ZoneLimits.SmallestExtent, ZoneLimits.LargestExtent, "%.2f"))
+            {
+                extent = new Vector3(radius);
+            }
+        }
+        else
+        {
+            var size = extent * 2f;
+            PropertyGrid.Row("Size", "Width, height and depth, in yalms.");
+            if (ImGui.DragFloat3("##value", ref size, 0.1f, ZoneLimits.SmallestExtent * 2f, ZoneLimits.LargestExtent * 2f, "%.2f"))
+            {
+                extent = size / 2f;
+            }
+        }
+
+        return IsFinite(extent) && extent != value.AsPoint ? CueValue.Point(extent) : value;
+    }
+
+    private static bool IsFinite(Vector3 point) => float.IsFinite(point.X) && float.IsFinite(point.Y) && float.IsFinite(point.Z);
 
     private static CueValue DrawColour(CueTarget target, CueValue value)
     {
