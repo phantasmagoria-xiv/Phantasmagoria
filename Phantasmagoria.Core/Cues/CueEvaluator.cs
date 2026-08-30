@@ -14,6 +14,7 @@ namespace Phantasmagoria.Core.Cues;
 // as long as the play is remembered. A play that is released fades back to whatever lies beneath it.
 // Skies, weathers, textures and visibility do not blend: they change at the keyframe, and at half of a release.
 // A furnishing's state does the same, and a furnishing no cue holds is left as the game made it.
+// A zone is changed where the scene lists it, and each player's plugin then lays it on by where that player stands.
 public static class CueEvaluator
 {
     public static Scene Evaluate(Scene scene, Performance performance, long timeMs, RealEnvironment real = default) =>
@@ -28,8 +29,19 @@ public static class CueEvaluator
         CueTargetKind.ItemShown => scene.Contains(target.Item) ? CueValue.Shown(true) : null,
         CueTargetKind.GroupShown => scene.Groups().Contains(target.Group!) ? CueValue.Shown(true) : null,
         CueTargetKind.HouseLights => CueValue.Number(1f),
+        CueTargetKind.ZoneEnvironment => scene.ZoneWith(target.Item) is { } zone
+            ? EnvironmentChannels.Read(zone.Look, BeneathTheZones(scene, real), target.Channel)
+            : null,
+        CueTargetKind.ZoneStrength => scene.ZoneWith(target.Item) is { } zone ? CueValue.Number(zone.Strength) : null,
+        CueTargetKind.ZoneCentre => scene.ZoneWith(target.Item) is { } zone ? CueValue.Point(zone.Centre) : null,
+        CueTargetKind.ZoneExtent => scene.ZoneWith(target.Item) is { } zone ? CueValue.Point(zone.Extent) : null,
         _ => null,
     };
+
+    // What a zone is laid over where it sets nothing of its own: the scene's environment over the game's.
+    public static RealEnvironment BeneathTheZones(Scene scene, RealEnvironment real) => scene.Environment.IsEmpty
+        ? real
+        : new RealEnvironment(EnvironmentBlend.Toward(real.Look, scene.Environment, 1f, switched: true), scene.Environment.DayTimeSeconds ?? real.DayTimeSeconds);
 
     public static float Eased(Easing easing, float progress)
     {
@@ -58,6 +70,7 @@ public sealed class CuePlan : IPerformedLook
     private sealed record Showing(Play Play, Dictionary<Guid, CueTrack> Items, Dictionary<string, CueTrack> Groups);
 
     private readonly Dictionary<CueTarget, Turn[]> turns = [];
+    private readonly Dictionary<Guid, CueTarget[]> zoneTargets = [];
     private readonly List<Showing> showings = [];
     private readonly bool touchesLights;
     private readonly bool touchesStates;
@@ -114,6 +127,11 @@ public sealed class CuePlan : IPerformedLook
 
         touchesLights = turns.Keys.Any(target => target.Kind is CueTargetKind.LightIntensity or CueTargetKind.LightColour or CueTargetKind.HouseLights);
         touchesStates = turns.Keys.Any(target => target.Kind == CueTargetKind.FurnishingState);
+        foreach (var zoned in turns.Keys.Where(target => target.IsOfAZone).GroupBy(target => target.Item))
+        {
+            zoneTargets[zoned.Key] = [.. zoned];
+        }
+
         PerformsTheEnvironment = turns.Keys.Any(target => target.Kind == CueTargetKind.Environment);
     }
 
@@ -144,6 +162,7 @@ public sealed class CuePlan : IPerformedLook
             }
         }
 
+        var zones = zoneTargets.Count > 0 ? Zoned(scene, timeMs, real) : scene.Zones;
         var lights = touchesLights ? Lit(scene.Lights, timeMs) : scene.Lights;
         var furnishings = touchesStates ? Posed(scene.Furnishings, timeMs) : scene.Furnishings;
         var effects = scene.Effects;
@@ -157,8 +176,9 @@ public sealed class CuePlan : IPerformedLook
         var unchanged = environment == scene.Environment
             && ReferenceEquals(lights, scene.Lights)
             && ReferenceEquals(furnishings, scene.Furnishings)
-            && ReferenceEquals(effects, scene.Effects);
-        return unchanged ? scene : scene with { Environment = environment, Lights = lights, Furnishings = furnishings, Effects = effects };
+            && ReferenceEquals(effects, scene.Effects)
+            && ReferenceEquals(zones, scene.Zones);
+        return unchanged ? scene : scene with { Environment = environment, Lights = lights, Furnishings = furnishings, Effects = effects, Zones = zones };
     }
 
     // The environment tracks alone, laid over a look already staged for one player. Nothing is made on the way,
@@ -234,6 +254,54 @@ public sealed class CuePlan : IPerformedLook
         }
 
         return lit;
+    }
+
+    // A zone's own look starts from what it sets, and where it sets nothing, from what it is laid over.
+    private ImmutableList<Zone> Zoned(Scene scene, long timeMs, RealEnvironment real)
+    {
+        var zones = scene.Zones;
+        RealEnvironment? beneath = null;
+        for (var index = 0; index < scene.Zones.Count; index++)
+        {
+            var zone = scene.Zones[index];
+            if (!zoneTargets.TryGetValue(zone.Id, out var targets))
+            {
+                continue;
+            }
+
+            var held = zone;
+            foreach (var target in targets)
+            {
+                var said = turns[target];
+                switch (target.Kind)
+                {
+                    case CueTargetKind.ZoneEnvironment:
+                        beneath ??= CueEvaluator.BeneathTheZones(scene, real);
+                        if (Standing(target, said, EnvironmentChannels.Read(zone.Look, beneath.Value, target.Channel), timeMs) is { } value)
+                        {
+                            held = held with { Look = EnvironmentChannels.Write(held.Look, beneath.Value, target.Channel, value) };
+                        }
+
+                        break;
+                    case CueTargetKind.ZoneStrength:
+                        held = held with { Strength = Blended(said, CueValue.Number(zone.Strength), timeMs, wraps: false).AsNumber };
+                        break;
+                    case CueTargetKind.ZoneCentre:
+                        held = held with { Centre = Blended(said, CueValue.Point(zone.Centre), timeMs, wraps: false).AsPoint };
+                        break;
+                    case CueTargetKind.ZoneExtent:
+                        held = held with { Extent = Blended(said, CueValue.Point(zone.Extent), timeMs, wraps: false).AsPoint };
+                        break;
+                }
+            }
+
+            if (held.WithinLimits() is { } sound && sound != zone)
+            {
+                zones = zones.SetItem(index, sound);
+            }
+        }
+
+        return zones;
     }
 
     // Only so many furnishings are held in a state at once: the first in the scene's order, the same for everyone.

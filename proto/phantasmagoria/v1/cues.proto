@@ -31,7 +31,20 @@ message CueTarget {
     bool house_lights = 6;
     // A furnishing's own animation state: a lamp lit or dark, a lid open or closed. Counts as furnishings.
     bytes furnishing_state = 7;
+    // One channel of a zone's own environment. Counts as environment, or as time and weather for those two channels.
+    ZoneChannel zone_environment = 8;
+    // How strongly a zone is laid on, from 0 (off) to 1 (all of it). Counts as environment.
+    bytes zone_strength = 9;
+    // Where a zone's middle stands. Counts as environment.
+    bytes zone_centre = 10;
+    // How far a zone reaches from its middle along each side. A sphere reads x alone as its radius. Counts as environment.
+    bytes zone_extent = 11;
   }
+}
+
+message ZoneChannel {
+  bytes zone = 1;
+  EnvironmentChannel channel = 2;
 }
 
 message Keyframe {
@@ -46,6 +59,8 @@ message Keyframe {
     bool shown = 6;
     // Which of a furnishing's states holds from this keyframe, counted from 0. A furnishing has at most 16.
     uint32 state = 7;
+    // A zone's middle or its reach, in yalms, blended along the way like a number.
+    Vec3 point = 8;
   }
 }
 

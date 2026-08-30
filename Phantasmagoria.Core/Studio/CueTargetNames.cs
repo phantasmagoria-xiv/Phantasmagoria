@@ -7,6 +7,7 @@ namespace Phantasmagoria.Core.Studio;
 public static class CueTargetNames
 {
     public const string HouseLights = "House lights";
+    private const string GoneZone = "A zone no longer here";
 
     // The channels of the environment as the inspector groups them.
     public static readonly IReadOnlyList<(string Group, IReadOnlyList<EnvironmentChannel> Channels)> EnvironmentGroups =
@@ -97,6 +98,10 @@ public static class CueTargetNames
         CueTargetKind.GroupShown => $"Group {target.Group} · shown",
         CueTargetKind.HouseLights => HouseLights,
         CueTargetKind.FurnishingState => $"{labelOfItem(target.Item) ?? "A furnishing no longer here"} · state",
+        CueTargetKind.ZoneEnvironment => $"{labelOfItem(target.Item) ?? GoneZone} · {Of(target.Channel).ToLowerInvariant()}",
+        CueTargetKind.ZoneStrength => $"{labelOfItem(target.Item) ?? GoneZone} · strength",
+        CueTargetKind.ZoneCentre => $"{labelOfItem(target.Item) ?? GoneZone} · place",
+        CueTargetKind.ZoneExtent => $"{labelOfItem(target.Item) ?? GoneZone} · size",
         _ => "Unknown track",
     };
 
@@ -104,10 +109,10 @@ public static class CueTargetNames
     public static (float Low, float High)? RangeOf(CueTarget target) => target switch
     {
         { Kind: CueTargetKind.LightIntensity } => (0f, CueLimits.BrightestLight),
-        { Kind: CueTargetKind.HouseLights } => (0f, 1f),
-        { Kind: CueTargetKind.Environment, Channel: EnvironmentChannel.DayTime } => (0f, TimeOfDay.SecondsPerDay),
-        { Kind: CueTargetKind.Environment, Channel: EnvironmentChannel.FogOpacity } => (0f, 1f),
-        { Kind: CueTargetKind.Environment, Channel: EnvironmentChannel.WindDirection } => (-MathF.PI, MathF.PI),
+        { Kind: CueTargetKind.HouseLights or CueTargetKind.ZoneStrength } => (0f, 1f),
+        { Kind: CueTargetKind.Environment or CueTargetKind.ZoneEnvironment, Channel: EnvironmentChannel.DayTime } => (0f, TimeOfDay.SecondsPerDay),
+        { Kind: CueTargetKind.Environment or CueTargetKind.ZoneEnvironment, Channel: EnvironmentChannel.FogOpacity } => (0f, 1f),
+        { Kind: CueTargetKind.Environment or CueTargetKind.ZoneEnvironment, Channel: EnvironmentChannel.WindDirection } => (-MathF.PI, MathF.PI),
         _ => null,
     };
 
@@ -126,8 +131,9 @@ public static class CueTargetNames
         CueValueKind.Choice => $"number {value.Choice}",
         CueValueKind.State => $"State {value.AsState + 1}",
         CueValueKind.Colour => $"#{Byte(value.Amount.X):x2}{Byte(value.Amount.Y):x2}{Byte(value.Amount.Z):x2}",
+        CueValueKind.Point => $"{value.Amount.X:0.##}, {value.Amount.Y:0.##}, {value.Amount.Z:0.##}",
         _ when target.Channel == EnvironmentChannel.DayTime => StageTitle.ClockOf(value.AsNumber),
-        _ when target.Kind == CueTargetKind.HouseLights => $"{value.AsNumber * 100f:0}%",
+        _ when target.Kind is CueTargetKind.HouseLights or CueTargetKind.ZoneStrength => $"{value.AsNumber * 100f:0}%",
         _ => $"{value.AsNumber:0.##}",
     };
 

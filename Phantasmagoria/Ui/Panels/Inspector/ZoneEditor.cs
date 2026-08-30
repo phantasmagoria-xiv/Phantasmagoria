@@ -48,6 +48,10 @@ internal sealed class ZoneEditor(Workbench bench, EnvironmentBoard board, Enviro
         {
             Kit.MutedWrapped("Nothing is switched on, so this zone changes nothing yet. Switch on the groups it should change.");
         }
+        else if (zone.Strength <= 0f)
+        {
+            Kit.MutedWrapped("Off: guests see nothing until a cue turns it on.");
+        }
 
         board.Zone = zone.Id;
         environment.Draw();
@@ -94,6 +98,13 @@ internal sealed class ZoneEditor(Workbench bench, EnvironmentBoard board, Enviro
         if (ImGui.DragFloat("##falloff", ref falloff, 0.05f, 0f, ZoneLimits.LongestFalloff, "%.2f"))
         {
             bench.Apply(scene => scene.Rezoned(id, each => each with { Falloff = falloff }), gesture: $"zone fade {id}");
+        }
+
+        var strength = zone.Strength;
+        PropertyGrid.Row("Strength", "At 0 it's off until a cue turns it on.");
+        if (ImGui.SliderFloat("##strength", ref strength, 0f, 1f, strength <= 0f ? "Off" : "%.2f"))
+        {
+            bench.Apply(scene => scene.Rezoned(id, each => each with { Strength = strength }), gesture: $"zone strength {id}");
         }
     }
 

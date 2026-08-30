@@ -88,6 +88,29 @@ public static class EnvironmentChannels
 
     public static bool IsTimeOrWeather(EnvironmentChannel channel) => channel is EnvironmentChannel.DayTime or EnvironmentChannel.Weather;
 
+    // The part of a look a channel belongs to, so the channels a look already sets can be told.
+    public static LookParts PartOf(EnvironmentChannel channel) => channel switch
+    {
+        >= EnvironmentChannel.FogColor and <= EnvironmentChannel.FogOpacity => LookParts.Fog,
+        EnvironmentChannel.AmbientColor or EnvironmentChannel.AmbientSaturation => LookParts.Ambient,
+        EnvironmentChannel.SkyTexture => LookParts.Sky,
+        EnvironmentChannel.DayTime => LookParts.Time,
+        EnvironmentChannel.Weather => LookParts.Weather,
+        EnvironmentChannel.Sunlight or EnvironmentChannel.Moonlight => LookParts.Sun,
+        >= EnvironmentChannel.ConstellationIntensity and <= EnvironmentChannel.MoonBrightness => LookParts.Stars,
+        >= EnvironmentChannel.CloudPrimaryColor and <= EnvironmentChannel.CloudSideTexture => LookParts.Clouds,
+        >= EnvironmentChannel.Raindrops and <= EnvironmentChannel.RainColor => LookParts.Rain,
+        >= EnvironmentChannel.ParticleIntensity and <= EnvironmentChannel.ParticleTexture => LookParts.Particles,
+        >= EnvironmentChannel.WindDirection and <= EnvironmentChannel.WindSpeed => LookParts.Wind,
+        _ => LookParts.None,
+    };
+
+    public static IReadOnlyList<EnvironmentChannel> SetBy(EnvironmentOverride look)
+    {
+        var parts = StagedLook.PartsOf(look);
+        return [.. All.Where(channel => (parts & PartOf(channel)) != LookParts.None)];
+    }
+
     // Nothing is read for a sky or weather the tableau does not set: the game's own then stands.
     public static CueValue? Read(EnvironmentOverride look, RealEnvironment real, EnvironmentChannel channel)
     {

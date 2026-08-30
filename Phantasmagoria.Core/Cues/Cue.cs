@@ -22,6 +22,10 @@ public enum CueTargetKind
     GroupShown,
     HouseLights,
     FurnishingState,
+    ZoneEnvironment,
+    ZoneStrength,
+    ZoneCentre,
+    ZoneExtent,
 }
 
 public enum CueValueKind
@@ -31,9 +35,10 @@ public enum CueValueKind
     Choice,
     Shown,
     State,
+    Point,
 }
 
-// What a track changes. An item or group it names need not exist; the track is then ignored.
+// What a track changes. An item, group or zone it names need not exist; the track is then ignored.
 public readonly record struct CueTarget(
     CueTargetKind Kind,
     EnvironmentChannel Channel = EnvironmentChannel.None,
@@ -54,13 +59,25 @@ public readonly record struct CueTarget(
 
     public static CueTarget StateOf(Guid furnishing) => new(CueTargetKind.FurnishingState, Item: furnishing);
 
+    public static CueTarget OfZone(Guid zone, EnvironmentChannel channel) => new(CueTargetKind.ZoneEnvironment, channel, zone);
+
+    public static CueTarget StrengthOf(Guid zone) => new(CueTargetKind.ZoneStrength, Item: zone);
+
+    public static CueTarget CentreOf(Guid zone) => new(CueTargetKind.ZoneCentre, Item: zone);
+
+    public static CueTarget ExtentOf(Guid zone) => new(CueTargetKind.ZoneExtent, Item: zone);
+
+    [JsonIgnore]
+    public bool IsOfAZone => Kind is CueTargetKind.ZoneEnvironment or CueTargetKind.ZoneStrength or CueTargetKind.ZoneCentre or CueTargetKind.ZoneExtent;
+
     [JsonIgnore]
     public CueValueKind ValueKind => Kind switch
     {
-        CueTargetKind.Environment => EnvironmentChannels.ValueKindOf(Channel),
+        CueTargetKind.Environment or CueTargetKind.ZoneEnvironment => EnvironmentChannels.ValueKindOf(Channel),
         CueTargetKind.LightColour => CueValueKind.Colour,
         CueTargetKind.ItemShown or CueTargetKind.GroupShown => CueValueKind.Shown,
         CueTargetKind.FurnishingState => CueValueKind.State,
+        CueTargetKind.ZoneCentre or CueTargetKind.ZoneExtent => CueValueKind.Point,
         _ => CueValueKind.Number,
     };
 
@@ -69,8 +86,8 @@ public readonly record struct CueTarget(
     public bool Switches => ValueKind is CueValueKind.Choice or CueValueKind.Shown or CueValueKind.State;
 }
 
-// A number sits in the first part of the amount, a colour fills it, a choice of sky, weather or texture is an id,
-// and a furnishing's state is counted from 0 in the same place.
+// A number sits in the first part of the amount, a colour fills it, a point takes the first three parts,
+// a choice of sky, weather or texture is an id, and a furnishing's state is counted from 0 in the same place.
 public readonly record struct CueValue(Vector4 Amount, uint Choice = 0)
 {
     public static CueValue Number(float number) => new(new Vector4(number, 0f, 0f, 0f));
@@ -85,11 +102,16 @@ public readonly record struct CueValue(Vector4 Amount, uint Choice = 0)
 
     public static CueValue InState(int state) => Chosen((uint)Math.Max(state, 0));
 
+    public static CueValue Point(Vector3 point) => new(new Vector4(point, 0f));
+
     [JsonIgnore]
     public float AsNumber => Amount.X;
 
     [JsonIgnore]
     public Vector3 AsOpaqueColour => new(Amount.X, Amount.Y, Amount.Z);
+
+    [JsonIgnore]
+    public Vector3 AsPoint => new(Amount.X, Amount.Y, Amount.Z);
 
     [JsonIgnore]
     public bool IsShown => Amount.X >= 0.5f;

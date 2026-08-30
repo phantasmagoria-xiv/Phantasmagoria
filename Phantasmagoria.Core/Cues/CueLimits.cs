@@ -112,6 +112,9 @@ public static class CueLimits
             target.Item != Guid.Empty && target == new CueTarget(target.Kind, Item: target.Item),
         CueTargetKind.GroupShown => target.Group is { } group && GroupPath.Clean(group) == group && target == CueTarget.ShowingGroup(group),
         CueTargetKind.HouseLights => target == CueTarget.HouseLights,
+        CueTargetKind.ZoneEnvironment => target.Item != Guid.Empty && EnvironmentChannels.IsKnown(target.Channel) && target == CueTarget.OfZone(target.Item, target.Channel),
+        CueTargetKind.ZoneStrength or CueTargetKind.ZoneCentre or CueTargetKind.ZoneExtent =>
+            target.Item != Guid.Empty && target == new CueTarget(target.Kind, Item: target.Item),
         _ => false,
     };
 
@@ -135,13 +138,16 @@ public static class CueLimits
         CueValueKind.Choice => CueValue.Chosen(target.Channel == EnvironmentChannel.Weather ? Math.Min(value.Choice, byte.MaxValue) : value.Choice),
         CueValueKind.Shown => CueValue.Shown(value.IsShown),
         CueValueKind.State => CueValue.InState(Math.Min(value.AsState, StatesOfAFurnishing - 1)),
+        CueValueKind.Point => CueValue.Point(target.Kind == CueTargetKind.ZoneExtent
+            ? Vector3.Clamp(Vector3.Abs(value.AsPoint), new Vector3(ZoneLimits.SmallestExtent), new Vector3(ZoneLimits.LargestExtent))
+            : Vector3.Clamp(value.AsPoint, new Vector3(-ZoneLimits.FarthestCoordinate), new Vector3(ZoneLimits.FarthestCoordinate))),
         CueValueKind.Colour => target.Kind == CueTargetKind.LightColour || EnvironmentChannels.HasNoAlpha(target.Channel)
             ? CueValue.Colour(value.AsOpaqueColour)
             : CueValue.Colour(value.Amount),
         _ => CueValue.Number(target switch
         {
             { Kind: CueTargetKind.LightIntensity } => Math.Clamp(value.AsNumber, 0f, BrightestLight),
-            { Kind: CueTargetKind.HouseLights } => Math.Clamp(value.AsNumber, 0f, 1f),
+            { Kind: CueTargetKind.HouseLights or CueTargetKind.ZoneStrength } => Math.Clamp(value.AsNumber, 0f, 1f),
             { Channel: EnvironmentChannel.DayTime } => Math.Clamp(value.AsNumber, 0f, MathF.BitDecrement(TimeOfDay.SecondsPerDay)),
             _ => value.AsNumber,
         }),
