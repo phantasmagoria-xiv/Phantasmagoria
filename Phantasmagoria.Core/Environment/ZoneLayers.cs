@@ -25,7 +25,7 @@ public sealed class ZoneLayers
     public ZoneLayers(ImmutableList<Zone> zones, ZoneLayers? before = null)
     {
         Zones = zones;
-        this.zones = [.. zones.Where(zone => !zone.Look.IsEmpty)];
+        this.zones = [.. zones.Where(zone => zone.IsFelt)];
         parts = [.. this.zones.Select(zone => StagedLook.PartsOf(zone.Look))];
         weights = new float[this.zones.Length];
         switched = new bool[this.zones.Length];

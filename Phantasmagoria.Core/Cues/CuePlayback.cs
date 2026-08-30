@@ -33,6 +33,7 @@ public sealed class CuePlayback
                 Furnishings = shown.Furnishings.SequenceEqual(before.Furnishings) ? before.Furnishings : shown.Furnishings,
                 Lights = shown.Lights.SequenceEqual(before.Lights) ? before.Lights : shown.Lights,
                 Effects = shown.Effects.SequenceEqual(before.Effects) ? before.Effects : shown.Effects,
+                Zones = shown.Zones.SequenceEqual(before.Zones) ? before.Zones : shown.Zones,
             };
         }
 
