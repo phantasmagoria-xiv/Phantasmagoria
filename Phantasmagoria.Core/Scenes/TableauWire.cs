@@ -102,6 +102,11 @@ public static class TableauWire
             written.Note = note;
         }
 
+        if (zone.Strength < 1f)
+        {
+            written.Strength = zone.Strength;
+        }
+
         return written;
     }
 
@@ -129,6 +134,7 @@ public static class TableauWire
             Name = zone.HasName ? ItemName.Clean(zone.Name) : null,
             Tag = zone.Tag <= ColourTag.Count ? (int)zone.Tag : ColourTag.None,
             Note = zone.HasNote ? ItemNote.Clean(zone.Note) : null,
+            Strength = zone.HasStrength ? zone.Strength : 1f,
         };
         return read.WithinLimits();
     }
