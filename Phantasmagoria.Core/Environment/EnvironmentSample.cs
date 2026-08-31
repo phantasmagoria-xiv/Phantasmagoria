@@ -55,4 +55,5 @@ public readonly record struct EnvironmentSample(
     CloudLook Clouds = default,
     RainLook Rain = default,
     ParticleLook Particles = default,
-    WindLook Wind = default);
+    WindLook Wind = default,
+    GradeLook Grade = default);

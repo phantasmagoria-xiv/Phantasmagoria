@@ -15,6 +15,7 @@ public enum LookParts
     Wind = 1 << 8,
     Time = 1 << 9,
     Weather = 1 << 10,
+    Grade = 1 << 11,
 }
 
 // The environment one player is to be shown at full strength, built up layer by layer from the game's own:
@@ -33,7 +34,8 @@ public readonly record struct StagedLook(EnvironmentSample Look, LookParts Spoke
         | (look.Particles is null ? LookParts.None : LookParts.Particles)
         | (look.Wind is null ? LookParts.None : LookParts.Wind)
         | (look.DayTimeSeconds is null ? LookParts.None : LookParts.Time)
-        | (look.WeatherId is null ? LookParts.None : LookParts.Weather);
+        | (look.WeatherId is null ? LookParts.None : LookParts.Weather)
+        | (look.Grade is null ? LookParts.None : LookParts.Grade);
 
     public bool Speaks(LookParts part) => (Spoken & part) != LookParts.None;
 

@@ -56,6 +56,16 @@ public static class StagedChannels
             EnvironmentChannel.WindDirection => Wind(look.Wind with { Direction = number }),
             EnvironmentChannel.WindAngle => Wind(look.Wind with { Angle = number }),
             EnvironmentChannel.WindSpeed => Wind(look.Wind with { Speed = number }),
+            EnvironmentChannel.GradeHue => Grade(look.Grade with { Hue = number }),
+            EnvironmentChannel.GradeSaturation => Grade(look.Grade with { Saturation = number }),
+            EnvironmentChannel.GradeBrightness => Grade(look.Grade with { Brightness = number }),
+            EnvironmentChannel.GradeContrast => Grade(look.Grade with { Contrast = number }),
+            EnvironmentChannel.GradeTint => Grade(look.Grade with { TintColor = opaque }),
+            EnvironmentChannel.GradeTintStrength => Grade(look.Grade with { TintStrength = number }),
+            EnvironmentChannel.GradeSepia => Grade(look.Grade with { Sepia = number }),
+            EnvironmentChannel.GradeMonochrome => Grade(look.Grade with { Monochrome = number }),
+            EnvironmentChannel.GradeCrush => Grade(look.Grade with { Crush = number }),
+            EnvironmentChannel.GradeGain => Grade(look.Grade with { Gain = number }),
             _ => staged,
         };
 
@@ -67,5 +77,6 @@ public static class StagedChannels
         StagedLook Rain(RainLook rain) => staged with { Look = look with { Rain = rain }, Spoken = staged.Spoken | LookParts.Rain };
         StagedLook Particles(ParticleLook particles) => staged with { Look = look with { Particles = particles }, Spoken = staged.Spoken | LookParts.Particles };
         StagedLook Wind(WindLook wind) => staged with { Look = look with { Wind = wind }, Spoken = staged.Spoken | LookParts.Wind };
+        StagedLook Grade(GradeLook grade) => staged with { Look = look with { Grade = grade }, Spoken = staged.Spoken | LookParts.Grade };
     }
 }
