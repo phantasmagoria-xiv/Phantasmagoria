@@ -1,8 +1,10 @@
+using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using Phantasmagoria.Core.Capabilities;
 using Phantasmagoria.Core.Environment;
+using Phantasmagoria.Core.Environment.Borrowed;
 using Phantasmagoria.Core.Studio;
 using Phantasmagoria.Interop.Atmosphere;
 using Phantasmagoria.Ui.Studio;
@@ -17,11 +19,19 @@ internal sealed class EnvironmentEditor(
     EnvironmentBoard board,
     SkyCatalogue skies,
     WeatherCatalogue weathers,
-    TimeAndWeatherHooks timeAndWeather)
+    TimeAndWeatherHooks timeAndWeather,
+    BorrowedLooks borrowed)
 {
     private const float SecondsPerHour = 3600f;
+    private const int MostLooksListed = 40;
 
     private (byte? Id, string Name) weatherShown = (null, "Choose…");
+    private string lookSearch = string.Empty;
+    private float borrowedHour = 21f;
+    private bool borrowTheHour = true;
+    private BorrowableLook? chosenLook;
+    private (string Search, LookCatalogue Catalogue, IReadOnlyList<BorrowableLook> Found)? found;
+    private readonly Dictionary<(BorrowableLook Look, float Hour), IReadOnlyList<Swatch>> swatches = [];
 
     private EnvironmentDesk Desk => board.Desk;
 
@@ -37,6 +47,7 @@ internal sealed class EnvironmentEditor(
         var whyNoLooks = bench.WhyNoEditing(CapabilityId.EnvironmentOverride);
         var whyNoTime = bench.WhyNoEditing(CapabilityId.TimeAndWeather);
         DrawShortcuts(whyNoLooks);
+        DrawBorrowing(whyNoLooks);
 
         DrawFog(whyNoLooks);
         DrawAmbient(whyNoLooks);
@@ -47,6 +58,7 @@ internal sealed class EnvironmentEditor(
         DrawRain(whyNoLooks);
         DrawParticles(whyNoLooks);
         DrawWind(whyNoLooks);
+        DrawGrade(whyNoLooks ?? bench.WhyNoEditing(CapabilityId.ColourGrade));
         DrawTime(whyNoTime);
         DrawWeather(whyNoTime);
         board.WriteChanges();
@@ -356,6 +368,181 @@ internal sealed class EnvironmentEditor(
         PropertyGrid.Row("Speed");
         ImGui.DragFloat("##speed", ref speed, 0.1f, 0f, 50f);
         Desk.Draft = Desk.Draft with { Wind = new WindLook(direction, angle, speed) };
+    }
+
+    private void DrawGrade(string? whyNot)
+    {
+        if (!Group(LookGroup.Grade, "Colour grade", whyNot))
+        {
+            return;
+        }
+
+        using var grid = new PropertyGrid("grade");
+        if (!grid.Shown)
+        {
+            return;
+        }
+
+        using var unusable = ImRaii.Disabled(whyNot is not null);
+
+        var grade = Desk.Draft.Grade;
+        PropertyGrid.Row("Preset", "A starting point.");
+        using (var presets = ImRaii.Combo("##preset", GradePresets.All.FirstOrDefault(preset => preset.Grade == grade)?.Name ?? (grade.IsNeutral ? "None" : "Your own")))
+        {
+            if (presets)
+            {
+                if (ImGui.Selectable("None", grade.IsNeutral))
+                {
+                    grade = GradeLook.Neutral;
+                }
+
+                foreach (var preset in GradePresets.All)
+                {
+                    if (ImGui.Selectable(preset.Name, preset.Grade == grade))
+                    {
+                        grade = preset.Grade;
+                    }
+
+                    Kit.Tip(preset.Description);
+                }
+            }
+        }
+
+        var (hue, saturation, brightness, contrast, tint, tintStrength, sepia, monochrome, crush, gain) = grade;
+        PropertyGrid.Row("Saturation", "-1 takes away all colour.");
+        ImGui.SliderFloat("##saturation", ref saturation, -1f, 1f, "%.2f");
+        PropertyGrid.Row("Brightness");
+        ImGui.SliderFloat("##brightness", ref brightness, GradeLimits.LeastBrightness, GradeLimits.MostBrightness, "%.2f");
+        PropertyGrid.Row("Contrast");
+        ImGui.SliderFloat("##contrast", ref contrast, -GradeLimits.MostContrast, GradeLimits.MostContrast, "%.2f");
+        PropertyGrid.Row("Tint", "Washes everything. Never darker than dim grey.");
+        ImGui.ColorEdit3("##tint", ref tint, ImGuiColorEditFlags.NoInputs);
+        PropertyGrid.Row("Tint strength");
+        ImGui.SliderFloat("##tint-strength", ref tintStrength, 0f, GradeLimits.MostTintStrength, "%.2f");
+        PropertyGrid.Row("Sepia");
+        ImGui.SliderFloat("##sepia", ref sepia, 0f, 1f, "%.2f");
+        PropertyGrid.Row("Monochrome");
+        ImGui.SliderFloat("##monochrome", ref monochrome, 0f, 1f, "%.2f");
+        PropertyGrid.Row("Hue", "Degrees round the colour wheel.");
+        ImGui.SliderFloat("##hue", ref hue, -GradeLimits.WidestHue, GradeLimits.WidestHue, "%.0f");
+        PropertyGrid.Row("Crush blacks");
+        ImGui.SliderFloat("##crush", ref crush, 0f, GradeLimits.MostCrush, "%.2f");
+        PropertyGrid.Row("Lift whites");
+        ImGui.SliderFloat("##gain", ref gain, 0f, GradeLimits.MostGain, "%.2f");
+        grade = GradeLimits.Enforce(new GradeLook(hue, saturation, brightness, contrast, tint, tintStrength, sepia, monochrome, crush, gain));
+        Desk.Draft = Desk.Draft with { Grade = grade };
+
+        PropertyGrid.Row("Roughly", "Skin, leaves and sky under this grade.");
+        DrawSwatches(LookSwatches.Of(new EnvironmentOverride(Grade: grade)));
+    }
+
+    // Another zone's weather at an hour, copied into the groups as plain values, so guests see it without that zone.
+    private void DrawBorrowing(string? whyNot)
+    {
+        if (!ImGui.CollapsingHeader("Borrow a look from another zone"))
+        {
+            return;
+        }
+
+        if (borrowed.Catalogue is not { } catalogue)
+        {
+            Kit.MutedWrapped("Reading the zones' weathers…");
+            return;
+        }
+
+        if (catalogue.Looks.Count == 0)
+        {
+            Kit.MutedWrapped("No looks could be read from the game's data.");
+            return;
+        }
+
+        Kit.Search("##look-search", "Weather or zone, e.g. blood moon, Il Mheg", ref lookSearch, ImGui.GetContentRegionAvail().X);
+        if (found is not { } list || list.Search != lookSearch || list.Catalogue != catalogue)
+        {
+            found = list = (lookSearch, catalogue, catalogue.Search(lookSearch, MostLooksListed));
+        }
+
+        ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X * 0.6f);
+        if (ImGui.SliderFloat("##borrowed-hour", ref borrowedHour, 0f, 24f, StageTitle.ClockOf(borrowedHour * SecondsPerHour)))
+        {
+            swatches.Clear();
+        }
+
+        Kit.Tip("The hour whose light is borrowed.");
+        ImGui.SameLine();
+        ImGui.Checkbox("Set the hour too", ref borrowTheHour);
+        Kit.Tip("Also sets this scene's time of day, so the sun and moon stand where they did.");
+
+        using (var rows = ImRaii.Child("borrowable", new Vector2(0f, Kit.Scaled(160f)), true))
+        {
+            if (rows)
+            {
+                if (list.Found.Count == 0)
+                {
+                    Kit.Muted("Nothing matches.");
+                }
+
+                foreach (var look in list.Found)
+                {
+                    using var row = ImRaii.PushId($"{look.File}/{look.WeatherId}");
+                    DrawSwatches(SwatchesOf(look));
+                    ImGui.SameLine();
+                    if (ImGui.Selectable(look.Label, look == chosenLook))
+                    {
+                        chosenLook = look;
+                    }
+
+                    Kit.Tip(look.AlsoIn.Count == 0 ? look.Region : $"{look.Region}. Also: {string.Join(", ", look.AlsoIn.Take(6))}");
+                }
+            }
+        }
+
+        var whyNotUse = whyNot ?? (chosenLook is null ? "Choose a look first." : null);
+        if (Kit.Button("Use this look", "Fills the sky, light, fog, clouds, rain, snow, wind and grade with the borrowed values and switches them on. Ambient light stays the game's own.", whyNotUse)
+            && chosenLook is not null
+            && borrowed.Look(chosenLook, borrowedHour * SecondsPerHour, borrowTheHour) is { } borrowedLook)
+        {
+            Desk.Wear(borrowedLook);
+            if (borrowedLook.DayTimeSeconds is { } hour)
+            {
+                Desk.DayTimeSeconds = hour;
+                Desk.Switch(LookGroup.Time, true);
+            }
+
+            bench.Say($"Borrowed {chosenLook.Label} at {StageTitle.ClockOf(borrowedHour * SecondsPerHour)}.");
+        }
+    }
+
+    private IReadOnlyList<Swatch> SwatchesOf(BorrowableLook look)
+    {
+        var key = (look, borrowedHour);
+        if (!swatches.TryGetValue(key, out var known))
+        {
+            known = borrowed.Look(look, borrowedHour * SecondsPerHour, withTheHour: false) is { } borrowedLook ? LookSwatches.Of(borrowedLook) : [];
+            swatches[key] = known;
+        }
+
+        return known;
+    }
+
+    private static void DrawSwatches(IReadOnlyList<Swatch> shown)
+    {
+        var side = ImGui.GetTextLineHeight();
+        for (var index = 0; index < shown.Count; index++)
+        {
+            if (index > 0)
+            {
+                ImGui.SameLine(0f, Kit.Scaled(2f));
+            }
+
+            Kit.Swatch($"##swatch{index}", shown[index].Colour, side);
+            Kit.Tip(shown[index].Name);
+        }
+
+        if (shown.Count == 0)
+        {
+            ImGui.Dummy(new Vector2(side, side));
+        }
     }
 
     private void DrawTime(string? whyNot)
