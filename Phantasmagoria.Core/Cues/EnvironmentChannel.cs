@@ -114,6 +114,7 @@ public static class EnvironmentChannels
         >= EnvironmentChannel.Raindrops and <= EnvironmentChannel.RainColor => LookParts.Rain,
         >= EnvironmentChannel.ParticleIntensity and <= EnvironmentChannel.ParticleTexture => LookParts.Particles,
         >= EnvironmentChannel.WindDirection and <= EnvironmentChannel.WindSpeed => LookParts.Wind,
+        >= EnvironmentChannel.GradeHue and <= EnvironmentChannel.GradeGain => LookParts.Grade,
         _ => LookParts.None,
     };
 
