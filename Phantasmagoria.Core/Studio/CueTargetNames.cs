@@ -38,6 +38,12 @@ public static class CueTargetNames
             EnvironmentChannel.ParticleColor, EnvironmentChannel.ParticleGlow, EnvironmentChannel.ParticleSpin,
         ]),
         ("Wind", [EnvironmentChannel.WindDirection, EnvironmentChannel.WindAngle, EnvironmentChannel.WindSpeed]),
+        ("Colour grade",
+        [
+            EnvironmentChannel.GradeSaturation, EnvironmentChannel.GradeBrightness, EnvironmentChannel.GradeContrast,
+            EnvironmentChannel.GradeTint, EnvironmentChannel.GradeTintStrength, EnvironmentChannel.GradeSepia,
+            EnvironmentChannel.GradeMonochrome, EnvironmentChannel.GradeHue, EnvironmentChannel.GradeCrush, EnvironmentChannel.GradeGain,
+        ]),
         ("Time and weather", [EnvironmentChannel.DayTime, EnvironmentChannel.Weather]),
     ];
 
@@ -85,6 +91,16 @@ public static class CueTargetNames
         EnvironmentChannel.WindDirection => "Wind direction",
         EnvironmentChannel.WindAngle => "Wind angle",
         EnvironmentChannel.WindSpeed => "Wind speed",
+        EnvironmentChannel.GradeHue => "Grade hue",
+        EnvironmentChannel.GradeSaturation => "Grade saturation",
+        EnvironmentChannel.GradeBrightness => "Grade brightness",
+        EnvironmentChannel.GradeContrast => "Grade contrast",
+        EnvironmentChannel.GradeTint => "Grade tint",
+        EnvironmentChannel.GradeTintStrength => "Grade tint strength",
+        EnvironmentChannel.GradeSepia => "Grade sepia",
+        EnvironmentChannel.GradeMonochrome => "Grade monochrome",
+        EnvironmentChannel.GradeCrush => "Grade crushed blacks",
+        EnvironmentChannel.GradeGain => "Grade lifted whites",
         _ => "Unknown channel",
     };
 
