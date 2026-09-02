@@ -8,4 +8,5 @@ public enum CapabilityId
     Light,
     Effect,
     FreeStandingCharacterEffect,
+    ColourGrade,
 }

@@ -33,6 +33,7 @@ internal static class PlainWords
         CapabilityId.Light => "Lights",
         CapabilityId.Effect => "Effects",
         CapabilityId.FreeStandingCharacterEffect => "Status effects placed in the world",
+        CapabilityId.ColourGrade => "Colour grade",
         _ => id.ToString(),
     };
 

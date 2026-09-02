@@ -520,6 +520,23 @@ public static class TableauWire
             environment.Wind = new Wire.Wind { Direction = wind.Direction, Angle = wind.Angle, Speed = wind.Speed };
         }
 
+        if (look.Grade is { } grade)
+        {
+            environment.Grade = new Wire.Grade
+            {
+                Hue = grade.Hue,
+                Saturation = grade.Saturation,
+                Brightness = grade.Brightness,
+                Contrast = grade.Contrast,
+                Tint = ColourOf(grade.TintColor),
+                TintStrength = grade.TintStrength,
+                Sepia = grade.Sepia,
+                Monochrome = grade.Monochrome,
+                Crush = grade.Crush,
+                Gain = grade.Gain,
+            };
+        }
+
         return environment;
     }
 
@@ -564,7 +581,21 @@ public static class TableauWire
                 particles.Spin,
                 particles.TextureId)
             : null,
-        Wind: environment.Wind is { } wind ? new WindLook(wind.Direction, wind.Angle, wind.Speed) : null);
+        Wind: environment.Wind is { } wind ? new WindLook(wind.Direction, wind.Angle, wind.Speed) : null,
+        Grade: environment.Grade is { } grade ? GradeFrom(grade) : null);
+
+    // A grade that names no tint takes white. Past the limits it is held to them, as it would be when shown.
+    private static GradeLook GradeFrom(Wire.Grade grade) => GradeLimits.Enforce(new GradeLook(
+        grade.Hue,
+        grade.Saturation,
+        grade.Brightness,
+        grade.Contrast,
+        grade.Tint is { } tint ? OpaqueFrom(tint) : Vector3.One,
+        grade.TintStrength,
+        grade.Sepia,
+        grade.Monochrome,
+        grade.Crush,
+        grade.Gain));
 
     // An ungrouped item writes no label at all, so tableaux without groups keep the bytes they always had.
     private static Wire.Entity Labelled(string? group, Wire.Entity entity)

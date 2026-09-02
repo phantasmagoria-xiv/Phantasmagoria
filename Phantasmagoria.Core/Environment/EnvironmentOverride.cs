@@ -11,7 +11,8 @@ public sealed record EnvironmentOverride(
     CloudLook? Clouds = null,
     RainLook? Rain = null,
     ParticleLook? Particles = null,
-    WindLook? Wind = null)
+    WindLook? Wind = null,
+    GradeLook? Grade = null)
 {
     public static readonly EnvironmentOverride Nothing = new();
 

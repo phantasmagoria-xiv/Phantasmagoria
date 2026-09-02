@@ -16,6 +16,7 @@ public enum LookGroup
     Wind,
     Time,
     Weather,
+    Grade,
 }
 
 // The environment as it is being tuned: every group keeps its values whether or not it is switched on,
@@ -84,7 +85,8 @@ public sealed class EnvironmentDesk
             channels.Clouds ?? Draft.Clouds,
             channels.Rain ?? Draft.Rain,
             channels.Particles ?? Draft.Particles,
-            channels.Wind ?? Draft.Wind);
+            channels.Wind ?? Draft.Wind,
+            channels.Grade ?? Draft.Grade);
 
         Switch(LookGroup.Fog, channels.Fog is not null);
         Switch(LookGroup.Ambient, channels.Ambient is not null);
@@ -95,6 +97,7 @@ public sealed class EnvironmentDesk
         Switch(LookGroup.Rain, channels.Rain is not null);
         Switch(LookGroup.Particles, channels.Particles is not null);
         Switch(LookGroup.Wind, channels.Wind is not null);
+        Switch(LookGroup.Grade, channels.Grade is not null);
     }
 
     // The scene changed under the desk (an undo, another stage, a host's edit): the desk shows what the scene now holds.
@@ -124,7 +127,8 @@ public sealed class EnvironmentDesk
         IsOn(LookGroup.Clouds) ? Draft.Clouds : null,
         IsOn(LookGroup.Rain) ? Draft.Rain : null,
         IsOn(LookGroup.Particles) ? Draft.Particles : null,
-        IsOn(LookGroup.Wind) ? Draft.Wind : null);
+        IsOn(LookGroup.Wind) ? Draft.Wind : null,
+        IsOn(LookGroup.Grade) ? Draft.Grade : null);
 
     // What to write into the scene, when the desk no longer matches what it last wrote or followed.
     public EnvironmentOverride? ToWrite()

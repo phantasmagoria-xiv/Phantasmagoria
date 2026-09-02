@@ -68,6 +68,7 @@ message Environment {
   Rain rain = 9;
   Particles particles = 10;
   Wind wind = 11;
+  Grade grade = 12;
 }
 
 message Fog {
@@ -131,6 +132,31 @@ message Wind {
   float direction = 1;
   float angle = 2;
   float speed = 3;
+}
+
+// The colour filter over the whole view, as changes from normal: every field at 0 is no grade. Lantern refuses
+// values past the limits that keep the view from going black, white or washed out.
+message Grade {
+  // Degrees, -180 to 180.
+  float hue = 1;
+  // -1 (no colour) to 1.
+  float saturation = 2;
+  // -0.5 to 0.3.
+  float brightness = 3;
+  // -0.5 to 0.5.
+  float contrast = 4;
+  // Opaque. Each part 0 to 1. Ignored while tint_strength is 0.
+  Color tint = 5;
+  // 0 to 0.8.
+  float tint_strength = 6;
+  // 0 to 1.
+  float sepia = 7;
+  // 0 to 1.
+  float monochrome = 8;
+  // Raises the black point, 0 to 0.25.
+  float crush = 9;
+  // Lowers the white point, 0 to 0.25.
+  float gain = 10;
 }
 
 enum ZoneShape {

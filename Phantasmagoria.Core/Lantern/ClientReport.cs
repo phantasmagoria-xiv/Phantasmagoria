@@ -122,6 +122,7 @@ public sealed record ClientReport(
         CapabilityId.Light => "light",
         CapabilityId.Effect => "effect",
         CapabilityId.FreeStandingCharacterEffect => "free_standing_character_effect",
+        CapabilityId.ColourGrade => "colour_grade",
         _ => id.ToString().ToLowerInvariant(),
     };
 

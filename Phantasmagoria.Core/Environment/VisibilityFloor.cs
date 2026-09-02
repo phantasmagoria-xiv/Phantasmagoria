@@ -10,10 +10,12 @@ public static class VisibilityFloor
 
     private static readonly Vector3 LuminanceWeights = new(0.2126f, 0.7152f, 0.0722f);
 
-    public static EnvironmentSample Enforce(EnvironmentSample sample) => sample with
+    // The game's own grade is left as it is unless something speaks for the grade.
+    public static EnvironmentSample Enforce(EnvironmentSample sample, bool gradeSpoken = true) => sample with
     {
         Fog = sample.Fog with { Opacity = Math.Min(Finite(sample.Fog.Opacity), MaximumFogOpacity) },
         Ambient = sample.Ambient with { Color = LiftToMinimumLuminance(sample.Ambient.Color) },
+        Grade = gradeSpoken ? GradeLimits.Enforce(sample.Grade) : sample.Grade,
     };
 
     public static float LuminanceOf(Vector3 color) => Vector3.Dot(color, LuminanceWeights);

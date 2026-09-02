@@ -94,7 +94,9 @@ public sealed class EnvironmentDirector
                 return real;
             }
 
-            return VisibilityFloor.Enforce(EnvironmentBlend.Between(real, staged.Look, staged.Spoken & PartsOfTheLook, weight));
+            return VisibilityFloor.Enforce(
+                EnvironmentBlend.Between(real, staged.Look, staged.Spoken & PartsOfTheLook, weight),
+                staged.Speaks(LookParts.Grade));
         }
     }
 
