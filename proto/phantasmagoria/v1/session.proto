@@ -4,6 +4,7 @@ package phantasmagoria.v1;
 
 import "phantasmagoria/v1/cues.proto";
 import "phantasmagoria/v1/scene.proto";
+import "phantasmagoria/v1/shows.proto";
 
 enum Capability {
   CAPABILITY_UNSPECIFIED = 0;
@@ -36,6 +37,9 @@ message Envelope {
     Audience audience = 24;
     SceneKinds withheld = 25;
     Playing playing = 26;
+    Automation automation = 36;
+    TakeOver take_over = 37;
+    HandBack hand_back = 38;
   }
 }
 

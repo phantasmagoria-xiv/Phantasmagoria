@@ -56,6 +56,13 @@ internal sealed class CueDeck(SceneRealiser realiser, TableauSharing sharing, En
     // The plays as Lantern told them, with their times on its clock.
     public Performance Performed => sharing.Playing;
 
+    // A show Lantern is running here by itself, which a host can take over and hand back.
+    public AutomatedShow? Automation => sharing.Automation;
+
+    public bool TakeOver() => Steer(new Wire.Envelope { TakeOver = new Wire.TakeOver() });
+
+    public bool HandBack() => Steer(new Wire.Envelope { HandBack = new Wire.HandBack() });
+
     public bool IsRehearsing => rehearsal is not null;
 
     // The cue being rehearsed and how far along it is, whether running or held at one moment.
@@ -206,6 +213,17 @@ internal sealed class CueDeck(SceneRealiser realiser, TableauSharing sharing, En
         var stop = new Wire.StopCues { ReleaseMs = (uint)Math.Clamp(fadeMs, 0, CueLimits.LongestReleaseMs) };
         stop.CueIds.AddRange(ids.Select(WireOf));
         sharing.Direct(new Wire.Envelope { Stop = stop });
+        return true;
+    }
+
+    private bool Steer(Wire.Envelope request)
+    {
+        if (!CanFire || Automation is null)
+        {
+            return false;
+        }
+
+        sharing.Direct(request);
         return true;
     }
 
