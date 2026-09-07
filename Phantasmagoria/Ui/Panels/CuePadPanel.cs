@@ -41,6 +41,7 @@ internal sealed class CuePadPanel(CueDeck deck, ShowMaster master, CueFocus focu
         macroMaker.Draw();
         DrawMaster(cues);
         DrawStanding();
+        DrawAutomation();
 
         if (cues.Count == 0)
         {
@@ -197,6 +198,36 @@ internal sealed class CuePadPanel(CueDeck deck, ShowMaster master, CueFocus focu
         {
             Kit.Muted(notice);
         }
+    }
+
+    // A show scheduled on the website runs here by itself. The host can take the stage and give it back.
+    private void DrawAutomation()
+    {
+        if (deck.Automation is not { } show)
+        {
+            return;
+        }
+
+        var colour = show.IsHeld ? Palette.Caution : Palette.Cool;
+        Kit.Icon(show.IsHeld ? FontAwesomeIcon.HandPaper : FontAwesomeIcon.Robot, colour);
+        ImGui.SameLine();
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextColored(colour, show.Headline);
+        ImGui.SameLine();
+        var whyNot = deck.WhyNotFire;
+        if (show.IsHeld)
+        {
+            if (Kit.IconTextButton(FontAwesomeIcon.Play, "Hand back", "The show carries on from its next step.", whyNot))
+            {
+                deck.HandBack();
+            }
+        }
+        else if (Kit.IconTextButton(FontAwesomeIcon.HandPaper, "Take over", "Pauses the show so you run the stage by hand.", whyNot))
+        {
+            deck.TakeOver();
+        }
+
+        Kit.MutedWrapped(show.Describe(deck.NowMs));
     }
 
     private void DrawPads(IReadOnlyList<Cue> cues, IReadOnlyList<PlayingCue> playing)
