@@ -39,6 +39,10 @@ message CueTarget {
     bytes zone_centre = 10;
     // How far a zone reaches from its middle along each side. A sphere reads x alone as its radius. Counts as environment.
     bytes zone_extent = 11;
+    // A placed effect's tint and opacity, as a colour whose alpha is the opacity. Counts as effects.
+    bytes effect_tint = 12;
+    // Plays a placed effect from its start at each keyframe whose shown is true. Counts as effects.
+    bytes effect_fire = 13;
   }
 }
 

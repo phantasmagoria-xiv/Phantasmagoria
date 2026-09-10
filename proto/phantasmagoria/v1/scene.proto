@@ -365,8 +365,29 @@ enum EffectSource {
   EFFECT_SOURCE_GROUND_MARKER = 2;
 }
 
-// An effect is named, never addressed by file path; each client builds the path itself.
+// An effect is named, never addressed by file path. Each client builds the path itself. Its turn and size along each
+// side ride in the entity's transform. An unset scale is 1.
 message Effect {
   EffectSource source = 1;
   string name = 2;
+  // Unset draws the effect as the game does.
+  EffectLook look = 3;
+  EffectPlayback playback = 4;
+}
+
+// Applied by each guest's game to its own copy of the effect.
+message EffectLook {
+  // Multiplies the effect's colours, 0 to 2 each. Alpha is its opacity, 0 to 1. Unset is white and opaque.
+  Color tint = 1;
+  // 0.25 to 3. 0 means 1.
+  float speed = 2;
+}
+
+enum EffectPlayback {
+  // Again and again, in step for every guest.
+  EFFECT_PLAYBACK_UNSPECIFIED = 0;
+  // Once, when it appears.
+  EFFECT_PLAYBACK_HOLD = 1;
+  // Only when a cue fires it.
+  EFFECT_PLAYBACK_ON_CUE = 2;
 }
