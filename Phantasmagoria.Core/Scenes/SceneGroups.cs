@@ -109,7 +109,7 @@ public static class SceneGroups
             Lights = scene.Lights.ConvertAll(item => ids.Contains(item.Id)
                 ? item with { Position = Swung(item.Position), Rotation = Facing(item.Aim), Motion = item.Motion?.Turned(turn) }
                 : item),
-            Effects = scene.Effects.ConvertAll(item => ids.Contains(item.Id) ? item with { Position = Swung(item.Position), Motion = item.Motion?.Turned(turn) } : item),
+            Effects = scene.Effects.ConvertAll(item => ids.Contains(item.Id) ? (item with { Position = Swung(item.Position), Motion = item.Motion?.Turned(turn) }).Facing(Facing(item.Turn)) : item),
             Zones = scene.Zones.ConvertAll(item => ids.Contains(item.Id)
                 ? item with { Centre = Swung(item.Centre), TurnRadians = Environment.Zone.TurnOf(Facing(item.Turn)) }
                 : item),
