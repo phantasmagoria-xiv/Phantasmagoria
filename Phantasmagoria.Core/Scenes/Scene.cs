@@ -3,6 +3,7 @@ using System.Numerics;
 using System.Text.Json.Serialization;
 using Phantasmagoria.Core.Beat;
 using Phantasmagoria.Core.Cues;
+using Phantasmagoria.Core.Effects;
 using Phantasmagoria.Core.Environment;
 using Phantasmagoria.Core.Furnishings;
 using Phantasmagoria.Core.Lights;
@@ -82,6 +83,25 @@ public sealed record SceneLight(
 
 public sealed record SceneEffect(Guid Id, string Path, Vector3 Position, string? Group = null)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Quaternion? Rotation { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public EffectLook? Look { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public EffectPlayback Playback { get; init; }
+
+    // How many times cues have fired it so far in the show. Set only on the stage as cues run, never saved or sent.
+    [JsonIgnore]
+    public int Shots { get; init; }
+
+    [JsonIgnore]
+    public EffectLook Drawn => Look ?? EffectLook.Plain;
+
+    [JsonIgnore]
+    public Quaternion Turn => Rotation ?? Quaternion.Identity;
+
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Motion? Motion { get; init; }
 
