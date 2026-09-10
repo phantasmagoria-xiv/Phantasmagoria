@@ -15,9 +15,9 @@ public sealed record SelectionFacts(int Furnishings, int Lights, int Effects, st
 
     public bool IsSingle => Count == 1;
 
-    public bool CanTurn => Count > 1 || Furnishings + Lights + Zones == 1;
+    public bool CanTurn => Count > 0;
 
-    public bool CanScale => IsSingle && Furnishings + Zones == 1;
+    public bool CanScale => IsSingle && Lights == 0;
 
     public string Describe() => Count switch
     {
