@@ -27,6 +27,7 @@ internal sealed class InspectorPanel(
     DyePicker dyes) : IStudioPanel
 {
     private readonly LabelEditor labels = new(bench);
+    private readonly EffectEditor effects = new(bench);
     private (Scene? Scene, int Changes) lightsFor;
     private HashSet<Guid> chosenLights = [];
     private SceneLight? firstChosenLight;
@@ -86,9 +87,9 @@ internal sealed class InspectorPanel(
             DrawLights();
         }
 
-        if (facts is { IsSingle: true, Effects: 1 } && ImGui.CollapsingHeader("Effect", ImGuiTreeNodeFlags.DefaultOpen))
+        if (facts.Effects > 0 && ImGui.CollapsingHeader(facts.Effects == 1 ? "Effect" : $"Effects ({facts.Effects})###effects", ImGuiTreeNodeFlags.DefaultOpen))
         {
-            DrawEffect();
+            effects.Draw();
         }
 
         if (facts is { IsSingle: true, Zones: 1 })
@@ -382,17 +383,6 @@ internal sealed class InspectorPanel(
         if (ImGui.Checkbox("##flicker", ref flickers))
         {
             bench.Apply(scene => scene.MadeHolograms(ids, look with { Flickers = flickers }));
-        }
-    }
-
-    private void DrawEffect()
-    {
-        if (bench.Selection.Selected is { } id && bench.Scene.Effects.Find(effect => effect.Id == id) is { } effect)
-        {
-            ImGui.TextWrapped(bench.Effects?.NameOf(effect.Path) ?? effect.Path);
-            Kit.Tip("From the game's data.");
-            Kit.MutedWrapped(effect.Path);
-            Kit.Tip("The game file this effect plays. Effects only have a position: you can't turn or scale them.");
         }
     }
 
