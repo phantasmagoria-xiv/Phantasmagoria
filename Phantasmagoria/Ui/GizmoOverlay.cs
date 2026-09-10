@@ -116,12 +116,13 @@ internal sealed class GizmoOverlay(Workbench bench, SceneSelection selection, St
         var scene = bench.Scene;
         var isFurnishing = scene.Furnishings.Any(item => item.Id == id);
         var isLight = scene.Lights.Any(item => item.Id == id);
+        var isEffect = scene.Effects.Any(item => item.Id == id);
         var zone = id is { } one ? scene.ZoneWith(one) : null;
 
         return selection.Action switch
         {
-            GizmoAction.Turn when isFurnishing || isLight || zone is { Shape: ZoneShape.Box } => GizmoAction.Turn,
-            GizmoAction.Scale when isFurnishing || zone is not null => GizmoAction.Scale,
+            GizmoAction.Turn when isFurnishing || isLight || isEffect || zone is { Shape: ZoneShape.Box } => GizmoAction.Turn,
+            GizmoAction.Scale when isFurnishing || isEffect || zone is not null => GizmoAction.Scale,
             _ => GizmoAction.Move,
         };
     }

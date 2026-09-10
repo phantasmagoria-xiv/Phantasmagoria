@@ -67,7 +67,7 @@ internal sealed class ToolRow(Workbench bench, SharingControls sharing, LookShel
 
         DrawHandle(FontAwesomeIcon.ArrowsAlt, "Move the selection with a handle in the world", GizmoAction.Move);
         DrawHandle(FontAwesomeIcon.SyncAlt, "Turn the selection with a handle in the world", GizmoAction.Turn);
-        DrawHandle(FontAwesomeIcon.ExpandArrowsAlt, "Scale a furnishing or size a zone with a handle in the world", GizmoAction.Scale);
+        DrawHandle(FontAwesomeIcon.ExpandArrowsAlt, "Scale a furnishing or an effect, or size a zone, with a handle in the world", GizmoAction.Scale);
 
         Kit.NextInRow(Kit.IconButtonWidth);
         var tip = selection.AlongWorldAxes ? "World axes. Click for the item's own." : "Item's own axes. Click for world axes.";

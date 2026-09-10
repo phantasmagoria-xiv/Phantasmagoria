@@ -45,7 +45,7 @@ internal sealed class TransformEditor(Workbench bench)
         ImGui.DragFloat3("##position", ref position, 0.02f, 0f, 0f, "%.2f");
         var edited = placement with { Position = position };
 
-        if (facts.CanTurn && facts.Zones == 0)
+        if (facts.CanTurn && facts.Zones + facts.Effects == 0)
         {
             var orientation = Orientation.From(placement.Rotation);
             var degrees = new Vector3(orientation.Yaw, orientation.Pitch, orientation.Roll);
@@ -56,7 +56,7 @@ internal sealed class TransformEditor(Workbench bench)
             }
         }
 
-        if (facts.CanScale && facts.Zones == 0)
+        if (facts.CanScale && facts.Zones + facts.Effects == 0)
         {
             edited = edited with { Scale = DrawScale(id, placement.Scale) };
         }
