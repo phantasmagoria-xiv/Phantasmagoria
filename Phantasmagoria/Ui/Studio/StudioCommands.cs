@@ -1,3 +1,4 @@
+using Phantasmagoria.Core.Effects;
 using Phantasmagoria.Core.Environment;
 using Phantasmagoria.Core.Scenes;
 using Phantasmagoria.Core.Studio;
@@ -30,6 +31,7 @@ internal sealed class StudioCommands(
         }
 
         all.AddRange(Edits());
+        all.AddRange(EffectLooks());
         all.AddRange(Show());
         all.AddRange(Looks());
         all.AddRange(Snapshots());
@@ -93,6 +95,24 @@ internal sealed class StudioCommands(
             "arrange",
             () => bench.Layouts.Change(layout => layout with { Snapping = layout.Snapping with { IsOn = !layout.Snapping.IsOn } }));
     }
+
+    private IEnumerable<StudioAction> EffectLooks()
+    {
+        var chosen = bench.Scene.EffectsOf(bench.Selection.All.ToHashSet());
+        var none = chosen is null ? "Select an effect first." : null;
+        foreach (var preset in EffectLookPreset.All)
+        {
+            yield return new StudioAction($"Tint selected effects: {preset.Name}", "effect look", () => bench.Apply(scene => scene.Relooked(SelectedEffects(), preset.On)), WhyNot: none);
+        }
+
+        yield return new StudioAction(
+            "Reset effect look",
+            "effect look",
+            () => bench.Apply(scene => scene.Relooked(SelectedEffects(), _ => EffectLook.Plain)),
+            WhyNot: none ?? (chosen!.AnyHasALook ? null : "Already plain."));
+    }
+
+    private HashSet<Guid> SelectedEffects() => bench.Scene.Effects.Where(effect => bench.Selection.All.Contains(effect.Id)).Select(effect => effect.Id).ToHashSet();
 
     private IEnumerable<StudioAction> Show()
     {

@@ -142,7 +142,7 @@ internal sealed class StudioSuite
         var shareCodePanel = new ShareCodePanel(bench, furnishingCatalogue, new ShareFileStore(Path.Combine(configDirectory, ShareCodeFolderName), log), lantern);
         var library = new LibraryPanel(
             bench,
-            new LibraryMarkStore(Path.Combine(configDirectory, LibraryMarksFileName), log),
+            libraryMarks,
             [
                 new LibraryShelf(furnishingBrowser, ShelfGroup.SetDressing, scene => scene.Furnishings.Count(item => item.Model.IsHousingItem)),
                 new LibraryShelf(sceneryBrowser, ShelfGroup.SetDressing, scene => scene.Furnishings.Count(item => item.Model.IsScenery)),
