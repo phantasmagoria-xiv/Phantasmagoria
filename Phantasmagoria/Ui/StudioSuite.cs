@@ -135,7 +135,8 @@ internal sealed class StudioSuite
         var modelsPanel = new ModelsPanel(bench, models, portraits, TroupeHere, page => lantern.OpenLightbox(page), whyNoModels);
         var lightBrowser = new LightBrowser(bench, new LightPresetStore(Path.Combine(configDirectory, LightPresetFileName), log));
         var lookBrowser = new LookBrowser(bench, board, looks);
-        var effectBrowser = new EffectBrowser(bench, effectCatalogue);
+        var libraryMarks = new LibraryMarkStore(Path.Combine(configDirectory, LibraryMarksFileName), log);
+        var effectBrowser = new EffectBrowser(bench, effectCatalogue, libraryMarks);
         var zonesPanel = new ZonesPanel(bench);
         var prefabBrowser = new PrefabBrowser(bench, furnishingCatalogue, new PrefabStore(Path.Combine(configDirectory, PrefabLibraryFileName), log), lantern);
         var shareCodePanel = new ShareCodePanel(bench, furnishingCatalogue, new ShareFileStore(Path.Combine(configDirectory, ShareCodeFolderName), log), lantern);
