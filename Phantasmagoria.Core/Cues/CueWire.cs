@@ -95,6 +95,8 @@ public static class CueWire
         CueTargetKind.ZoneStrength => new Wire.CueTarget { ZoneStrength = ToWire(target.Item) },
         CueTargetKind.ZoneCentre => new Wire.CueTarget { ZoneCentre = ToWire(target.Item) },
         CueTargetKind.ZoneExtent => new Wire.CueTarget { ZoneExtent = ToWire(target.Item) },
+        CueTargetKind.EffectTint => new Wire.CueTarget { EffectTint = ToWire(target.Item) },
+        CueTargetKind.EffectFire => new Wire.CueTarget { EffectFire = ToWire(target.Item) },
         _ => new Wire.CueTarget { HouseLights = true },
     };
 
@@ -112,6 +114,8 @@ public static class CueWire
         Wire.CueTarget.OnOneofCase.ZoneStrength when target.ZoneStrength.Length == 16 => CueTarget.StrengthOf(GuidFrom(target.ZoneStrength)),
         Wire.CueTarget.OnOneofCase.ZoneCentre when target.ZoneCentre.Length == 16 => CueTarget.CentreOf(GuidFrom(target.ZoneCentre)),
         Wire.CueTarget.OnOneofCase.ZoneExtent when target.ZoneExtent.Length == 16 => CueTarget.ExtentOf(GuidFrom(target.ZoneExtent)),
+        Wire.CueTarget.OnOneofCase.EffectTint when target.EffectTint.Length == 16 => CueTarget.TintOf(GuidFrom(target.EffectTint)),
+        Wire.CueTarget.OnOneofCase.EffectFire when target.EffectFire.Length == 16 => CueTarget.Firing(GuidFrom(target.EffectFire)),
         _ => null,
     };
 

@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Numerics;
 using System.Text;
+using Phantasmagoria.Core.Effects;
 using Phantasmagoria.Core.Environment;
 using Phantasmagoria.Core.Scenes;
 
@@ -113,7 +114,7 @@ public static class CueLimits
         CueTargetKind.GroupShown => target.Group is { } group && GroupPath.Clean(group) == group && target == CueTarget.ShowingGroup(group),
         CueTargetKind.HouseLights => target == CueTarget.HouseLights,
         CueTargetKind.ZoneEnvironment => target.Item != Guid.Empty && EnvironmentChannels.IsKnown(target.Channel) && target == CueTarget.OfZone(target.Item, target.Channel),
-        CueTargetKind.ZoneStrength or CueTargetKind.ZoneCentre or CueTargetKind.ZoneExtent =>
+        CueTargetKind.ZoneStrength or CueTargetKind.ZoneCentre or CueTargetKind.ZoneExtent or CueTargetKind.EffectTint or CueTargetKind.EffectFire =>
             target.Item != Guid.Empty && target == new CueTarget(target.Kind, Item: target.Item),
         _ => false,
     };
@@ -123,7 +124,7 @@ public static class CueLimits
         var latestAtEachTime = new SortedDictionary<int, Keyframe>();
         foreach (var keyframe in track.Keyframes ?? [])
         {
-            if (IsFinite(keyframe.Value.Amount))
+            if (IsFinite(keyframe.Value.Amount) && (track.Target.Kind != CueTargetKind.EffectFire || keyframe.Value.IsShown))
             {
                 var at = Math.Clamp(keyframe.AtMs, 0, LongestMs);
                 latestAtEachTime[at] = new Keyframe(at, Within(track.Target, keyframe.Value), Enum.IsDefined(keyframe.Easing) ? keyframe.Easing : Easing.Linear);
@@ -141,6 +142,7 @@ public static class CueLimits
         CueValueKind.Point => CueValue.Point(target.Kind == CueTargetKind.ZoneExtent
             ? Vector3.Clamp(Vector3.Abs(value.AsPoint), new Vector3(ZoneLimits.SmallestExtent), new Vector3(ZoneLimits.LargestExtent))
             : Vector3.Clamp(value.AsPoint, new Vector3(-ZoneLimits.FarthestCoordinate), new Vector3(ZoneLimits.FarthestCoordinate))),
+        CueValueKind.Colour when target.Kind == CueTargetKind.EffectTint => CueValue.Colour(EffectTintWithin(value.Amount)),
         CueValueKind.Colour => target.Kind == CueTargetKind.LightColour || EnvironmentChannels.HasNoAlpha(target.Channel)
             ? CueValue.Colour(value.AsOpaqueColour)
             : CueValue.Colour(value.Amount),
@@ -152,6 +154,10 @@ public static class CueLimits
             _ => value.AsNumber,
         }),
     };
+
+    // A tint multiplies the effect's own colours, up to twice over. Its alpha is the effect's opacity.
+    private static Vector4 EffectTintWithin(Vector4 colour) =>
+        Vector4.Clamp(colour, Vector4.Zero, new Vector4(EffectLook.BrightestTint, EffectLook.BrightestTint, EffectLook.BrightestTint, 1f));
 
     private static bool IsFinite(Vector4 amount) =>
         float.IsFinite(amount.X) && float.IsFinite(amount.Y) && float.IsFinite(amount.Z) && float.IsFinite(amount.W);

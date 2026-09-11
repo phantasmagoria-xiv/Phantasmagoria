@@ -4,8 +4,10 @@ namespace Phantasmagoria.Core.Cues;
 
 // Evaluates a stage frame after frame, handing back the very same lists while nothing in them has changed,
 // so the stages that realise them are not asked to look again at what they already show.
+// An effect's shots are counted here and only ever go up, so its stage plays it once for each one.
 public sealed class CuePlayback
 {
+    private readonly ShotTally shots = new();
     private CuePlan? plan;
     private Scene? lastShown;
 
@@ -19,13 +21,13 @@ public sealed class CuePlayback
             plan = CuePlan.For(scene.Cues, performance);
         }
 
-        if (plan.ChangesNothing)
+        if (plan.ChangesNothing && !shots.HasFired)
         {
             lastShown = null;
             return scene;
         }
 
-        var shown = plan.Evaluate(scene, timeMs, real);
+        var shown = shots.Over(plan.Evaluate(scene, timeMs, real), plan, timeMs);
         if (lastShown is { } before && !ReferenceEquals(shown, scene))
         {
             shown = shown with

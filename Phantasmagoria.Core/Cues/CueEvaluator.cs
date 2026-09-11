@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Numerics;
+using Phantasmagoria.Core.Effects;
 using Phantasmagoria.Core.Environment;
 using Phantasmagoria.Core.Lights;
 using Phantasmagoria.Core.Scenes;
@@ -15,6 +16,8 @@ namespace Phantasmagoria.Core.Cues;
 // Skies, weathers, textures and visibility do not blend: they change at the keyframe, and at half of a release.
 // A furnishing's state does the same, and a furnishing no cue holds is left as the game made it.
 // A zone is changed where the scene lists it, and each player's plugin then lays it on by where that player stands.
+// An effect's tint blends like a light's colour. Each fire keyframe a play has passed while it held the stage is one shot,
+// and an effect's shots are added up over every play, so the count follows from the clock alone and every guest agrees.
 public static class CueEvaluator
 {
     public static Scene Evaluate(Scene scene, Performance performance, long timeMs, RealEnvironment real = default) =>
@@ -35,6 +38,8 @@ public static class CueEvaluator
         CueTargetKind.ZoneStrength => scene.ZoneWith(target.Item) is { } zone ? CueValue.Number(zone.Strength) : null,
         CueTargetKind.ZoneCentre => scene.ZoneWith(target.Item) is { } zone ? CueValue.Point(zone.Centre) : null,
         CueTargetKind.ZoneExtent => scene.ZoneWith(target.Item) is { } zone ? CueValue.Point(zone.Extent) : null,
+        CueTargetKind.EffectTint => scene.Effects.Find(effect => effect.Id == target.Item) is { } effect ? CueValue.Colour(effect.Drawn.Colour) : null,
+        CueTargetKind.EffectFire => scene.Effects.Exists(effect => effect.Id == target.Item) ? CueValue.Shown(true) : null,
         _ => null,
     };
 
