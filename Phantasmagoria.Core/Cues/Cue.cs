@@ -26,6 +26,8 @@ public enum CueTargetKind
     ZoneStrength,
     ZoneCentre,
     ZoneExtent,
+    EffectTint,
+    EffectFire,
 }
 
 public enum CueValueKind
@@ -38,7 +40,8 @@ public enum CueValueKind
     Point,
 }
 
-// What a track changes. An item, group or zone it names need not exist; the track is then ignored.
+// What a track changes. An item, group or zone it names need not exist. The track is then ignored.
+// A fire track plays its effect from the start at each keyframe. Every keyframe on one is shown.
 public readonly record struct CueTarget(
     CueTargetKind Kind,
     EnvironmentChannel Channel = EnvironmentChannel.None,
@@ -67,15 +70,22 @@ public readonly record struct CueTarget(
 
     public static CueTarget ExtentOf(Guid zone) => new(CueTargetKind.ZoneExtent, Item: zone);
 
+    public static CueTarget TintOf(Guid effect) => new(CueTargetKind.EffectTint, Item: effect);
+
+    public static CueTarget Firing(Guid effect) => new(CueTargetKind.EffectFire, Item: effect);
+
     [JsonIgnore]
     public bool IsOfAZone => Kind is CueTargetKind.ZoneEnvironment or CueTargetKind.ZoneStrength or CueTargetKind.ZoneCentre or CueTargetKind.ZoneExtent;
+
+    [JsonIgnore]
+    public bool IsOfAnEffect => Kind is CueTargetKind.EffectTint or CueTargetKind.EffectFire;
 
     [JsonIgnore]
     public CueValueKind ValueKind => Kind switch
     {
         CueTargetKind.Environment or CueTargetKind.ZoneEnvironment => EnvironmentChannels.ValueKindOf(Channel),
-        CueTargetKind.LightColour => CueValueKind.Colour,
-        CueTargetKind.ItemShown or CueTargetKind.GroupShown => CueValueKind.Shown,
+        CueTargetKind.LightColour or CueTargetKind.EffectTint => CueValueKind.Colour,
+        CueTargetKind.ItemShown or CueTargetKind.GroupShown or CueTargetKind.EffectFire => CueValueKind.Shown,
         CueTargetKind.FurnishingState => CueValueKind.State,
         CueTargetKind.ZoneCentre or CueTargetKind.ZoneExtent => CueValueKind.Point,
         _ => CueValueKind.Number,

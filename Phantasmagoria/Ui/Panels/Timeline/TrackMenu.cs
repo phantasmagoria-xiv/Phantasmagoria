@@ -47,7 +47,7 @@ internal sealed class TrackMenu(Workbench bench, CueDeck deck, CueWords words)
         Kit.Heading("From the selection");
         if (chosen.Count == 0)
         {
-            Kit.Muted("Select lights, furnishings or zones in the outliner to list them here.");
+            Kit.Muted("Select items in the outliner to list them here.");
             return;
         }
 
@@ -57,6 +57,12 @@ internal sealed class TrackMenu(Workbench bench, CueDeck deck, CueWords words)
             var whose = lights.Length == 1 ? "the selected light" : $"the {lights.Length} selected lights";
             Offer(cue, playheadMs, $"Intensity of {whose}", [.. lights.Select(CueTarget.IntensityOf)], room);
             Offer(cue, playheadMs, $"Colour of {whose}", [.. lights.Select(CueTarget.ColourOf)], room);
+        }
+
+        var effects = scene.Effects.Where(effect => chosen.Contains(effect.Id)).Select(effect => effect.Id).ToArray();
+        if (effects.Length > 0)
+        {
+            DrawEffect(cue, playheadMs, room, effects, effects.Length == 1 ? "the selected effect" : $"the {effects.Length} selected effects");
         }
 
         var zones = scene.Zones.Where(zone => chosen.Contains(zone.Id)).ToArray();
@@ -164,6 +170,14 @@ internal sealed class TrackMenu(Workbench bench, CueDeck deck, CueWords words)
         }
     }
 
+    private void DrawEffect(Cue cue, int playheadMs, int room, IReadOnlyList<Guid> effects, string whose)
+    {
+        Offer(cue, playheadMs, $"Tint and fade {whose}", [.. effects.Select(CueTarget.TintOf)], room);
+        Kit.Tip("Colour, brighten or fade it, blending between keyframes.");
+        Offer(cue, playheadMs, $"Fire {whose}", [.. effects.Select(CueTarget.Firing)], room);
+        Kit.Tip("Plays from its start at each keyframe.");
+    }
+
     private void DrawItems(Cue cue, int playheadMs, int room)
     {
         var outline = bench.Outline;
@@ -186,6 +200,29 @@ internal sealed class TrackMenu(Workbench bench, CueDeck deck, CueWords words)
                 foreach (var light in lights)
                 {
                     Offer(cue, playheadMs, $"{light.Label}##{light.Id}", [CueTarget.ColourOf(light.Id)], room);
+                }
+            }
+        }
+
+        var effects = outline.Where(item => item.Kind == OutlineKind.Effect).ToArray();
+        using (var tint = ImRaii.Menu("Effect tint", effects.Length > 0))
+        {
+            if (tint)
+            {
+                foreach (var effect in effects)
+                {
+                    Offer(cue, playheadMs, $"{effect.Label}##{effect.Id}", [CueTarget.TintOf(effect.Id)], room);
+                }
+            }
+        }
+
+        using (var fire = ImRaii.Menu("Fire an effect", effects.Length > 0))
+        {
+            if (fire)
+            {
+                foreach (var effect in effects)
+                {
+                    Offer(cue, playheadMs, $"{effect.Label}##{effect.Id}", [CueTarget.Firing(effect.Id)], room);
                 }
             }
         }
@@ -237,6 +274,7 @@ internal sealed class TrackMenu(Workbench bench, CueDeck deck, CueWords words)
     }
 
     // A track starts with one keyframe at the playhead holding the stage's own value, which changes nothing until it is edited.
+    // A fire track starts with one shot there.
     private void Offer(Cue cue, int playheadMs, string label, IReadOnlyList<CueTarget> targets, int room)
     {
         var missing = targets.Where(target => cue.TrackFor(target) is null).ToArray();

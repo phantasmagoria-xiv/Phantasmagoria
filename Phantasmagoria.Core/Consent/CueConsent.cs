@@ -15,6 +15,7 @@ public static class CueConsent
         CueTargetKind.ZoneStrength or CueTargetKind.ZoneCentre or CueTargetKind.ZoneExtent => SceneKind.Environment,
         CueTargetKind.LightIntensity or CueTargetKind.LightColour or CueTargetKind.HouseLights => SceneKind.Lights,
         CueTargetKind.FurnishingState => SceneKind.Furnishings,
+        CueTargetKind.EffectTint or CueTargetKind.EffectFire => SceneKind.Effects,
         CueTargetKind.ItemShown when scene.Furnishings.Any(item => item.Id == target.Item) => SceneKind.Furnishings,
         CueTargetKind.ItemShown when scene.Lights.Any(item => item.Id == target.Item) => SceneKind.Lights,
         CueTargetKind.ItemShown when scene.Effects.Any(item => item.Id == target.Item) => SceneKind.Effects,

@@ -37,6 +37,7 @@ internal sealed class TimelinePanel(
     private const float ClosestGridLines = 14f;
     private const int LabelBytes = CueLimits.LongestLabel * 4;
     private const string LaneMenu = "lane-menu";
+    private static readonly double[] ShotIntervals = [0.25, 0.5, 1, 2, 4];
 
     private sealed record Sampled(CueTrack Track, CueValue? Base, int FromMs, int ToMs, int Samples, LaneCurve? Curve);
 
@@ -630,10 +631,44 @@ internal sealed class TimelinePanel(
             }
         }
 
+        if (target.Kind == CueTargetKind.EffectFire)
+        {
+            DrawShots(cue, target);
+        }
+
         ImGui.Separator();
         if (ImGui.MenuItem("Move playhead here"))
         {
             MovePlayhead(cue, menuAt.AtMs, scrubbing: false);
+        }
+    }
+
+    // Fills a fire row with evenly spaced shots from the start of the cue, in place of the ones it has.
+    private void DrawShots(Cue cue, CueTarget target)
+    {
+        ImGui.Separator();
+        var beatMs = club.Tempo is { } tempo ? tempo.SecondsPerBeat * 1000d : (double?)null;
+        if (ImGui.MenuItem("Fire on every beat", string.Empty, false, deck.CanEdit && beatMs is not null) && beatMs is { } every)
+        {
+            deck.Put(cue.FiringEvery(target, every));
+        }
+
+        Kit.Tip(beatMs is null
+            ? "No tempo. Set one in the Beat panel."
+            : $"Replaces this row's shots, up to {CueLimits.KeyframesInATrack}.");
+
+        using var interval = ImRaii.Menu("Fire at even intervals", deck.CanEdit);
+        if (!interval)
+        {
+            return;
+        }
+
+        foreach (var seconds in ShotIntervals)
+        {
+            if (ImGui.MenuItem($"Every {seconds:0.##} s"))
+            {
+                deck.Put(cue.FiringEvery(target, seconds * 1000d));
+            }
         }
     }
 
@@ -754,6 +789,7 @@ internal sealed class TimelinePanel(
 
     // A new keyframe takes the value the lane already has there, so adding one changes nothing until it is edited.
     // On a visibility lane it takes the other, and on a furnishing's the next state, since a keyframe that repeats the one before it would never do anything.
+    // On a fire lane every keyframe is a shot.
     private void AddKeyframe(Cue cue, CueTrack track, int atMs)
     {
         if (!deck.CanEdit || track.Keyframes.Count >= CueLimits.KeyframesInATrack)
@@ -765,6 +801,7 @@ internal sealed class TimelinePanel(
         var standing = TrackPreview.Of(bench.Scene, track, Real)?.At(atMs) ?? deck.BaseValueOf(target);
         var value = target.ValueKind switch
         {
+            _ when target.Kind == CueTargetKind.EffectFire => CueValue.Shown(true),
             CueValueKind.Shown => CueValue.Shown(!(standing?.IsShown ?? true)),
             CueValueKind.State => CueValue.InState(words.StatesOf(target.Item).After(standing?.AsState)),
             CueValueKind.Colour => standing ?? CueValue.Colour(Vector3.One),

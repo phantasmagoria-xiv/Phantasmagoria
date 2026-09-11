@@ -36,6 +36,7 @@ internal sealed class SceneRealiser : IDisposable
     private readonly LightStage lights;
     private readonly EffectStage effects;
     private readonly StageFollower follower = new();
+    private readonly EffectGuard effectGuard = new();
     private TimeSpan settling = SettleAfterArrival;
     private TimeSpan sinceLastEdit;
     private int savedRevision;
@@ -93,6 +94,8 @@ internal sealed class SceneRealiser : IDisposable
     public Func<(IPerformedLook? Look, long AtMs)> Performed { get; set; } = () => (null, 0);
 
     public ShowingLimiter Limiter { get; } = new();
+
+    public Func<bool> FlashingGranted { get; set; } = () => false;
 
     public Func<int> ObjectsPerFrame { get; set; } = () => LoadingChoices.DefaultObjectsPerFrame;
 
@@ -286,7 +289,7 @@ internal sealed class SceneRealiser : IDisposable
         Timed("Placing posters and signs", () => posters.Reconcile(placed));
         Timed("Placing models", () => models.Reconcile(placed));
         Timed("Placing lights", () => lights.Reconcile(lightsComing.Next(dressing.Lights, perFrame)));
-        Timed("Placing effects", () => effects.Reconcile(effectsComing.Next(dressing.Effects, perFrame)));
+        Timed("Placing effects", () => effects.Reconcile(effectGuard.Admit(effectsComing.Next(dressing.Effects, perFrame), framework.UpdateDelta, FlashingGranted())));
     }
 
     private static void Timed(string name, Action work)

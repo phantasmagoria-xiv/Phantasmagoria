@@ -8,6 +8,7 @@ public static class CueTargetNames
 {
     public const string HouseLights = "House lights";
     private const string GoneZone = "A zone no longer here";
+    private const string GoneEffect = "An effect no longer here";
 
     // The channels of the environment as the inspector groups them.
     public static readonly IReadOnlyList<(string Group, IReadOnlyList<EnvironmentChannel> Channels)> EnvironmentGroups =
@@ -118,6 +119,8 @@ public static class CueTargetNames
         CueTargetKind.ZoneStrength => $"{labelOfItem(target.Item) ?? GoneZone} · strength",
         CueTargetKind.ZoneCentre => $"{labelOfItem(target.Item) ?? GoneZone} · place",
         CueTargetKind.ZoneExtent => $"{labelOfItem(target.Item) ?? GoneZone} · size",
+        CueTargetKind.EffectTint => $"{labelOfItem(target.Item) ?? GoneEffect} · tint",
+        CueTargetKind.EffectFire => $"{labelOfItem(target.Item) ?? GoneEffect} · fire",
         _ => "Unknown track",
     };
 
@@ -143,6 +146,8 @@ public static class CueTargetNames
 
     public static string Describe(CueTarget target, CueValue value) => target.ValueKind switch
     {
+        _ when target.Kind == CueTargetKind.EffectFire => "fire",
+        _ when target.Kind == CueTargetKind.EffectTint => $"{TintOf(value)} at {value.Amount.W * 100f:0}% opacity",
         CueValueKind.Shown => value.IsShown ? "shown" : "hidden",
         CueValueKind.Choice => $"number {value.Choice}",
         CueValueKind.State => $"State {value.AsState + 1}",
@@ -152,6 +157,11 @@ public static class CueTargetNames
         _ when target.Kind is CueTargetKind.HouseLights or CueTargetKind.ZoneStrength => $"{value.AsNumber * 100f:0}%",
         _ => $"{value.AsNumber:0.##}",
     };
+
+    // A tint above 1 brightens, so it is given as numbers rather than as a colour that cannot show it.
+    private static string TintOf(CueValue value) => value.Amount.X > 1f || value.Amount.Y > 1f || value.Amount.Z > 1f
+        ? $"{value.Amount.X:0.##}, {value.Amount.Y:0.##}, {value.Amount.Z:0.##}"
+        : $"#{Byte(value.Amount.X):x2}{Byte(value.Amount.Y):x2}{Byte(value.Amount.Z):x2}";
 
     public static string Clock(double ms) => ms < 60_000d ? $"{ms / 1000d:0.00} s" : $"{(int)(ms / 60_000d)}:{ms % 60_000d / 1000d:00.0}";
 
