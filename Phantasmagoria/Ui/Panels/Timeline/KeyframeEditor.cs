@@ -3,6 +3,7 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using Phantasmagoria.Core.Cues;
+using Phantasmagoria.Core.Effects;
 using Phantasmagoria.Core.Environment;
 using Phantasmagoria.Core.Scenes;
 using Phantasmagoria.Core.Studio;
@@ -74,9 +75,9 @@ internal sealed class KeyframeEditor(Workbench bench, CueDeck deck, CueWords wor
         switch (target.ValueKind)
         {
             case CueValueKind.Colour:
-                return DrawColour(target, value);
+                return target.Kind == CueTargetKind.EffectTint ? DrawTint(value) : DrawColour(target, value);
             case CueValueKind.Shown:
-                return DrawShown(value);
+                return target.Kind == CueTargetKind.EffectFire ? DrawShot(value) : DrawShown(value);
             case CueValueKind.Choice:
                 return DrawChoice(target, value);
             case CueValueKind.State:
@@ -183,6 +184,43 @@ internal sealed class KeyframeEditor(Workbench bench, CueDeck deck, CueWords wor
         return colour != value.Amount ? CueValue.Colour(colour) : value;
     }
 
+    // A tint multiplies the effect's own colours: white leaves them be, and above 1 brightens them, up to twice over.
+    private static CueValue DrawTint(CueValue value)
+    {
+        var tint = value.AsOpaqueColour;
+        var opacity = value.Amount.W;
+        var brightest = MathF.Max(tint.X, MathF.Max(tint.Y, tint.Z));
+        var hue = brightest > 1f ? tint / brightest : tint;
+        PropertyGrid.Row("Colour", "Multiplies the effect's colours. White leaves them as they are.");
+        if (ImGui.ColorEdit3("##value", ref hue, ImGuiColorEditFlags.Float))
+        {
+            tint = brightest > 1f ? hue * brightest : hue;
+        }
+
+        var brightness = MathF.Max(brightest, 1f);
+        PropertyGrid.Row("Brighter", "Up to twice as bright at 2.");
+        if (ImGui.SliderFloat("##brighter", ref brightness, 1f, EffectLook.BrightestTint, "%.2f"))
+        {
+            var top = MathF.Max(hue.X, MathF.Max(hue.Y, hue.Z));
+            tint = top > 0f ? hue / top * brightness : new Vector3(brightness);
+        }
+
+        PropertyGrid.Row("Opacity", null);
+        ImGui.SliderFloat("##opacity", ref opacity, 0f, 1f, "%.2f");
+
+        var colour = Vector4.Clamp(new Vector4(tint, opacity), Vector4.Zero, new Vector4(EffectLook.BrightestTint, EffectLook.BrightestTint, EffectLook.BrightestTint, 1f));
+        return colour != value.Amount && float.IsFinite(colour.X + colour.Y + colour.Z + colour.W) ? CueValue.Colour(colour) : value;
+    }
+
+    private static CueValue DrawShot(CueValue value)
+    {
+        PropertyGrid.Row("Here");
+        ImGui.AlignTextToFramePadding();
+        Kit.Muted("Plays from its start");
+        Kit.Tip("Each keyframe on a fire row is one shot.");
+        return value.IsShown ? value : CueValue.Shown(true);
+    }
+
     private static CueValue DrawShown(CueValue value)
     {
         var shown = value.IsShown;
@@ -278,6 +316,11 @@ internal sealed class KeyframeEditor(Workbench bench, CueDeck deck, CueWords wor
 
     private static Easing DrawEasing(CueTarget target, Easing easing)
     {
+        if (target.Kind == CueTargetKind.EffectFire)
+        {
+            return easing;
+        }
+
         if (target.Switches)
         {
             PropertyGrid.Row("Change");

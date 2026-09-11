@@ -205,7 +205,7 @@ public sealed class Plugin : IDalamudPlugin
         var showTime = new ShowTime { ServerMs = () => sharing.ServerTimeMs };
         furnishings.Show = scenery.Show = posters.Show = models.Show = lights.Show = effects.Show = showTime;
         lights.FlashingGranted = furnishings.FlashingGranted = posters.FlashingGranted = models.FlashingGranted = () => consent.Book.Grants.Flashing;
-        environmentHook.FlashingGranted = () => consent.Book.Grants.Flashing;
+        environmentHook.FlashingGranted = realiser.FlashingGranted = () => consent.Book.Grants.Flashing;
         clubKit = new ClubKit(realiser, sharing, consent, showTime, lights, effects);
 
         suite = new StudioSuite(
