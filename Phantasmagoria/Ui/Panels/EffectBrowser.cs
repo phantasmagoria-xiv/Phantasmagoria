@@ -123,6 +123,7 @@ internal sealed class EffectBrowser : IStudioPanel, IPlaceableSource
     {
         EffectSource.GroundMarker => "Ground markers",
         EffectSource.Status => "Status effects",
+        EffectSource.Zone => "From the game's zones",
         EffectSource.Common => "Common effects",
         _ => EffectLabel.Tidied(source.ToString()),
     };
@@ -131,6 +132,7 @@ internal sealed class EffectBrowser : IStudioPanel, IPlaceableSource
     {
         EffectSource.GroundMarker => "ground marker",
         EffectSource.Status => "status effect",
+        EffectSource.Zone => "zone effect",
         _ => "effect",
     };
 

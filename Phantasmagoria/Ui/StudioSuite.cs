@@ -100,7 +100,7 @@ internal sealed class StudioSuite
 
         var layouts = new StudioLayoutStore(Path.Combine(configDirectory, LayoutFileName), log);
         cueHotkeys = new CueHotkeys(cueDeck, keys, layouts);
-        var effectCatalogue = new EffectCatalogue(data, log);
+        var effectCatalogue = new EffectCatalogue(data, log, new ZoneEffects(Path.Combine(configDirectory, ZoneEffects.FileName), data, log));
         bench = new Workbench(realiser, selection, placement, objects, capabilities, furnishingCatalogue, layouts)
         {
             Effects = effectCatalogue,
