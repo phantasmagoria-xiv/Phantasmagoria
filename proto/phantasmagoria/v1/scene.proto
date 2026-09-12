@@ -363,6 +363,8 @@ enum EffectSource {
   EFFECT_SOURCE_UNSPECIFIED = 0;
   EFFECT_SOURCE_COMMON = 1;
   EFFECT_SOURCE_GROUND_MARKER = 2;
+  // One the game's own zones place. Its name is the file's path under bg/ or bgcommon/, without the extension.
+  EFFECT_SOURCE_ZONE = 3;
 }
 
 // An effect is named, never addressed by file path. Each client builds the path itself. Its turn and size along each
