@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Numerics;
+using System.Text;
 
 namespace Phantasmagoria.Core.Environment.Borrowed;
 
@@ -54,7 +55,8 @@ public readonly record struct StarKey(
 
 public readonly record struct FogKey(float Time, EnvColour Colour, float Distance, float Thickness, float Opacity);
 
-// One weather's section of an environment file: its timelines over the day, each in order of time.
+// One weather's section of an environment file: its timelines over the day, each in order of time, and the effect
+// files its effect timeline plays, in the order they first appear.
 public sealed record EnvWeather(
     uint WeatherId,
     uint SkyTextureId,
@@ -66,7 +68,8 @@ public sealed record EnvWeather(
     IReadOnlyList<WindKey> Wind,
     IReadOnlyList<FilterKey> Filter,
     IReadOnlyList<StarKey> Stars,
-    IReadOnlyList<FogKey> Fog);
+    IReadOnlyList<FogKey> Fog,
+    IReadOnlyList<string> Effects);
 
 // Reads a zone's environment file (.envb): an ENVS block of sections, one per weather, each a list of timelines by
 // kind, each a table of keyframe offsets. Every keyframe begins with its time of day in seconds and keeps its colours
@@ -81,6 +84,8 @@ public static class EnvSetFile
     private const int TimelineSize = 0x0C;
     private const int MostSections = 64;
     private const int MostKeys = 256;
+    private const int MostEffectsAKey = 8;
+    private const int LongestPath = 256;
     private const uint DawntrailMarker = 0x56373030;
 
     private enum Kind
@@ -92,6 +97,7 @@ public static class EnvSetFile
         Dust = 5,
         Wind = 6,
         ColorFilter = 10,
+        Effect = 11,
         Starfield = 12,
         VerticalFog = 13,
     }
@@ -157,6 +163,7 @@ public static class EnvSetFile
         var filter = new List<FilterKey>();
         var stars = new List<StarKey>();
         var fog = new List<FogKey>();
+        var effects = new List<(float Time, string Path)>();
 
         for (var index = 0; index < timelineCount; index++)
         {
@@ -201,6 +208,9 @@ public static class EnvSetFile
                     case Kind.VerticalFog:
                         fog.Add(Fog(file, start));
                         break;
+                    case Kind.Effect:
+                        effects.AddRange(Effects(file, start));
+                        break;
                 }
             }
         }
@@ -216,7 +226,8 @@ public static class EnvSetFile
             InTimeOrder(wind, key => key.Time),
             InTimeOrder(filter, key => key.Time),
             InTimeOrder(stars, key => key.Time),
-            InTimeOrder(fog, key => key.Time));
+            InTimeOrder(fog, key => key.Time),
+            [.. effects.OrderBy(effect => effect.Time).Select(effect => effect.Path).Distinct(StringComparer.OrdinalIgnoreCase)]);
     }
 
     private static LightingKey Lighting(ReadOnlySpan<byte> file, int at)
@@ -284,6 +295,44 @@ public static class EnvSetFile
     {
         Marked(file, at + 0x20);
         return new FogKey(Time(file, at), ColourAt(file, at, 0x04), Number(file, at + 0x08), Number(file, at + 0x0C), Number(file, at + 0x18));
+    }
+
+    // A table of paths, each an offset from the table's start. An empty slot points at an empty string.
+    private static IEnumerable<(float Time, string Path)> Effects(ReadOnlySpan<byte> file, int at)
+    {
+        var time = Time(file, at);
+        var table = at + Signed(file, at + 0x04);
+        var count = Signed(file, at + 0x08);
+        if (count is < 0 or > MostEffectsAKey)
+        {
+            throw new FormatException();
+        }
+
+        var paths = new List<(float, string)>();
+        for (var slot = 0; slot < count; slot++)
+        {
+            if (PathAt(file, table + Signed(file, table + (slot * sizeof(int)))) is { Length: > 0 } path)
+            {
+                paths.Add((time, path));
+            }
+        }
+
+        return paths;
+    }
+
+    private static string PathAt(ReadOnlySpan<byte> file, int at)
+    {
+        Within(file, at, 1);
+        var end = file[at..].IndexOf((byte)0);
+        if (end is < 0 or > LongestPath)
+        {
+            throw new FormatException();
+        }
+
+        var path = Encoding.ASCII.GetString(file.Slice(at, end));
+        return path.Length == 0 || (path.All(character => character is > ' ' and <= '~') && path.EndsWith(".avfx", StringComparison.Ordinal))
+            ? path
+            : throw new FormatException();
     }
 
     private static IReadOnlyList<T> InTimeOrder<T>(List<T> keys, Func<T, float> time)

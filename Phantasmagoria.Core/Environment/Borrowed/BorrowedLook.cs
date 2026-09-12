@@ -11,10 +11,16 @@ namespace Phantasmagoria.Core.Environment.Borrowed;
 // strength. The rest follow the order of the fields and are marked as provisional in the borrowed-looks notes until
 // a comparison of a zone with its own file agrees. Ambient light is not borrowed: the game works it out
 // from more than the file holds, so the host's own stays.
+//
+// The particle textures are one list in the game, the same in every zone: snow at 1, an entry with no file at 2, and
+// dust_001 to dust_011 from 3. A dust key's sprite counts from that empty entry: 1 is dust_001, the pink petals of
+// Floracane and Eternal Bliss, 5 is dust_005, the embers of Heat Waves and Subterrain, and 0 is the entry with no file.
+// A weather's effect files are not carried: the game plays them for that weather in that zone, not from anything here.
 public static class BorrowedLook
 {
     public const uint SnowTexture = 1;
     public const uint FirstDustTexture = 3;
+    public const uint LastDustTexture = 13;
 
     public static EnvironmentOverride From(EnvWeather weather, float daySeconds, bool withTheHour = false)
     {
@@ -28,7 +34,7 @@ public static class BorrowedLook
             Clouds: At(weather.Clouds, hour, key => key.Time, Clouds),
             Rain: At(weather.Rain, hour, key => key.Time, Rain) ?? NoRain,
             Particles: At(weather.Snow, hour, key => key.Time, (one, other, share) => Particles(one, other, share, SnowTexture))
-                ?? At(weather.Dust, hour, key => key.Time, (one, other, share) => Particles(one, other, share, FirstDustTexture + one.Sprite))
+                ?? At(weather.Dust, hour, key => key.Time, (one, other, share) => DustTextureOf(one.Sprite) is { } texture ? Particles(one, other, share, texture) : NoParticles)
                 ?? NoParticles,
             Wind: At(weather.Wind, hour, key => key.Time, Wind),
             Grade: GradeLimits.Enforce(At(weather.Filter, hour, key => key.Time, Grade) ?? GradeLook.Neutral));
@@ -38,6 +44,8 @@ public static class BorrowedLook
     public static readonly RainLook NoRain = new(0f, 0f, 1f, 0f, 1f, Vector4.One);
 
     public static readonly ParticleLook NoParticles = new(0f, 1f, 1f, 1f, 1f, Vector4.One, 0f, 0f, SnowTexture);
+
+    public static uint? DustTextureOf(uint sprite) => sprite <= LastDustTexture - FirstDustTexture + 1 ? FirstDustTexture - 1 + sprite : null;
 
     // The keys either side of the hour and how far between them it falls. A lone key holds all day.
     private static TResult? At<TKey, TResult>(IReadOnlyList<TKey> keys, float hour, Func<TKey, float> time, Func<TKey, TKey, float, TResult> blend)

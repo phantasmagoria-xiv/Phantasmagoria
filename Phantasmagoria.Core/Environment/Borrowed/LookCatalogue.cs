@@ -1,10 +1,20 @@
 namespace Phantasmagoria.Core.Environment.Borrowed;
 
 // One weather of one environment file, named after the first zone that uses the file. Other zones that share the
-// file are kept so a search for any of them finds it.
-public sealed record BorrowableLook(string File, uint WeatherId, string Weather, string Zone, string Region, IReadOnlyList<string> AlsoIn)
+// file are kept so a search for any of them finds it. Effects are the weather's effect files, which the look itself
+// cannot bring and which can only be placed as effects.
+public sealed record BorrowableLook(
+    string File,
+    uint WeatherId,
+    string Weather,
+    string Zone,
+    string Region,
+    IReadOnlyList<string> AlsoIn,
+    IReadOnlyList<string> Effects)
 {
     public string Label => $"{Weather} from {Zone}";
+
+    public string? LeftBehind => WeatherEffects.LeftBehind(this);
 }
 
 // A zone as the game's sheets describe it, and the environment file its level names.
@@ -22,7 +32,7 @@ public sealed class LookCatalogue
 
     // Zones are taken in the order given, so whoever builds the catalogue decides which zone names a shared file.
     // A weather without a name in the sheet is left out: it is nothing a host could recognise.
-    public static LookCatalogue Build(IEnumerable<ZoneWithLooks> zones, Func<string, IReadOnlyList<uint>> weathersIn, Func<uint, string?> nameOfWeather)
+    public static LookCatalogue Build(IEnumerable<ZoneWithLooks> zones, Func<string, IReadOnlyList<EnvWeather>> weathersIn, Func<uint, string?> nameOfWeather)
     {
         var byFile = new Dictionary<string, (ZoneWithLooks First, List<string> Others)>(StringComparer.OrdinalIgnoreCase);
         var order = new List<string>();
@@ -51,11 +61,11 @@ public sealed class LookCatalogue
         foreach (var file in order)
         {
             var (first, others) = byFile[file];
-            foreach (var weather in weathersIn(file).Distinct())
+            foreach (var weather in weathersIn(file).DistinctBy(weather => weather.WeatherId))
             {
-                if (nameOfWeather(weather) is { Length: > 0 } name)
+                if (nameOfWeather(weather.WeatherId) is { Length: > 0 } name)
                 {
-                    looks.Add(new BorrowableLook(file, weather, name, first.Zone, first.Region, others));
+                    looks.Add(new BorrowableLook(file, weather.WeatherId, name, first.Zone, first.Region, others, weather.Effects));
                 }
             }
         }
