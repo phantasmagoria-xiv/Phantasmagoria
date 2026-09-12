@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Text.Json.Serialization;
 
 namespace Phantasmagoria.Core.Effects;
 
@@ -24,8 +25,10 @@ public sealed record EffectLook
 
     public float Speed { get; init; } = 1f;
 
+    [JsonIgnore]
     public bool IsPlain => Equals(Plain);
 
+    [JsonIgnore]
     public Vector4 Colour => new(Tint, Opacity);
 
     public EffectLook Clamped() => new()
