@@ -86,7 +86,7 @@ internal sealed partial class BorrowedLooks(IDataManager data, IPluginLog log)
 
             var built = LookCatalogue.Build(
                 zones,
-                file => EnvSetFile.Read(data.GetFile(file)?.Data ?? []).Select(section => section.WeatherId).ToArray(),
+                file => EnvSetFile.Read(data.GetFile(file)?.Data ?? []),
                 weather => weathers.GetRowOrDefault(weather)?.Name.ExtractText());
             catalogue = built;
             log.Information("Found {Looks} looks to borrow in {Zones} zones", built.Looks.Count, zones.Count);
