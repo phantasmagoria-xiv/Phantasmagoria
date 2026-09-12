@@ -9,6 +9,7 @@ internal enum EffectSource
     Status,
     GroundMarker,
     Common,
+    Zone,
 }
 
 internal sealed record EffectEntry(EffectSource Source, EffectLabel Label, string Path)
@@ -20,10 +21,11 @@ internal sealed class EffectCatalogue
 {
     private readonly IDataManager data;
     private readonly IPluginLog log;
+    private readonly Lock gate = new();
     private volatile Shelf shelf;
     private int namingHasBegun;
 
-    public EffectCatalogue(IDataManager data, IPluginLog log)
+    public EffectCatalogue(IDataManager data, IPluginLog log, ZoneEffects zones)
     {
         this.data = data;
         this.log = log;
@@ -50,9 +52,10 @@ internal sealed class EffectCatalogue
             .Select(file => new EffectEntry(EffectSource.Common, new EffectLabel(file), CommonEffectPath(file)));
 
         shelf = new Shelf([.. fromStatuses, .. fromGroundMarkers, .. fromCommon], revision: 0);
+        zones.Read(found => Restock(entries => [.. entries, .. found.Select(effect => new EffectEntry(EffectSource.Zone, ZoneEffectLabel.Of(effect.Path, effect.Zones), effect.Path))]));
     }
 
-    // Goes up once the effects have been given their names, so that whoever listed them before can list them again.
+    // Goes up as the effects are given their names and the zones' effects arrive, so that whoever listed them before can list them again.
     public int Revision => shelf.Revision;
 
     public int CountFrom(EffectSource source) => shelf.Entries.Count(entry => entry.Source == source);
@@ -93,20 +96,28 @@ internal sealed class EffectCatalogue
         try
         {
             var users = new EffectUsers(data);
-            shelf = new Shelf(
-                [
-                    .. shelf.Entries.Select(entry => entry.Source switch
-                    {
-                        EffectSource.GroundMarker => entry with { Label = users.GroundMarker(entry.Label.FileName) },
-                        EffectSource.Common => entry with { Label = users.CommonEffect(entry.Label.FileName) },
-                        _ => entry,
-                    }),
-                ],
-                revision: 1);
+            Restock(entries =>
+            [
+                .. entries.Select(entry => entry.Source switch
+                {
+                    EffectSource.GroundMarker => entry with { Label = users.GroundMarker(entry.Label.FileName) },
+                    EffectSource.Common => entry with { Label = users.CommonEffect(entry.Label.FileName) },
+                    _ => entry,
+                }),
+            ]);
         }
         catch (Exception problem)
         {
             log.Warning(problem, "The effects could not be named, so they keep their file names.");
+        }
+    }
+
+    // Naming and the zones' effects arrive on their own threads, each changing what the other may have just changed.
+    private void Restock(Func<EffectEntry[], EffectEntry[]> change)
+    {
+        lock (gate)
+        {
+            shelf = new Shelf(change(shelf.Entries), shelf.Revision + 1);
         }
     }
 

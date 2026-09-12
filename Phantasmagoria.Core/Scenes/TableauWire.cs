@@ -401,7 +401,7 @@ public static class TableauWire
                 Transform = new Wire.Transform { Position = ToWire(effect.Position) },
                 Effect = new Wire.Effect
                 {
-                    Source = named.Family == EffectFamily.GroundMarker ? Wire.EffectSource.GroundMarker : Wire.EffectSource.Common,
+                    Source = SourceOf(named.Family),
                     Name = named.Name,
                 },
             })))
@@ -410,13 +410,12 @@ public static class TableauWire
     private static SceneEffect? EffectFrom(Wire.Entity entity)
     {
         if (entity.Effect is not { } effect
-            || effect.Source is not (Wire.EffectSource.Common or Wire.EffectSource.GroundMarker)
-            || !EffectName.IsPlain(effect.Name))
+            || FamilyOf(effect.Source) is not { } family
+            || !EffectName.IsPlain(family, effect.Name))
         {
             return null;
         }
 
-        var family = effect.Source == Wire.EffectSource.GroundMarker ? EffectFamily.GroundMarker : EffectFamily.Common;
         return new SceneEffect(GuidFrom(entity.Id), new EffectName(family, effect.Name).Path, FromWire(entity.Transform.Position), GroupOf(entity))
         {
             Motion = PerformanceWire.MotionOf(entity),
@@ -425,6 +424,21 @@ public static class TableauWire
             Note = NoteOf(entity),
         };
     }
+
+    private static Wire.EffectSource SourceOf(EffectFamily family) => family switch
+    {
+        EffectFamily.GroundMarker => Wire.EffectSource.GroundMarker,
+        EffectFamily.Zone => Wire.EffectSource.Zone,
+        _ => Wire.EffectSource.Common,
+    };
+
+    private static EffectFamily? FamilyOf(Wire.EffectSource source) => source switch
+    {
+        Wire.EffectSource.Common => EffectFamily.Common,
+        Wire.EffectSource.GroundMarker => EffectFamily.GroundMarker,
+        Wire.EffectSource.Zone => EffectFamily.Zone,
+        _ => null,
+    };
 
     private static Wire.Environment ToWire(EnvironmentOverride look)
     {

@@ -6,6 +6,7 @@ public enum EffectFamily
 {
     Common,
     GroundMarker,
+    Zone,
 }
 
 // A shared effect is a family and a name. The file path is always rebuilt locally, so a tableau cannot point at an arbitrary file.
@@ -13,12 +14,18 @@ public readonly partial record struct EffectName(EffectFamily Family, string Nam
 {
     private const string Extension = ".avfx";
 
+    // A zone's effects sit all over the zones' own folders, so a zone effect's name is its path within one of these.
+    private static readonly string[] ZoneRoots = ["bg/", "bgcommon/"];
+
     public string Path => $"{FolderOf(Family)}{Name}{Extension}";
 
     public static EffectName? FromPath(string path) =>
-        Named(EffectFamily.Common, path) ?? Named(EffectFamily.GroundMarker, path);
+        Named(EffectFamily.Common, path) ?? Named(EffectFamily.GroundMarker, path) ?? Named(EffectFamily.Zone, path);
 
     public static bool IsPlain(string name) => PlainName().IsMatch(name);
+
+    public static bool IsPlain(EffectFamily family, string name) =>
+        IsPlain(name) && (family != EffectFamily.Zone || ZoneRoots.Any(root => name.StartsWith(root, StringComparison.Ordinal)));
 
     private static EffectName? Named(EffectFamily family, string path)
     {
@@ -29,11 +36,15 @@ public readonly partial record struct EffectName(EffectFamily Family, string Nam
         }
 
         var name = path[folder.Length..^Extension.Length];
-        return IsPlain(name) ? new EffectName(family, name) : null;
+        return IsPlain(family, name) ? new EffectName(family, name) : null;
     }
 
-    private static string FolderOf(EffectFamily family) =>
-        family == EffectFamily.GroundMarker ? "vfx/omen/eff/" : "vfx/common/eff/";
+    private static string FolderOf(EffectFamily family) => family switch
+    {
+        EffectFamily.GroundMarker => "vfx/omen/eff/",
+        EffectFamily.Zone => string.Empty,
+        _ => "vfx/common/eff/",
+    };
 
     [GeneratedRegex("^[a-z0-9_]+(/[a-z0-9_]+)*$")]
     private static partial Regex PlainName();
