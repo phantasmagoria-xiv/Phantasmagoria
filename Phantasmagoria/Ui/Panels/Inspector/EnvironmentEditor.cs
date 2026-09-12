@@ -487,14 +487,28 @@ internal sealed class EnvironmentEditor(
                     using var row = ImRaii.PushId($"{look.File}/{look.WeatherId}");
                     DrawSwatches(SwatchesOf(look));
                     ImGui.SameLine();
+                    var leftBehind = look.LeftBehind;
+                    if (leftBehind is not null)
+                    {
+                        Kit.Icon(FontAwesomeIcon.Magic);
+                        Kit.Tip(leftBehind);
+                        ImGui.SameLine();
+                    }
+
                     if (ImGui.Selectable(look.Label, look == chosenLook))
                     {
                         chosenLook = look;
                     }
 
-                    Kit.Tip(look.AlsoIn.Count == 0 ? look.Region : $"{look.Region}. Also: {string.Join(", ", look.AlsoIn.Take(6))}");
+                    var where = look.AlsoIn.Count == 0 ? look.Region : $"{look.Region}. Also: {string.Join(", ", look.AlsoIn.Take(6))}";
+                    Kit.Tip(leftBehind is null ? where : $"{where}\n\n{leftBehind}");
                 }
             }
+        }
+
+        if (chosenLook?.LeftBehind is { } leftOut)
+        {
+            Kit.MutedWrapped($"{leftOut} Its effect files: {string.Join(", ", chosenLook.Effects.Select(WeatherEffects.FileNameOf))}.");
         }
 
         var whyNotUse = whyNot ?? (chosenLook is null ? "Choose a look first." : null);
