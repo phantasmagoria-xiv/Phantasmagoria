@@ -17,6 +17,7 @@ public static class TableauCodec
             scene = scene is null ? null : scene with { Cues = Cues.CueLimits.Tidied(scene.Cues) };
             scene = scene?.WithZonesMadeSound();
             scene = scene?.WithPerformanceMadeSound();
+            scene = scene?.WithEffectsMadeSound();
             return scene is not null && SceneBudget.Admits(scene) ? WithLabelsCleaned(scene) : null;
         }
         catch (JsonException)
