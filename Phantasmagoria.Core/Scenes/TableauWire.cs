@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Numerics;
 using Google.Protobuf;
+using Phantasmagoria.Core.Effects;
 using Phantasmagoria.Core.Environment;
 using Phantasmagoria.Core.Furnishings;
 using Phantasmagoria.Core.Lights;
@@ -398,14 +399,48 @@ public static class TableauWire
             ? PerformanceWire.Moving(effect.Motion, Described(effect.Name, effect.Tag, effect.Note, Labelled(effect.Group, new Wire.Entity
             {
                 Id = ToWire(effect.Id),
-                Transform = new Wire.Transform { Position = ToWire(effect.Position) },
-                Effect = new Wire.Effect
+                Transform = TransformOf(effect),
+                Effect = Drawn(effect, new Wire.Effect
                 {
                     Source = SourceOf(named.Family),
                     Name = named.Name,
-                },
+                }),
             })))
             : null;
+
+    private static Wire.Transform TransformOf(SceneEffect effect)
+    {
+        var transform = new Wire.Transform { Position = ToWire(effect.Position) };
+        if (effect.Rotation is { } rotation)
+        {
+            transform.Rotation = ToWire(rotation);
+        }
+
+        if (effect.Drawn.Size != Vector3.One)
+        {
+            transform.Scale = ToWire(effect.Drawn.Size);
+        }
+
+        return transform;
+    }
+
+    // The size rides in the transform, so a look that only resizes sends no look of its own.
+    private static Wire.Effect Drawn(SceneEffect effect, Wire.Effect wire)
+    {
+        var look = effect.Drawn with { Size = Vector3.One };
+        if (!look.IsPlain)
+        {
+            wire.Look = new Wire.EffectLook { Tint = ColourOf(look.Colour), Speed = look.Speed == 1f ? 0f : look.Speed };
+        }
+
+        wire.Playback = effect.Playback switch
+        {
+            EffectPlayback.Hold => Wire.EffectPlayback.Hold,
+            EffectPlayback.OnCue => Wire.EffectPlayback.OnCue,
+            _ => Wire.EffectPlayback.Unspecified,
+        };
+        return wire;
+    }
 
     private static SceneEffect? EffectFrom(Wire.Entity entity)
     {
@@ -418,6 +453,14 @@ public static class TableauWire
 
         return new SceneEffect(GuidFrom(entity.Id), new EffectName(family, effect.Name).Path, FromWire(entity.Transform.Position), GroupOf(entity))
         {
+            Rotation = entity.Transform.Rotation is { } turn ? SceneEffects.UnitTurn(new Quaternion(turn.X, turn.Y, turn.Z, turn.W)) : null,
+            Look = LookOf(effect, entity.Transform.Scale),
+            Playback = effect.Playback switch
+            {
+                Wire.EffectPlayback.Hold => EffectPlayback.Hold,
+                Wire.EffectPlayback.OnCue => EffectPlayback.OnCue,
+                _ => EffectPlayback.Loop,
+            },
             Motion = PerformanceWire.MotionOf(entity),
             Name = NameOf(entity),
             Tag = TagOf(entity),
@@ -439,6 +482,21 @@ public static class TableauWire
         Wire.EffectSource.Zone => EffectFamily.Zone,
         _ => null,
     };
+
+    // Unset parts draw as the game does: white and opaque, at the usual speed and size.
+    private static EffectLook? LookOf(Wire.Effect effect, Wire.Vec3? scale)
+    {
+        static float OrOne(float value) => value == 0f ? 1f : value;
+        var tint = effect.Look?.Tint is { } colour ? FromWire(colour) : Vector4.One;
+        var look = new EffectLook
+        {
+            Tint = new Vector3(tint.X, tint.Y, tint.Z),
+            Opacity = tint.W,
+            Size = scale is null ? Vector3.One : new Vector3(OrOne(scale.X), OrOne(scale.Y), OrOne(scale.Z)),
+            Speed = OrOne(effect.Look?.Speed ?? 0f),
+        }.Clamped();
+        return look.IsPlain ? null : look;
+    }
 
     private static Wire.Environment ToWire(EnvironmentOverride look)
     {

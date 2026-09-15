@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Numerics;
+using Phantasmagoria.Core.Effects;
 using Phantasmagoria.Core.Lights;
 
 namespace Phantasmagoria.Core.Scenes;
@@ -67,7 +68,27 @@ public sealed class ShowingLimiter
             limited = limited with { Lights = limited.Lights.ConvertAll(item => item.Shadows == LightShadows.None ? item : item with { Shadows = LightShadows.None }) };
         }
 
+        if (Limits.LargestEffects < EffectLook.LargestSize || Limits.BrightestEffects < EffectLook.BrightestTint)
+        {
+            limited = limited with { Effects = limited.Effects.ConvertAll(Toned) };
+        }
+
         return limited;
+    }
+
+    private SceneEffect Toned(SceneEffect effect)
+    {
+        if (effect.Look is not { } look)
+        {
+            return effect;
+        }
+
+        var toned = look with
+        {
+            Size = Vector3.Min(look.Size, new Vector3(Limits.LargestEffects)),
+            Tint = Vector3.Min(look.Tint, new Vector3(Limits.BrightestEffects)),
+        };
+        return toned == look ? effect : effect with { Look = toned };
     }
 
     private void Choose(Scene admitted, Vector3? viewer)

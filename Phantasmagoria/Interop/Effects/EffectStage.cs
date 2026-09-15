@@ -1,4 +1,3 @@
-using System.Numerics;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using Phantasmagoria.Core.Capabilities;
@@ -21,6 +20,9 @@ internal sealed unsafe class EffectStage : ISceneStage
         public SceneEffect Effect { get; set; } = effect;
 
         public long Turn { get; set; } = turn;
+
+        // The cue firings already seen, so only a firing after this one plays it again.
+        public int Shots { get; set; } = effect.Shots;
 
         public nint Address { get; set; }
     }
@@ -121,12 +123,7 @@ internal sealed unsafe class EffectStage : ISceneStage
                 continue;
             }
 
-            var moved = playing.Effect.Position != effect.Position;
-            playing.Effect = effect;
-            if (moved && visible)
-            {
-                Restart(playing);
-            }
+            Change(playing, effect);
         }
     }
 
@@ -141,7 +138,7 @@ internal sealed unsafe class EffectStage : ISceneStage
         var restarted = false;
         foreach (var playing in effects.Values)
         {
-            var turn = EffectLoop.TurnAt(seconds, PeriodOf(playing.Effect.Path));
+            var turn = playing.Effect.Playback == EffectPlayback.Loop ? EffectLoop.TurnAt(seconds, PeriodOf(playing.Effect.Path)) : playing.Turn;
             if (turn != playing.Turn)
             {
                 playing.Turn = turn;
@@ -150,7 +147,7 @@ internal sealed unsafe class EffectStage : ISceneStage
             }
             else if (playing.Address != 0 && playing.Effect.Motion is { Moves: true } motion)
             {
-                var standing = motion.At(Placement.At(playing.Effect.Position), Show.Tempo, seconds);
+                var standing = motion.At(Resting(playing.Effect), Show.Tempo, seconds);
                 var effect = (VfxObject*)playing.Address;
                 effect->Position = standing.Position;
                 effect->Rotation = standing.Rotation;
@@ -176,7 +173,10 @@ internal sealed unsafe class EffectStage : ISceneStage
             if (shouldBeVisible)
             {
                 playing.Turn = TurnNow(playing.Effect.Path);
-                Start(playing);
+                if (playing.Effect.Playback != EffectPlayback.OnCue)
+                {
+                    Start(playing);
+                }
             }
             else
             {
@@ -216,7 +216,7 @@ internal sealed unsafe class EffectStage : ISceneStage
 
         detacher.Track(effect.Path);
         var playing = new Playing(effect, TurnNow(effect.Path));
-        if (visible)
+        if (visible && effect.Playback != EffectPlayback.OnCue)
         {
             Start(playing);
             if (playing.Address == 0)
@@ -230,6 +230,61 @@ internal sealed unsafe class EffectStage : ISceneStage
         }
 
         effects[effect.Id] = playing;
+    }
+
+    // Colour, opacity, turn and speed take on a playing effect; a new size or place needs it played again.
+    private void Change(Playing playing, SceneEffect effect)
+    {
+        var before = playing.Effect;
+        var fired = effect.Playback == EffectPlayback.OnCue && effect.Shots > playing.Shots;
+        playing.Effect = effect;
+        playing.Shots = effect.Shots;
+        if (!visible)
+        {
+            return;
+        }
+
+        if (effect.Playback != before.Playback)
+        {
+            playing.Turn = TurnNow(effect.Path);
+            if (effect.Playback == EffectPlayback.OnCue)
+            {
+                Stop(playing);
+            }
+            else
+            {
+                Start(playing);
+            }
+        }
+
+        if (fired || (playing.Address != 0 && (before.Position != effect.Position || before.Drawn.Size != effect.Drawn.Size)))
+        {
+            Restart(playing);
+            return;
+        }
+
+        if (playing.Address == 0)
+        {
+            return;
+        }
+
+        var drawn = (VfxObject*)playing.Address;
+        if (before.Drawn.Colour != effect.Drawn.Colour)
+        {
+            drawn->Color = effect.Drawn.Colour;
+        }
+
+        if (before.Drawn.Speed != effect.Drawn.Speed)
+        {
+            drawn->Speed = effect.Drawn.Speed;
+        }
+
+        if (before.Turn != effect.Turn || before.Motion != effect.Motion)
+        {
+            var standing = Standing(effect);
+            drawn->Position = standing.Position;
+            drawn->Rotation = standing.Rotation;
+        }
     }
 
     private long TurnNow(string path) => EffectLoop.TurnAt(Show.Seconds, PeriodOf(path));
@@ -262,9 +317,12 @@ internal sealed unsafe class EffectStage : ISceneStage
 
         effect->Update(0f);
         var standing = Standing(playing.Effect);
+        var drawn = playing.Effect.Drawn;
         effect->Position = standing.Position;
         effect->Rotation = standing.Rotation;
-        effect->Scale = Vector3.One;
+        effect->Scale = drawn.Size;
+        effect->Color = drawn.Colour;
+        effect->Speed = drawn.Speed;
         effect->SomeFlags &= unchecked((byte)~WaitingToPlay);
         if (play(effect, 0f, WholeEffect) == null)
         {
@@ -272,6 +330,9 @@ internal sealed unsafe class EffectStage : ISceneStage
             return;
         }
 
+        // Set again once playing, where colour is known to take hold.
+        effect->Color = drawn.Colour;
+        effect->Speed = drawn.Speed;
         playing.Address = (nint)effect;
     }
 
@@ -288,9 +349,12 @@ internal sealed unsafe class EffectStage : ISceneStage
 
     private Placement Standing(SceneEffect effect)
     {
-        var rest = Placement.At(effect.Position);
+        var rest = Resting(effect);
         return effect.Motion is { Moves: true } motion ? motion.At(rest, Show.Tempo, Show.Seconds) : rest;
     }
+
+    // A motion turns the effect on from the turn it was placed with.
+    private static Placement Resting(SceneEffect effect) => Placement.At(effect.Position) with { Rotation = effect.Turn };
 
     private static void Release(VfxObject* effect)
     {
