@@ -172,7 +172,8 @@ internal sealed class LanternLink : IDisposable
         announcements.Forget();
     }
 
-    public void BeginLinking(string name)
+    // The character being played goes with the request, so approving it on the website links the device and adds the character at once.
+    public void BeginLinking(string name, string nickname = "")
     {
         if (State != LinkState.Unlinked)
         {
@@ -182,7 +183,7 @@ internal sealed class LanternLink : IDisposable
         linking = CancellationTokenSource.CreateLinkedTokenSource(disposal.Token);
         State = LinkState.AwaitingApproval;
         var cancellation = linking.Token;
-        Run(() => LinkAsync(name, cancellation));
+        Run(() => LinkAsync(name, nickname, cancellation));
     }
 
     public void Unlink()
@@ -346,11 +347,11 @@ internal sealed class LanternLink : IDisposable
         return (connection, new LanternClient(connection, () => DateTimeOffset.UtcNow) { RefreshSecret = settings.RefreshSecret, Character = character });
     }
 
-    private async Task LinkAsync(string name, CancellationToken cancellation)
+    private async Task LinkAsync(string name, string nickname, CancellationToken cancellation)
     {
         try
         {
-            var started = await client.StartLinkAsync(name, cancellation);
+            var started = await client.StartLinkAsync(name, nickname, cancellation);
             CodeToApprove = started.UserCode;
             ApprovalPage = WebPageOrNothing(started.ApproveAt);
             OpenApprovalPage();

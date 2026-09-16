@@ -26,7 +26,7 @@ public enum SetupOffer
 }
 
 // What setup can see of the player's standing with Lantern. Null is what Lantern has not answered yet.
-// A linked device says the account is verified: the website asks for proof of a character on the Lodestone before it approves a link.
+// A linked device says the account is verified: a link is approved only with the character being played, or for an account verified on the Lodestone.
 public sealed record SetupFacts(bool IsLinked, bool? CharacterIsAdded)
 {
     public static readonly SetupFacts Unlinked = new(false, null);
