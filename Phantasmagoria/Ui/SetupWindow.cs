@@ -276,8 +276,10 @@ internal sealed class SetupWindow : ThemedWindow
     {
         ImGui.TextWrapped("Venue hosts change how their house and yard look, for guests who opt in. \"/phantasm off\" hides it all at once.");
         ImGui.Spacing();
-        ImGui.TextWrapped("First, link this device to your Lantern account. Lantern is the Phantasmagoria server. The button opens the Phantasmagoria website in your browser. Sign in with Discord and approve the code shown here. You never type a password into the game.");
-        Kit.MutedWrapped("The first time, the website also asks you to prove one character is yours on the Lodestone.");
+        ImGui.TextWrapped("First, link this device to your Lantern account. Lantern is the Phantasmagoria server. The button opens the Phantasmagoria website in your browser. Sign in with Discord and press Link. You never type a password into the game.");
+        Kit.MutedWrapped(link.IsPlayingACharacter
+            ? "The character you're playing is added to your account as you link. Nothing else is needed: no Lodestone, no codes to paste."
+            : "Log in to a character first, so it's added to your account as you link.");
         ImGui.Spacing();
         DrawPenumbra();
         ImGui.Spacing();
@@ -308,14 +310,14 @@ internal sealed class SetupWindow : ThemedWindow
         }
         else
         {
-            ImGui.TextWrapped("The approval page is open in your browser. Sign in and approve this code:");
+            ImGui.TextWrapped("In the browser, sign in, check it shows this code and press Link:");
             ImGui.Spacing();
             ImGui.SetWindowFontScale(1.8f);
             ImGui.TextColored(Palette.Accent, code);
             ImGui.SetWindowFontScale(1f);
             ImGui.Spacing();
-            Row(null, "Waiting for you to approve it in the browser… This step moves on by itself once you do.");
-            Kit.MutedWrapped("Browser didn't open? Press \"Open the approval page\", or type the code under Devices on the Phantasmagoria website.");
+            Row(null, "Waiting for approval in the browser…");
+            Kit.MutedWrapped("No browser? Press \"Open the approval page\", or enter the code under Devices on the website. Never approve a code someone sent you.");
             ImGui.Spacing();
             if (Kit.IconTextButton(FontAwesomeIcon.Copy, "Copy the code"))
             {
