@@ -49,6 +49,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly LanternLink lantern;
     private static readonly TimeSpan EstateReadingInterval = TimeSpan.FromSeconds(30);
     private readonly IPlayerState playerState;
+    private readonly IObjectTable objects;
     private ulong vouchingAs;
     private bool hasVouched;
     private DateTime? lookedForEstatesAt;
@@ -102,6 +103,7 @@ public sealed class Plugin : IDalamudPlugin
         this.framework = framework;
         this.chat = chat;
         this.playerState = playerState;
+        this.objects = objects;
 
         var capabilities = new CapabilityRegistry();
         var director = new EnvironmentDirector();
@@ -305,7 +307,7 @@ public sealed class Plugin : IDalamudPlugin
     private void TellLanternWhereWeAre(IFramework _)
     {
         using var timed = FrameClock.Measure("Lantern");
-        lantern.Notice(liveState.Location, playerState.ContentId);
+        lantern.Notice(liveState.Location, playerState.ContentId, LocalAccount.Of(objects));
         lantern.KeepAnnouncementsCurrent(announcement => chat.Print(AnnouncementBanner.ChatLine(announcement)));
         VouchForTheHousesOfThisCharacter();
         suite.Setup.OfferOnFirstRun();
