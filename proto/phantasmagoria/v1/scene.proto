@@ -69,6 +69,34 @@ message Environment {
   Particles particles = 10;
   Wind wind = 11;
   Grade grade = 12;
+  WeatherEffects weather_effects = 13;
+  // Where the look was taken from, for hosts. Nothing about drawing it depends on this.
+  LookSource source = 14;
+}
+
+// Played by each guest's own weather renderer. A slot names a file in the game's weather effect folder
+// (bgcommon/nature/vfx/eff/) by its name alone, without the extension. An empty name is no effect.
+message WeatherEffects {
+  WeatherEffectSlot near = 1;
+  WeatherEffectSlot far = 2;
+  float fade_seconds = 3;
+  bool hidden_under_roofs = 4;
+  Color flash_color = 5;
+  float flash_rate = 6;
+}
+
+message WeatherEffectSlot {
+  string name = 1;
+  // Alpha is the opacity. Unset is white and opaque.
+  Color tint = 2;
+  // 0 means 1.
+  float size = 3;
+}
+
+message LookSource {
+  string file = 1;
+  uint32 weather_id = 2;
+  optional float hour = 3;
 }
 
 message Fog {
