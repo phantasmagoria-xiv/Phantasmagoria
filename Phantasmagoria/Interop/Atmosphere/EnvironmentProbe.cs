@@ -15,6 +15,7 @@ internal sealed unsafe class EnvironmentProbe
     private readonly byte[] real = new byte[StateSize];
     private readonly byte[] directed = new byte[StateSize];
     private List<StatePoke> pokes = [];
+    private long blends;
 
     public byte[] Real
     {
@@ -31,6 +32,9 @@ internal sealed unsafe class EnvironmentProbe
         get { lock (gate) return pokes; }
         set { lock (gate) pokes = [.. value]; }
     }
+
+    // Frames on which the game blended into the rendered state rather than copied it; counted in debug builds only.
+    public long Blends => Interlocked.Read(ref blends);
 
     public IReadOnlyList<CopyRoute> Routes
     {
@@ -55,6 +59,8 @@ internal sealed unsafe class EnvironmentProbe
             routes[route] = routes.GetValueOrDefault(route) + 1;
         }
     }
+
+    public void CountBlend() => Interlocked.Increment(ref blends);
 
     public void ObserveReal(EnvState* destination)
     {

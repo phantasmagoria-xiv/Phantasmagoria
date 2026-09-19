@@ -59,7 +59,10 @@ internal sealed unsafe class EnvironmentStateHook : IDisposable
     // What the grade guard last let through, for debugging.
     public GradeLook? GradeShown => gradeGuard.Shown;
 
-    public void Dispose() => hook?.Dispose();
+    public void Dispose()
+    {
+        hook?.Dispose();
+    }
 
     private nint DirectAfterGameCopy(EnvState* destination, EnvState* source)
     {
