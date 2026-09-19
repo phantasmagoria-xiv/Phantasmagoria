@@ -15,7 +15,8 @@ namespace Phantasmagoria.Core.Environment.Borrowed;
 // The particle textures are one list in the game, the same in every zone: snow at 1, an entry with no file at 2, and
 // dust_001 to dust_011 from 3. A dust key's sprite counts from that empty entry: 1 is dust_001, the pink petals of
 // Floracane and Eternal Bliss, 5 is dust_005, the embers of Heat Waves and Subterrain, and 0 is the entry with no file.
-// A weather's effect files are not carried: the game plays them for that weather in that zone, not from anything here.
+// A weather's effect files are not carried: the game plays them from two slots of its environment state, which a look's
+// channels do not reach (WeatherEffects.At says what those slots hold).
 public static class BorrowedLook
 {
     public const uint SnowTexture = 1;
@@ -48,7 +49,7 @@ public static class BorrowedLook
     public static uint? DustTextureOf(uint sprite) => sprite <= LastDustTexture - FirstDustTexture + 1 ? FirstDustTexture - 1 + sprite : null;
 
     // The keys either side of the hour and how far between them it falls. A lone key holds all day.
-    private static TResult? At<TKey, TResult>(IReadOnlyList<TKey> keys, float hour, Func<TKey, float> time, Func<TKey, TKey, float, TResult> blend)
+    internal static TResult? At<TKey, TResult>(IReadOnlyList<TKey> keys, float hour, Func<TKey, float> time, Func<TKey, TKey, float, TResult> blend)
         where TResult : struct
     {
         if (keys.Count == 0)

@@ -55,6 +55,14 @@ public readonly record struct StarKey(
 
 public readonly record struct FogKey(float Time, EnvColour Colour, float Distance, float Thickness, float Opacity);
 
+// One of an effect key's two places: an effect file (empty for none), the tint the game gives it and its size.
+public readonly record struct EffectSlot(string Path, EnvColour Tint, float Scale);
+
+// A key of a weather's effect timeline as the game reads it: the effect left at the zone's origin and the one kept on
+// the camera, how many seconds a change of file fades over, which of the camera's two sky tests (1 or 2, 0 for none)
+// the camera's effect fades by, and the sky's lightning flashes, a colour and how often.
+public readonly record struct EffectKey(float Time, EffectSlot Far, EffectSlot Near, float FadeSeconds, uint Cover, EnvColour Flash, float FlashRate);
+
 // One weather's section of an environment file: its timelines over the day, each in order of time, and the effect
 // files its effect timeline plays, in the order they first appear.
 public sealed record EnvWeather(
@@ -69,7 +77,10 @@ public sealed record EnvWeather(
     IReadOnlyList<FilterKey> Filter,
     IReadOnlyList<StarKey> Stars,
     IReadOnlyList<FogKey> Fog,
-    IReadOnlyList<string> Effects);
+    IReadOnlyList<string> Effects)
+{
+    public IReadOnlyList<EffectKey> EffectKeys { get; init; } = [];
+}
 
 // Reads a zone's environment file (.envb): an ENVS block of sections, one per weather, each a list of timelines by
 // kind, each a table of keyframe offsets. Every keyframe begins with its time of day in seconds and keeps its colours
@@ -164,6 +175,7 @@ public static class EnvSetFile
         var stars = new List<StarKey>();
         var fog = new List<FogKey>();
         var effects = new List<(float Time, string Path)>();
+        var effectKeys = new List<EffectKey>();
 
         for (var index = 0; index < timelineCount; index++)
         {
@@ -209,7 +221,10 @@ public static class EnvSetFile
                         fog.Add(Fog(file, start));
                         break;
                     case Kind.Effect:
-                        effects.AddRange(Effects(file, start));
+                        var paths = Effects(file, start);
+                        var effectKey = EffectKeyAt(file, start, paths);
+                        effects.AddRange(paths.Where(path => path.Length > 0).Select(path => (effectKey.Time, path)));
+                        effectKeys.Add(effectKey);
                         break;
                 }
             }
@@ -227,7 +242,10 @@ public static class EnvSetFile
             InTimeOrder(filter, key => key.Time),
             InTimeOrder(stars, key => key.Time),
             InTimeOrder(fog, key => key.Time),
-            [.. effects.OrderBy(effect => effect.Time).Select(effect => effect.Path).Distinct(StringComparer.OrdinalIgnoreCase)]);
+            [.. effects.OrderBy(effect => effect.Time).Select(effect => effect.Path).Distinct(StringComparer.OrdinalIgnoreCase)])
+        {
+            EffectKeys = InTimeOrder(effectKeys, key => key.Time),
+        };
     }
 
     private static LightingKey Lighting(ReadOnlySpan<byte> file, int at)
@@ -298,9 +316,8 @@ public static class EnvSetFile
     }
 
     // A table of paths, each an offset from the table's start. An empty slot points at an empty string.
-    private static IEnumerable<(float Time, string Path)> Effects(ReadOnlySpan<byte> file, int at)
+    private static List<string> Effects(ReadOnlySpan<byte> file, int at)
     {
-        var time = Time(file, at);
         var table = at + Signed(file, at + 0x04);
         var count = Signed(file, at + 0x08);
         if (count is < 0 or > MostEffectsAKey)
@@ -308,17 +325,24 @@ public static class EnvSetFile
             throw new FormatException();
         }
 
-        var paths = new List<(float, string)>();
+        var paths = new List<string>(count);
         for (var slot = 0; slot < count; slot++)
         {
-            if (PathAt(file, table + Signed(file, table + (slot * sizeof(int)))) is { Length: > 0 } path)
-            {
-                paths.Add((time, path));
-            }
+            paths.Add(PathAt(file, table + Signed(file, table + (slot * sizeof(int)))));
         }
 
         return paths;
     }
+
+    // The game keeps the first two slots (ffxiv_dx11 0x140082470, which reads the rest of the key the same way).
+    private static EffectKey EffectKeyAt(ReadOnlySpan<byte> file, int at, List<string> paths) => new(
+        Time(file, at),
+        new EffectSlot(paths.ElementAtOrDefault(0) ?? string.Empty, ColourAt(file, at, 0x0C), Number(file, at + 0x28)),
+        new EffectSlot(paths.ElementAtOrDefault(1) ?? string.Empty, ColourAt(file, at, 0x10), Number(file, at + 0x2C)),
+        Number(file, at + 0x18),
+        Unsigned(file, at + 0x14),
+        ColourAt(file, at, 0x20),
+        Number(file, at + 0x24));
 
     private static string PathAt(ReadOnlySpan<byte> file, int at)
     {

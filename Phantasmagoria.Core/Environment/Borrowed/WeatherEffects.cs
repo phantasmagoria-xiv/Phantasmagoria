@@ -1,11 +1,28 @@
+using System.Numerics;
+
 namespace Phantasmagoria.Core.Environment.Borrowed;
 
 // What a weather's effect files show, in words a host would use, and what a borrowed look leaves behind because of
-// them. Every effect a weather plays is an ordinary file under bgcommon/nature/vfx/eff/, the same in every zone, but
-// the game plays it only for that weather in that zone, so it can come along only as an effect placed in the scene.
+// them. Every effect a weather plays is an ordinary file under bgcommon/nature/vfx/eff/, the same in every zone. The
+// game does not place them: its environment state holds two effect slots, sampled from the weather's effect timeline
+// for the hour, and its environment renderer plays whatever files those slots name, one where the zone's origin is and
+// one kept on the camera, fading between files as they change. The borrowed look does not fill those slots yet.
 public static class WeatherEffects
 {
     private const string Folder = "bgcommon/nature/vfx/eff/";
+
+    // What the slots hold at an hour, as the game samples them: the files, fade, sky test and flashes of the key in
+    // force, and the tints and sizes blended toward the next key, round midnight if need be.
+    public static EffectKey? At(EnvWeather weather, float daySeconds)
+    {
+        var hour = TimeOfDay.Wrap(daySeconds);
+        return BorrowedLook.At(weather.EffectKeys, hour, key => key.Time, (one, other, share) => one with
+        {
+            Time = hour,
+            Far = Blended(one.Far, other.Far, share),
+            Near = Blended(one.Near, other.Near, share),
+        });
+    }
 
     // By the four letters after the family prefix (we_, ce_): we_bolt04f_o is lightning. Only the ones that are plain
     // from the files are named.
@@ -63,6 +80,12 @@ public static class WeatherEffects
             : $"its {Listed(look.Effects.Any(effect => NameOf(effect) is null) ? [.. named, "more"] : named)} {(look.Effects.Count == 1 ? "as an effect" : "as effects")}";
         return $"{look.Zone} plays {what} with this weather, which can't come with the look.";
     }
+
+    private static EffectSlot Blended(EffectSlot one, EffectSlot other, float share) => one with
+    {
+        Tint = new EnvColour(Vector3.Lerp(one.Tint.Lit, other.Tint.Lit, share), one.Tint.Alpha, 1f),
+        Scale = float.Lerp(one.Scale, other.Scale, share),
+    };
 
     private static string Listed(IReadOnlyList<string> words) => words.Count switch
     {
