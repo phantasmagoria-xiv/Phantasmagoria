@@ -14,6 +14,7 @@ internal sealed unsafe class EffectStage : ISceneStage
     private const string Pool = "Client.System.Scheduler.Instance.VfxObject";
     private const byte WaitingToPlay = 0x08;
     private const uint WholeEffect = uint.MaxValue;
+    private const long SettleMs = 200;
 
     private sealed class Playing(SceneEffect effect, long turn)
     {
@@ -25,6 +26,9 @@ internal sealed unsafe class EffectStage : ISceneStage
         public int Shots { get; set; } = effect.Shots;
 
         public nint Address { get; set; }
+
+        // When a dragged size or speed last changed, so the effect plays again once, after the slider rests.
+        public long? RestartAfterMs { get; set; }
     }
 
     private readonly CapabilityRegistry capabilities;
@@ -139,7 +143,15 @@ internal sealed unsafe class EffectStage : ISceneStage
         foreach (var playing in effects.Values)
         {
             var turn = playing.Effect.Playback == EffectPlayback.Loop ? EffectLoop.TurnAt(seconds, PeriodOf(playing.Effect.Path)) : playing.Turn;
-            if (turn != playing.Turn)
+            if (playing.RestartAfterMs is { } due && Environment.TickCount64 >= due)
+            {
+                playing.RestartAfterMs = null;
+                if (playing.Address != 0)
+                {
+                    Restart(playing);
+                }
+            }
+            else if (turn != playing.Turn)
             {
                 playing.Turn = turn;
                 Restart(playing);
@@ -232,7 +244,7 @@ internal sealed unsafe class EffectStage : ISceneStage
         effects[effect.Id] = playing;
     }
 
-    // Colour, opacity, turn and speed take on a playing effect; a new size or place needs it played again.
+    // Colour, opacity and turn take on a playing effect; a new place plays it again, and a new size or speed once it settles.
     private void Change(Playing playing, SceneEffect effect)
     {
         var before = playing.Effect;
@@ -257,10 +269,16 @@ internal sealed unsafe class EffectStage : ISceneStage
             }
         }
 
-        if (fired || (playing.Address != 0 && (before.Position != effect.Position || before.Drawn.Size != effect.Drawn.Size)))
+        if (fired || (playing.Address != 0 && before.Position != effect.Position))
         {
+            playing.RestartAfterMs = null;
             Restart(playing);
             return;
+        }
+
+        if (before.Drawn.Size != effect.Drawn.Size || before.Drawn.Speed != effect.Drawn.Speed)
+        {
+            playing.RestartAfterMs = Environment.TickCount64 + SettleMs;
         }
 
         if (playing.Address == 0)
@@ -272,11 +290,6 @@ internal sealed unsafe class EffectStage : ISceneStage
         if (before.Drawn.Colour != effect.Drawn.Colour)
         {
             drawn->Color = effect.Drawn.Colour;
-        }
-
-        if (before.Drawn.Speed != effect.Drawn.Speed)
-        {
-            drawn->Speed = effect.Drawn.Speed;
         }
 
         if (before.Turn != effect.Turn || before.Motion != effect.Motion)
@@ -330,7 +343,7 @@ internal sealed unsafe class EffectStage : ISceneStage
             return;
         }
 
-        // Set again once playing, where colour is known to take hold.
+        // Set again once playing, where colour is known to take hold. Size and speed only take at the start, so changing them restarts the effect.
         effect->Color = drawn.Colour;
         effect->Speed = drawn.Speed;
         playing.Address = (nint)effect;

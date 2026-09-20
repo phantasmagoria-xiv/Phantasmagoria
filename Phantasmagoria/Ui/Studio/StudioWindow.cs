@@ -109,47 +109,44 @@ internal sealed class StudioWindow : ThemedWindow
         }
     }
 
+    // A pill over the world rather than a row in the window, so placing never moves what is under the pointer.
     private void DrawPlacingBanner()
     {
         var placement = bench.Placement;
         if (!placement.IsArmed)
         {
+            placement.Banner = null;
             return;
         }
 
-        var padding = ImGui.GetStyle().FramePadding;
-        var corner = ImGui.GetCursorScreenPos();
-        var size = new Vector2(ImGui.GetContentRegionAvail().X, ImGui.GetFrameHeight() + padding.Y * 2f);
-        var canvas = ImGui.GetWindowDrawList();
-        var rounding = Kit.Scaled(4f);
-        canvas.AddRectFilled(corner, corner + size, Palette.Packed(Palette.Faded(Palette.Accent, 0.18f)), rounding);
-        canvas.AddRect(corner, corner + size, Palette.Packed(Palette.Accent), rounding);
-
-        var stopWidth = Kit.ButtonWidth("Stop");
-        var what = $"Placing {placement.Label}: click in the world to place one";
-        ImGui.SetCursorScreenPos(corner + padding);
-        ImGui.AlignTextToFramePadding();
-        Kit.Icon(FontAwesomeIcon.HandPointer, Palette.Accent);
-        ImGui.SameLine();
-        var room = ImGui.GetContentRegionAvail().X - stopWidth - padding.X * 2f;
-        ImGui.TextUnformatted(Kit.Fitted(what, room));
-        ImGui.SameLine();
-        var left = ImGui.GetContentRegionAvail().X - stopWidth - padding.X - ImGui.GetStyle().ItemSpacing.X;
-        if (left >= ImGui.CalcTextSize(PlacementTool.HowToStop).X)
+        var screen = ImGui.GetMainViewport();
+        ImGui.SetNextWindowPos(screen.WorkPos + new Vector2(screen.WorkSize.X / 2f, Kit.Scaled(56f)), ImGuiCond.Always, new Vector2(0.5f, 0f));
+        using var fill = ImRaii.PushColor(ImGuiCol.WindowBg, Palette.Faded(Palette.Base, 0.92f));
+        using var edge = ImRaii.PushColor(ImGuiCol.Border, Palette.Accent);
+        using var round = ImRaii.PushStyle(ImGuiStyleVar.WindowRounding, Kit.Scaled(8f));
+        using var line = ImRaii.PushStyle(ImGuiStyleVar.WindowBorderSize, 1f);
+        if (ImGui.Begin("##phantasmagoria-placing-banner", BannerChrome))
         {
+            ImGui.AlignTextToFramePadding();
+            Kit.Icon(FontAwesomeIcon.HandPointer, Palette.Accent);
+            ImGui.SameLine();
+            ImGui.TextUnformatted($"Placing {placement.Label}: click to place");
+            ImGui.SameLine();
             Kit.Muted(PlacementTool.HowToStop);
             ImGui.SameLine();
+            if (Kit.Button("Stop", PlacementTool.HowToStop))
+            {
+                bench.StopPlacing();
+            }
+
+            placement.Banner = (ImGui.GetWindowPos(), ImGui.GetWindowPos() + ImGui.GetWindowSize());
         }
 
-        ImGui.SetCursorScreenPos(new Vector2(corner.X + size.X - stopWidth - padding.X, corner.Y + padding.Y));
-        if (Kit.Button("Stop", PlacementTool.HowToStop))
-        {
-            bench.StopPlacing();
-        }
-
-        ImGui.SetCursorScreenPos(new Vector2(corner.X, corner.Y + size.Y));
-        ImGui.Dummy(new Vector2(size.X, 0f));
+        ImGui.End();
     }
+
+    private const ImGuiWindowFlags BannerChrome = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoSavedSettings
+        | ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoDocking;
 
     private void DrawBody(Vector2 body)
     {
