@@ -79,7 +79,7 @@ internal sealed class TimelinePanel(
             Kit.EmptyState(
                 FontAwesomeIcon.Film,
                 "No cue to show",
-                "A cue is a timed change that plays for everyone here at once. Make one with the plus button above, then add tracks for the lights, furnishings and sky it should change.");
+                "A cue is a timed change everyone sees at once. Add one with the plus button.");
             return;
         }
 
@@ -417,7 +417,7 @@ internal sealed class TimelinePanel(
         if (cue.Tracks.Count == 0)
         {
             ImGui.Spacing();
-            Kit.MutedWrapped("This cue changes nothing yet. Add a track for each thing it should change: a light's intensity or colour, a furnishing or group to show or hide, the house lights, or a sky or weather setting.");
+            Kit.MutedWrapped("No tracks yet. Add one for each thing the cue changes.");
             return;
         }
 

@@ -48,7 +48,7 @@ internal sealed class CuePadPanel(CueDeck deck, ShowMaster master, CueFocus focu
             Kit.EmptyState(
                 FontAwesomeIcon.Th,
                 "No cues yet",
-                "A cue is a timed change to the lights, furnishings and sky. It plays for everyone here at the same moment. Make one with New cue, then add tracks to it in the Timeline panel.");
+                "A cue is a timed change everyone sees at once. Make one with New cue.");
             return;
         }
 

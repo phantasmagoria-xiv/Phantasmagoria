@@ -464,6 +464,15 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
             x += iconSide + style.ItemInnerSpacing.X;
             if (withLabel)
             {
+                if (row.Kind == OutlineKind.Effect && LookOf(row.Id) is { } look)
+                {
+                    var side = ImGui.GetFontSize() * 0.75f;
+                    var top = new Vector2(x, corner.Y + (size.Y - side) / 2f);
+                    canvas.AddRectFilled(top, top + new Vector2(side), Palette.Packed(EffectEditor.Swatch(look)), Kit.Scaled(2f));
+                    canvas.AddRect(top, top + new Vector2(side), Palette.Packed(Palette.Border), Kit.Scaled(2f));
+                    x += side + style.ItemInnerSpacing.X * 2f;
+                }
+
                 canvas.AddText(new Vector2(x, textTop), Palette.Packed(ink), row.Label);
                 var after = x + ImGui.CalcTextSize(row.Label).X + style.ItemInnerSpacing.X * 2f;
                 canvas.AddText(new Vector2(after, textTop), Palette.Packed(Palette.Faded(Palette.Muted, 0.8f)), $"{row.Members.Count}");
@@ -487,21 +496,21 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
             x += TagZone;
             if (withLabel)
             {
+                if (row.Kind == OutlineKind.Effect && LookOf(row.Id) is { } look)
+                {
+                    var side = ImGui.GetFontSize() * 0.75f;
+                    var top = new Vector2(x, corner.Y + (size.Y - side) / 2f);
+                    canvas.AddRectFilled(top, top + new Vector2(side), Palette.Packed(EffectEditor.Swatch(look)), Kit.Scaled(2f));
+                    canvas.AddRect(top, top + new Vector2(side), Palette.Packed(Palette.Border), Kit.Scaled(2f));
+                    x += side + style.ItemInnerSpacing.X * 2f;
+                }
+
                 canvas.AddText(new Vector2(x, textTop), Palette.Packed(ink), row.Label);
                 var after = x + ImGui.CalcTextSize(row.Label).X + style.ItemInnerSpacing.X * 2f;
                 if (row.Note is not null)
                 {
                     DrawIcon(canvas, FontAwesomeIcon.StickyNote, new Vector2(after, textTop), Palette.Faded(Palette.Caution, 0.7f));
                     after += Kit.IconWidth(FontAwesomeIcon.StickyNote) + style.ItemInnerSpacing.X * 2f;
-                }
-
-                if (row.Kind == OutlineKind.Effect && LookOf(row.Id) is { } look)
-                {
-                    var side = ImGui.GetFontSize() * 0.75f;
-                    var top = new Vector2(after, corner.Y + (size.Y - side) / 2f);
-                    canvas.AddRectFilled(top, top + new Vector2(side), Palette.Packed(EffectEditor.Swatch(look)), Kit.Scaled(2f));
-                    canvas.AddRect(top, top + new Vector2(side), Palette.Packed(Palette.Border), Kit.Scaled(2f));
-                    after += side + style.ItemInnerSpacing.X * 2f;
                 }
 
                 if (row.WorkedOutLabel is { } kind)
