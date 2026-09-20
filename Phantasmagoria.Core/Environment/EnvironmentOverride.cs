@@ -12,7 +12,9 @@ public sealed record EnvironmentOverride(
     RainLook? Rain = null,
     ParticleLook? Particles = null,
     WindLook? Wind = null,
-    GradeLook? Grade = null)
+    GradeLook? Grade = null,
+    WeatherEffectsLook? WeatherEffects = null,
+    LookSource? Source = null)
 {
     public static readonly EnvironmentOverride Nothing = new();
 
