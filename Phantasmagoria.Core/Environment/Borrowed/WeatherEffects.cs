@@ -6,7 +6,8 @@ namespace Phantasmagoria.Core.Environment.Borrowed;
 // them. Every effect a weather plays is an ordinary file under bgcommon/nature/vfx/eff/, the same in every zone. The
 // game does not place them: its environment state holds two effect slots, sampled from the weather's effect timeline
 // for the hour, and its environment renderer plays whatever files those slots name, one where the zone's origin is and
-// one kept on the camera, fading between files as they change. The borrowed look does not fill those slots yet.
+// one kept on the camera, fading between files as they change. A borrowed look fills those slots with any file from
+// that folder. Only a file from elsewhere is left behind.
 public static class WeatherEffects
 {
     private const string Folder = "bgcommon/nature/vfx/eff/";
@@ -70,14 +71,15 @@ public static class WeatherEffects
     // "The Churning Mists plays its lightning as an effect with this weather, which can't come with the look."
     public static string? LeftBehind(BorrowableLook look)
     {
-        if (look.Effects.Count == 0)
+        List<string> behind = [.. look.Effects.Where(effect => WeatherEffectSlot.Of(effect) is null)];
+        if (behind.Count == 0)
         {
             return null;
         }
 
-        List<string> named = [.. look.Effects.Select(NameOf).OfType<string>().Distinct()];
+        List<string> named = [.. behind.Select(NameOf).OfType<string>().Distinct()];
         var what = named.Count == 0 ? "effects of its own"
-            : $"its {Listed(look.Effects.Any(effect => NameOf(effect) is null) ? [.. named, "more"] : named)} {(look.Effects.Count == 1 ? "as an effect" : "as effects")}";
+            : $"its {Listed(behind.Any(effect => NameOf(effect) is null) ? [.. named, "more"] : named)} {(behind.Count == 1 ? "as an effect" : "as effects")}";
         return $"{look.Zone} plays {what} with this weather, which can't come with the look.";
     }
 

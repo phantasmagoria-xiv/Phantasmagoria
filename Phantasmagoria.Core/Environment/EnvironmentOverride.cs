@@ -18,5 +18,13 @@ public sealed record EnvironmentOverride(
 {
     public static readonly EnvironmentOverride Nothing = new();
 
-    public bool IsEmpty => this == Nothing;
+    // Where a look came from changes nothing about it, so a source alone is no look.
+    public bool IsEmpty => this == Nothing || (Source is not null && this with { Source = null } == Nothing);
+
+    // The weather effects and where the look came from as Lantern would accept them, the same look when they already are.
+    public EnvironmentOverride WithWeatherEffectsTidied()
+    {
+        var (effects, source) = (WeatherEffects?.Tidied(), Source?.Tidied());
+        return ReferenceEquals(effects, WeatherEffects) && ReferenceEquals(source, Source) ? this : this with { WeatherEffects = effects, Source = source };
+    }
 }

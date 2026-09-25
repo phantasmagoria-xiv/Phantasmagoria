@@ -51,6 +51,11 @@ public static class EnvironmentBlend
         where T : struct =>
         target is { } chosen && weight >= SwitchPoint ? chosen : real;
 
+    // What cannot be mixed at all is taken from halfway in, and nothing of it before. Null is the game's own.
+    public static T? Take<T>(T? target, float weight)
+        where T : class =>
+        weight >= SwitchPoint ? target : null;
+
     private static FogLook Mix(FogLook from, FogLook to, float weight) => new(
         Vector4.Lerp(from.Color, to.Color, weight),
         float.Lerp(from.Distance, to.Distance, weight),
