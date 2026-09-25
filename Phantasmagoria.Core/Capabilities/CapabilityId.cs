@@ -9,4 +9,5 @@ public enum CapabilityId
     Effect,
     FreeStandingCharacterEffect,
     ColourGrade,
+    WeatherEffects,
 }
