@@ -46,7 +46,7 @@ internal sealed class ZoneEditor(Workbench bench, EnvironmentBoard board, Enviro
 
         if (zone.Look.IsEmpty)
         {
-            Kit.MutedWrapped("Nothing is switched on, so this zone changes nothing yet. Switch on the groups it should change.");
+            Kit.MutedWrapped("Changes nothing yet. Choose a weather or switch on layers.");
         }
         else if (zone.Strength <= 0f)
         {
