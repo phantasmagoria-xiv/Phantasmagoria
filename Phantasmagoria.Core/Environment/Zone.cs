@@ -114,9 +114,10 @@ public sealed record Zone(
         var falloff = float.IsFinite(Falloff) ? Math.Clamp(Falloff, 0f, ZoneLimits.LongestFalloff) : UsualFalloff;
         var turn = float.IsFinite(TurnRadians) ? MathF.IEEERemainder(TurnRadians, MathF.Tau) : 0f;
         var strength = float.IsFinite(Strength) ? Math.Clamp(Strength, 0f, 1f) : 1f;
-        return extent == Extent && falloff == Falloff && turn == TurnRadians && strength == Strength
+        var look = Look!.WithWeatherEffectsTidied();
+        return extent == Extent && falloff == Falloff && turn == TurnRadians && strength == Strength && ReferenceEquals(look, Look)
             ? this
-            : this with { Extent = extent, Falloff = falloff, TurnRadians = turn, Strength = strength };
+            : this with { Extent = extent, Falloff = falloff, TurnRadians = turn, Strength = strength, Look = look };
     }
 
     private static float Sized(float extent) =>

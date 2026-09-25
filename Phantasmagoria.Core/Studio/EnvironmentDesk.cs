@@ -110,6 +110,7 @@ public sealed class EnvironmentDesk
     }
 
     // The groups the channels set are taken and switched on. The other look groups are switched off and keep their values.
+    // The weather effects and where the look came from are taken as they are.
     public void Wear(EnvironmentOverride channels)
     {
         Draft = new EnvironmentSample(

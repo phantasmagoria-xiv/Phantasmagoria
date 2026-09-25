@@ -7,7 +7,7 @@ namespace Phantasmagoria.Core.Environment;
 // the game's own toward that, so hiding everything or walking off a yard fades every layer together.
 public sealed class EnvironmentDirector
 {
-    private const LookParts PartsOfTheLook = ~(LookParts.Time | LookParts.Weather);
+    private const LookParts PartsOfTheLook = ~(LookParts.Time | LookParts.Weather | LookParts.WeatherEffects);
 
     private readonly Lock gate = new();
     private EnvironmentOverride target = EnvironmentOverride.Nothing;
@@ -122,6 +122,22 @@ public sealed class EnvironmentDirector
 
             var staged = Staged(new StagedLook(default, LookParts.None, 0f, realWeather));
             return staged.Speaks(LookParts.Weather) ? EnvironmentBlend.Switch(realWeather, (byte?)staged.Weather, weight) : realWeather;
+        }
+    }
+
+    // The weather effects to hand the game's weather renderer, or none to leave it the zone's own. Nothing about them
+    // can be mixed, so they are taken at halfway and the renderer's own fade between files carries the change.
+    public WeatherEffectsLook? DirectWeatherEffects()
+    {
+        lock (gate)
+        {
+            if (weight <= 0f)
+            {
+                return null;
+            }
+
+            var staged = Staged(new StagedLook(default, LookParts.None, 0f, 0));
+            return EnvironmentBlend.Take(staged.WeatherEffects, weight);
         }
     }
 
