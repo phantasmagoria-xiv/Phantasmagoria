@@ -609,8 +609,65 @@ public static class TableauWire
             };
         }
 
+        if (look.WeatherEffects?.Tidied() is { } effects)
+        {
+            environment.WeatherEffects = ToWire(effects);
+        }
+
+        if (look.Source?.Tidied() is { } source)
+        {
+            environment.Source = new Wire.LookSource { File = source.File, WeatherId = source.WeatherId };
+            if (source.Hour is { } hour)
+            {
+                environment.Source.Hour = hour;
+            }
+        }
+
         return environment;
     }
+
+    private static Wire.WeatherEffects ToWire(WeatherEffectsLook effects)
+    {
+        var written = new Wire.WeatherEffects
+        {
+            Near = effects.Near is { } near ? ToWire(near) : null,
+            Far = effects.Far is { } far ? ToWire(far) : null,
+            FadeSeconds = effects.FadeSeconds,
+            HiddenUnderRoofs = effects.HiddenUnderRoofs,
+            FlashRate = effects.FlashRate,
+        };
+        if (effects.FlashColour != Vector3.Zero)
+        {
+            written.FlashColor = ColourOf(effects.FlashColour);
+        }
+
+        return written;
+    }
+
+    private static Wire.WeatherEffectSlot ToWire(WeatherEffectSlot slot) => new()
+    {
+        Name = slot.Name,
+        Tint = ColourOf(new Vector4(slot.Tint, slot.Opacity)),
+        Size = slot.Size,
+    };
+
+    // Held to the same limits as when written, and a slot whose name could reach another file is no effect at all.
+    private static WeatherEffectsLook EffectsFrom(Wire.WeatherEffects effects) => new WeatherEffectsLook(SlotFrom(effects.Near), SlotFrom(effects.Far))
+    {
+        FadeSeconds = effects.FadeSeconds,
+        HiddenUnderRoofs = effects.HiddenUnderRoofs,
+        FlashColour = effects.FlashColor is { } flash ? OpaqueFrom(flash) : Vector3.Zero,
+        FlashRate = effects.FlashRate,
+    }.Tidied();
+
+    private static WeatherEffectSlot? SlotFrom(Wire.WeatherEffectSlot? slot) => slot is { Name.Length: > 0 }
+        ? new WeatherEffectSlot(slot.Name)
+        {
+            Tint = slot.Tint is { } tint ? OpaqueFrom(tint) : Vector3.One,
+            Opacity = slot.Tint?.A ?? 1f,
+            Size = slot.Size == 0f ? 1f : slot.Size,
+        }
+        : null;
 
     private static EnvironmentOverride FromWire(Wire.Environment environment) => new(
         Fog: environment.Fog is { Color: { } fogColor } fog
@@ -654,7 +711,9 @@ public static class TableauWire
                 particles.TextureId)
             : null,
         Wind: environment.Wind is { } wind ? new WindLook(wind.Direction, wind.Angle, wind.Speed) : null,
-        Grade: environment.Grade is { } grade ? GradeFrom(grade) : null);
+        Grade: environment.Grade is { } grade ? GradeFrom(grade) : null,
+        WeatherEffects: environment.WeatherEffects is { } effects ? EffectsFrom(effects) : null,
+        Source: environment.Source is { } source ? new LookSource(source.File, source.WeatherId, source.HasHour ? source.Hour : null).Tidied() : null);
 
     // A grade that names no tint takes white. Past the limits it is held to them, as it would be when shown.
     private static GradeLook GradeFrom(Wire.Grade grade) => GradeLimits.Enforce(new GradeLook(

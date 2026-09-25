@@ -15,6 +15,7 @@ public static class TableauCodec
         {
             var scene = WithSceneWideAnimationMovedOntoLights(JsonNode.Parse(json)).Deserialize<Scene>(Format);
             scene = scene is null ? null : scene with { Cues = Cues.CueLimits.Tidied(scene.Cues) };
+            scene = scene is { Environment: { } environment } ? scene with { Environment = environment.WithWeatherEffectsTidied() } : scene;
             scene = scene?.WithZonesMadeSound();
             scene = scene?.WithPerformanceMadeSound();
             scene = scene?.WithEffectsMadeSound();
