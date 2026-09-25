@@ -118,6 +118,7 @@ internal sealed class StudioSuite
         var icons = new GameIcon(textures);
         var skies = new SkyCatalogue(data);
         var borrowed = new BorrowedLooks(data, log);
+        var weatherIcons = new WeatherIcons(data, icons);
         var macroIcons = new MacroIcons(data);
         var gameMacros = new GameMacros(player, gameGui, log);
         MacroIconKeeper = new MacroIconKeeper(gameMacros, macroIcons, new RememberedIconStore(Path.Combine(configDirectory, MacroIconsFileName), log), player, log);
@@ -166,10 +167,10 @@ internal sealed class StudioSuite
                 new TransformEditor(bench),
                 new GroupingEditor(bench),
                 new ArrayEditor(bench, gameGui),
-                new EnvironmentEditor(bench, board, skies, weathers, timeAndWeather, borrowed),
+                new EnvironmentEditor(bench, board, skies, weathers, timeAndWeather, borrowed, weatherIcons, looks),
                 new YardLandEditor(bench, liveState),
                 new StateEditor(bench, furnishingCatalogue, furnishings),
-                new ZoneEditor(bench, zoneBoard, new EnvironmentEditor(bench, zoneBoard, skies, weathers, timeAndWeather, borrowed)),
+                new ZoneEditor(bench, zoneBoard, new EnvironmentEditor(bench, zoneBoard, skies, weathers, timeAndWeather, borrowed, weatherIcons, looks)),
                 new GoboPicker(textures, pictures, TroupeHere),
                 new CoverEditor(bench, textures, pictures, coveredItems, TroupeHere),
                 new SignEditor(bench),
