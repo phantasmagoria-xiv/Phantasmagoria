@@ -281,7 +281,7 @@ internal sealed class ToolRow(Workbench bench, SharingControls sharing, LookShel
         var worn = looks.WornName;
         ImGui.SetNextItemWidth(Kit.Scaled(roomy ? LookPickerWidth : NarrowLookPickerWidth));
         using (ImRaii.Disabled(whyNot is not null))
-        using (var picker = ImRaii.Combo("##look", worn ?? (bench.IsClosed ? "Closed" : bench.Scene.Environment.IsEmpty ? "Game default" : "Not a preset"), ImGuiComboFlags.HeightLarge))
+        using (var picker = ImRaii.Combo("##look", worn ?? (bench.IsClosed ? "Closed" : bench.Scene.Environment.IsEmpty ? "Game default" : "Your own"), ImGuiComboFlags.HeightLarge))
         {
             if (picker)
             {
@@ -289,9 +289,9 @@ internal sealed class ToolRow(Workbench bench, SharingControls sharing, LookShel
             }
         }
 
-        Kit.Tip(whyNot ?? "The scene's look: fog, sky, light and weather. Choose a preset or starter to use it.");
+        Kit.Tip(whyNot ?? "The scene's look: fog, sky, light and weather. Choose one of your looks or a starter to use it.");
         ImGui.SameLine();
-        if (Kit.IconTextOrIconButton(roomy, FontAwesomeIcon.Camera, "Snapshot", "Save the whole scene to come back to later, or restore a saved one. An environment preset keeps only the environment.", snapshots.WhyNot))
+        if (Kit.IconTextOrIconButton(roomy, FontAwesomeIcon.Camera, "Snapshot", "Save the whole scene to come back to later, or restore a saved one. One of your environment looks keeps only the environment.", snapshots.WhyNot))
         {
             snapshotName = snapshots.Library.NextName();
             ImGui.OpenPopup(SnapshotMenu);
@@ -302,7 +302,7 @@ internal sealed class ToolRow(Workbench bench, SharingControls sharing, LookShel
 
     private void DrawLookChoices(string? worn)
     {
-        Kit.Heading("Presets: environment only");
+        Kit.Heading("Your looks: environment only");
         if (looks.Saved.Count == 0)
         {
             Kit.Muted("None yet. Save one in the Environment panel.");
