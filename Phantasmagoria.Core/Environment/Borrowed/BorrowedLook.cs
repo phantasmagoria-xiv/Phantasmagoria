@@ -15,15 +15,17 @@ namespace Phantasmagoria.Core.Environment.Borrowed;
 // The particle textures are one list in the game, the same in every zone: snow at 1, an entry with no file at 2, and
 // dust_001 to dust_011 from 3. A dust key's sprite counts from that empty entry: 1 is dust_001, the pink petals of
 // Floracane and Eternal Bliss, 5 is dust_005, the embers of Heat Waves and Subterrain, and 0 is the entry with no file.
-// A weather's effect files are not carried: the game plays them from two slots of its environment state, which a look's
-// channels do not reach (WeatherEffects.At says what those slots hold).
+// A weather's effects come as the two slots its effect timeline fills at the hour, for each guest's own weather renderer
+// to play. A weather that plays none brings that as well, so the host's own snow stops under a borrowed clear sky.
 public static class BorrowedLook
 {
     public const uint SnowTexture = 1;
     public const uint FirstDustTexture = 3;
     public const uint LastDustTexture = 13;
 
-    public static EnvironmentOverride From(EnvWeather weather, float daySeconds, bool withTheHour = false)
+    private const float SecondsPerHour = 3600f;
+
+    public static EnvironmentOverride From(EnvWeather weather, float daySeconds, bool withTheHour = false, string? file = null)
     {
         var hour = TimeOfDay.Wrap(daySeconds);
         var look = new EnvironmentOverride(
@@ -38,7 +40,9 @@ public static class BorrowedLook
                 ?? At(weather.Dust, hour, key => key.Time, (one, other, share) => DustTextureOf(one.Sprite) is { } texture ? Particles(one, other, share, texture) : NoParticles)
                 ?? NoParticles,
             Wind: At(weather.Wind, hour, key => key.Time, Wind),
-            Grade: GradeLimits.Enforce(At(weather.Filter, hour, key => key.Time, Grade) ?? GradeLook.Neutral));
+            Grade: GradeLimits.Enforce(At(weather.Filter, hour, key => key.Time, Grade) ?? GradeLook.Neutral),
+            WeatherEffects: EffectsAt(weather, hour),
+            Source: file is null ? null : new LookSource(file, weather.WeatherId, hour / SecondsPerHour).Tidied());
         return look;
     }
 
@@ -71,6 +75,21 @@ public static class BorrowedLook
         var share = span <= 0f ? 0f : Math.Clamp(TimeOfDay.Wrap(hour - from) / span, 0f, 1f);
         return blend(keys[before], keys[after], share);
     }
+
+    // A file outside the weather effect folder is left out of its slot.
+    private static WeatherEffectsLook EffectsAt(EnvWeather weather, float hour) =>
+        WeatherEffects.At(weather, hour) is { } key
+            ? new WeatherEffectsLook(Slot(key.Near), Slot(key.Far))
+            {
+                FadeSeconds = key.FadeSeconds,
+                HiddenUnderRoofs = key.Cover != 0,
+                FlashColour = key.Flash.Lit,
+                FlashRate = key.FlashRate,
+            }.Tidied()
+            : new WeatherEffectsLook();
+
+    private static WeatherEffectSlot? Slot(EffectSlot slot) =>
+        WeatherEffectSlot.Of(slot.Path) is { } named ? named with { Tint = slot.Tint.Lit, Size = slot.Scale } : null;
 
     private static FogLook Fog(FogKey one, FogKey other, float share) => new(
         Vector4.Lerp(Translucent(one.Colour), Translucent(other.Colour), share),

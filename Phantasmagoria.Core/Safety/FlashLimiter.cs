@@ -137,6 +137,14 @@ public sealed class FlashLimiter
 
     public FlashReport Report { get; private set; }
 
+    // Lightning is the game's own: it strikes at random, a few flickers to a strike, every so many seconds. Only that
+    // spacing can be held, so without leave it does not strike at all, and with leave strikes stay far enough apart
+    // that no second holds more flashes than the rules allow.
+    public static float LightningSecondsBetweenStrikes(float asked, bool flashingGranted) =>
+        flashingGranted && asked > 0f && float.IsFinite(asked)
+            ? Math.Clamp(asked, Environment.WeatherEffectsLook.SoonestFlashSeconds, Environment.WeatherEffectsLook.LatestFlashSeconds)
+            : 0f;
+
     public static float BrightnessOf(Vector3 light) => Vector3.Dot(light, Luminance);
 
     public static float RedOf(Vector3 light) => Math.Max(0f, light.X - light.Y - light.Z);
