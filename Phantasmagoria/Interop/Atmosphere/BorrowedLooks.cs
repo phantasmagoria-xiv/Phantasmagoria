@@ -34,7 +34,7 @@ internal sealed partial class BorrowedLooks(IDataManager data, IPluginLog log)
     }
 
     public EnvironmentOverride? Look(BorrowableLook look, float daySeconds, bool withTheHour) =>
-        Weather(look.File, look.WeatherId) is { } weather ? BorrowedLook.From(weather, daySeconds, withTheHour) : null;
+        Weather(look.File, look.WeatherId) is { } weather ? BorrowedLook.From(weather, daySeconds, withTheHour, look.File) : null;
 
     public EnvWeather? Weather(string file, uint weatherId) =>
         SectionsOf(file).FirstOrDefault(section => section.WeatherId == weatherId);
