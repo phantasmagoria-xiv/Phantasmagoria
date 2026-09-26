@@ -33,7 +33,7 @@ internal sealed unsafe class EnvironmentProbe
         set { lock (gate) pokes = [.. value]; }
     }
 
-    // Frames on which the game blended into the rendered state rather than copied it; counted in debug builds only.
+    // Frames on which the game blended into the rendered state rather than copied it.
     public long Blends => Interlocked.Read(ref blends);
 
     public IReadOnlyList<CopyRoute> Routes

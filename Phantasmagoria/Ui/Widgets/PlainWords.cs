@@ -34,6 +34,7 @@ internal static class PlainWords
         CapabilityId.Effect => "Effects",
         CapabilityId.FreeStandingCharacterEffect => "Status effects placed in the world",
         CapabilityId.ColourGrade => "Colour grade",
+        CapabilityId.WeatherEffects => "Weather effects",
         _ => id.ToString(),
     };
 

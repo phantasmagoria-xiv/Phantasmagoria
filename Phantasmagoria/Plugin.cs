@@ -62,6 +62,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly IFramework framework;
     private readonly IChatGui chat;
     private readonly EnvironmentStateHook environmentHook;
+    private readonly WeatherEffectsStage weatherEffects;
     private readonly TimeAndWeatherHooks timeAndWeatherHooks;
     private readonly CharacterEffectDetacher effectDetacher;
     private readonly GoboProjector gobos;
@@ -160,7 +161,8 @@ public sealed class Plugin : IDalamudPlugin
             [furnishings, scenery, posters, models, lights, effects],
             new StageLocator(clientState, playerState, data),
             objects);
-        environmentHook = new EnvironmentStateHook(scanner, interop, capabilities, director, log);
+        weatherEffects = new WeatherEffectsStage(scanner, framework, objects, director, capabilities, log);
+        environmentHook = new EnvironmentStateHook(scanner, interop, capabilities, director, weatherEffects, log);
         timeAndWeatherHooks = new TimeAndWeatherHooks(scanner, interop, capabilities, director, log);
 
         var weathers = new WeatherCatalogue(data);
@@ -207,7 +209,8 @@ public sealed class Plugin : IDalamudPlugin
         var showTime = new ShowTime { ServerMs = () => sharing.ServerTimeMs };
         furnishings.Show = scenery.Show = posters.Show = models.Show = lights.Show = effects.Show = showTime;
         lights.FlashingGranted = furnishings.FlashingGranted = posters.FlashingGranted = models.FlashingGranted = () => consent.Book.Grants.Flashing;
-        environmentHook.FlashingGranted = realiser.FlashingGranted = () => consent.Book.Grants.Flashing;
+        environmentHook.FlashingGranted = realiser.FlashingGranted = weatherEffects.FlashingGranted = () => consent.Book.Grants.Flashing;
+        weatherEffects.Land = () => realiser.Land;
         clubKit = new ClubKit(realiser, sharing, consent, showTime, lights, effects);
 
         suite = new StudioSuite(
@@ -388,6 +391,7 @@ public sealed class Plugin : IDalamudPlugin
         movingOnModels.Dispose();
         penumbra.Dispose();
         environmentHook.Dispose();
+        weatherEffects.Dispose();
         timeAndWeatherHooks.Dispose();
         effectDetacher.Dispose();
         gobos.Dispose();
