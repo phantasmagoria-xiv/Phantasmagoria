@@ -175,8 +175,10 @@ internal sealed class EffectBrowser : IStudioPanel, IPlaceableSource
         }
 
         Kit.Tip("Starred, recent, or a kind of game effect.");
-        ImGui.SameLine();
-        Kit.Search("##search", "Search by name, ability or file", ref search, ImGui.GetContentRegionAvail().X - Kit.Scaled(130f));
+        var count = matching > MostShown ? $"first {MostShown}" : $"{matching} found";
+        var countWidth = ImGui.CalcTextSize(count).X + ImGui.GetStyle().ItemSpacing.X;
+        Kit.NextInRow(Kit.Scaled(160f) + countWidth);
+        Kit.Search("##search", "Search effects", ref search, ImGui.GetContentRegionAvail().X - countWidth);
         if (searched != (viewIndex, search, catalogue.Revision, kind, orderIndex, marks.Marks))
         {
             Find();

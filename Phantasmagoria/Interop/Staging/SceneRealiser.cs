@@ -289,7 +289,8 @@ internal sealed class SceneRealiser : IDisposable
         Timed("Placing posters and signs", () => posters.Reconcile(placed));
         Timed("Placing models", () => models.Reconcile(placed));
         Timed("Placing lights", () => lights.Reconcile(lightsComing.Next(dressing.Lights, perFrame)));
-        Timed("Placing effects", () => effects.Reconcile(effectGuard.Admit(effectsComing.Next(dressing.Effects, perFrame), framework.UpdateDelta, FlashingGranted())));
+        var admitted = effectGuard.Admit(effectsComing.Next(dressing.Effects, perFrame), framework.UpdateDelta, FlashingGranted());
+        Timed("Placing effects", () => effects.Reconcile(admitted));
     }
 
     private static void Timed(string name, Action work)
