@@ -48,6 +48,7 @@ internal sealed class StudioSuite
     private readonly SelectionMarkers markers;
     private readonly StudioShortcuts shortcuts;
     private readonly Workbench bench;
+    private readonly StudioCommands commands;
     private bool overlayFaulted;
 
     public StudioSuite(
@@ -214,9 +215,8 @@ internal sealed class StudioSuite
         var realWorld = new RealWorldSwitch(panic, crashMarker);
         var shelf = new LookShelf(bench, board, looks);
         var snapshots = new SnapshotShelf(bench, new SnapshotStore(Path.Combine(configDirectory, SnapshotFolderName), log), () => sharing.IsEditingLive);
-        var commandBox = new CommandBox(
-            bench,
-            new StudioCommands(bench, sharingControls, realWorld, master, cueDeck, shelf, snapshots, panels, openSettings, openPlaybill, () => Setup.IsOpen = true));
+        commands = new StudioCommands(bench, sharingControls, realWorld, master, cueDeck, shelf, snapshots, panels, openSettings, openPlaybill, () => Setup.IsOpen = true);
+        var commandBox = new CommandBox(bench, commands);
         Studio = new StudioWindow(
             bench,
             new TitleBar(bench, sharing, sharingControls, commandBox, realWorld, openSettings, openPlaybill),
@@ -247,6 +247,9 @@ internal sealed class StudioSuite
     }
 
     public StudioWindow Studio { get; }
+
+    // Everything the command box offers, by title.
+    public IReadOnlyList<StudioAction> Actions => commands.All();
 
     public PlaybillWindow Playbill { get; }
 
