@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Phantasmagoria.Core.Effects;
 
 namespace Phantasmagoria.Core.Scenes;
 
@@ -24,8 +25,11 @@ public readonly partial record struct EffectName(EffectFamily Family, string Nam
 
     public static bool IsPlain(string name) => PlainName().IsMatch(name);
 
-    public static bool IsPlain(EffectFamily family, string name) =>
-        IsPlain(name) && (family != EffectFamily.Zone || ZoneRoots.Any(root => name.StartsWith(root, StringComparison.Ordinal)));
+    public static bool IsPlain(EffectFamily family, string name) => family switch
+    {
+        EffectFamily.Zone => IsPlain(name) && ZoneRoots.Any(root => name.StartsWith(root, StringComparison.Ordinal)),
+        _ => IsPlain(name),
+    };
 
     private static EffectName? Named(EffectFamily family, string path)
     {

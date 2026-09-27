@@ -22,5 +22,5 @@ public static class SceneEffects
         Playback = Enum.IsDefined(effect.Playback) ? effect.Playback : EffectPlayback.Loop,
     };
 
-    public static Scene WithEffectsMadeSound(this Scene scene) => scene with { Effects = scene.Effects.ConvertAll(Sound) };
+    public static Scene WithEffectsMadeSound(this Scene scene) => scene with { Effects = [.. scene.Effects.Select(Sound)] };
 }
