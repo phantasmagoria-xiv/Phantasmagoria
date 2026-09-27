@@ -211,8 +211,9 @@ internal sealed class EnvironmentEditor(
     {
         var whyNot = whyNoLooks is not null && whyNoTime is not null ? whyNoLooks : null;
         ImGui.SetNextItemWidth(-float.Epsilon);
+        ImGui.SetNextWindowSizeConstraints(Vector2.Zero, new Vector2(float.MaxValue, ListHeight()));
         using (ImRaii.Disabled(whyNot is not null))
-        using (var combo = ImRaii.Combo("##weather", "Choose a weather or one of your looks…", ImGuiComboFlags.HeightLargest))
+        using (var combo = ImRaii.Combo("##weather", "Choose a weather or look…"))
         {
             if (combo)
             {
@@ -221,6 +222,17 @@ internal sealed class EnvironmentEditor(
         }
 
         Kit.Tip(whyNot ?? "Every weather in the game, and your looks.");
+    }
+
+    // The long list opens on whichever side of the box has more room, and never runs past the screen's edge.
+    private static float ListHeight()
+    {
+        var screen = ImGui.GetMainViewport();
+        var top = ImGui.GetCursorScreenPos().Y;
+        var above = top - screen.WorkPos.Y;
+        var below = screen.WorkPos.Y + screen.WorkSize.Y - top - ImGui.GetFrameHeight();
+        var margin = Kit.Scaled(12f);
+        return Math.Clamp(Math.Max(above, below) - margin, Kit.Scaled(160f), Kit.Scaled(560f));
     }
 
     private void DrawChoices(Pick pick, string? whyNoLooks, string? whyNoTime)
@@ -781,9 +793,17 @@ internal sealed class EnvironmentEditor(
         {
             UseTheGames(id, type.Name);
         }
-        else if (whyNoLooks is null && Suggest(type) is { } suggested)
+        else if (whyNoLooks is not null)
+        {
+            bench.Say(whyNoLooks, isBad: true);
+        }
+        else if (Suggest(type) is { } suggested)
         {
             Borrow(suggested.Look, whyNoTime);
+        }
+        else
+        {
+            bench.Say($"No zone to borrow {type.Name} from.", isBad: true);
         }
     }
 
