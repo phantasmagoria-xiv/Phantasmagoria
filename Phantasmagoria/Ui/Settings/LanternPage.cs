@@ -97,6 +97,11 @@ internal sealed class LanternPage(LanternLink link, TableauSharing sharing, Live
                 ? "On the website, sign in, check it shows this code and press Link. Your current character comes too."
                 : "On the website, sign in, check it shows this code and press Link.");
             ImGui.TextColored(Palette.Accent, code);
+            if (link.WaitsForTheLodestone)
+            {
+                ImGui.TextWrapped(LinkClaim.WhyTheLodestone);
+            }
+
             if (Kit.Button("Open the website again", whyNot: link.ApprovalPage is null ? "No page from Lantern yet." : null))
             {
                 link.OpenApprovalPage();

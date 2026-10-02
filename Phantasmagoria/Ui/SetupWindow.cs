@@ -6,6 +6,7 @@ using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
 using Dalamud.Plugin.Services;
 using Phantasmagoria.Core.Consent;
+using Phantasmagoria.Core.Lantern;
 using Phantasmagoria.Core.Onboarding;
 using Phantasmagoria.Core.Safety;
 using Phantasmagoria.Net;
@@ -278,8 +279,8 @@ internal sealed class SetupWindow : ThemedWindow
         ImGui.Spacing();
         ImGui.TextWrapped("First, link this device to your Lantern account. Lantern is the Phantasmagoria server. The button opens the Phantasmagoria website in your browser. Sign in with Discord and press Link. You never type a password into the game.");
         Kit.MutedWrapped(link.IsPlayingACharacter
-            ? "The character you're playing is added to your account as you link. Nothing else is needed: no Lodestone, no codes to paste."
-            : "Log in to a character first, so it's added to your account as you link.");
+            ? "Your current character is added as you link. Very new Discord accounts also need a Lodestone check."
+            : "Log in to a character first. It's added as you link.");
         ImGui.Spacing();
         DrawPenumbra();
         ImGui.Spacing();
@@ -316,6 +317,11 @@ internal sealed class SetupWindow : ThemedWindow
             ImGui.TextColored(Palette.Accent, code);
             ImGui.SetWindowFontScale(1f);
             ImGui.Spacing();
+            if (link.WaitsForTheLodestone)
+            {
+                Row(false, LinkClaim.WhyTheLodestone);
+            }
+
             Row(null, "Waiting for approval in the browser…");
             Kit.MutedWrapped("No browser? Press \"Open the approval page\", or enter the code under Devices on the website. Never approve a code someone sent you.");
             ImGui.Spacing();

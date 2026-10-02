@@ -58,6 +58,9 @@ internal sealed class LanternLink : IDisposable
 
     public string? ApprovalPage { get; private set; }
 
+    // The website refused the link for now: the Discord account is new, so a character must be verified on the Lodestone first.
+    public bool WaitsForTheLodestone { get; private set; }
+
     public Me? Me { get; private set; }
 
     public IReadOnlyList<VenueSighting> Here { get; private set; } = [];
@@ -207,6 +210,7 @@ internal sealed class LanternLink : IDisposable
         client.RefreshSecret = null;
         Remember(Settings with { RefreshSecret = null });
         (State, CodeToApprove, ApprovalPage, Me, Here, reportedKey, CharacterIsAdded) = (LinkState.Unlinked, null, null, null, [], null, null);
+        WaitsForTheLodestone = false;
         publicVenues.Forget();
         Vouched = [];
     }
@@ -371,7 +375,9 @@ internal sealed class LanternLink : IDisposable
             while (DateTimeOffset.UtcNow < deadline)
             {
                 await Task.Delay(ClaimInterval, cancellation);
-                if (await client.ClaimLinkAsync(started.DeviceSecret, cancellation) is not { } refreshSecret)
+                var claim = await client.ClaimLinkAsync(started.DeviceSecret, cancellation);
+                WaitsForTheLodestone = claim.WaitsForTheLodestone;
+                if (claim.RefreshSecret is not { } refreshSecret)
                 {
                     continue;
                 }
@@ -383,7 +389,7 @@ internal sealed class LanternLink : IDisposable
                 return;
             }
 
-            throw new LanternException("The code expired before you approved it. Link again to get a new one.");
+            throw new LanternException(WaitsForTheLodestone ? LinkClaim.RanOutWaitingForTheLodestone : "The code expired before you approved it. Link again to get a new one.");
         }
         catch
         {
@@ -393,6 +399,10 @@ internal sealed class LanternLink : IDisposable
             }
 
             throw;
+        }
+        finally
+        {
+            WaitsForTheLodestone = false;
         }
     }
 

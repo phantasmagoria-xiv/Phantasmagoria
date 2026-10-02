@@ -10,7 +10,7 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
     private static readonly TimeSpan RenewalMargin = TimeSpan.FromMinutes(1);
     private static readonly JsonSerializerOptions Wire = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
 
-    private sealed record Claim(string Status, string? RefreshSecret);
+    private sealed record Claim(string Status, string? RefreshSecret, string? WaitingFor = null);
 
     private sealed record AccessGranted(string AccessToken, int ExpiresInSeconds);
 
@@ -99,10 +99,10 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
             Speaking.Unsigned,
             cancellation);
 
-    public async Task<string?> ClaimLinkAsync(string deviceSecret, CancellationToken cancellation)
+    public async Task<LinkClaim> ClaimLinkAsync(string deviceSecret, CancellationToken cancellation)
     {
         var claim = await SendAsync<Claim>(HttpMethod.Post, "devices/claim", new { deviceSecret }, Speaking.Unsigned, cancellation);
-        return claim.Status == "linked" ? claim.RefreshSecret : null;
+        return new LinkClaim(claim.Status == "linked" ? claim.RefreshSecret : null, claim.WaitingFor == "lodestone");
     }
 
     public async Task ForgetThisDeviceAsync(string refreshSecret, CancellationToken cancellation)
