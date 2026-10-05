@@ -430,7 +430,12 @@ public static class TableauWire
         var look = effect.Drawn with { Size = Vector3.One };
         if (!look.IsPlain)
         {
-            wire.Look = new Wire.EffectLook { Tint = ColourOf(look.Colour), Speed = look.Speed == 1f ? 0f : look.Speed };
+            wire.Look = new Wire.EffectLook
+            {
+                Tint = ColourOf(look.Colour),
+                Speed = look.Speed == 1f ? 0f : look.Speed,
+                Recolour = look.Recolour is { } colour ? ColourOf(colour) : null,
+            };
         }
 
         wire.Playback = effect.Playback switch
@@ -491,6 +496,7 @@ public static class TableauWire
         var look = new EffectLook
         {
             Tint = new Vector3(tint.X, tint.Y, tint.Z),
+            Recolour = effect.Look?.Recolour is { } recolour ? OpaqueFrom(recolour) : null,
             Opacity = tint.W,
             Size = scale is null ? Vector3.One : new Vector3(OrOne(scale.X), OrOne(scale.Y), OrOne(scale.Z)),
             Speed = OrOne(effect.Look?.Speed ?? 0f),
