@@ -149,7 +149,7 @@ public sealed class Plugin : IDalamudPlugin
         };
         var lights = new LightStage(new LightFunctions(scanner, capabilities), gobos, capabilities, transitions, log);
         effectDetacher = new CharacterEffectDetacher(scanner, interop, capabilities, log);
-        var effects = new EffectStage(scanner, capabilities, transitions, data, effectDetacher, log);
+        var effects = new EffectStage(scanner, capabilities, transitions, data, effectDetacher, new EffectRecolours(cache.PathOf(AssetFolderName), data, penumbra, log), log);
 
         liveState = new LiveStateController(
             framework,
