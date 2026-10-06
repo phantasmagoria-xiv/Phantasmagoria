@@ -128,6 +128,7 @@ public static class SceneEdits
     public static EffectLook Carrying(this EffectLook target, EffectLook before, EffectLook after) => target with
     {
         Tint = after.Tint != before.Tint ? after.Tint : target.Tint,
+        Recolour = after.Recolour != before.Recolour ? after.Recolour : target.Recolour,
         Opacity = after.Opacity != before.Opacity ? after.Opacity : target.Opacity,
         Size = after.Size != before.Size ? after.Size : target.Size,
         Speed = after.Speed != before.Speed ? after.Speed : target.Speed,
@@ -155,6 +156,7 @@ public static class SceneEdits
             Differ(effect => effect.Playback))
         {
             AnyHasALook = chosen.Any(effect => !effect.Drawn.IsPlain),
+            MixedRecolour = Differ(effect => effect.Drawn.Recolour),
         };
     }
 }
@@ -162,4 +164,6 @@ public static class SceneEdits
 public sealed record EffectsChosen(SceneEffect First, int Count, bool MixedTint, bool MixedOpacity, bool MixedSize, bool MixedSpeed, bool MixedTurn, bool MixedPlayback)
 {
     public bool AnyHasALook { get; init; }
+
+    public bool MixedRecolour { get; init; }
 }

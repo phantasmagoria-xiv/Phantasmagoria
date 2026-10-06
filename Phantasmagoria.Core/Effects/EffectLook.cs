@@ -18,6 +18,10 @@ public sealed record EffectLook
     // Multiplies the effect's own colours, so a tint can darken or brighten but cannot add a colour the effect lacks.
     public Vector3 Tint { get; init; } = Vector3.One;
 
+    // Redraws the effect in this colour, each part 0 to 1, in its own light and shade (EffectRecolour). The tint then
+    // multiplies over it. Unset, the effect keeps the colours its file gives it.
+    public Vector3? Recolour { get; init; }
+
     public float Opacity { get; init; } = 1f;
 
     // Along the effect's own sides, after it is turned.
@@ -34,6 +38,7 @@ public sealed record EffectLook
     public EffectLook Clamped() => new()
     {
         Tint = Vector3.Clamp(Finite(Tint, Vector3.One), Vector3.Zero, new Vector3(BrightestTint)),
+        Recolour = Recolour is { } colour ? Vector3.Clamp(Finite(colour, Vector3.One), Vector3.Zero, Vector3.One) : null,
         Opacity = Math.Clamp(float.IsFinite(Opacity) ? Opacity : 1f, 0f, 1f),
         Size = Vector3.Clamp(Finite(Size, Vector3.One), new Vector3(SmallestSize), new Vector3(LargestSize)),
         Speed = Math.Clamp(float.IsFinite(Speed) ? Speed : 1f, SlowestSpeed, FastestSpeed),

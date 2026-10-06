@@ -411,6 +411,9 @@ message EffectLook {
   Color tint = 1;
   // 0.25 to 3. 0 means 1.
   float speed = 2;
+  // Redraws the effect in this colour, 0 to 1 each, keeping its light and shade. The tint multiplies over it. Alpha is
+  // ignored. Unset keeps the effect's own colours.
+  Color recolour = 3;
 }
 
 enum EffectPlayback {

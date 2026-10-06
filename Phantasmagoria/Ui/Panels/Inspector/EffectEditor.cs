@@ -16,6 +16,7 @@ namespace Phantasmagoria.Ui.Panels.Inspector;
 internal sealed class EffectEditor(Workbench bench)
 {
     private const float EvenWithin = 0.0005f;
+    private const double RecolourRestsAfter = 0.4;
 
     private static readonly (EffectPlayback Playback, string Name, string Tip)[] Playbacks =
     [
@@ -27,10 +28,14 @@ internal sealed class EffectEditor(Workbench bench)
     private bool sizeEvenly = true;
     private int sizeDecidedFor = -1;
     private (Vector3 Tint, Vector3 Colour, float Brightness) tintShown = (Vector3.One, Vector3.One, 1f);
+    private (Vector3 Colour, double At, int For)? pendingRecolour;
 
-    // A tint shown as a colour: a brightened one at full strength, so the swatch keeps its hue.
+    // A tint, over its recolour if it has one, shown as a colour: a brightened one at full strength, so the swatch keeps its hue.
     public static Vector4 Swatch(EffectLook look) =>
-        new(EffectTint.Split(look.Tint) is var (colour, brightness) && brightness > 1f ? colour : look.Tint, MathF.Max(look.Opacity, 0.25f));
+        Swatch(look.Recolour is { } recolour ? recolour * look.Tint : look.Tint, look.Opacity);
+
+    private static Vector4 Swatch(Vector3 tint, float opacity) =>
+        new(EffectTint.Split(tint) is var (colour, brightness) && brightness > 1f ? colour : tint, MathF.Max(opacity, 0.25f));
 
     // A row of preset swatches, the lit one outlined. Gives back the one clicked this frame.
     public static EffectLookPreset? Presets(IEnumerable<EffectLookPreset> presets, EffectLookPreset? lit)
@@ -93,8 +98,8 @@ internal sealed class EffectEditor(Workbench bench)
         if (Kit.IconTextButton(
                 FontAwesomeIcon.Undo,
                 "Back to the game's look",
-                "Takes away the tint, fade, size and speed, so it looks as the game draws it. Its turn and when it plays stay as they are.",
-                chosen.AnyHasALook ? null : "It already looks as the game draws it."))
+                "Clears tint, recolour, fade, size and speed. Turn and playback stay.",
+                chosen.AnyHasALook ? null : "Already as the game draws it."))
         {
             bench.Apply(scene => scene.Relooked(ids, _ => EffectLook.Plain));
         }
@@ -114,7 +119,7 @@ internal sealed class EffectEditor(Workbench bench)
         var (colour, brightness) = ColourOf(look.Tint);
         PropertyGrid.Row(
             "Tint",
-            "Multiplies the effect's own colours. It recolours white and pale effects best, and can darken any effect, but can't add a colour the effect doesn't have.");
+            "Multiplies its own colours, so can't add new ones: recolour for that.");
         var recoloured = ImGui.ColorEdit3("##tint", ref colour, chosen.MixedTint ? ImGuiColorEditFlags.NoInputs : ImGuiColorEditFlags.None);
         if (chosen.MixedTint)
         {
@@ -129,6 +134,8 @@ internal sealed class EffectEditor(Workbench bench)
             tintShown = (EffectTint.Joined(colour, percent / 100f), colour, percent / 100f);
             after = after with { Tint = tintShown.Tint };
         }
+
+        after = DrawRecolour(after, chosen.MixedRecolour);
 
         PropertyGrid.Row("Opacity", "0% is invisible, 100% is as solid as the game draws it.");
         var opacity = look.Opacity * 100f;
@@ -154,6 +161,48 @@ internal sealed class EffectEditor(Workbench bench)
             var kept = after.Clamped();
             bench.Apply(scene => scene.Relooked(ids, each => each.Carrying(look, kept)), gesture: $"effect look {bench.Selection.Changes}");
         }
+    }
+
+    // Each recolour is a file of its own, made and served before it shows, so a colour is taken once the picker rests
+    // rather than at every step of a drag. Turned on, it takes the tint's colour, leaving the tint its brightness.
+    private EffectLook DrawRecolour(EffectLook look, bool mixed)
+    {
+        PropertyGrid.Row(
+            "Recolour",
+            "Redraws it in this colour, keeping light and shade. Needs Penumbra. Shows after a moment.");
+        var on = look.Recolour is not null;
+        if (ImGui.Checkbox("##recolour", ref on))
+        {
+            pendingRecolour = null;
+            var (colour, brightness) = ColourOf(look.Tint);
+            return on ? look with { Recolour = colour, Tint = new Vector3(brightness) } : look with { Recolour = null };
+        }
+
+        if (mixed)
+        {
+            ImGui.SameLine();
+            Kit.Muted("Mixed");
+        }
+
+        if (look.Recolour is not { } current)
+        {
+            return look;
+        }
+
+        ImGui.SameLine();
+        var shown = pendingRecolour is { } pending && pending.For == bench.Selection.Changes ? pending.Colour : current;
+        if (ImGui.ColorEdit3("##recolourColour", ref shown, ImGuiColorEditFlags.NoInputs))
+        {
+            pendingRecolour = (shown, ImGui.GetTime(), bench.Selection.Changes);
+        }
+
+        if (pendingRecolour is { } waiting && waiting.For == bench.Selection.Changes && ImGui.GetTime() - waiting.At > RecolourRestsAfter)
+        {
+            pendingRecolour = null;
+            return look with { Recolour = waiting.Colour };
+        }
+
+        return look;
     }
 
     // The colour and brightness last set for this tint, so a colour picked darker than white stays as it was picked.
