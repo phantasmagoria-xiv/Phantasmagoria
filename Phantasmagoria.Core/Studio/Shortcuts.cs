@@ -14,6 +14,7 @@ public enum StudioCommand
     LightWorkspace,
     PerformWorkspace,
     FrameSelection,
+    SwapLayout,
 }
 
 // Keys are Windows virtual-key codes.
@@ -43,6 +44,7 @@ public static class Shortcuts
         (new Shortcut(0x31, "1", Ctrl: true), StudioCommand.BuildWorkspace),
         (new Shortcut(0x32, "2", Ctrl: true), StudioCommand.LightWorkspace),
         (new Shortcut(0x33, "3", Ctrl: true), StudioCommand.PerformWorkspace),
+        (new Shortcut(0x4C, "L", Ctrl: true), StudioCommand.SwapLayout),
     ];
 
     public static string LabelOf(StudioCommand command) => All.First(entry => entry.Command == command).Keys.Label;
@@ -67,6 +69,7 @@ public static class Shortcuts
         StudioCommand.FrameSelection => "Frame the selection",
         StudioCommand.BuildWorkspace => "the Build workspace",
         StudioCommand.LightWorkspace => "the Light workspace",
+        StudioCommand.SwapLayout => "swapping the Studio's layout",
         _ => "the Perform workspace",
     };
 
@@ -76,7 +79,7 @@ public static class Shortcuts
     public static bool WorksIn(Workspace workspace, StudioCommand command) =>
         workspace != Workspace.Perform
         || command is StudioCommand.Undo or StudioCommand.Redo or StudioCommand.OpenCommandBox
-            or StudioCommand.BuildWorkspace or StudioCommand.LightWorkspace or StudioCommand.PerformWorkspace;
+            or StudioCommand.BuildWorkspace or StudioCommand.LightWorkspace or StudioCommand.PerformWorkspace or StudioCommand.SwapLayout;
 
     public static StudioCommand For(Workspace workspace) => workspace switch
     {

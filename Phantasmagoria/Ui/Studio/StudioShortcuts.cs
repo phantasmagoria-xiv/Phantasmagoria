@@ -50,6 +50,9 @@ internal sealed class StudioShortcuts(IKeyState keys, Workbench bench)
             case StudioCommand.PerformWorkspace:
                 bench.Show(Workspace.Perform);
                 return true;
+            case StudioCommand.SwapLayout:
+                bench.SwapLayout();
+                return true;
             default:
                 return false;
         }

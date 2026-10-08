@@ -92,10 +92,13 @@ internal sealed class Workbench(
 
     public void Show(Workspace workspace) => layouts.Change(layout => layout with { Workspace = workspace });
 
+    // Asks for the other layout. The Studio changes over in the first frame nothing is in the hand.
+    public void SwapLayout() => layouts.Change(layout => layout.Swapped());
+
     // Set by whoever wants the command box opened. The title bar opens it and clears this.
     public bool CommandBoxIsWanted { get; set; }
 
-    // Set by the studio window: brings a panel's tab or window to the front, changing workspace if it must.
+    // Set by the layout in force: brings a panel's tab or window to the front, changing workspace if it must.
     public Action<string> ShowPanel { get; set; } = _ => { };
 
     public SceneSelection Selection => selection;

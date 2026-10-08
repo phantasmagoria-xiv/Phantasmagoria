@@ -6,7 +6,11 @@ using Phantasmagoria.Net;
 
 namespace Phantasmagoria.Ui.Studio;
 
-internal sealed record StudioAction(string Title, string Kind, Action Run, string? Shortcut = null, string? WhyNot = null);
+// Also holds words the action should be found by that its title does not say.
+internal sealed record StudioAction(string Title, string Kind, Action Run, string? Shortcut = null, string? WhyNot = null, string? Also = null)
+{
+    public string Searched => Also is null ? Title : $"{Title} {Also}";
+}
 
 // Everything the command box can do, gathered afresh each time it opens.
 internal sealed class StudioCommands(
@@ -48,6 +52,12 @@ internal sealed class StudioCommands(
             yield return new StudioAction($"Workspace: {arrangement.Name}", "workspace", () => bench.Show(arrangement.Workspace), Shortcuts.LabelOf(Shortcuts.For(arrangement.Workspace)));
         }
 
+        yield return new StudioAction(
+            bench.Layouts.Layout.ShellInView == Shell.World ? "Layout: classic window" : "Layout: World-first (preview)",
+            "layout",
+            bench.SwapLayout,
+            Shortcuts.LabelOf(StudioCommand.SwapLayout),
+            Also: "minified compact overlay window");
         yield return new StudioAction("Open Settings", "window", openSettings);
         yield return new StudioAction("Open the Playbill", "window", openPlaybill);
         yield return new StudioAction("Open Setup", "window", openSetup);

@@ -2,10 +2,11 @@ using Dalamud.Game.Command;
 using Dalamud.Plugin.Services;
 using Phantasmagoria.Core.Macros;
 using Phantasmagoria.Core.Safety;
+using Phantasmagoria.Core.Studio;
 
 namespace Phantasmagoria.Commands;
 
-internal sealed record PhantasmWindows(Action OpenTheRightOne, Action ToggleStudio, Action TogglePlaybill, Action ToggleSettings, Action ToggleSetup);
+internal sealed record PhantasmWindows(Action OpenTheRightOne, Action ToggleStudio, Action TogglePlaybill, Action ToggleSettings, Action ToggleSetup, Action<Shell> UseLayout);
 
 // What a macro on a hotbar can ask of the show. Each answers with why not, when it could not.
 internal sealed record PhantasmShow(Func<string, string?> Fire, Func<string, string?> Stop, Func<string?> StopAll, Func<string?> Reset, Func<string?> Blackout);
@@ -13,7 +14,7 @@ internal sealed record PhantasmShow(Func<string, string?> Fire, Func<string, str
 internal sealed class PhantasmCommand : IDisposable
 {
     private const string Name = "/phantasm";
-    private const string Help = "Opens Phantasmagoria: the Studio for hosts, the Playbill for guests. \"/phantasm off\" hides everything Phantasmagoria shows you at once. \"/phantasm on\" allows scenes again. \"/phantasm playbill\" shows who's changing what you see here. \"/phantasm leave\" leaves the venue you're in. \"/phantasm studio\" opens the Studio. \"/phantasm settings\" opens Settings and your Lantern account. \"/phantasm setup\" helps you link this device and add your character. For hosts' macros: \"/phantasm cue <name>\" fires a cue and \"/phantasm cue stop <name>\" stops it. \"/phantasm blackout\", \"/phantasm stopall\" and \"/phantasm reset\" work like their buttons.";
+    private const string Help = "Opens Phantasmagoria: the Studio for hosts, the Playbill for guests. \"/phantasm off\" hides everything Phantasmagoria shows you at once. \"/phantasm on\" allows scenes again. \"/phantasm playbill\" shows who's changing what you see here. \"/phantasm leave\" leaves the venue you're in. \"/phantasm studio\" opens the Studio. \"/phantasm layout classic\" and \"/phantasm layout world\" choose the Studio's layout. \"/phantasm settings\" opens Settings and your Lantern account. \"/phantasm setup\" helps you link this device and add your character. For hosts' macros: \"/phantasm cue <name>\" fires a cue and \"/phantasm cue stop <name>\" stops it. \"/phantasm blackout\", \"/phantasm stopall\" and \"/phantasm reset\" work like their buttons.";
 
     private readonly ICommandManager commands;
     private readonly PanicLatch panic;
@@ -59,6 +60,20 @@ internal sealed class PhantasmCommand : IDisposable
         if (CueCommand.Read(asked) is { } cue)
         {
             Say(cue.Stops ? show.Stop(cue.Label) : show.Fire(cue.Label));
+            return;
+        }
+
+        if (asked.ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries) is ["layout", .. var named])
+        {
+            if (ShellNames.Read(named.FirstOrDefault() ?? string.Empty) is { } shell)
+            {
+                windows.UseLayout(shell);
+            }
+            else
+            {
+                Say("To choose the Studio's layout, type /phantasm layout classic or /phantasm layout world.");
+            }
+
             return;
         }
 
