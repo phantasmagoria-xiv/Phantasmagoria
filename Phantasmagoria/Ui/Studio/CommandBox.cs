@@ -28,7 +28,8 @@ internal sealed class CommandBox(Workbench bench, StudioCommands commands)
 
     public bool IsOpen { get; private set; }
 
-    public void Draw(bool withLabel)
+    // In a piece narrower than the box itself, the box is kept inside the game's view and not inside the piece.
+    public void Draw(bool withLabel, bool withinTheScreen = false)
     {
         var corner = ImGui.GetCursorScreenPos();
         var pressed = withLabel ? DrawField() : Kit.IconButton(FontAwesomeIcon.Search, $"Do anything ({Shortcuts.LabelOf(StudioCommand.OpenCommandBox)})");
@@ -40,8 +41,11 @@ internal sealed class CommandBox(Workbench bench, StudioCommands commands)
         }
 
         var width = Kit.Scaled(Width);
-        var left = MathF.Min(corner.X, ImGui.GetWindowPos().X + ImGui.GetWindowSize().X - width - ImGui.GetStyle().WindowPadding.X);
-        ImGui.SetNextWindowPos(new Vector2(MathF.Max(left, ImGui.GetWindowPos().X), corner.Y + ImGui.GetFrameHeightWithSpacing()), ImGuiCond.Appearing);
+        var (roomFrom, roomWidth) = withinTheScreen
+            ? (ImGui.GetMainViewport().WorkPos.X, ImGui.GetMainViewport().WorkSize.X)
+            : (ImGui.GetWindowPos().X, ImGui.GetWindowSize().X);
+        var left = MathF.Min(corner.X, roomFrom + roomWidth - width - ImGui.GetStyle().WindowPadding.X);
+        ImGui.SetNextWindowPos(new Vector2(MathF.Max(left, roomFrom), corner.Y + ImGui.GetFrameHeightWithSpacing()), ImGuiCond.Appearing);
         ImGui.SetNextWindowSize(new Vector2(width, 0f));
         using var popup = ImRaii.Popup(Popup);
         IsOpen = popup;
@@ -78,7 +82,7 @@ internal sealed class CommandBox(Workbench bench, StudioCommands commands)
         if (typed != searched)
         {
             (searched, chosen, chosenWantsToBeSeen) = (typed, 0, true);
-            found = CommandSearch.Ranked(typed, all, action => action.Title, MostShown);
+            found = CommandSearch.Ranked(typed, all, action => action.Searched, MostShown);
         }
 
         if (ImGui.IsKeyPressed(ImGuiKey.Escape))

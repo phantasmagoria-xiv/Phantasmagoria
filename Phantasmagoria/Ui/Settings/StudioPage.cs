@@ -1,0 +1,89 @@
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
+using Dalamud.Interface.Utility.Raii;
+using Phantasmagoria.Core.Studio;
+using Phantasmagoria.Storage;
+using Phantasmagoria.Ui.Theme;
+using Phantasmagoria.Ui.Widgets;
+
+namespace Phantasmagoria.Ui.Settings;
+
+// Which of its two layouts the Studio wears: one choice for all of it, and each workspace may have its own.
+internal sealed class StudioPage(StudioLayoutStore layouts, Func<bool> worldIsFaulted) : ISettingsPage
+{
+    private const string Preview = " (preview)";
+    private const string SameAsAbove = "Same as above";
+
+    public string Title => "Studio";
+
+    public void Draw()
+    {
+        var layout = layouts.Layout;
+        Kit.Heading("Studio layout");
+        if (worldIsFaulted())
+        {
+            Kit.Notice(FontAwesomeIcon.ExclamationTriangle, "World-first failed to draw. Using classic until the plugin reloads. Details in /xllog.", Palette.Caution);
+        }
+
+        ImGui.Spacing();
+        using (var grid = new PropertyGrid("layout"))
+        {
+            if (grid.Shown)
+            {
+                PropertyGrid.Row("Studio layout", "For every workspace without its own below.");
+                if (Chosen("##general", layout.Shell, withSameAsAbove: false, out var general) && general is { } shell)
+                {
+                    Change(kept => kept with { Shell = shell });
+                }
+
+                foreach (var arrangement in Workspaces.All)
+                {
+                    PropertyGrid.Row(arrangement.Name, $"Switching to {arrangement.Name} switches to this layout.");
+                    if (Chosen($"##{arrangement.Name}", layout.OwnShellOf(arrangement.Workspace), withSameAsAbove: true, out var own))
+                    {
+                        Change(kept => kept.WithShellFor(arrangement.Workspace, own));
+                    }
+                }
+            }
+        }
+
+        ImGui.Spacing();
+        Kit.Heading("Swap layouts");
+        Kit.MutedWrapped($"{Shortcuts.LabelOf(StudioCommand.SwapLayout)}, or type layout in the command box ({Shortcuts.LabelOf(StudioCommand.OpenCommandBox)}). From chat: /phantasm layout classic or world. Changes the workspace in view.");
+    }
+
+    private static string NameOf(Shell? shell) => shell switch
+    {
+        Shell.World => ShellNames.Of(Shell.World) + Preview,
+        { } named => ShellNames.Of(named),
+        null => SameAsAbove,
+    };
+
+    // True when a choice was made. A workspace may choose to have no layout of its own.
+    private static bool Chosen(string id, Shell? current, bool withSameAsAbove, out Shell? chosen)
+    {
+        chosen = null;
+        using var combo = ImRaii.Combo(id, NameOf(current));
+        if (!combo)
+        {
+            return false;
+        }
+
+        var made = withSameAsAbove && ImGui.Selectable(SameAsAbove, current is null);
+        foreach (var shell in Enum.GetValues<Shell>())
+        {
+            if (ImGui.Selectable(NameOf(shell), current == shell))
+            {
+                (chosen, made) = (shell, true);
+            }
+        }
+
+        return made;
+    }
+
+    private void Change(Func<StudioLayout, StudioLayout> change)
+    {
+        layouts.Change(change);
+        layouts.PersistChanges();
+    }
+}

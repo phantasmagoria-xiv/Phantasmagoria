@@ -43,6 +43,9 @@ internal sealed class PanelHost
 
     public bool StudioIsOpen => IsStudioOpen();
 
+    // World-first has no window to dock in, so for now it lends each panel of the workspace a window of its own.
+    public Func<IStudioPanel, bool> IsLent { get; set; } = _ => false;
+
     public bool AFloatingPanelHasFocus => StudioIsOpen && windows.Values.Any(window => window.IsOpen && window.IsFocused);
 
     public bool IsFloating(IStudioPanel panel) => layouts.Layout.IsFloating(panel.Title);
@@ -60,7 +63,7 @@ internal sealed class PanelHost
     public void BringForward(IStudioPanel panel)
     {
         (panel as IHearsItsTab)?.TabWasClicked();
-        if (IsFloating(panel))
+        if (IsFloating(panel) || IsLent(panel))
         {
             windows[panel].BringToFront();
             return;
@@ -140,6 +143,7 @@ internal sealed class PanelWindow : ThemedWindow
     private readonly PanelHost host;
     private readonly Workbench bench;
     private bool hadFocus;
+    private bool wasLent;
 
     public PanelWindow(IStudioPanel panel, PanelHost host, Workbench bench, IPluginLog log)
         : base($"{panel.Title}###phantasmagoria-panel-{panel.Title}", log)
@@ -159,6 +163,16 @@ internal sealed class PanelWindow : ThemedWindow
         });
     }
 
+    // A lent window is open for as long as it is lent, and has nowhere to be closed to.
+    public override void PreOpenCheck()
+    {
+        var lent = host.IsLent(panel);
+        if (lent || wasLent)
+        {
+            (IsOpen, ShowCloseButton, wasLent) = (lent || host.IsFloating(panel), !lent, lent);
+        }
+    }
+
     public override bool DrawConditions() => host.StudioIsOpen;
 
     public override void OnClose() => host.Dock(panel);
@@ -172,6 +186,11 @@ internal sealed class PanelWindow : ThemedWindow
         }
 
         HearFocusArriving();
+        if (host.IsWantedInFront(panel))
+        {
+            ImGui.SetWindowFocus();
+        }
+
         host.Draw(panel);
     }
 

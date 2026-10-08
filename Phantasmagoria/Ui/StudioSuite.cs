@@ -22,6 +22,7 @@ using Phantasmagoria.Ui.Panels;
 using Phantasmagoria.Ui.Panels.Inspector;
 using Phantasmagoria.Ui.Settings;
 using Phantasmagoria.Ui.Studio;
+using Phantasmagoria.Ui.Studio.Shells;
 using Phantasmagoria.Ui.Widgets;
 
 namespace Phantasmagoria.Ui;
@@ -125,7 +126,7 @@ internal sealed class StudioSuite
         MacroIconKeeper = new MacroIconKeeper(gameMacros, macroIcons, new RememberedIconStore(Path.Combine(configDirectory, MacroIconsFileName), log), player, log);
         var macroMaker = new MacroMaker(cueDeck, gameMacros, macroIcons, icons, new MacroIconPicker(new IconCatalogue(data, macroIcons, log), icons, layouts, MacroIconKeeper), MacroIconKeeper)
         {
-            CentreOn = () => Studio?.Centre,
+            CentreOn = () => Shells?.Centre,
         };
         PanelHost? host = null;
 
@@ -194,11 +195,12 @@ internal sealed class StudioSuite
         var showingLimits = new ShowingLimitsStore(Path.Combine(configDirectory, ShowingLimitsFileName), log);
         realiser.Limiter.Limits = showingLimits.Load();
         var vouching = new HouseVouching(lantern, data);
-        Setup = new SetupWindow(new SetupStore(Path.Combine(configDirectory, SetupFileName), log), lantern, consent, vouching, cache, log, () => Studio!.IsOpen = true, () => Playbill!.IsOpen = true) { HasPenumbra = () => whyNoPosters() is null };
+        Setup = new SetupWindow(new SetupStore(Path.Combine(configDirectory, SetupFileName), log), lantern, consent, vouching, cache, log, () => Shells!.IsOpen = true, () => Playbill!.IsOpen = true) { HasPenumbra = () => whyNoPosters() is null };
         Settings = new SettingsWindow(
             log,
-            () => Studio!.IsOpen = true,
+            () => Shells!.IsOpen = true,
             Setup,
+            new StudioPage(layouts, () => Shells!.WorldIsFaulted),
             new LanternPage(lantern, sharing, liveState, realiser, vouching),
             new SafetyPage(liveState, panic, crashMarker, consent),
             new ShowingPage(realiser.Limiter, showingLimits),
@@ -217,9 +219,10 @@ internal sealed class StudioSuite
         var snapshots = new SnapshotShelf(bench, new SnapshotStore(Path.Combine(configDirectory, SnapshotFolderName), log), () => sharing.IsEditingLive);
         commands = new StudioCommands(bench, sharingControls, realWorld, master, cueDeck, shelf, snapshots, panels, openSettings, openPlaybill, () => Setup.IsOpen = true);
         var commandBox = new CommandBox(bench, commands);
+        var titleBar = new TitleBar(bench, sharing, sharingControls, commandBox, realWorld, openSettings, openPlaybill);
         Studio = new StudioWindow(
             bench,
-            new TitleBar(bench, sharing, sharingControls, commandBox, realWorld, openSettings, openPlaybill),
+            titleBar,
             new ToolRow(bench, sharingControls, shelf, snapshots, master),
             new StatusBar(bench, sharing, liveState),
             sharingControls,
@@ -229,6 +232,7 @@ internal sealed class StudioSuite
             openSettings,
             openPlaybill,
             log);
+        Shells = new StudioShells(bench, host, Studio, new WorldShell(bench, host, titleBar, commandBox), log);
 
         gizmo = new GizmoOverlay(bench, selection, layouts);
         markers = new SelectionMarkers(bench, gameGui);
@@ -251,6 +255,8 @@ internal sealed class StudioSuite
     // Everything the command box offers, by title.
     public IReadOnlyList<StudioAction> Actions => commands.All();
 
+    public StudioShells Shells { get; }
+
     public PlaybillWindow Playbill { get; }
 
     private readonly CueHotkeys cueHotkeys;
@@ -264,13 +270,25 @@ internal sealed class StudioSuite
     // Asked for Phantasmagoria without saying which window: hosts get the studio, guests the playbill, and the unlinked the way to link.
     public void ToggleTheRightWindow()
     {
-        Window door = FrontDoor.For(lantern.Me, consent.Visit) switch
+        switch (FrontDoor.For(lantern.Me, consent.Visit))
         {
-            Door.Studio => Studio,
-            Door.Playbill => Playbill,
-            _ => Settings,
-        };
-        door.Toggle();
+            case Door.Studio:
+                Shells.Toggle();
+                break;
+            case Door.Playbill:
+                Playbill.Toggle();
+                break;
+            default:
+                Settings.Toggle();
+                break;
+        }
+    }
+
+    // Asked for by name from chat, with the Studio open or closed.
+    public void UseLayout(Shell shell)
+    {
+        bench.Layouts.Change(layout => layout.Wearing(shell));
+        bench.Layouts.PersistChanges();
     }
 
     // A drag, or typing in one box, is one step to undo. Once the mouse and keys are let go the next edit is another.
@@ -285,14 +303,16 @@ internal sealed class StudioSuite
     // What the studio draws over the game itself while it is open, and the keys it listens for.
     public void DrawInTheWorld()
     {
-        cueHotkeys.Hear(Studio.IsOpen && Studio.HasFocus);
+        Shells.Follow();
+        cueHotkeys.Hear(Shells.IsEngaged);
         EndTheGestureOnceLetGo();
-        if (!Studio.WasDrawnThisFrame)
+        Shells.Draw();
+        if (!Shells.WasDrawnThisFrame)
         {
             bench.CommandBoxIsWanted = false;
         }
 
-        if (!Studio.IsOpen)
+        if (!Shells.IsOpen)
         {
             placement.Disarm();
             shortcuts.Listen(studioHasFocus: false);
@@ -320,7 +340,7 @@ internal sealed class StudioSuite
                 markers.Draw();
             }
 
-            shortcuts.Listen(Studio.HasFocus);
+            shortcuts.Listen(Shells.IsEngaged);
             overlayFaulted = false;
         }
         catch (Exception failure)

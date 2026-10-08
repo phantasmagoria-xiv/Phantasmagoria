@@ -27,7 +27,7 @@ internal sealed class TitleBar(
         var room = ImGui.GetContentRegionAvail().X;
         var start = ImGui.GetCursorPosX();
         var name = Name();
-        var panicLabel = realWorld.ScenesAreHeldBack ? "Allow scenes" : "Hide all";
+        var panicLabel = PanicLabel;
 
         var workspaces = Workspaces.All.Sum(arrangement => Kit.PillWidth(arrangement.Name)) + spacing * 0.5f * (Workspaces.All.Count - 1);
         var roomyButtons = CommandBox.FullWidth
@@ -82,8 +82,10 @@ internal sealed class TitleBar(
         }
 
         ImGui.SameLine();
-        DrawRealWorld(roomy, panicLabel);
+        DrawRealWorld(roomy);
     }
+
+    private string PanicLabel => realWorld.ScenesAreHeldBack ? "Allow scenes" : "Hide all";
 
     private string Name()
     {
@@ -96,7 +98,7 @@ internal sealed class TitleBar(
         return sharing.Stage is { } shared ? $"{shared.VenueName} · {where}" : where;
     }
 
-    private void DrawWorkspaces(float gap)
+    public void DrawWorkspaces(float gap)
     {
         var current = bench.Workspace;
         foreach (var arrangement in Workspaces.All)
@@ -115,8 +117,9 @@ internal sealed class TitleBar(
         }
     }
 
-    private void DrawRealWorld(bool withLabel, string label)
+    public void DrawRealWorld(bool withLabel)
     {
+        var label = PanicLabel;
         if (realWorld.ScenesAreHeldBack)
         {
             if (Kit.IconTextOrIconButton(withLabel, FontAwesomeIcon.Play, label, "Scenes are off. Also: /phantasm on", colour: Palette.Base, fill: Palette.Good))

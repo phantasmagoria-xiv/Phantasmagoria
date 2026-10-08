@@ -63,8 +63,6 @@ internal sealed class StudioWindow : ThemedWindow
         Size = new Vector2(1100f, 720f);
         SizeCondition = ImGuiCond.FirstUseEver;
         SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(720f, 460f) };
-        host.IsStudioOpen = () => IsOpen;
-        bench.ShowPanel = host.BringForward;
     }
 
     public bool HasFocus => IsOpen && (IsFocused || host.AFloatingPanelHasFocus);

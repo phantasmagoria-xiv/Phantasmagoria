@@ -260,7 +260,7 @@ public sealed class Plugin : IDalamudPlugin
             commands,
             panic,
             crashMarker,
-            new PhantasmWindows(suite.ToggleTheRightWindow, suite.Studio.Toggle, suite.Playbill.Toggle, suite.Settings.Toggle, suite.Setup.Toggle),
+            new PhantasmWindows(suite.ToggleTheRightWindow, suite.Shells.Toggle, suite.Playbill.Toggle, suite.Settings.Toggle, suite.Setup.Toggle, suite.UseLayout),
             consent.Leave,
             ShowForMacros(),
             chat);
