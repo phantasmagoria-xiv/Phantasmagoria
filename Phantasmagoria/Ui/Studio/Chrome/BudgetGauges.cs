@@ -59,7 +59,8 @@ internal sealed class BudgetGauges(Workbench bench)
 
     public static float WidthAsMeters(ShownGauge[] gauges) => gauges.Length * (Meter.Width + ImGui.GetStyle().ItemSpacing.X);
 
-    public void Draw(ShownGauge[] gauges, ShownKind[] mix, bool inWords)
+    // Small is for a line that must stay quiet: a count and a short bar, and the limit written out once it is near.
+    public void Draw(ShownGauge[] gauges, ShownKind[] mix, bool inWords, bool small = false)
     {
         var spacing = ImGui.GetStyle().ItemSpacing.X;
         foreach (var (noun, icon, gauge) in gauges)
@@ -84,7 +85,7 @@ internal sealed class BudgetGauges(Workbench bench)
             }
             else
             {
-                Meter.Draw(icon, gauge, noun.ToLowerInvariant());
+                Meter.Draw(icon, gauge, noun.ToLowerInvariant(), small, small ? TipOf(noun, gauge) : null);
                 ImGui.SameLine();
             }
         }
