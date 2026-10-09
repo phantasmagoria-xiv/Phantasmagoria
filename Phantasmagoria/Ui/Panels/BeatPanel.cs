@@ -8,6 +8,7 @@ using Phantasmagoria.Core.Scenes;
 using Phantasmagoria.Net;
 using Phantasmagoria.Ui.Panels.Beat;
 using Phantasmagoria.Ui.Studio;
+using Phantasmagoria.Ui.Studio.Chrome;
 using Phantasmagoria.Ui.Theme;
 using Phantasmagoria.Ui.Widgets;
 
@@ -22,6 +23,7 @@ internal sealed class BeatPanel(Workbench bench, ClubKit club, AnimatorEditor an
     private const float StartingBpm = 120f;
     private const float AboveThePlayer = 3f;
 
+    private readonly LimiterShield shield = new(club);
     private int spots = DiscoBall.UsualSpots;
 
     public string Title => "Beat";
@@ -104,12 +106,7 @@ internal sealed class BeatPanel(Workbench bench, ClubKit club, AnimatorEditor an
     // The limiter is only ever reported here. Nothing in the studio switches it off.
     private void DrawSafety()
     {
-        var limiter = club.Limiter;
-        var working = limiter.IsSmoothing || limiter.LightsHeldBack > 0;
-        Kit.Icon(FontAwesomeIcon.ShieldAlt, working ? Palette.Caution : Palette.Good);
-        ImGui.SameLine();
-        ImGui.TextColored(working ? Palette.Caution : Palette.Muted, $"Flash limiter, always on: {club.LimiterSays}");
-        Kit.Tip("Runs on every viewer's own computer. It keeps brightness changes to a safe rate, whatever a scene asks for. This shows what it's doing on yours.");
+        shield.Draw(inWords: true);
 
         if (club.IsSoftenedHere)
         {
