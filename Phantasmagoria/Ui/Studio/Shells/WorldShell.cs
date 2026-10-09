@@ -2,6 +2,7 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Phantasmagoria.Core.Studio;
+using Phantasmagoria.Ui.Studio.Chrome;
 using Phantasmagoria.Ui.Studio.Shells.World;
 using Phantasmagoria.Ui.Widgets;
 
@@ -9,7 +10,7 @@ namespace Phantasmagoria.Ui.Studio.Shells;
 
 // The Studio with no window round it. A preview, and as plain as can be for now: one capsule at the top of the game's
 // view, and each panel of the workspace lent a window of its own.
-internal sealed class WorldShell(Workbench bench, PanelHost host, TitleBar titleBar, CommandBox commandBox) : IStudioShell
+internal sealed class WorldShell(Workbench bench, PanelHost host, WorkspaceSwitch workspaceSwitch, WaysOut waysOut, CommandBox commandBox) : IStudioShell
 {
     private const float Margin = 8f;
 
@@ -53,11 +54,11 @@ internal sealed class WorldShell(Workbench bench, PanelHost host, TitleBar title
 
     private void DrawCapsule()
     {
-        titleBar.DrawWorkspaces(ImGui.GetStyle().ItemSpacing.X * 0.5f);
+        workspaceSwitch.Draw();
         ImGui.SameLine();
         commandBox.Draw(withLabel: false, withinTheScreen: true);
         ImGui.SameLine();
-        titleBar.DrawRealWorld(withLabel: true);
+        waysOut.DrawRealWorld(withLabel: true);
         ImGui.SameLine();
         if (Kit.IconButton(FontAwesomeIcon.WindowMaximize, Shortcuts.WithShortcut("Use the classic window", StudioCommand.SwapLayout)))
         {
