@@ -52,6 +52,8 @@ internal sealed class StudioShells
         }
     }
 
+    public bool HasFocus => IsOpen && Current.HasFocus;
+
     public bool IsEngaged => IsOpen && Current.IsEngaged;
 
     public Vector2? Centre => Current.Centre;

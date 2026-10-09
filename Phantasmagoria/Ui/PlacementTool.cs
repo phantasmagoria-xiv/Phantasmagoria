@@ -1,14 +1,14 @@
 using System.Numerics;
-using System.Runtime.InteropServices;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Plugin.Services;
 using Phantasmagoria.Core.Studio;
+using Phantasmagoria.Ui.Studio;
 
 namespace Phantasmagoria.Ui;
 
 // Puts down what is armed where the pointer meets the world. A left click places one and stops, and Shift keeps it
 // armed for more. A right click or Esc stops. Ctrl with the mouse wheel turns what is about to be placed.
-internal sealed partial class PlacementTool(IGameGui gameGui)
+internal sealed class PlacementTool(IGameGui gameGui)
 {
     public const string HowToStop = "Shift+click to keep placing · Ctrl+scroll to turn · right-click or Esc to stop";
 
@@ -96,7 +96,7 @@ internal sealed partial class PlacementTool(IGameGui gameGui)
 
     public void Draw(float turnStepDegrees)
     {
-        var escapeIsDown = IsDown(EscapeKey);
+        var escapeIsDown = SystemKeys.IsDown(SystemKeys.Escape);
         swallowsEscape &= escapeIsDown;
         if (place is null)
         {
@@ -108,7 +108,7 @@ internal sealed partial class PlacementTool(IGameGui gameGui)
         var (overAWindow, wheel) = io.KeyCtrl ? CatchTheWheel(io) : (io.WantCaptureMouse, 0f);
         overAWindow |= IsKeptClear(pointer);
         var step = gesture.Follow(
-            new PlacingInput(pointer, IsDown(LeftMouseButton), IsDown(RightMouseButton), overAWindow, io.KeyShift, escapeIsDown || ImGui.IsKeyPressed(ImGuiKey.Escape), wheel),
+            new PlacingInput(pointer, SystemKeys.IsDown(SystemKeys.LeftMouseButton), SystemKeys.IsDown(SystemKeys.RightMouseButton), overAWindow, io.KeyShift, escapeIsDown || ImGui.IsKeyPressed(ImGuiKey.Escape), wheel),
             turnStepDegrees);
         if (step == PlacingStep.Stop)
         {
@@ -152,17 +152,6 @@ internal sealed partial class PlacementTool(IGameGui gameGui)
         ImGui.End();
         return hovered ? (false, io.MouseWheel) : (io.WantCaptureMouse, 0f);
     }
-
-    // Dalamud only passes mouse buttons to ImGui while a plugin window is under the pointer, so world clicks are read from the system.
-    private static bool IsDown(int virtualKey) => (GetAsyncKeyState(virtualKey) & HeldBit) != 0;
-
-    private const int LeftMouseButton = 0x01;
-    private const int RightMouseButton = 0x02;
-    private const int EscapeKey = 0x1B;
-    private const int HeldBit = 0x8000;
-
-    [LibraryImport("user32.dll")]
-    private static partial short GetAsyncKeyState(int virtualKey);
 
     private void Mark(Vector3 target, Vector2 pointer)
     {

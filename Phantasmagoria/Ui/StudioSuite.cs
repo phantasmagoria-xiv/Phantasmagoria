@@ -50,6 +50,7 @@ internal sealed class StudioSuite
     private readonly GizmoOverlay gizmo;
     private readonly SelectionMarkers markers;
     private readonly StudioShortcuts shortcuts;
+    private readonly StudioEngagement engagement;
     private readonly PlacingBanner banner;
     private readonly Workbench bench;
     private readonly StudioCommands commands;
@@ -241,7 +242,6 @@ internal sealed class StudioSuite
             new StatusBar(standing, budgets),
             sharingControls,
             lantern,
-            commandBox,
             host,
             notices,
             log);
@@ -256,6 +256,8 @@ internal sealed class StudioSuite
         gizmo = new GizmoOverlay(bench, selection, layouts);
         markers = new SelectionMarkers(bench, gameGui);
         shortcuts = new StudioShortcuts(keys, bench);
+        engagement = new StudioEngagement(Shells, bench, commandBox, gizmo);
+        Studio.SomethingSmallerTakesEscape = () => engagement.SomethingSmallerTakesEscape;
 
         windows.AddWindow(Studio);
         foreach (var floating in host.Windows)
@@ -334,7 +336,7 @@ internal sealed class StudioSuite
         if (!Shells.IsOpen)
         {
             placement.Disarm();
-            shortcuts.Listen(studioHasFocus: false);
+            shortcuts.Listen(hearsChords: false, hearsBareKeys: false);
             return;
         }
 
@@ -360,7 +362,8 @@ internal sealed class StudioSuite
                 markers.Draw();
             }
 
-            shortcuts.Listen(Shells.IsEngaged);
+            engagement.Follow();
+            shortcuts.Listen(engagement.HearsChords, engagement.HearsBareKeys);
             overlayFaulted = false;
         }
         catch (Exception failure)

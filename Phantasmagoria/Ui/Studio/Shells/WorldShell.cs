@@ -16,7 +16,9 @@ internal sealed class WorldShell(Workbench bench, PanelHost host, Capsules capsu
 
     public Shell Kind => Shell.World;
 
-    public bool IsEngaged => host.AFloatingPanelHasFocus || pieces.Any(piece => piece.WasDrawnLately && piece.HasFocus);
+    public bool HasFocus => host.AFloatingPanelHasFocus || pieces.Any(piece => piece.WasDrawnLately && piece.HasFocus);
+
+    public bool IsEngaged => true;
 
     public Vector2? Centre => null;
 

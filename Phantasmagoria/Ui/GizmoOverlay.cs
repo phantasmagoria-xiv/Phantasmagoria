@@ -25,9 +25,14 @@ internal sealed class GizmoOverlay(Workbench bench, SceneSelection selection, St
 
     private readonly HashSet<Guid> handled = [];
     private bool pointerIsOnTheGizmo;
+    private int drawnInFrame = -1;
+
+    // Whether the pointer is on the handle, or dragging it, in a frame the handle was drawn.
+    public bool HasThePointer => pointerIsOnTheGizmo && ImGui.GetFrameCount() - drawnInFrame <= 1;
 
     public void Draw()
     {
+        drawnInFrame = ImGui.GetFrameCount();
         HandleOnlyWhatIsInSight();
         if (!selection.GizmoShown
             || HandleOfTheSelection() is not { } placement
