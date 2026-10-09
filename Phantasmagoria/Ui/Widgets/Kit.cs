@@ -201,6 +201,12 @@ internal static class Kit
     {
         var width = ImGui.GetStyle().ItemSpacing.X;
         NextInRow(width + IconButtonWidth);
+        UprightLine();
+    }
+
+    // The line that stands between two groups of controls on one line.
+    public static void UprightLine()
+    {
         var top = ImGui.GetCursorScreenPos();
         ImGui.GetWindowDrawList().AddLine(top + new Vector2(0f, 2f * Scale), top + new Vector2(0f, ImGui.GetFrameHeight() - 2f * Scale), Palette.Packed(Palette.Border));
         ImGui.Dummy(new Vector2(1f, ImGui.GetFrameHeight()));

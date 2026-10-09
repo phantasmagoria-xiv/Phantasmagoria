@@ -4,10 +4,10 @@ using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
 using Dalamud.Plugin.Services;
-using Phantasmagoria.Core.Lantern;
 using Phantasmagoria.Core.Studio;
-using Phantasmagoria.Ui.Theme;
 using Phantasmagoria.Net;
+using Phantasmagoria.Ui.Studio.Chrome;
+using Phantasmagoria.Ui.Theme;
 using Phantasmagoria.Ui.Widgets;
 
 namespace Phantasmagoria.Ui.Studio;
@@ -28,8 +28,7 @@ internal sealed class StudioWindow : ThemedWindow
     private readonly LanternLink lantern;
     private readonly CommandBox commandBox;
     private readonly PanelHost host;
-    private readonly Action openSettings;
-    private readonly Action openPlaybill;
+    private readonly StageNotices notices;
     private readonly Dictionary<PanelSlot, List<IStudioPanel>> docked = [];
     private (object? Floating, Workspace Workspace)? dockedFor;
     private IStudioPanel? tabInFront;
@@ -45,8 +44,7 @@ internal sealed class StudioWindow : ThemedWindow
         LanternLink lantern,
         CommandBox commandBox,
         PanelHost host,
-        Action openSettings,
-        Action openPlaybill,
+        StageNotices notices,
         IPluginLog log)
         : base("Phantasmagoria Studio###phantasmagoria-studio", log, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse)
     {
@@ -58,8 +56,7 @@ internal sealed class StudioWindow : ThemedWindow
         this.lantern = lantern;
         this.commandBox = commandBox;
         this.host = host;
-        this.openSettings = openSettings;
-        this.openPlaybill = openPlaybill;
+        this.notices = notices;
         Size = new Vector2(1100f, 720f);
         SizeCondition = ImGuiCond.FirstUseEver;
         SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(720f, 460f) };
@@ -88,7 +85,6 @@ internal sealed class StudioWindow : ThemedWindow
         titleBar.Draw();
         toolRow.Draw();
         sharing.DrawMenu();
-        DrawPlacingBanner();
         AnnouncementBanner.Draw(lantern);
         ImGui.Separator();
 
@@ -107,45 +103,6 @@ internal sealed class StudioWindow : ThemedWindow
         }
     }
 
-    // A pill over the world rather than a row in the window, so placing never moves what is under the pointer.
-    private void DrawPlacingBanner()
-    {
-        var placement = bench.Placement;
-        if (!placement.IsArmed)
-        {
-            placement.Banner = null;
-            return;
-        }
-
-        var screen = ImGui.GetMainViewport();
-        ImGui.SetNextWindowPos(screen.WorkPos + new Vector2(screen.WorkSize.X / 2f, Kit.Scaled(56f)), ImGuiCond.Always, new Vector2(0.5f, 0f));
-        using var fill = ImRaii.PushColor(ImGuiCol.WindowBg, Palette.Faded(Palette.Base, 0.92f));
-        using var edge = ImRaii.PushColor(ImGuiCol.Border, Palette.Accent);
-        using var round = ImRaii.PushStyle(ImGuiStyleVar.WindowRounding, Kit.Scaled(8f));
-        using var line = ImRaii.PushStyle(ImGuiStyleVar.WindowBorderSize, 1f);
-        if (ImGui.Begin("##phantasmagoria-placing-banner", BannerChrome))
-        {
-            ImGui.AlignTextToFramePadding();
-            Kit.Icon(FontAwesomeIcon.HandPointer, Palette.Accent);
-            ImGui.SameLine();
-            ImGui.TextUnformatted($"Placing {placement.Label}: click to place");
-            ImGui.SameLine();
-            Kit.Muted(PlacementTool.HowToStop);
-            ImGui.SameLine();
-            if (Kit.Button("Stop", PlacementTool.HowToStop))
-            {
-                bench.StopPlacing();
-            }
-
-            placement.Banner = (ImGui.GetWindowPos(), ImGui.GetWindowPos() + ImGui.GetWindowSize());
-        }
-
-        ImGui.End();
-    }
-
-    private const ImGuiWindowFlags BannerChrome = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoSavedSettings
-        | ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoDocking;
-
     private void DrawBody(Vector2 body)
     {
         using var area = ImRaii.Child("body", body, false, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse);
@@ -154,25 +111,15 @@ internal sealed class StudioWindow : ThemedWindow
             return;
         }
 
-        if (bench.Stage is null)
+        if (notices.Draw())
         {
-            Kit.EmptyState(
-                FontAwesomeIcon.DoorOpen,
-                "Not in a house",
-                "You can only build scenes inside a house or in its yard. Go into a house or onto its plot and the Studio opens that scene.");
-            return;
-        }
-
-        if (bench.ClosedStage is { } closed)
-        {
-            DrawClosed(closed);
             return;
         }
 
         var (left, centre, below, right) = (Docked(PanelSlot.Left), Docked(PanelSlot.Centre), Docked(PanelSlot.Below), Docked(PanelSlot.Right));
         if (left.Count + centre.Count + below.Count + right.Count == 0)
         {
-            Kit.EmptyState(FontAwesomeIcon.WindowRestore, "Every panel is floating", "To put a panel back here, close its window or use the button in its title bar.");
+            StageNotices.DrawEveryPanelIsFloating();
             return;
         }
 
@@ -225,31 +172,6 @@ internal sealed class StudioWindow : ThemedWindow
 
             ImGui.SameLine();
             DrawPane("right", right, new Vector2(rightWidth, body.Y), spacing);
-        }
-    }
-
-    // A guest is shown nothing of how a venue is staged: one notice, and the two windows that are theirs.
-    private void DrawClosed(SharedStage closed)
-    {
-        var notice = StudioAccess.ClosedNotice(closed);
-        var available = ImGui.GetContentRegionAvail();
-        var buttons = Kit.IconTextButtonWidth(FontAwesomeIcon.TicketAlt, "Open the Playbill") + ImGui.GetStyle().ItemSpacing.X + Kit.IconTextButtonWidth(FontAwesomeIcon.Cog, "Open Settings");
-        var noticeWidth = MathF.Min(ImGui.CalcTextSize(notice).X, available.X);
-        ImGui.SetCursorPos(new Vector2(MathF.Max((available.X - noticeWidth) / 2f, 0f), MathF.Max(available.Y * 0.4f - ImGui.GetFrameHeight(), 0f)));
-        ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + noticeWidth);
-        ImGui.TextUnformatted(notice);
-        ImGui.PopTextWrapPos();
-        ImGui.Spacing();
-        ImGui.SetCursorPosX(MathF.Max((available.X - buttons) / 2f, 0f));
-        if (Kit.IconTextButton(FontAwesomeIcon.TicketAlt, "Open the Playbill", "What this venue shows you."))
-        {
-            openPlaybill();
-        }
-
-        ImGui.SameLine();
-        if (Kit.IconTextButton(FontAwesomeIcon.Cog, "Open Settings", null))
-        {
-            openSettings();
         }
     }
 

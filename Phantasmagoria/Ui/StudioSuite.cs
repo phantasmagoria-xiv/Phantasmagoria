@@ -22,6 +22,7 @@ using Phantasmagoria.Ui.Panels;
 using Phantasmagoria.Ui.Panels.Inspector;
 using Phantasmagoria.Ui.Settings;
 using Phantasmagoria.Ui.Studio;
+using Phantasmagoria.Ui.Studio.Chrome;
 using Phantasmagoria.Ui.Studio.Shells;
 using Phantasmagoria.Ui.Widgets;
 
@@ -48,6 +49,7 @@ internal sealed class StudioSuite
     private readonly GizmoOverlay gizmo;
     private readonly SelectionMarkers markers;
     private readonly StudioShortcuts shortcuts;
+    private readonly PlacingBanner banner;
     private readonly Workbench bench;
     private readonly StudioCommands commands;
     private bool overlayFaulted;
@@ -219,20 +221,30 @@ internal sealed class StudioSuite
         var snapshots = new SnapshotShelf(bench, new SnapshotStore(Path.Combine(configDirectory, SnapshotFolderName), log), () => sharing.IsEditingLive);
         commands = new StudioCommands(bench, sharingControls, realWorld, master, cueDeck, shelf, snapshots, panels, openSettings, openPlaybill, () => Setup.IsOpen = true);
         var commandBox = new CommandBox(bench, commands);
-        var titleBar = new TitleBar(bench, sharing, sharingControls, commandBox, realWorld, openSettings, openPlaybill);
+
+        // The Studio's controls, each made once and drawn by whichever layout is in force.
+        var workspaceSwitch = new WorkspaceSwitch(bench);
+        var waysOut = new WaysOut(commandBox, realWorld, openSettings, openPlaybill);
+        banner = new PlacingBanner(bench);
         Studio = new StudioWindow(
             bench,
-            titleBar,
-            new ToolRow(bench, sharingControls, shelf, snapshots, master),
-            new StatusBar(bench, sharing, liveState),
+            new TitleBar(new WhereBadge(bench, sharing, sharingControls), workspaceSwitch, waysOut),
+            new ToolRow(
+                bench,
+                new HistoryTools(bench),
+                new HandleTools(bench),
+                new PlaceTools(bench),
+                new ArrangeTools(bench),
+                new ShowControls(master),
+                new SceneMenu(bench, sharingControls, shelf, snapshots)),
+            new StatusBar(new StandingLine(bench, sharing, liveState), new BudgetGauges(bench)),
             sharingControls,
             lantern,
             commandBox,
             host,
-            openSettings,
-            openPlaybill,
+            new StageNotices(bench, openSettings, openPlaybill),
             log);
-        Shells = new StudioShells(bench, host, Studio, new WorldShell(bench, host, titleBar, commandBox), log);
+        Shells = new StudioShells(bench, host, Studio, new WorldShell(bench, host, workspaceSwitch, waysOut, commandBox), log);
 
         gizmo = new GizmoOverlay(bench, selection, layouts);
         markers = new SelectionMarkers(bench, gameGui);
@@ -336,6 +348,7 @@ internal sealed class StudioSuite
                     gizmo.Draw();
                 }
 
+                banner.Draw();
                 placement.Draw(bench.Layouts.Layout.Snapping.TurnDegrees);
                 markers.Draw();
             }
