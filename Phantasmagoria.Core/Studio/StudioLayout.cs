@@ -7,7 +7,7 @@ namespace Phantasmagoria.Core.Studio;
 
 // How the player left the studio arranged: the workspace in use and where each workspace's dividers stand, which panels float
 // as windows of their own, the snapping steps, what they keep to themselves about each stage's outline, and which layout
-// the Studio wears: one for all of it, and any workspace may have its own.
+// the Studio wears: one for all of it, and any workspace may have its own. What World-first keeps for itself rides along.
 public sealed record StudioLayout(
     ImmutableSortedSet<string> Floating,
     Snapping Snapping,
@@ -17,7 +17,8 @@ public sealed record StudioLayout(
     CueKeys? CueKeys = null,
     ImmutableList<MacroIconPick>? RecentMacroIcons = null,
     Shell Shell = Shell.Classic,
-    ImmutableSortedDictionary<string, Shell>? ShellFor = null)
+    ImmutableSortedDictionary<string, Shell>? ShellFor = null,
+    WorldShellLayout? World = null)
 {
     public CueKeys KeysForCues => (CueKeys ?? Studio.CueKeys.Default).Sound();
 
@@ -58,6 +59,12 @@ public sealed record StudioLayout(
         OwnShellOf(Workspace) is null ? this with { Shell = shell } : WithShellFor(Workspace, shell);
 
     public StudioLayout Swapped() => Wearing(ShellInView == Shell.World ? Shell.Classic : Shell.World);
+
+    [JsonIgnore]
+    public WorldShellLayout InTheWorld => World ?? WorldShellLayout.Default;
+
+    // A World-first left as it comes takes no room in the file.
+    public StudioLayout WithWorld(WorldShellLayout world) => this with { World = world == WorldShellLayout.Default ? null : world };
 
     public bool IsFloating(string panel) => Floating.Contains(panel);
 
