@@ -10,11 +10,8 @@ namespace Phantasmagoria.Ui.Studio.Shells.World;
 // so that everywhere it is not, the click reaches the game.
 internal sealed class Piece(string id)
 {
-    private const ImGuiWindowFlags Chrome = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoSavedSettings
+    private const ImGuiWindowFlags Chrome = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoSavedSettings
         | ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoDocking;
-
-    private const int Colours = 2;
-    private const int Measures = 3;
 
     private readonly string name = $"##phantasmagoria-{id}";
     private readonly StudioTheme theme = new();
@@ -29,23 +26,30 @@ internal sealed class Piece(string id)
 
     public bool WasDrawnThisFrame => drawnInFrame == ImGui.GetFrameCount();
 
+    // Asked before this frame's drawing as well as after it.
+    public bool WasDrawnLately => ImGui.GetFrameCount() - drawnInFrame <= 1;
+
     // The pivot says which point of the piece is put at the place: (0.5, 0) hangs it from the middle of its top edge.
-    public Scope Begin(Vector2 at, Vector2 pivot)
+    // A piece given a width keeps it and grows downward only, for words that must wrap.
+    public Scope Begin(Vector2 at, Vector2 pivot, float width = 0f)
     {
         theme.PutOn();
         ImGui.PushStyleColor(ImGuiCol.WindowBg, Palette.Faded(Palette.Base, 0.9f));
-        ImGui.PushStyleColor(ImGuiCol.Border, Palette.Border);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, Kit.Scaled(10f));
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 1f);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(Kit.Scaled(7f), Kit.Scaled(5f)));
         ImGuiHelpers.ForceNextWindowMainViewport();
         ImGui.SetNextWindowPos(at, ImGuiCond.Always, pivot);
-        var shown = ImGui.Begin(name, Chrome);
-        if (shown)
+        if (width > 0f)
         {
-            drawnInFrame = ImGui.GetFrameCount();
+            ImGui.SetNextWindowSize(new Vector2(width, 0f));
         }
 
+        var shown = ImGui.Begin(name, width > 0f ? Chrome : Chrome | ImGuiWindowFlags.AlwaysAutoResize);
+
+        // The piece's own shape is settled once it has begun. What it holds, and any menu it opens, wears the plain theme.
+        ImGui.PopStyleVar(2);
+        ImGui.PopStyleColor();
+        drawnInFrame = ImGui.GetFrameCount();
         return new Scope(this, shown);
     }
 
@@ -54,8 +58,6 @@ internal sealed class Piece(string id)
         Rect = (ImGui.GetWindowPos(), ImGui.GetWindowPos() + ImGui.GetWindowSize());
         HasFocus = ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows);
         ImGui.End();
-        ImGui.PopStyleVar(Measures);
-        ImGui.PopStyleColor(Colours);
         theme.TakeOff();
     }
 

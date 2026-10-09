@@ -3,6 +3,7 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Phantasmagoria.Core.Lantern;
 using Phantasmagoria.Core.Studio;
+using Phantasmagoria.Ui.Theme;
 using Phantasmagoria.Ui.Widgets;
 
 namespace Phantasmagoria.Ui.Studio.Chrome;
@@ -10,25 +11,45 @@ namespace Phantasmagoria.Ui.Studio.Chrome;
 // What stands where the panels would when there is no stage to work on: not in a house, or a venue's stage closed to the player.
 internal sealed class StageNotices(Workbench bench, Action openSettings, Action openPlaybill)
 {
-    // True when a notice was drawn in place of the stage.
-    public bool Draw()
+    private const string NotInAHouse = "Scenes are built inside a house or its yard. Go in and the Studio opens it.";
+
+    // True when a notice was drawn in place of the stage. In the window it is set in the middle of the room it has;
+    // in a piece of World-first it is as small as its words.
+    public bool Draw(bool inAPiece = false)
     {
         if (bench.Stage is null)
         {
-            Kit.EmptyState(
-                FontAwesomeIcon.DoorOpen,
-                "Not in a house",
-                "You can only build scenes inside a house or in its yard. Go into a house or onto its plot and the Studio opens that scene.");
+            if (inAPiece)
+            {
+                Kit.Icon(FontAwesomeIcon.DoorOpen, Palette.Accent);
+                ImGui.SameLine();
+                ImGui.TextUnformatted("Not in a house");
+                Kit.MutedWrapped(NotInAHouse);
+            }
+            else
+            {
+                Kit.EmptyState(FontAwesomeIcon.DoorOpen, "Not in a house", NotInAHouse);
+            }
+
             return true;
         }
 
-        if (bench.ClosedStage is { } closed)
+        if (bench.ClosedStage is not { } closed)
+        {
+            return false;
+        }
+
+        if (inAPiece)
+        {
+            ImGui.TextWrapped(StudioAccess.ClosedNotice(closed));
+            DrawWaysOnward();
+        }
+        else
         {
             DrawClosed(closed);
-            return true;
         }
 
-        return false;
+        return true;
     }
 
     public static void DrawEveryPanelIsFloating() =>

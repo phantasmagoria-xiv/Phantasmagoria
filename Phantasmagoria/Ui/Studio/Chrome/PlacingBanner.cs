@@ -21,7 +21,6 @@ internal sealed class PlacingBanner(Workbench bench)
         var placement = bench.Placement;
         if (!placement.IsArmed)
         {
-            placement.Banner = null;
             return;
         }
 
@@ -58,7 +57,7 @@ internal sealed class PlacingBanner(Workbench bench)
                 bench.StopPlacing();
             }
 
-            placement.Banner = (ImGui.GetWindowPos(), ImGui.GetWindowPos() + ImGui.GetWindowSize());
+            placement.KeepClearOf((ImGui.GetWindowPos(), ImGui.GetWindowPos() + ImGui.GetWindowSize()));
         }
 
         ImGui.End();

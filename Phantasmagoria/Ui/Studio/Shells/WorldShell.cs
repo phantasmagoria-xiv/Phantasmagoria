@@ -1,34 +1,35 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
-using Dalamud.Interface;
 using Phantasmagoria.Core.Studio;
-using Phantasmagoria.Ui.Studio.Chrome;
 using Phantasmagoria.Ui.Studio.Shells.World;
 using Phantasmagoria.Ui.Widgets;
 
 namespace Phantasmagoria.Ui.Studio.Shells;
 
-// The Studio with no window round it. A preview, and as plain as can be for now: one capsule at the top of the game's
-// view, and each panel of the workspace lent a window of its own.
-internal sealed class WorldShell(Workbench bench, PanelHost host, WorkspaceSwitch workspaceSwitch, WaysOut waysOut, CommandBox commandBox) : IStudioShell
+// The Studio with no window round it. A preview: three capsules along the top of the game's view, a dock and a status
+// line along the bottom, and for now each panel of the workspace lent a window of its own.
+internal sealed class WorldShell(Workbench bench, PanelHost host, Capsules capsules, Dock dock, StatusLine status) : IStudioShell
 {
     private const float Margin = 8f;
 
-    private readonly Piece capsule = new("capsule");
+    private readonly Piece[] pieces = [.. capsules.Pieces, .. dock.Pieces, .. status.Pieces];
 
     public Shell Kind => Shell.World;
 
-    public bool IsEngaged => capsule.HasFocus || host.AFloatingPanelHasFocus;
+    public bool IsEngaged => host.AFloatingPanelHasFocus || pieces.Any(piece => piece.WasDrawnLately && piece.HasFocus);
 
     public Vector2? Centre => null;
 
-    public bool WasDrawnThisFrame => capsule.WasDrawnThisFrame;
+    public bool WasDrawnThisFrame => capsules.HoldsTheCommandBox;
 
     // A panel the workspace shows and the player has not floated. One no workspace names stands in Build, as in the window.
+    // With no stage to work on, the notice in the dock's place says so once and no panel is shown to say it again.
     public bool Lends(IStudioPanel panel)
     {
         var layout = bench.Layouts.Layout;
-        return !layout.IsFloating(panel.Title)
+        return bench.Stage is not null
+            && !bench.IsClosed
+            && !layout.IsFloating(panel.Title)
             && (layout.Arrangement.SlotOf(panel.Title) is not null
                 || (layout.Workspace == Workspace.Build && !host.IsHeld(panel) && Workspaces.NearestShowing(panel.Title, Workspace.Build) is null));
     }
@@ -36,11 +37,17 @@ internal sealed class WorldShell(Workbench bench, PanelHost host, WorkspaceSwitc
     public void Draw()
     {
         var screen = ImGui.GetMainViewport();
-        using (var shown = capsule.Begin(screen.WorkPos + new Vector2(screen.WorkSize.X / 2f, Kit.Scaled(Margin)), new Vector2(0.5f, 0f)))
+        var (corner, size, margin) = (screen.WorkPos, screen.WorkSize, Kit.Scaled(Margin));
+        capsules.Draw(corner, size, margin);
+        dock.Draw(corner + new Vector2(size.X / 2f, size.Y - margin), size.X - margin * 2f);
+        status.Draw(corner + size - new Vector2(margin, margin), dock.Rect, margin);
+
+        // Placing never places through a piece.
+        foreach (var piece in pieces)
         {
-            if (shown)
+            if (piece.WasDrawnThisFrame)
             {
-                DrawCapsule();
+                bench.Placement.KeepClearOf(piece.Rect);
             }
         }
 
@@ -51,18 +58,4 @@ internal sealed class WorldShell(Workbench bench, PanelHost host, WorkspaceSwitc
     }
 
     public void Show(string panel) => host.BringForward(panel);
-
-    private void DrawCapsule()
-    {
-        workspaceSwitch.Draw();
-        ImGui.SameLine();
-        commandBox.Draw(withLabel: false, withinTheScreen: true);
-        ImGui.SameLine();
-        waysOut.DrawRealWorld(withLabel: true);
-        ImGui.SameLine();
-        if (Kit.IconButton(FontAwesomeIcon.WindowMaximize, Shortcuts.WithShortcut("Use the classic window", StudioCommand.SwapLayout)))
-        {
-            bench.SwapLayout();
-        }
-    }
 }

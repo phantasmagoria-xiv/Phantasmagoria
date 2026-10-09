@@ -24,6 +24,7 @@ using Phantasmagoria.Ui.Settings;
 using Phantasmagoria.Ui.Studio;
 using Phantasmagoria.Ui.Studio.Chrome;
 using Phantasmagoria.Ui.Studio.Shells;
+using Phantasmagoria.Ui.Studio.Shells.World;
 using Phantasmagoria.Ui.Widgets;
 
 namespace Phantasmagoria.Ui;
@@ -223,28 +224,34 @@ internal sealed class StudioSuite
         var commandBox = new CommandBox(bench, commands);
 
         // The Studio's controls, each made once and drawn by whichever layout is in force.
+        var where = new WhereBadge(bench, sharing, sharingControls);
         var workspaceSwitch = new WorkspaceSwitch(bench);
         var waysOut = new WaysOut(commandBox, realWorld, openSettings, openPlaybill);
+        var (history, handles, place, arrange) = (new HistoryTools(bench), new HandleTools(bench), new PlaceTools(bench), new ArrangeTools(bench));
+        var showControls = new ShowControls(master);
+        var sceneMenu = new SceneMenu(bench, sharingControls, shelf, snapshots);
+        var standing = new StandingLine(bench, sharing, liveState);
+        var budgets = new BudgetGauges(bench);
+        var notices = new StageNotices(bench, openSettings, openPlaybill);
         banner = new PlacingBanner(bench);
         Studio = new StudioWindow(
             bench,
-            new TitleBar(new WhereBadge(bench, sharing, sharingControls), workspaceSwitch, waysOut),
-            new ToolRow(
-                bench,
-                new HistoryTools(bench),
-                new HandleTools(bench),
-                new PlaceTools(bench),
-                new ArrangeTools(bench),
-                new ShowControls(master),
-                new SceneMenu(bench, sharingControls, shelf, snapshots)),
-            new StatusBar(new StandingLine(bench, sharing, liveState), new BudgetGauges(bench)),
+            new TitleBar(where, workspaceSwitch, waysOut),
+            new ToolRow(bench, history, handles, place, arrange, showControls, sceneMenu),
+            new StatusBar(standing, budgets),
             sharingControls,
             lantern,
             commandBox,
             host,
-            new StageNotices(bench, openSettings, openPlaybill),
+            notices,
             log);
-        Shells = new StudioShells(bench, host, Studio, new WorldShell(bench, host, workspaceSwitch, waysOut, commandBox), log);
+        var world = new WorldShell(
+            bench,
+            host,
+            new Capsules(bench, where, standing, workspaceSwitch, waysOut, sceneMenu, sharingControls, () => Shells!.IsOpen = false),
+            new Dock(bench, history, handles, place, arrange, showControls, sceneMenu, notices),
+            new StatusLine(bench, budgets, new LimiterShield(clubKit), lantern));
+        Shells = new StudioShells(bench, host, Studio, world, log);
 
         gizmo = new GizmoOverlay(bench, selection, layouts);
         markers = new SelectionMarkers(bench, gameGui);
