@@ -8,7 +8,10 @@ internal interface IStudioShell
 {
     Shell Kind { get; }
 
-    // May the Studio's keys be heard this frame?
+    // Whether one of the layout's own windows has ImGui's focus.
+    bool HasFocus { get; }
+
+    // May the Studio's keys be heard this frame? The classic window answers with its focus. World-first is engaged while it is open.
     bool IsEngaged { get; }
 
     // Where something that belongs to the Studio, like the macro maker, should open. Null for the middle of the game's view.

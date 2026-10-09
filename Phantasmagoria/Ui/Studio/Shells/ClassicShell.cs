@@ -8,7 +8,9 @@ internal sealed class ClassicShell(StudioWindow window, PanelHost host) : IStudi
 {
     public Shell Kind => Shell.Classic;
 
-    public bool IsEngaged => window.HasFocus;
+    public bool HasFocus => window.HasFocus;
+
+    public bool IsEngaged => HasFocus;
 
     public Vector2? Centre => window.Centre;
 
