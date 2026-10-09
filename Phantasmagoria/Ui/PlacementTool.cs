@@ -36,8 +36,40 @@ internal sealed partial class PlacementTool(IGameGui gameGui)
 
     public string Label { get; private set; } = string.Empty;
 
-    // Where the placing banner was last drawn: a click there is meant for it, even before ImGui knows the pointer is over it.
-    public (Vector2 Min, Vector2 Max)? Banner { get; set; }
+    // Where the placing banner and the pieces of World-first were drawn this frame: a click there is meant for them,
+    // even before ImGui knows the pointer is over one.
+    private readonly List<(Vector2 Min, Vector2 Max)> keptClear = [];
+    private int keptClearInFrame = -1;
+
+    public void KeepClearOf((Vector2 Min, Vector2 Max) rect)
+    {
+        ForgetWhatWasKeptClearBefore();
+        keptClear.Add(rect);
+    }
+
+    private void ForgetWhatWasKeptClearBefore()
+    {
+        var frame = ImGui.GetFrameCount();
+        if (keptClearInFrame != frame)
+        {
+            keptClear.Clear();
+            keptClearInFrame = frame;
+        }
+    }
+
+    private bool IsKeptClear(Vector2 point)
+    {
+        ForgetWhatWasKeptClearBefore();
+        foreach (var (min, max) in keptClear)
+        {
+            if (point.X >= min.X && point.Y >= min.Y && point.X <= max.X && point.Y <= max.Y)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     // Esc that stopped the placing must not also close the studio, for as long as the key stays down.
     public bool HoldsEscape => IsArmed || swallowsEscape;
@@ -74,7 +106,7 @@ internal sealed partial class PlacementTool(IGameGui gameGui)
         var io = ImGui.GetIO();
         var pointer = ImGui.GetMousePos();
         var (overAWindow, wheel) = io.KeyCtrl ? CatchTheWheel(io) : (io.WantCaptureMouse, 0f);
-        overAWindow |= Banner is var (min, max) && pointer.X >= min.X && pointer.Y >= min.Y && pointer.X <= max.X && pointer.Y <= max.Y;
+        overAWindow |= IsKeptClear(pointer);
         var step = gesture.Follow(
             new PlacingInput(pointer, IsDown(LeftMouseButton), IsDown(RightMouseButton), overAWindow, io.KeyShift, escapeIsDown || ImGui.IsKeyPressed(ImGuiKey.Escape), wheel),
             turnStepDegrees);
