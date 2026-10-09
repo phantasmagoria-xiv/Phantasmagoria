@@ -41,7 +41,7 @@ internal sealed class KeysPage(StudioLayoutStore layouts, CueHotkeys hotkeys, Cu
             Change(held => held with { EvenWhenTheStudioIsNotFocused = everywhere });
         }
 
-        Kit.Tip("Off: keys fire cues only while the Studio window has focus. On: they fire anywhere you host, with the Studio open or closed.");
+        Kit.Tip("On: keys fire anywhere you host, Studio open or closed.");
         Kit.Notice(
             FontAwesomeIcon.InfoCircle,
             "The game still acts on these keys. Pick unused ones, or use a hotbar macro: /phantasm cue <name>",

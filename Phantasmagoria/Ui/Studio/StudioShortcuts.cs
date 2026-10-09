@@ -10,12 +10,18 @@ internal sealed class StudioShortcuts(IKeyState keys, Workbench bench)
 {
     private readonly ShortcutListener listener = new();
 
-    public void Listen(bool studioHasFocus)
+    // A bare key, like Delete, may be held to a stricter rule than a Ctrl chord.
+    public void Listen(bool hearsChords, bool hearsBareKeys)
     {
-        var listening = studioHasFocus && !ImGui.GetIO().WantTextInput && !Kit.APopupIsOpen;
+        var listening = hearsChords && !ImGui.GetIO().WantTextInput && !Kit.APopupIsOpen;
         var mayEdit = bench.Stage is not null && !bench.IsClosed;
         foreach (var command in listener.Heard(IsDown, listening))
         {
+            if (Shortcuts.IsABareKey(command) && !hearsBareKeys)
+            {
+                continue;
+            }
+
             if (!RunAnywhere(command) && mayEdit && Shortcuts.WorksIn(bench.Workspace, command))
             {
                 Run(command);

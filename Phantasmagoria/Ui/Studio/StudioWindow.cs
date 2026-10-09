@@ -26,13 +26,11 @@ internal sealed class StudioWindow : ThemedWindow
     private readonly StatusBar statusBar;
     private readonly SharingControls sharing;
     private readonly LanternLink lantern;
-    private readonly CommandBox commandBox;
     private readonly PanelHost host;
     private readonly StageNotices notices;
     private readonly Dictionary<PanelSlot, List<IStudioPanel>> docked = [];
     private (object? Floating, Workspace Workspace)? dockedFor;
     private IStudioPanel? tabInFront;
-    private bool escapeHadSomethingSmallerToClose;
     private int drawnInFrame = -1;
 
     public StudioWindow(
@@ -42,7 +40,6 @@ internal sealed class StudioWindow : ThemedWindow
         StatusBar statusBar,
         SharingControls sharing,
         LanternLink lantern,
-        CommandBox commandBox,
         PanelHost host,
         StageNotices notices,
         IPluginLog log)
@@ -54,7 +51,6 @@ internal sealed class StudioWindow : ThemedWindow
         this.statusBar = statusBar;
         this.sharing = sharing;
         this.lantern = lantern;
-        this.commandBox = commandBox;
         this.host = host;
         this.notices = notices;
         Size = new Vector2(1100f, 720f);
@@ -69,14 +65,10 @@ internal sealed class StudioWindow : ThemedWindow
     // Where the middle of the window last was, for what should open over it.
     public Vector2? Centre { get; private set; }
 
-    // Esc stops the placing, closes a menu or the command box, or leaves a text box first; only then does it close the studio.
-    // What Esc closed is already gone in the frame it is pressed, so the frame before is remembered.
-    public override void Update()
-    {
-        var somethingSmaller = ImGui.GetIO().WantTextInput || Kit.APopupIsOpen;
-        RespectCloseHotkey = !bench.Placement.HoldsEscape && !commandBox.IsOpen && !somethingSmaller && !escapeHadSomethingSmallerToClose;
-        escapeHadSomethingSmallerToClose = somethingSmaller;
-    }
+    // Whether Esc has something smaller than the window to close first. Set by whoever keeps the Studio's keys.
+    public Func<bool> SomethingSmallerTakesEscape { get; set; } = () => false;
+
+    public override void Update() => RespectCloseHotkey = !SomethingSmallerTakesEscape();
 
     protected override void DrawContents()
     {

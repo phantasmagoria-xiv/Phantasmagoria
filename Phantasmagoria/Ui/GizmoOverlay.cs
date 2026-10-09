@@ -32,6 +32,7 @@ internal sealed class GizmoOverlay(Workbench bench, SceneSelection selection, St
 
     public void Draw()
     {
+        drawnInFrame = ImGui.GetFrameCount();
         HandleOnlyWhatIsInSight();
         if (!selection.GizmoShown
             || HandleOfTheSelection() is not { } placement
