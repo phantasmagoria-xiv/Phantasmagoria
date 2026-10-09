@@ -73,6 +73,9 @@ public static class Shortcuts
         _ => "the Perform workspace",
     };
 
+    // A key pressed with nothing held, which a hand on the keyboard to play may press without meaning the Studio.
+    public static bool IsABareKey(StudioCommand command) => All.Any(entry => entry.Command == command && !entry.Keys.Ctrl);
+
     public static string WithShortcut(string what, StudioCommand command) => $"{what} ({LabelOf(command)})";
 
     // Perform shows nothing of the selection, so there only what does not touch it is listened for.
