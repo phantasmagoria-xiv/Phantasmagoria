@@ -17,10 +17,30 @@ public static class Rails
     public static IReadOnlyList<PanelSlot> SlotsOn(RailSide side) => [.. Enum.GetValues<PanelSlot>().Where(slot => SideOf(slot) == side)];
 
     public static IReadOnlyList<string> On(WorkspaceArrangement arrangement, RailSide side) => [.. SlotsOn(side).SelectMany(arrangement.In)];
+
+    // What a rail shows as icons: its panels but the two the console holds.
+    public static IReadOnlyList<string> DrawersOn(WorkspaceArrangement arrangement, RailSide side) => [.. On(arrangement, side).Where(panel => !Consoles.Holds(panel))];
+}
+
+// The show console of World-first: the cue pad as a deck along the bottom of the game's view with the timeline as a strip
+// above it. Perform is the console and nothing else. Light raises it when asked, to write cues. Build has none.
+public static class Consoles
+{
+    public static readonly IReadOnlyList<string> Panels = [Workspaces.CuePad, Workspaces.Timeline];
+
+    public static bool Holds(string panel) => Panels.Contains(panel);
+
+    public static bool IsUp(Workspace workspace, WorldShellLayout kept) =>
+        workspace == Workspace.Perform || (workspace == Workspace.Light && kept.ConsoleRaised);
+
+    // A panel of the console was asked for from elsewhere: the console comes up, and the strip opens for the timeline.
+    public static WorldShellLayout Showing(string panel, WorldShellLayout kept) => panel == Workspaces.Timeline
+        ? kept with { ConsoleRaised = true, TimelineOpen = true }
+        : Holds(panel) ? kept with { ConsoleRaised = true } : kept;
 }
 
 // What World-first keeps of its own between sessions. It is kept, asleep, while the classic window is in use.
-public sealed record WorldShellLayout(bool LeftPinned = false, bool RightPinned = false)
+public sealed record WorldShellLayout(bool LeftPinned = false, bool RightPinned = false, bool ConsoleRaised = false, bool TimelineOpen = false)
 {
     public static readonly WorldShellLayout Default = new();
 

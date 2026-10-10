@@ -115,7 +115,8 @@ internal sealed class TimelinePanel(
         }
     }
 
-    private Cue? FocusedCue()
+    // The cue the timeline shows: the one in focus, or the first when none is.
+    public Cue? FocusedCue()
     {
         if (focus.Cue is not { } id || deck.Find(id) is not { } cue)
         {

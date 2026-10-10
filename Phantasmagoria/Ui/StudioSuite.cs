@@ -230,6 +230,7 @@ internal sealed class StudioSuite
         var waysOut = new WaysOut(commandBox, realWorld, openSettings, openPlaybill);
         var (history, handles, place, arrange) = (new HistoryTools(bench), new HandleTools(bench), new PlaceTools(bench), new ArrangeTools(bench));
         var showControls = new ShowControls(master);
+        var console = new ShowConsole(bench, host, panels.OfType<CuePadPanel>().Single(), panels.OfType<TimelinePanel>().Single(), cueDeck, showControls, new BeatTools(clubKit));
         var sceneMenu = new SceneMenu(bench, sharingControls, shelf, snapshots);
         var standing = new StandingLine(bench, sharing, liveState);
         var budgets = new BudgetGauges(bench);
@@ -250,7 +251,8 @@ internal sealed class StudioSuite
             bench,
             host,
             new Capsules(bench, where, standing, workspaceSwitch, waysOut, sceneMenu, sharingControls, () => Shells!.IsOpen = false),
-            new Dock(bench, history, handles, place, arrange, showControls, sceneMenu, notices),
+            new Dock(bench, history, handles, place, arrange, sceneMenu, notices, console),
+            console,
             new StatusLine(bench, budgets, new LimiterShield(clubKit), lantern),
             drawers,
             [.. Rails.Sides.Select(side => new Rail(side, bench, host, drawers))]);
