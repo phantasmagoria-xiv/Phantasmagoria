@@ -28,8 +28,7 @@ internal sealed class StudioWindow : ThemedWindow
     private readonly LanternLink lantern;
     private readonly PanelHost host;
     private readonly StageNotices notices;
-    private readonly Dictionary<PanelSlot, List<IStudioPanel>> docked = [];
-    private (object? Floating, Workspace Workspace)? dockedFor;
+    private readonly HashSet<IStudioPanel> shownInFront = [];
     private IStudioPanel? tabInFront;
     private int drawnInFrame = -1;
 
@@ -57,6 +56,11 @@ internal sealed class StudioWindow : ThemedWindow
         SizeCondition = ImGuiCond.FirstUseEver;
         SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(720f, 460f) };
     }
+
+    // What was last shown in front: the middle column speaks for the left rail before the lower pane and the left column do.
+    public ShellHandover Handover => new(
+        (InFrontIn(PanelSlot.Centre) ?? InFrontIn(PanelSlot.Below) ?? InFrontIn(PanelSlot.Left))?.Title,
+        InFrontIn(PanelSlot.Right)?.Title);
 
     public bool HasFocus => IsOpen && (IsFocused || host.AFloatingPanelHasFocus);
 
@@ -108,7 +112,8 @@ internal sealed class StudioWindow : ThemedWindow
             return;
         }
 
-        var (left, centre, below, right) = (Docked(PanelSlot.Left), Docked(PanelSlot.Centre), Docked(PanelSlot.Below), Docked(PanelSlot.Right));
+        shownInFront.Clear();
+        var (left, centre, below, right) = (host.Docked(PanelSlot.Left), host.Docked(PanelSlot.Centre), host.Docked(PanelSlot.Below), host.Docked(PanelSlot.Right));
         if (left.Count + centre.Count + below.Count + right.Count == 0)
         {
             StageNotices.DrawEveryPanelIsFloating();
@@ -251,6 +256,7 @@ internal sealed class StudioWindow : ThemedWindow
             host.Float(panel);
         }
 
+        shownInFront.Add(panel);
         DrawContentsOf(panel);
     }
 
@@ -284,6 +290,7 @@ internal sealed class StudioWindow : ThemedWindow
             if (tab)
             {
                 tabInFront = panel;
+                shownInFront.Add(panel);
                 DrawContentsOf(panel);
             }
         }
@@ -311,43 +318,5 @@ internal sealed class StudioWindow : ThemedWindow
         }
     }
 
-    // A panel the workspaces do not name and no panel holds, as one added later would be, docks in Build where its own home says.
-    private List<IStudioPanel> Docked(PanelSlot slot)
-    {
-        var layout = bench.Layouts.Layout;
-        if (dockedFor is not { } known || !ReferenceEquals(known.Floating, layout.Floating) || known.Workspace != layout.Workspace)
-        {
-            dockedFor = (layout.Floating, layout.Workspace);
-            var arrangement = layout.Arrangement;
-            foreach (var place in Enum.GetValues<PanelSlot>())
-            {
-                docked[place] = [];
-            }
-
-            foreach (var title in arrangement.Panels)
-            {
-                if (host.Panels.FirstOrDefault(panel => panel.Title == title) is { } panel && !host.IsFloating(panel))
-                {
-                    docked[arrangement.SlotOf(title)!.Value].Add(panel);
-                }
-            }
-
-            if (layout.Workspace == Workspace.Build)
-            {
-                foreach (var panel in host.Panels.Where(panel => !host.IsFloating(panel) && !host.IsHeld(panel) && Workspaces.NearestShowing(panel.Title, Workspace.Build) is null))
-                {
-                    docked[SlotFor(panel.Home)].Add(panel);
-                }
-            }
-        }
-
-        return docked[slot];
-    }
-
-    private static PanelSlot SlotFor(PanelHome home) => home switch
-    {
-        PanelHome.Left => PanelSlot.Left,
-        PanelHome.Right => PanelSlot.Right,
-        _ => PanelSlot.Centre,
-    };
+    private IStudioPanel? InFrontIn(PanelSlot slot) => host.Docked(slot).FirstOrDefault(shownInFront.Contains);
 }

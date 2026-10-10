@@ -245,12 +245,15 @@ internal sealed class StudioSuite
             host,
             notices,
             log);
+        var drawers = new Drawers();
         var world = new WorldShell(
             bench,
             host,
             new Capsules(bench, where, standing, workspaceSwitch, waysOut, sceneMenu, sharingControls, () => Shells!.IsOpen = false),
             new Dock(bench, history, handles, place, arrange, showControls, sceneMenu, notices),
-            new StatusLine(bench, budgets, new LimiterShield(clubKit), lantern));
+            new StatusLine(bench, budgets, new LimiterShield(clubKit), lantern),
+            drawers,
+            [.. Rails.Sides.Select(side => new Rail(side, bench, host, drawers))]);
         Shells = new StudioShells(bench, host, Studio, world, log);
 
         gizmo = new GizmoOverlay(bench, selection, layouts);
