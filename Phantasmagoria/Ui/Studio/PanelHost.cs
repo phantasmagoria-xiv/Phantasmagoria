@@ -9,7 +9,8 @@ using Phantasmagoria.Ui.Widgets;
 
 namespace Phantasmagoria.Ui.Studio;
 
-// Holds the studio's panels and knows which are docked in the studio window and which float as windows of their own.
+// Holds the studio's panels and knows which the layout has, as a tab in the window or a place on a rail, and which float
+// as windows of their own.
 internal sealed class PanelHost
 {
     private readonly Workbench bench;
@@ -18,7 +19,9 @@ internal sealed class PanelHost
     private readonly Dictionary<IStudioPanel, PanelWindow> windows;
     private readonly HashSet<IStudioPanel> faulted = [];
     private readonly IHoldsPanels[] holders;
-    private IStudioPanel? wantedInFront;
+    private readonly HashSet<IStudioPanel> wantedInFront = [];
+    private readonly Dictionary<PanelSlot, List<IStudioPanel>> docked = [];
+    private (object? Floating, Workspace Workspace)? dockedFor;
 
     public PanelHost(IReadOnlyList<IStudioPanel> panels, Workbench bench, StudioLayoutStore layouts, IPluginLog log)
     {
@@ -43,9 +46,6 @@ internal sealed class PanelHost
 
     public bool StudioIsOpen => IsStudioOpen();
 
-    // World-first has no window to dock in, so for now it lends each panel of the workspace a window of its own.
-    public Func<IStudioPanel, bool> IsLent { get; set; } = _ => false;
-
     public bool AFloatingPanelHasFocus => StudioIsOpen && windows.Values.Any(window => window.IsOpen && window.IsFocused);
 
     public bool IsFloating(IStudioPanel panel) => layouts.Layout.IsFloating(panel.Title);
@@ -63,7 +63,7 @@ internal sealed class PanelHost
     public void BringForward(IStudioPanel panel)
     {
         (panel as IHearsItsTab)?.TabWasClicked();
-        if (IsFloating(panel) || IsLent(panel))
+        if (IsFloating(panel))
         {
             windows[panel].BringToFront();
             return;
@@ -78,7 +78,16 @@ internal sealed class PanelHost
 
         var workspace = Workspaces.NearestShowing(panel.Title, layouts.Layout.Workspace) ?? Workspace.Build;
         layouts.Change(layout => layout with { Workspace = workspace });
-        wantedInFront = panel;
+        wantedInFront.Add(panel);
+    }
+
+    // What was in front in one layout is put in front in the other.
+    public void WantInFront(string? title)
+    {
+        if (Panels.FirstOrDefault(panel => panel.Title == title) is { } panel && !IsFloating(panel))
+        {
+            wantedInFront.Add(panel);
+        }
     }
 
     public void BringForward(string title)
@@ -89,16 +98,48 @@ internal sealed class PanelHost
         }
     }
 
-    public bool IsWantedInFront(IStudioPanel panel)
+    public bool IsWantedInFront(IStudioPanel panel) => wantedInFront.Remove(panel);
+
+    // The panels the layout has in one part of the workspace, in the order the workspace names them.
+    // A panel the workspaces do not name and no panel holds, as one added later would be, docks in Build where its own home says.
+    public IReadOnlyList<IStudioPanel> Docked(PanelSlot slot)
     {
-        if (!ReferenceEquals(wantedInFront, panel))
+        var layout = layouts.Layout;
+        if (dockedFor is not { } known || !ReferenceEquals(known.Floating, layout.Floating) || known.Workspace != layout.Workspace)
         {
-            return false;
+            dockedFor = (layout.Floating, layout.Workspace);
+            var arrangement = layout.Arrangement;
+            foreach (var place in Enum.GetValues<PanelSlot>())
+            {
+                docked[place] = [];
+            }
+
+            foreach (var title in arrangement.Panels)
+            {
+                if (Panels.FirstOrDefault(panel => panel.Title == title) is { } panel && !IsFloating(panel))
+                {
+                    docked[arrangement.SlotOf(title)!.Value].Add(panel);
+                }
+            }
+
+            if (layout.Workspace == Workspace.Build)
+            {
+                foreach (var panel in Panels.Where(panel => !IsFloating(panel) && !IsHeld(panel) && Workspaces.NearestShowing(panel.Title, Workspace.Build) is null))
+                {
+                    docked[SlotFor(panel.Home)].Add(panel);
+                }
+            }
         }
 
-        wantedInFront = null;
-        return true;
+        return docked[slot];
     }
+
+    private static PanelSlot SlotFor(PanelHome home) => home switch
+    {
+        PanelHome.Left => PanelSlot.Left,
+        PanelHome.Right => PanelSlot.Right,
+        _ => PanelSlot.Centre,
+    };
 
     public void Dock(IStudioPanel panel)
     {
@@ -120,10 +161,7 @@ internal sealed class PanelHost
         {
             panel.Draw();
             faulted.Remove(panel);
-            if (ReferenceEquals(wantedInFront, panel))
-            {
-                wantedInFront = null;
-            }
+            wantedInFront.Remove(panel);
         }
         catch (Exception failure)
         {
@@ -143,7 +181,6 @@ internal sealed class PanelWindow : ThemedWindow
     private readonly PanelHost host;
     private readonly Workbench bench;
     private bool hadFocus;
-    private bool wasLent;
 
     public PanelWindow(IStudioPanel panel, PanelHost host, Workbench bench, IPluginLog log)
         : base($"{panel.Title}###phantasmagoria-panel-{panel.Title}", log)
@@ -158,19 +195,9 @@ internal sealed class PanelWindow : ThemedWindow
         TitleBarButtons.Add(new TitleBarButton
         {
             Icon = FontAwesomeIcon.Compress,
-            ShowTooltip = () => ImGui.SetTooltip("Put this panel back in the Studio window"),
+            ShowTooltip = () => ImGui.SetTooltip("Dock in the Studio"),
             Click = _ => host.Dock(panel),
         });
-    }
-
-    // A lent window is open for as long as it is lent, and has nowhere to be closed to.
-    public override void PreOpenCheck()
-    {
-        var lent = host.IsLent(panel);
-        if (lent || wasLent)
-        {
-            (IsOpen, ShowCloseButton, wasLent) = (lent || host.IsFloating(panel), !lent, lent);
-        }
     }
 
     public override bool DrawConditions() => host.StudioIsOpen;
@@ -186,11 +213,6 @@ internal sealed class PanelWindow : ThemedWindow
         }
 
         HearFocusArriving();
-        if (host.IsWantedInFront(panel))
-        {
-            ImGui.SetWindowFocus();
-        }
-
         host.Draw(panel);
     }
 

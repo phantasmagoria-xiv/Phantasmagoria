@@ -11,6 +11,7 @@ namespace Phantasmagoria.Ui.Studio.Shells;
 internal sealed class StudioShells
 {
     private readonly Workbench bench;
+    private readonly PanelHost host;
     private readonly StudioWindow window;
     private readonly ClassicShell classic;
     private readonly WorldShell world;
@@ -21,13 +22,13 @@ internal sealed class StudioShells
     public StudioShells(Workbench bench, PanelHost host, StudioWindow window, WorldShell world, IPluginLog log)
     {
         this.bench = bench;
+        this.host = host;
         this.window = window;
         this.world = world;
         this.log = log;
         classic = new ClassicShell(window, host);
         swap = new ShellSwitch(bench.Layouts.Layout.ShellInView);
         host.IsStudioOpen = () => IsOpen;
-        host.IsLent = panel => InForce == Shell.World && world.Lends(panel);
         bench.ShowPanel = panel => Current.Show(panel);
     }
 
@@ -60,17 +61,40 @@ internal sealed class StudioShells
 
     public bool WasDrawnThisFrame => IsOpen && Current.WasDrawnThisFrame;
 
+    public bool ADrawerWouldClose => InForce == Shell.World && world.ADrawerWouldClose;
+
     private IStudioShell Current => InForce == Shell.World ? world : classic;
 
     public void Toggle() => IsOpen = !IsOpen;
+
+    public void LetGoOfDrawers() => world.LetGoOfDrawers();
 
     // Once a frame, before anything asks. A window asked open by name while World-first is in force opens the Studio as it is.
     public void Follow()
     {
         var open = IsOpen || window.IsOpen;
         var somethingIsInTheHand = ImGui.GetIO().WantTextInput || Kit.APopupIsOpen || ImGui.IsAnyMouseDown();
-        swap.Follow(bench.Layouts.Layout.ShellInView, somethingIsInTheHand);
+        if (swap.Follow(bench.Layouts.Layout.ShellInView, somethingIsInTheHand))
+        {
+            HandOver();
+        }
+
         (window.IsOpen, openInTheWorld) = InForce == Shell.Classic ? (open, false) : (false, open);
+    }
+
+    // What was in front stays in front: a tab becomes its side's drawer, and a drawer its column's tab.
+    private void HandOver()
+    {
+        if (InForce == Shell.World)
+        {
+            world.Take(window.Handover);
+            return;
+        }
+
+        foreach (var side in Rails.Sides)
+        {
+            host.WantInFront(world.Handover.InFrontOn(side));
+        }
     }
 
     // A fault in World-first is not a fault in the Studio: it is logged once and the classic window takes over.

@@ -17,6 +17,7 @@ internal sealed class StudioEngagement(StudioShells shells, Workbench bench, Com
     private int askedInFrame = -1;
     private bool escapeWasDown;
     private bool aButtonWasDown;
+    private bool theLeftButtonWasDown;
 
     public bool HearsChords => shells.IsEngaged && !TheGameIsBeingTypedInto();
 
@@ -54,10 +55,20 @@ internal sealed class StudioEngagement(StudioShells shells, Workbench bench, Com
         touch.Follow(touchesTheStudio, aButtonIsDown && !aButtonWasDown && !ImGui.GetIO().WantCaptureMouse, Environment.TickCount64);
         aButtonWasDown = aButtonIsDown;
 
-        var escapeIsDown = SystemKeys.IsDown(SystemKeys.Escape);
-        if (escapeIsDown && !escapeWasDown && HearsBareKeys && bench.Workspace != Workspace.Perform)
+        // A click in the world, not one on a handle or one that places, closes the drawers not pinned open.
+        var theLeftButtonIsDown = SystemKeys.IsDown(SystemKeys.LeftMouseButton);
+        if (theLeftButtonIsDown && !theLeftButtonWasDown && !ImGui.GetIO().WantCaptureMouse && !gizmo.HasThePointer && !bench.Placement.IsArmed)
         {
-            StepDown(EscapeLadder.Next(takenBySomethingSmaller, bench.Selection.All.Count > 0, aDrawerWouldClose: false));
+            shells.LetGoOfDrawers();
+        }
+
+        theLeftButtonWasDown = theLeftButtonIsDown;
+
+        var escapeIsDown = SystemKeys.IsDown(SystemKeys.Escape);
+        if (escapeIsDown && !escapeWasDown && HearsBareKeys)
+        {
+            var somethingIsSelected = bench.Workspace != Workspace.Perform && bench.Selection.All.Count > 0;
+            StepDown(EscapeLadder.Next(takenBySomethingSmaller, somethingIsSelected, shells.ADrawerWouldClose));
         }
 
         escapeWasDown = escapeIsDown;
@@ -68,6 +79,10 @@ internal sealed class StudioEngagement(StudioShells shells, Workbench bench, Com
         if (step == EscapeStep.ClearTheSelection)
         {
             bench.Selection.Select([]);
+        }
+        else if (step == EscapeStep.CloseTheDrawer)
+        {
+            shells.LetGoOfDrawers();
         }
     }
 

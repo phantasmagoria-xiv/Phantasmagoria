@@ -19,6 +19,9 @@ internal sealed class StatusLine(Workbench bench, BudgetGauges budgets, LimiterS
 
     public IReadOnlyList<Piece> Pieces => [line, said, announced];
 
+    // Where the line begins, for a drawer that must end above it.
+    public float Top => line.WasDrawnThisFrame ? line.Rect.Min.Y : float.MaxValue;
+
     // The line stands beside the dock, or above it where the two would meet.
     public void Draw(Vector2 bottomRight, (Vector2 Min, Vector2 Max) dock, float margin)
     {

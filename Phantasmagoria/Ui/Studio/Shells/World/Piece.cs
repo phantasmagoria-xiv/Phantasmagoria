@@ -30,8 +30,8 @@ internal sealed class Piece(string id)
     public bool WasDrawnLately => ImGui.GetFrameCount() - drawnInFrame <= 1;
 
     // The pivot says which point of the piece is put at the place: (0.5, 0) hangs it from the middle of its top edge.
-    // A piece given a width keeps it and grows downward only, for words that must wrap.
-    public Scope Begin(Vector2 at, Vector2 pivot, float width = 0f)
+    // A piece given a width keeps it and grows downward only, for words that must wrap. Given a height too, it keeps both.
+    public Scope Begin(Vector2 at, Vector2 pivot, float width = 0f, float height = 0f)
     {
         theme.PutOn();
         ImGui.PushStyleColor(ImGuiCol.WindowBg, Palette.Faded(Palette.Base, 0.9f));
@@ -41,7 +41,7 @@ internal sealed class Piece(string id)
         ImGui.SetNextWindowPos(at, ImGuiCond.Always, pivot);
         if (width > 0f)
         {
-            ImGui.SetNextWindowSize(new Vector2(width, 0f));
+            ImGui.SetNextWindowSize(new Vector2(width, height));
         }
 
         var shown = ImGui.Begin(name, width > 0f ? Chrome : Chrome | ImGuiWindowFlags.AlwaysAutoResize);
