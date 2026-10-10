@@ -9,7 +9,8 @@ using Phantasmagoria.Ui.Widgets;
 namespace Phantasmagoria.Ui.Studio.Shells.World;
 
 // One side of the game's view: an icon for each panel the workspace docks there, and beside them the drawer that holds
-// whichever is open. The drawer draws the panel as its column in the window does.
+// whichever is open. The drawer draws the panel as its column in the window does. The cue pad and the timeline are not
+// here: the console holds them.
 internal sealed class Rail(RailSide side, Workbench bench, PanelHost host, Drawers drawers)
 {
     private const float DrawerWidth = 304f;
@@ -26,7 +27,7 @@ internal sealed class Rail(RailSide side, Workbench bench, PanelHost host, Drawe
     // Between the capsules above and the dock below, at the middle of its side.
     public void Draw(Vector2 corner, Vector2 size, float margin, float top, float bottom)
     {
-        IStudioPanel[] panels = [.. slots.SelectMany(host.Docked)];
+        IStudioPanel[] panels = [.. slots.SelectMany(host.Docked).Where(panel => !Consoles.Holds(panel.Title))];
         foreach (var panel in panels)
         {
             if (host.IsWantedInFront(panel))
