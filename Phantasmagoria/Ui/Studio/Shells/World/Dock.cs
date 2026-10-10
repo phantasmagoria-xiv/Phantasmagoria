@@ -1,23 +1,28 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using Phantasmagoria.Core.Studio;
 using Phantasmagoria.Ui.Studio.Chrome;
+using Phantasmagoria.Ui.Theme;
 using Phantasmagoria.Ui.Widgets;
 
 namespace Phantasmagoria.Ui.Studio.Shells.World;
 
 // The tool row as one capsule at the bottom of the game's view. It holds what the workspace needs every minute. Lining
-// things up shows while something is selected. With no stage to work on, a notice stands in its place.
+// things up shows while something is selected. With no stage to work on, a notice stands in its place. Perform has no
+// dock: its console holds what a show needs. In Light the dock's Cues button raises that console.
 internal sealed class Dock(
     Workbench bench,
     HistoryTools history,
     HandleTools handles,
     PlaceTools place,
     ArrangeTools arrange,
-    ShowControls show,
     SceneMenu scene,
-    StageNotices notices)
+    StageNotices notices,
+    ShowConsole console)
 {
+    private const string Cues = "Cues";
+
     private const float MostOfTheScreen = 0.6f;
     private const float NoticeWidth = 420f;
 
@@ -26,6 +31,8 @@ internal sealed class Dock(
     private float widthWithWords;
 
     public IReadOnlyList<Piece> Pieces => [tools, notice];
+
+    public bool IsShown => tools.WasDrawnThisFrame || notice.WasDrawnThisFrame;
 
     public (Vector2 Min, Vector2 Max) Rect => (tools.WasDrawnThisFrame ? tools : notice).Rect;
 
@@ -44,6 +51,12 @@ internal sealed class Dock(
             return;
         }
 
+        if (bench.Workspace == Workspace.Perform)
+        {
+            return;
+        }
+
+        var inLight = bench.Workspace == Workspace.Light;
         var roomy = widthWithWords <= screenWidth * MostOfTheScreen;
         using var shown = tools.Begin(bottomMiddle, pivot);
         if (!shown)
@@ -55,31 +68,38 @@ internal sealed class Dock(
         var whyNot = bench.WhyNoEditing();
         history.Draw(whyNot);
         room.Divider();
-        if (bench.Workspace == Workspace.Perform)
+        handles.Draw(room);
+        handles.DrawSnapping(room);
+        room.Divider();
+        place.Draw(room, whyNot);
+        if (bench.Selection.All.Count > 0)
         {
-            show.Draw(room);
-        }
-        else
-        {
-            handles.Draw(room);
-            handles.DrawSnapping(room);
             room.Divider();
-            place.Draw(room, whyNot);
-            if (bench.Selection.All.Count > 0)
-            {
-                room.Divider();
-                arrange.Draw(room, whyNot);
-            }
-
-            if (bench.Workspace == Workspace.Light)
-            {
-                room.Divider();
-                ImGui.SameLine();
-                scene.DrawLook(roomy: false);
-            }
+            arrange.Draw(room, whyNot);
         }
 
-        var wordsDropped = roomy ? 0f : bench.Workspace == Workspace.Perform ? show.WidthOfTheirWords : PlaceTools.WidthOfItsWords;
-        widthWithWords = ImGui.GetWindowSize().X + wordsDropped;
+        if (inLight)
+        {
+            room.Divider();
+            ImGui.SameLine();
+            scene.DrawLook(roomy: false);
+            ImGui.SameLine();
+            DrawCues(roomy);
+        }
+
+        var wordsOfCues = inLight ? Kit.IconTextButtonWidth(FontAwesomeIcon.Th, Cues) - Kit.IconButtonWidth : 0f;
+        widthWithWords = ImGui.GetWindowSize().X + (roomy ? 0f : PlaceTools.WidthOfItsWords + wordsOfCues);
+    }
+
+    private void DrawCues(bool roomy)
+    {
+        var raised = console.IsRaised;
+        var tip = raised
+            ? "Lower the cue console."
+            : "Raise the cue console.";
+        if (Kit.IconTextOrIconButton(roomy, FontAwesomeIcon.Th, Cues, tip, colour: raised ? Palette.Accent : null, fill: raised ? Palette.Faded(Palette.Accent, 0.3f) : null))
+        {
+            console.Toggle();
+        }
     }
 }
