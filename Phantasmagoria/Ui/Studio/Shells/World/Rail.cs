@@ -11,23 +11,26 @@ namespace Phantasmagoria.Ui.Studio.Shells.World;
 // One side of the game's view: an icon for each panel the workspace docks there, and beside them the drawer that holds
 // whichever is open. The drawer draws the panel as its column in the window does. The cue pad and the timeline are not
 // here: the console holds them.
-internal sealed class Rail(RailSide side, Workbench bench, PanelHost host, Drawers drawers)
+internal sealed class Rail(RailSide side, Workbench bench, PanelHost host, Drawers drawers, Slots slots)
 {
     private const float DrawerWidth = 304f;
     private const float NarrowestDrawer = 200f;
     private const float TallestDrawer = 760f;
     private const float ShortestDrawer = 160f;
 
-    private readonly Piece icons = new($"rail-{side}");
+    private readonly Piece icons = new($"rail-{side}", slots, side == RailSide.Left ? EdgeSlot.Left : EdgeSlot.Right, stepsAside: false);
     private readonly Piece drawer = new($"drawer-{side}");
-    private readonly IReadOnlyList<PanelSlot> slots = Rails.SlotsOn(side);
+    private readonly IReadOnlyList<PanelSlot> columns = Rails.SlotsOn(side);
+    private float middle = float.NaN;
 
     public IReadOnlyList<Piece> Pieces => [icons, drawer];
 
-    // Between the capsules above and the dock below, at the middle of its side.
-    public void Draw(Vector2 corner, Vector2 size, float margin, float top, float bottom)
+    // The rail stands at the middle of the tallest stretch of its side that is clear of the other pieces and of the
+    // game's HUD, and its drawer fills that stretch: it ends above the chat log and not over it. A rail a host dragged
+    // stays where it was put, and its drawer opens towards the middle of the screen, clear of the other pieces only.
+    public void Draw(Vector2 corner, Vector2 size, float margin)
     {
-        IStudioPanel[] panels = [.. slots.SelectMany(host.Docked).Where(panel => !Consoles.Holds(panel.Title))];
+        IStudioPanel[] panels = [.. columns.SelectMany(host.Docked).Where(panel => !Consoles.Holds(panel.Title))];
         foreach (var panel in panels)
         {
             if (host.IsWantedInFront(panel))
@@ -43,9 +46,10 @@ internal sealed class Rail(RailSide side, Workbench bench, PanelHost host, Drawe
         }
 
         var onTheLeft = side == RailSide.Left;
-        var pivot = new Vector2(onTheLeft ? 0f : 1f, 0.5f);
-        var edge = new Vector2(onTheLeft ? corner.X + margin : corner.X + size.X - margin, (top + bottom) / 2f);
-        using (var shown = icons.Begin(edge, pivot))
+        var (top, bottom) = (corner.Y + margin, corner.Y + size.Y - margin);
+        var appearing = float.IsNaN(middle) || !icons.WasDrawnLately;
+        middle = float.IsNaN(middle) ? (top + bottom) / 2f : middle;
+        using (var shown = icons.Begin(new Vector2(onTheLeft ? corner.X + margin : corner.X + size.X - margin, middle), new Vector2(onTheLeft ? 0f : 1f, 0.5f)))
         {
             if (shown)
             {
@@ -56,15 +60,23 @@ internal sealed class Rail(RailSide side, Workbench bench, PanelHost host, Drawe
             }
         }
 
+        var (near, far) = icons.Rect;
+        var opensRightward = (near.X + far.X) / 2f < corner.X + size.X / 2f;
+        var width = Math.Clamp(size.X / 2f - icons.Size.X - margin * 3f, Kit.Scaled(NarrowestDrawer), Kit.Scaled(DrawerWidth));
+        var (left, right) = opensRightward ? (near.X, far.X + margin + width) : (near.X - margin - width, far.X);
+        var shortest = Kit.Scaled(ShortestDrawer);
+        var (from, to) = (slots.WasDragged(icons.Id) ? null : EdgeSlots.ClearSpan(top, bottom, left, right, slots.InTheWayOf(icons.Id, withTheHud: true), margin, shortest))
+            ?? EdgeSlots.ClearSpan(top, bottom, left, right, slots.InTheWayOf(icons.Id, withTheHud: false), margin, shortest)
+            ?? (top, bottom);
+        middle = appearing ? (from + to) / 2f : Slots.Slid(new Vector2(0f, middle), new Vector2(0f, (from + to) / 2f)).Y;
+
         if (panels.FirstOrDefault(panel => panel.Title == drawers.OpenOn(side)) is not { } open)
         {
             return;
         }
 
-        var beside = icons.Size.X + margin;
-        var width = Math.Clamp(size.X / 2f - beside - margin * 2f, Kit.Scaled(NarrowestDrawer), Kit.Scaled(DrawerWidth));
-        var height = Math.Clamp(bottom - top, Kit.Scaled(ShortestDrawer), Kit.Scaled(TallestDrawer));
-        using var held = drawer.Begin(edge + new Vector2(onTheLeft ? beside : -beside, 0f), pivot, width, height);
+        var height = Math.Clamp(to - from, shortest, Kit.Scaled(TallestDrawer));
+        using var held = drawer.Begin(new Vector2(opensRightward ? far.X + margin : near.X - margin, middle), new Vector2(opensRightward ? 0f : 1f, 0.5f), width, height);
         if (held)
         {
             DrawDrawer(open);

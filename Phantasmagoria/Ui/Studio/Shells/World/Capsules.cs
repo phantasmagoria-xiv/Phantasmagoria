@@ -18,22 +18,24 @@ internal sealed class Capsules(
     WaysOut waysOut,
     SceneMenu scene,
     SharingControls sharing,
+    Slots slots,
     Action closeTheStudio)
 {
     private const string Menu = "scene-menu";
     private const float MostRoomForTheName = 200f;
     private const float LeastRoomForTheName = 90f;
 
-    private readonly Piece left = new("where");
-    private readonly Piece middle = new("workspaces");
-    private readonly Piece right = new("ways-out");
+    private readonly Piece left = new("where", slots, EdgeSlot.TopLeft);
+    private readonly Piece middle = new("workspaces", slots, EdgeSlot.Top);
+    private readonly Piece right = new("ways-out", slots, EdgeSlot.TopRight);
     private float nameWidth;
 
     public IReadOnlyList<Piece> Pieces => [left, middle, right];
 
     public bool HoldsTheCommandBox => right.WasDrawnThisFrame;
 
-    // Short of room, the ways out lose their words first and the venue's name is cut short after.
+    // Short of room, the ways out lose their words first and the venue's name is cut short after. The three are laid
+    // out by where their homes are, so one a host dragged away, or that stepped aside, does not push the others about.
     public void Draw(Vector2 corner, Vector2 size, float margin)
     {
         var padding = Kit.Scaled(14f);
@@ -58,7 +60,8 @@ internal sealed class Capsules(
         }
 
         var half = middle.Size.X / 2f;
-        var centre = Math.Clamp(corner.X + size.X / 2f, left.Rect.Max.X + margin + half, MathF.Max(left.Rect.Max.X + margin + half, right.Rect.Min.X - margin - half));
+        var leftmost = corner.X + margin + left.Size.X + margin + half;
+        var centre = Math.Clamp(corner.X + size.X / 2f, leftmost, MathF.Max(leftmost, corner.X + size.X - margin - right.Size.X - margin - half));
         using (var shown = middle.Begin(new Vector2(centre, corner.Y + margin), new Vector2(0.5f, 0f)))
         {
             if (shown)
