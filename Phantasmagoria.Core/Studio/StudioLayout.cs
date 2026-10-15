@@ -117,6 +117,7 @@ public sealed record StudioLayout(
         RecentMacroIcons = RecentMacroIcons is null ? null : IconShelves.SoundRecents(RecentMacroIcons),
         Shell = Enum.IsDefined(Shell) ? Shell : Shell.Classic,
         ShellFor = SoundShells(ShellFor),
+        World = World?.Sound(),
     };
 
     private static ImmutableSortedDictionary<string, Shell>? SoundShells(ImmutableSortedDictionary<string, Shell>? shells)

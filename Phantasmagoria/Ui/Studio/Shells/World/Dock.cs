@@ -19,20 +19,23 @@ internal sealed class Dock(
     ArrangeTools arrange,
     SceneMenu scene,
     StageNotices notices,
-    ShowConsole console)
+    ShowConsole console,
+    Slots slots)
 {
     private const string Cues = "Cues";
 
     private const float MostOfTheScreen = 0.6f;
     private const float NoticeWidth = 420f;
 
-    private readonly Piece tools = new("dock");
+    private readonly Piece tools = new("dock", slots, EdgeSlot.Bottom);
     private readonly Piece notice = new("stage-notice");
     private float widthWithWords;
 
     public IReadOnlyList<Piece> Pieces => [tools, notice];
 
     public bool IsShown => tools.WasDrawnThisFrame || notice.WasDrawnThisFrame;
+
+    public bool IsAtHome => !tools.WasDrawnThisFrame || tools.IsAtHome;
 
     public (Vector2 Min, Vector2 Max) Rect => (tools.WasDrawnThisFrame ? tools : notice).Rect;
 

@@ -15,7 +15,7 @@ namespace Phantasmagoria.Ui.Studio.Shells.World;
 // Perform as a console along the bottom of the game's view: the timeline as a strip that opens upward, and under it the
 // deck, with the beat on its left, the pads in cue order, and the master on its right with the blackout set apart.
 // Every control on it is the cue pad's or the timeline's own. Light raises the same console to write cues in.
-internal sealed class ShowConsole(Workbench bench, PanelHost host, CuePadPanel pads, TimelinePanel timeline, CueDeck deck, ShowControls show, BeatTools beat)
+internal sealed class ShowConsole(Workbench bench, PanelHost host, CuePadPanel pads, TimelinePanel timeline, CueDeck deck, ShowControls show, BeatTools beat, Slots slots)
 {
     private const float Width = 1120f;
     private const float SmallestPad = 68f;
@@ -25,12 +25,14 @@ internal sealed class ShowConsole(Workbench bench, PanelHost host, CuePadPanel p
     private const float TimelineHeight = 250f;
     private const float MostOfTheScreen = 0.4f;
 
-    private readonly Piece piece = new("console");
+    private readonly Piece piece = new("console", slots, EdgeSlot.Bottom);
     private float masterWidth;
 
     public IReadOnlyList<Piece> Pieces => [piece];
 
     public bool IsUp => piece.WasDrawnThisFrame;
+
+    public bool IsAtHome => piece.IsAtHome;
 
     public (Vector2 Min, Vector2 Max) Rect => piece.Rect;
 

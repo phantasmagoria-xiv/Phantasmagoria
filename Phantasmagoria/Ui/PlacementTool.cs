@@ -1,5 +1,6 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility;
 using Dalamud.Plugin.Services;
 using Phantasmagoria.Core.Studio;
 using Phantasmagoria.Ui.Studio;
@@ -138,11 +139,13 @@ internal sealed class PlacementTool(IGameGui gameGui)
     }
 
     // Dalamud hands ImGui the wheel only over a window that takes input, and otherwise it zooms the game's camera. While
-    // Ctrl is held a window the size of the screen takes it instead; any other window of ours still lies above it.
+    // Ctrl is held a window the size of the game's view takes it instead. Any other window of ours still lies above it.
     private static (bool OverAnotherWindow, float Wheel) CatchTheWheel(ImGuiIOPtr io)
     {
-        ImGui.SetNextWindowPos(Vector2.Zero);
-        ImGui.SetNextWindowSize(io.DisplaySize);
+        var screen = ImGuiHelpers.MainViewport;
+        ImGuiHelpers.ForceNextWindowMainViewport();
+        ImGui.SetNextWindowPos(screen.Pos);
+        ImGui.SetNextWindowSize(screen.Size);
         var hovered = false;
         if (ImGui.Begin("##phantasmagoria-placing", WheelCatcher))
         {

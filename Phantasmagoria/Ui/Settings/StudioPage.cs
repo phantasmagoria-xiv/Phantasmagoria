@@ -48,8 +48,30 @@ internal sealed class StudioPage(StudioLayoutStore layouts, Func<bool> worldIsFa
         }
 
         ImGui.Spacing();
+        DrawWorld(layout);
+        ImGui.Spacing();
         Kit.Heading("Swap layouts");
         Kit.MutedWrapped($"{Shortcuts.LabelOf(StudioCommand.SwapLayout)}, or type layout in the command box ({Shortcuts.LabelOf(StudioCommand.OpenCommandBox)}). From chat: /phantasm layout classic or world. Changes the workspace in view.");
+    }
+
+    // What only World-first uses, greyed while no workspace wears it.
+    private void DrawWorld(StudioLayout layout)
+    {
+        var world = layout.InTheWorld;
+        Kit.Heading("World-first");
+        using var unused = ImRaii.Disabled(!Workspaces.All.Any(arrangement => layout.ShellIn(arrangement.Workspace) == Shell.World));
+        var keepsClear = !world.OverTheHud;
+        if (ImGui.Checkbox("Keep clear of the game's HUD", ref keepsClear))
+        {
+            Change(kept => kept.WithWorld(kept.InTheWorld with { OverTheHud = !keepsClear }));
+        }
+
+        Kit.Tip("Pieces step aside from hotbars, chat, minimap and the like. Dragged pieces stay put.");
+        Kit.MutedWrapped("Drag any piece by its edge to move it. It stays where you put it, also after a restart. With the game's HUD hidden, the Studio stays on screen.");
+        if (Kit.Button("Put everything back", "Every piece you dragged goes back to its own place.", world.HasMovedPieces ? null : "No piece has been moved."))
+        {
+            Change(kept => kept.WithWorld(kept.InTheWorld.WithEverythingBack()));
+        }
     }
 
     private static string NameOf(Shell? shell) => shell switch

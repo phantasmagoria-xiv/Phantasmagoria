@@ -1,6 +1,7 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Bindings.ImGuizmo;
+using Dalamud.Interface.Utility;
 using Phantasmagoria.Core.Environment;
 using Phantasmagoria.Core.Furnishings;
 using Phantasmagoria.Core.Scenes;
@@ -42,15 +43,17 @@ internal sealed class GizmoOverlay(Workbench bench, SceneSelection selection, St
             return;
         }
 
-        var screen = ImGui.GetIO().DisplaySize;
-        ImGui.SetNextWindowPos(Vector2.Zero);
-        ImGui.SetNextWindowSize(screen);
+        // The game's own view, which is not at the desktop's corner when Dalamud's windows may leave the game.
+        var screen = ImGuiHelpers.MainViewport;
+        ImGuiHelpers.ForceNextWindowMainViewport();
+        ImGui.SetNextWindowPos(screen.Pos);
+        ImGui.SetNextWindowSize(screen.Size);
         var flags = pointerIsOnTheGizmo ? Chrome : Chrome | ImGuiWindowFlags.NoInputs;
         if (ImGui.Begin("##phantasmagoria-gizmo", flags))
         {
             ImGuizmo.BeginFrame();
             ImGuizmo.SetDrawlist();
-            ImGuizmo.SetRect(0f, 0f, screen.X, screen.Y);
+            ImGuizmo.SetRect(screen.Pos.X, screen.Pos.Y, screen.Size.X, screen.Size.Y);
             ImGuizmo.AllowAxisFlip(false);
             using var themed = GizmoTheme.Wear();
 

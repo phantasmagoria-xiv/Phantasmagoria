@@ -1,4 +1,5 @@
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using Dalamud.Interface.Windowing;
 using Dalamud.Plugin.Services;
 using Phantasmagoria.Core.Capabilities;
@@ -54,11 +55,14 @@ internal sealed class StudioSuite
     private readonly PlacingBanner banner;
     private readonly Workbench bench;
     private readonly StudioCommands commands;
+    private readonly IUiBuilder ui;
+    private readonly bool staysWithTheHudHiddenAnyway;
     private bool overlayFaulted;
 
     public StudioSuite(
         string configDirectory,
         WindowSystem windows,
+        IUiBuilder ui,
         IPluginLog log,
         IKeyState keys,
         IGameGui gameGui,
@@ -99,6 +103,8 @@ internal sealed class StudioSuite
         VenueCache venues)
     {
         this.log = log;
+        this.ui = ui;
+        staysWithTheHudHiddenAnyway = ui.DisableUserUiHide;
         this.lantern = lantern;
         this.consent = consent;
         this.placement = placement;
@@ -230,7 +236,8 @@ internal sealed class StudioSuite
         var waysOut = new WaysOut(commandBox, realWorld, openSettings, openPlaybill);
         var (history, handles, place, arrange) = (new HistoryTools(bench), new HandleTools(bench), new PlaceTools(bench), new ArrangeTools(bench));
         var showControls = new ShowControls(master);
-        var console = new ShowConsole(bench, host, panels.OfType<CuePadPanel>().Single(), panels.OfType<TimelinePanel>().Single(), cueDeck, showControls, new BeatTools(clubKit));
+        var slots = new Slots(bench, new HudSurvey(gameGui));
+        var console = new ShowConsole(bench, host, panels.OfType<CuePadPanel>().Single(), panels.OfType<TimelinePanel>().Single(), cueDeck, showControls, new BeatTools(clubKit), slots);
         var sceneMenu = new SceneMenu(bench, sharingControls, shelf, snapshots);
         var standing = new StandingLine(bench, sharing, liveState);
         var budgets = new BudgetGauges(bench);
@@ -250,12 +257,13 @@ internal sealed class StudioSuite
         var world = new WorldShell(
             bench,
             host,
-            new Capsules(bench, where, standing, workspaceSwitch, waysOut, sceneMenu, sharingControls, () => Shells!.IsOpen = false),
-            new Dock(bench, history, handles, place, arrange, sceneMenu, notices, console),
+            slots,
+            new Capsules(bench, where, standing, workspaceSwitch, waysOut, sceneMenu, sharingControls, slots, () => Shells!.IsOpen = false),
+            new Dock(bench, history, handles, place, arrange, sceneMenu, notices, console, slots),
             console,
-            new StatusLine(bench, budgets, new LimiterShield(clubKit), lantern),
+            new StatusLine(bench, budgets, new LimiterShield(clubKit), lantern, slots),
             drawers,
-            [.. Rails.Sides.Select(side => new Rail(side, bench, host, drawers))]);
+            [.. Rails.Sides.Select(side => new Rail(side, bench, host, drawers, slots))]);
         Shells = new StudioShells(bench, host, Studio, world, log);
 
         gizmo = new GizmoOverlay(bench, selection, layouts);
@@ -326,10 +334,22 @@ internal sealed class StudioSuite
         }
     }
 
+    // Hiding the game's HUD to see the room is when a host wants World-first most, and Dalamud would hide the Studio
+    // with it. The plugin's whole interface is kept for as long as World-first is open, the Playbill with it.
+    private void StayWhenTheHudIsHidden()
+    {
+        var stays = staysWithTheHudHiddenAnyway || (Shells.IsOpen && Shells.InForce == Shell.World);
+        if (ui.DisableUserUiHide != stays)
+        {
+            ui.DisableUserUiHide = stays;
+        }
+    }
+
     // What the studio draws over the game itself while it is open, and the keys it listens for.
     public void DrawInTheWorld()
     {
         Shells.Follow();
+        StayWhenTheHudIsHidden();
         cueHotkeys.Hear(Shells.IsEngaged);
         EndTheGestureOnceLetGo();
         Shells.Draw();

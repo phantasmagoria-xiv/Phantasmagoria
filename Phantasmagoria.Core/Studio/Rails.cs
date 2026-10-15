@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace Phantasmagoria.Core.Studio;
 
 public enum RailSide
@@ -40,9 +42,41 @@ public static class Consoles
 }
 
 // What World-first keeps of its own between sessions. It is kept, asleep, while the classic window is in use.
-public sealed record WorldShellLayout(bool LeftPinned = false, bool RightPinned = false, bool ConsoleRaised = false, bool TimelineOpen = false)
+// Slots holds only the pieces a host dragged, by name. The rest stand at home, or step aside from the game's HUD.
+public sealed record WorldShellLayout(
+    bool LeftPinned = false,
+    bool RightPinned = false,
+    bool ConsoleRaised = false,
+    bool TimelineOpen = false,
+    bool OverTheHud = false,
+    ImmutableSortedDictionary<string, KeptSlot>? Slots = null)
 {
     public static readonly WorldShellLayout Default = new();
+
+    public bool Equals(WorldShellLayout? other) =>
+        other is not null
+        && (LeftPinned, RightPinned, ConsoleRaised, TimelineOpen, OverTheHud) == (other.LeftPinned, other.RightPinned, other.ConsoleRaised, other.TimelineOpen, other.OverTheHud)
+        && (Slots ?? NoSlots).SequenceEqual(other.Slots ?? NoSlots);
+
+    public override int GetHashCode() => HashCode.Combine(LeftPinned, RightPinned, ConsoleRaised, TimelineOpen, OverTheHud, (Slots ?? NoSlots).Count);
+
+    private static readonly ImmutableSortedDictionary<string, KeptSlot> NoSlots = ImmutableSortedDictionary.Create<string, KeptSlot>(StringComparer.Ordinal);
+
+    public bool HasMovedPieces => Slots is { IsEmpty: false };
+
+    public KeptSlot? SlotOf(string piece) => Slots is not null && Slots.TryGetValue(piece, out var kept) ? kept : null;
+
+    public WorldShellLayout WithSlot(string piece, KeptSlot kept) => this with { Slots = (Slots ?? NoSlots).SetItem(piece, kept) };
+
+    // Put everything back: every piece goes home, and is the survey's to move again.
+    public WorldShellLayout WithEverythingBack() => this with { Slots = null };
+
+    // A place that cannot be read is forgotten, and its piece stands at home.
+    public WorldShellLayout Sound()
+    {
+        var sound = Slots?.Where(pair => pair.Key is not null && pair.Value.IsSound).ToImmutableSortedDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
+        return this with { Slots = sound is { IsEmpty: false } ? sound : null };
+    }
 
     public bool IsPinned(RailSide side) => side == RailSide.Left ? LeftPinned : RightPinned;
 

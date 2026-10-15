@@ -9,7 +9,7 @@ namespace Phantasmagoria.Ui.Studio.Shells;
 // The Studio with no window round it. A preview: three capsules along the top of the game's view, a dock and a status
 // line along the bottom, and at each side a rail whose icons open the workspace's panels as drawers. Perform is its
 // console and the capsules, and nothing else.
-internal sealed class WorldShell(Workbench bench, PanelHost host, Capsules capsules, Dock dock, ShowConsole console, StatusLine status, Drawers drawers, Rail[] rails) : IStudioShell
+internal sealed class WorldShell(Workbench bench, PanelHost host, Slots slots, Capsules capsules, Dock dock, ShowConsole console, StatusLine status, Drawers drawers, Rail[] rails) : IStudioShell
 {
     private const float Margin = 8f;
 
@@ -40,15 +40,19 @@ internal sealed class WorldShell(Workbench bench, PanelHost host, Capsules capsu
     {
         var screen = ImGui.GetMainViewport();
         var (corner, size, margin) = (screen.WorkPos, screen.WorkSize, Kit.Scaled(Margin));
+        slots.Follow(corner, size);
         capsules.Draw(corner, size, margin);
 
         // The console stands at the bottom, and where it shares a workspace with the dock, the dock stands on it.
+        // Either may have been dragged elsewhere, or have stepped aside: then nothing is laid out by it.
         var foot = corner + new Vector2(size.X / 2f, size.Y - margin);
         console.Draw(foot, size - new Vector2(margin * 2f, 0f));
-        dock.Draw(console.IsUp ? foot with { Y = console.Rect.Min.Y - margin } : foot, size.X - margin * 2f);
+        dock.Draw(console.IsUp && console.IsAtHome ? foot with { Y = console.Rect.Min.Y - margin } : foot, size.X - margin * 2f);
         (Vector2 Min, Vector2 Max) lowest = dock.IsShown ? dock.Rect : console.IsUp ? console.Rect : (foot, foot);
-        status.Draw(corner + size - new Vector2(margin, margin), lowest, margin);
-        DrawRails(corner, size, margin, lowest.Min.Y);
+        var lowestIsAtHome = dock.IsShown ? dock.IsAtHome : !console.IsUp || console.IsAtHome;
+        var isInTheLowerHalf = lowest.Min.Y > corner.Y + size.Y / 2f;
+        status.Draw(corner + size - new Vector2(margin, margin), isInTheLowerHalf ? lowest : (foot, foot), lowestIsAtHome, margin);
+        DrawRails(corner, size, margin);
 
         // Placing never places through a piece.
         foreach (var piece in pieces)
@@ -69,7 +73,7 @@ internal sealed class WorldShell(Workbench bench, PanelHost host, Capsules capsu
     public void Show(string panel) => host.BringForward(panel);
 
     // With no stage to work on, the notice in the dock's place says so once and no panel is shown to say it again.
-    private void DrawRails(Vector2 corner, Vector2 size, float margin, float lowest)
+    private void DrawRails(Vector2 corner, Vector2 size, float margin)
     {
         if (bench.Stage is null || bench.IsClosed)
         {
@@ -83,11 +87,9 @@ internal sealed class WorldShell(Workbench bench, PanelHost host, Capsules capsu
         }
 
         wasArmed = isArmed;
-        var top = capsules.Pieces.Max(piece => piece.Rect.Max.Y) + margin;
-        var bottom = MathF.Min(lowest, status.Top) - margin;
         foreach (var rail in rails)
         {
-            rail.Draw(corner, size, margin, top, bottom);
+            rail.Draw(corner, size, margin);
         }
     }
 }
