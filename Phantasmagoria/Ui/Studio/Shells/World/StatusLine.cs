@@ -15,8 +15,8 @@ internal sealed class StatusLine(Workbench bench, BudgetGauges budgets, LimiterS
     private const float AnnouncementWidth = 460f;
 
     private readonly Piece line = new("status", slots, EdgeSlot.BottomRight);
-    private readonly Piece said = new("said");
-    private readonly Piece announced = new("announced");
+    private readonly Piece said = new("said", slots, EdgeSlot.BottomRight, stepsAside: false, inTheWay: false);
+    private readonly Piece announced = new("announced", slots, EdgeSlot.BottomRight, stepsAside: false, inTheWay: false);
 
     public IReadOnlyList<Piece> Pieces => [line, said, announced];
 

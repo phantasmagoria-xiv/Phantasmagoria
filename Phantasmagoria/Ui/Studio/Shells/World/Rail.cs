@@ -19,7 +19,7 @@ internal sealed class Rail(RailSide side, Workbench bench, PanelHost host, Drawe
     private const float ShortestDrawer = 160f;
 
     private readonly Piece icons = new($"rail-{side}", slots, side == RailSide.Left ? EdgeSlot.Left : EdgeSlot.Right, stepsAside: false);
-    private readonly Piece drawer = new($"drawer-{side}");
+    private readonly Piece drawer = new($"drawer-{side}", slots, side == RailSide.Left ? EdgeSlot.Left : EdgeSlot.Right, stepsAside: false, inTheWay: false);
     private readonly IReadOnlyList<PanelSlot> columns = Rails.SlotsOn(side);
     private float middle = float.NaN;
 

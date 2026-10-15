@@ -28,7 +28,7 @@ internal sealed class Dock(
     private const float NoticeWidth = 420f;
 
     private readonly Piece tools = new("dock", slots, EdgeSlot.Bottom);
-    private readonly Piece notice = new("stage-notice");
+    private readonly Piece notice = new("stage-notice", slots, EdgeSlot.Bottom, stepsAside: false, inTheWay: false);
     private float widthWithWords;
 
     public IReadOnlyList<Piece> Pieces => [tools, notice];

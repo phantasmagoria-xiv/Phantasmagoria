@@ -10,8 +10,9 @@ namespace Phantasmagoria.Ui.Studio.Shells.World;
 // One small window of World-first: put at a point of the game's view each frame and only as large as what it holds,
 // so that everywhere it is not, the click reaches the game. A piece given its slots can be dragged by its edge, or by
 // any part of it that is not a control. Its edge says which way it steps to keep clear of the game's HUD until a host
-// has dragged it; one that does not step aside is placed by its owner and moves only in the host's hand.
-internal sealed class Piece(string id, Slots? slots = null, EdgeSlot edge = default, bool stepsAside = true)
+// has dragged it. One that does not step aside is placed by its owner and moves only in the host's hand. One that comes
+// and goes over the others (a drawer, a message) is not in their way: they don't step aside from it.
+internal sealed class Piece(string id, Slots? slots = null, EdgeSlot edge = default, bool stepsAside = true, bool inTheWay = true)
 {
     private const ImGuiWindowFlags Chrome = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoSavedSettings
         | ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoDocking;
@@ -94,7 +95,11 @@ internal sealed class Piece(string id, Slots? slots = null, EdgeSlot edge = defa
     private void FollowTheHand(Slots keeper)
     {
         var box = new ScreenBox(Rect.Min, Rect.Max);
-        keeper.Stands(id, box);
+        if (inTheWay)
+        {
+            keeper.Stands(id, box);
+        }
+
         if (!grabbed)
         {
             grabbed = ImGui.IsMouseClicked(ImGuiMouseButton.Left) && ImGui.IsWindowHovered() && !ImGui.IsAnyItemHovered() && !ImGui.IsAnyItemActive();
