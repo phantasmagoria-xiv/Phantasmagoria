@@ -58,6 +58,15 @@ internal sealed class StudioCommands(
             bench.SwapLayout,
             Shortcuts.LabelOf(StudioCommand.SwapLayout),
             Also: "minified compact overlay window");
+        if (bench.Layouts.Layout.InTheWorld.HasMovedPieces)
+        {
+            yield return new StudioAction(
+                "Layout: put everything back",
+                "layout",
+                () => bench.Layouts.Change(layout => layout.WithWorld(layout.InTheWorld.WithEverythingBack())),
+                Also: "pieces positions reset home dock capsule");
+        }
+
         yield return new StudioAction("Open Settings", "window", openSettings);
         yield return new StudioAction("Open the Playbill", "window", openPlaybill);
         yield return new StudioAction("Open Setup", "window", openSetup);

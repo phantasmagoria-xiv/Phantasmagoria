@@ -216,6 +216,7 @@ public sealed class Plugin : IDalamudPlugin
         suite = new StudioSuite(
             pluginInterface.ConfigDirectory.FullName,
             windows,
+            pluginInterface.UiBuilder,
             log,
             keys,
             gameGui,
