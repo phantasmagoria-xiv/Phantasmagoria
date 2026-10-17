@@ -98,6 +98,7 @@ public sealed class Plugin : IDalamudPlugin
         ITextureProvider textures,
         ITextureReadbackProvider readback,
         IKeyState keys,
+        ITargetManager targets,
         IPluginLog log)
     {
         this.pluginInterface = pluginInterface;
@@ -220,6 +221,7 @@ public sealed class Plugin : IDalamudPlugin
             log,
             keys,
             gameGui,
+            targets,
             textures,
             objects,
             playerState,

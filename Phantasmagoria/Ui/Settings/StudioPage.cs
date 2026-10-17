@@ -67,12 +67,43 @@ internal sealed class StudioPage(StudioLayoutStore layouts, Func<bool> worldIsFa
         }
 
         Kit.Tip("Pieces step aside from hotbars, chat, minimap and the like. Dragged pieces stay put.");
+        DrawPicking(world);
         Kit.MutedWrapped("Drag any piece by its edge to move it. It stays where you put it, also after a restart. With the game's HUD hidden, the Studio stays on screen.");
         if (Kit.Button("Put everything back", "Every piece you dragged goes back to its own place.", world.HasMovedPieces ? null : "No piece has been moved."))
         {
             Change(kept => kept.WithWorld(kept.InTheWorld.WithEverythingBack()));
         }
     }
+
+    private void DrawPicking(WorldShellLayout world)
+    {
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextUnformatted("A click in the world");
+        ImGui.SameLine();
+        ImGui.SetNextItemWidth(Kit.Scaled(240f));
+        using (var combo = ImRaii.Combo("##picking", NameOf(world.Picking)))
+        {
+            if (combo)
+            {
+                foreach (var reach in Enum.GetValues<PickingReach>())
+                {
+                    if (ImGui.Selectable(NameOf(reach), reach == world.Picking))
+                    {
+                        Change(kept => kept.WithWorld(kept.InTheWorld with { Picking = reach }));
+                    }
+                }
+            }
+        }
+
+        Kit.Tip("Alt+click reaches through walls and takes locked items. Click again for what's behind. The game gets the click too: pick markers only if that gets in the way.");
+    }
+
+    private static string NameOf(PickingReach reach) => reach switch
+    {
+        PickingReach.MarkersOnly => "Selects markers only",
+        PickingReach.Nothing => "Does nothing",
+        _ => "Selects markers and items",
+    };
 
     private static string NameOf(Shell? shell) => shell switch
     {

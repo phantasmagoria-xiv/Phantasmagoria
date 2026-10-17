@@ -50,6 +50,7 @@ internal sealed class StudioSuite
     private readonly PlacementTool placement;
     private readonly GizmoOverlay gizmo;
     private readonly SelectionMarkers markers;
+    private readonly WorldPicker picker;
     private readonly StudioShortcuts shortcuts;
     private readonly StudioEngagement engagement;
     private readonly PlacingBanner banner;
@@ -66,6 +67,7 @@ internal sealed class StudioSuite
         IPluginLog log,
         IKeyState keys,
         IGameGui gameGui,
+        ITargetManager targets,
         ITextureProvider textures,
         IObjectTable objects,
         IPlayerState player,
@@ -113,11 +115,12 @@ internal sealed class StudioSuite
         var layouts = new StudioLayoutStore(Path.Combine(configDirectory, LayoutFileName), log);
         cueHotkeys = new CueHotkeys(cueDeck, keys, layouts);
         var effectCatalogue = new EffectCatalogue(data, log, new ZoneEffects(Path.Combine(configDirectory, ZoneEffects.FileName), data, log));
+        var probe = new GroundProbe(log);
         bench = new Workbench(realiser, selection, placement, objects, capabilities, furnishingCatalogue, layouts)
         {
             Effects = effectCatalogue,
             Shared = () => sharing.VenueHere,
-            GroundUnder = new GroundProbe(log).HeightUnder,
+            GroundUnder = probe.HeightUnder,
             FrameCamera = Interop.Cameras.GameCamera.Frame,
         };
         realiser.Editor.Locked = () => bench.Kept.Locked;
@@ -268,8 +271,9 @@ internal sealed class StudioSuite
 
         gizmo = new GizmoOverlay(bench, selection, layouts);
         markers = new SelectionMarkers(bench, gameGui);
+        picker = new WorldPicker(bench, gameGui, targets, gizmo, probe, new FurnishingBounds(data, sceneryCatalogue, models, signs, log));
         shortcuts = new StudioShortcuts(keys, bench);
-        engagement = new StudioEngagement(Shells, bench, commandBox, gizmo);
+        engagement = new StudioEngagement(Shells, bench, commandBox, gizmo, picker);
         Studio.SomethingSmallerTakesEscape = () => engagement.SomethingSmallerTakesEscape;
 
         windows.AddWindow(Studio);
@@ -385,6 +389,12 @@ internal sealed class StudioSuite
                 banner.Draw();
                 placement.Draw(bench.Layouts.Layout.Snapping.TurnDegrees);
                 markers.Draw();
+
+                // Nothing is picked in Perform, nor in the classic window, where the selection is made in the Outliner.
+                if (Shells.InForce == Shell.World && bench.Workspace != Workspace.Perform && bench.Stage is not null)
+                {
+                    picker.Draw();
+                }
             }
 
             engagement.Follow();
