@@ -90,27 +90,46 @@ public readonly record struct ShellHandover(string? LeftInFront, string? RightIn
     public string? InFrontOn(RailSide side) => side == RailSide.Left ? LeftInFront : RightInFront;
 }
 
-// The drawers of World-first: at most one open a side, each holding one panel of its rail.
+// The drawers of World-first: any number open a side, each holding one panel of its rail, in the order they were opened.
+// The one opened last is the one in front.
 public sealed class Drawers
 {
-    private readonly string?[] open = new string?[Rails.Sides.Count];
+    private readonly List<string>[] open = [.. Rails.Sides.Select(_ => new List<string>())];
 
-    public ShellHandover Handover => new(OpenOn(RailSide.Left), OpenOn(RailSide.Right));
+    public ShellHandover Handover => new(InFrontOn(RailSide.Left), InFrontOn(RailSide.Right));
 
-    public string? OpenOn(RailSide side) => open[(int)side];
+    public IReadOnlyList<string> OpenOn(RailSide side) => open[(int)side];
 
-    public void Show(RailSide side, string panel) => open[(int)side] = panel;
+    public string? InFrontOn(RailSide side) => open[(int)side].LastOrDefault();
 
-    public void Close(RailSide side) => open[(int)side] = null;
+    public bool IsOpen(RailSide side, string panel) => open[(int)side].Contains(panel);
 
-    // The rail's icon opens its panel, and closes it when it is the one open. True when it opened.
-    public bool Toggle(RailSide side, string panel)
+    public void Show(RailSide side, string panel)
     {
-        open[(int)side] = OpenOn(side) == panel ? null : panel;
-        return OpenOn(side) is not null;
+        if (!IsOpen(side, panel))
+        {
+            open[(int)side].Add(panel);
+        }
     }
 
-    public bool WouldLetGo(WorldShellLayout pins) => Rails.Sides.Any(side => OpenOn(side) is not null && !pins.IsPinned(side));
+    public void Close(RailSide side, string panel) => open[(int)side].Remove(panel);
+
+    public void Close(RailSide side) => open[(int)side].Clear();
+
+    // The rail's icon opens its panel beside any already open, and closes it when it is open. True when it opened.
+    public bool Toggle(RailSide side, string panel)
+    {
+        if (IsOpen(side, panel))
+        {
+            Close(side, panel);
+            return false;
+        }
+
+        Show(side, panel);
+        return true;
+    }
+
+    public bool WouldLetGo(WorldShellLayout pins) => Rails.Sides.Any(side => OpenOn(side).Count > 0 && !pins.IsPinned(side));
 
     // The world was clicked, something was picked up to place, or Esc was pressed: every drawer not pinned closes.
     public void LetGo(WorldShellLayout pins)
@@ -125,15 +144,9 @@ public sealed class Drawers
     }
 
     // A drawer whose panel has left its rail, for another workspace or a window of its own, has nothing to hold.
-    public void KeepTo(RailSide side, IEnumerable<string> onTheRail)
-    {
-        if (OpenOn(side) is { } panel && !onTheRail.Contains(panel))
-        {
-            Close(side);
-        }
-    }
+    public void KeepTo(RailSide side, IEnumerable<string> onTheRail) => open[(int)side].RemoveAll(panel => !onTheRail.Contains(panel));
 
-    // Coming from the window, a pinned drawer opens on what was in front there. One not pinned stays out of the way.
+    // Coming from the window, a pinned side opens a drawer on what was in front there. One not pinned stays out of the way.
     public void Take(ShellHandover handover, WorldShellLayout pins)
     {
         foreach (var side in Rails.Sides)

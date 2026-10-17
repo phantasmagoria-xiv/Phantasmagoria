@@ -8,8 +8,8 @@ using Phantasmagoria.Ui.Widgets;
 
 namespace Phantasmagoria.Ui.Studio.Shells.World;
 
-// One side of the game's view: an icon for each panel the workspace docks there, and beside them the drawer that holds
-// whichever is open. The drawer draws the panel as its column in the window does. The cue pad and the timeline are not
+// One side of the game's view: an icon for each panel the workspace docks there, and beside them a drawer for each panel
+// open, side by side in the order they were opened. A drawer draws its panel as its column in the window does. The cue pad and the timeline are not
 // here: the console holds them.
 internal sealed class Rail(RailSide side, Workbench bench, PanelHost host, Drawers drawers, Slots slots)
 {
@@ -19,11 +19,22 @@ internal sealed class Rail(RailSide side, Workbench bench, PanelHost host, Drawe
     private const float ShortestDrawer = 160f;
 
     private readonly Piece icons = new($"rail-{side}", slots, side == RailSide.Left ? EdgeSlot.Left : EdgeSlot.Right, stepsAside: false);
-    private readonly Piece drawer = new($"drawer-{side}", slots, side == RailSide.Left ? EdgeSlot.Left : EdgeSlot.Right, stepsAside: false, inTheWay: false);
+    private readonly Dictionary<string, Piece> drawerOf = [];
     private readonly IReadOnlyList<PanelSlot> columns = Rails.SlotsOn(side);
     private float middle = float.NaN;
 
-    public IReadOnlyList<Piece> Pieces => [icons, drawer];
+    public IReadOnlyList<Piece> Pieces => [icons, .. drawerOf.Values];
+
+    // Each panel's drawer is its own piece, so each can be dragged and is kept where it was put.
+    private Piece DrawerOf(string panel)
+    {
+        if (!drawerOf.TryGetValue(panel, out var drawer))
+        {
+            drawerOf[panel] = drawer = new($"drawer-{panel}", slots, side == RailSide.Left ? EdgeSlot.Left : EdgeSlot.Right, stepsAside: false, inTheWay: false);
+        }
+
+        return drawer;
+    }
 
     // The rail stands at the middle of the tallest stretch of its side that is clear of the other pieces and of the
     // game's HUD, and its drawer fills that stretch: it ends above the chat log and not over it. A rail a host dragged
@@ -70,22 +81,31 @@ internal sealed class Rail(RailSide side, Workbench bench, PanelHost host, Drawe
             ?? (top, bottom);
         middle = appearing ? (from + to) / 2f : Slots.Slid(new Vector2(0f, middle), new Vector2(0f, (from + to) / 2f)).Y;
 
-        if (panels.FirstOrDefault(panel => panel.Title == drawers.OpenOn(side)) is not { } open)
-        {
-            return;
-        }
-
         var height = Math.Clamp(to - from, shortest, Kit.Scaled(TallestDrawer));
-        using var held = drawer.Begin(new Vector2(opensRightward ? far.X + margin : near.X - margin, middle), new Vector2(opensRightward ? 0f : 1f, 0.5f), width, height);
-        if (held)
+        var step = (width + margin) * (opensRightward ? 1f : -1f);
+        var at = new Vector2(opensRightward ? far.X + margin : near.X - margin, middle);
+        foreach (var open in drawers.OpenOn(side).ToArray())
         {
-            DrawDrawer(open);
+            if (panels.FirstOrDefault(panel => panel.Title == open) is not { } panel)
+            {
+                continue;
+            }
+
+            using (var held = DrawerOf(open).Begin(at, new Vector2(opensRightward ? 0f : 1f, 0.5f), width, height))
+            {
+                if (held)
+                {
+                    DrawDrawer(panel);
+                }
+            }
+
+            at.X += step;
         }
     }
 
     private void DrawIcon(IStudioPanel panel)
     {
-        var isOpen = drawers.OpenOn(side) == panel.Title;
+        var isOpen = drawers.IsOpen(side, panel.Title);
         if (!Kit.IconButton(panel.Icon, isOpen ? $"Close the {panel.Title} panel" : panel.Title, lit: isOpen) || !drawers.Toggle(side, panel.Title))
         {
             return;
@@ -128,7 +148,7 @@ internal sealed class Rail(RailSide side, Workbench bench, PanelHost host, Drawe
         ImGui.SameLine();
         if (Kit.IconButton(FontAwesomeIcon.Times, "Close this drawer", bare: true))
         {
-            drawers.Close(side);
+            drawers.Close(side, panel.Title);
         }
 
         using var contents = ImRaii.Child($"contents-{panel.Title}", Vector2.Zero, false);

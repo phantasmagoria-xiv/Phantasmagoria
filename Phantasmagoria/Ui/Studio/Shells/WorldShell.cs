@@ -13,7 +13,8 @@ internal sealed class WorldShell(Workbench bench, PanelHost host, Slots slots, C
 {
     private const float Margin = 8f;
 
-    private readonly Piece[] pieces = [.. capsules.Pieces, .. dock.Pieces, .. console.Pieces, .. status.Pieces, .. rails.SelectMany(rail => rail.Pieces)];
+    // Drawers come and go, so the pieces are gathered afresh.
+    private IEnumerable<Piece> pieces => [.. capsules.Pieces, .. dock.Pieces, .. console.Pieces, .. status.Pieces, .. rails.SelectMany(rail => rail.Pieces)];
     private bool wasArmed;
 
     public Shell Kind => Shell.World;
