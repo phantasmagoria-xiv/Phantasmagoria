@@ -70,6 +70,8 @@ public sealed record WorldShellLayout(
 
     public WorldShellLayout WithSlot(string piece, KeptSlot kept) => this with { Slots = (Slots ?? NoSlots).SetItem(piece, kept) };
 
+    public WorldShellLayout WithoutSlot(string piece) => Slots is null ? this : this with { Slots = Slots.Remove(piece) is { IsEmpty: false } left ? left : null };
+
     // Put everything back: every piece goes home, and is the survey's to move again.
     public WorldShellLayout WithEverythingBack() => this with { Slots = null };
 

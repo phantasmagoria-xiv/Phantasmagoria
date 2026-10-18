@@ -173,23 +173,35 @@ internal sealed class StudioSuite
                 new LibraryShelf(shareCodePanel, ShelfGroup.Saved),
             ]);
 
+        // The Inspector's editors, made once: the card of the selection in World-first draws the short form of each.
+        var cardEditors = new CardEditors(
+            new TransformEditor(bench),
+            new LightEditor(bench, new GoboPicker(textures, pictures, TroupeHere)),
+            new FurnishingEditor(bench, new DyePicker(furnishingCatalogue)),
+            new EffectEditor(bench),
+            new SignEditor(bench),
+            new CoverEditor(bench, textures, pictures, coveredItems, TroupeHere),
+            new ZoneEditor(bench, zoneBoard, new EnvironmentEditor(bench, zoneBoard, skies, weathers, timeAndWeather, borrowed, weatherIcons, looks)),
+            new StateEditor(bench, furnishingCatalogue, furnishings));
+
         // The studio's panels. A new one (a timeline, a cue pad, a beat clock) is one more line here.
         IStudioPanel[] panels =
         [
             new OutlinerPanel(bench, furnishingCatalogue, icons),
             new InspectorPanel(
                 bench,
-                new TransformEditor(bench),
+                cardEditors.Transform,
                 new GroupingEditor(bench),
                 new ArrayEditor(bench, gameGui),
                 new EnvironmentEditor(bench, board, skies, weathers, timeAndWeather, borrowed, weatherIcons, looks),
                 new YardLandEditor(bench, liveState),
-                new StateEditor(bench, furnishingCatalogue, furnishings),
-                new ZoneEditor(bench, zoneBoard, new EnvironmentEditor(bench, zoneBoard, skies, weathers, timeAndWeather, borrowed, weatherIcons, looks)),
-                new GoboPicker(textures, pictures, TroupeHere),
-                new CoverEditor(bench, textures, pictures, coveredItems, TroupeHere),
-                new SignEditor(bench),
-                new DyePicker(furnishingCatalogue)),
+                cardEditors.States,
+                cardEditors.Zones,
+                cardEditors.Lights,
+                cardEditors.Cover,
+                cardEditors.Sign,
+                cardEditors.Furnishings,
+                cardEditors.Effects),
             library,
             furnishingBrowser,
             sceneryBrowser,
@@ -266,7 +278,8 @@ internal sealed class StudioSuite
             console,
             new StatusLine(bench, budgets, new LimiterShield(clubKit), lantern, slots),
             drawers,
-            [.. Rails.Sides.Select(side => new Rail(side, bench, host, drawers, slots))]);
+            [.. Rails.Sides.Select(side => new Rail(side, bench, host, drawers, slots))],
+            new SelectionCard(bench, gameGui, slots, new ItemActions(bench), arrange, cardEditors));
         Shells = new StudioShells(bench, host, Studio, world, log);
 
         gizmo = new GizmoOverlay(bench, selection, layouts);

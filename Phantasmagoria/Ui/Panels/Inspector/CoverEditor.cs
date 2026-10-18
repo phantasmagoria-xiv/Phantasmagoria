@@ -25,7 +25,12 @@ internal sealed class CoverEditor(Workbench bench, ITextureProvider textures, Pi
 
     public bool Takes(SelectionFacts facts) => facts.IsSingle && Chosen() is { } item && (item.Model.IsHousingItem || item.Model.IsPoster || item.Model.IsMade);
 
-    public void Draw()
+    public void Draw() => Draw(pictureOnly: false);
+
+    // For the card of the selection: which picture it shows.
+    public void DrawShort() => Draw(pictureOnly: true);
+
+    private void Draw(bool pictureOnly)
     {
         if (Chosen() is not { } item)
         {
@@ -70,6 +75,11 @@ internal sealed class CoverEditor(Workbench bench, ITextureProvider textures, Pi
             : item.Model.IsMade
             ? "Wrapped over the model. With none, it's plain white, ready to tint."
             : "Seen only by you and guests who allow uploaded pictures.");
+        if (pictureOnly)
+        {
+            return;
+        }
+
         if (item.Model.IsCovered)
         {
             DrawSurfaces(item);

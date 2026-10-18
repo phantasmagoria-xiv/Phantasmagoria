@@ -77,7 +77,7 @@ internal sealed class HandleTools(Workbench bench)
         room.Next(Kit.IconButtonWidth);
         if (Kit.IconButton(icon, tip, lit: selection.GizmoShown && selection.Action == action))
         {
-            (selection.GizmoShown, selection.Action) = (true, action);
+            selection.Handle(action);
         }
     }
 

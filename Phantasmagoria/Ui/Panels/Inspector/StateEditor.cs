@@ -15,7 +15,8 @@ internal sealed class StateEditor(Workbench bench, FurnishingCatalogue catalogue
 
     public bool HasStatesFor(SelectionFacts facts) => facts.IsSingle && StatesOfTheSelection() is { States.CanBeSwitched: true };
 
-    public void Draw()
+    // Brief, for the card of the selection, is the row alone.
+    public void Draw(bool brief = false)
     {
         if (StatesOfTheSelection() is not var (id, states))
         {
@@ -47,7 +48,7 @@ internal sealed class StateEditor(Workbench bench, FurnishingCatalogue catalogue
             }
         }
 
-        if (tried is not null)
+        if (tried is not null && !brief)
         {
             Kit.MutedWrapped("Only you see this preview.");
         }

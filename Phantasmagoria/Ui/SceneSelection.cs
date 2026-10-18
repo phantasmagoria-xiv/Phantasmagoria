@@ -70,6 +70,8 @@ internal sealed class SceneSelection
 
     public bool GizmoShown { get; set; } = true;
 
+    public void Handle(GizmoAction action) => (GizmoShown, Action) = (true, action);
+
     public void Select(IEnumerable<Guid> ids)
     {
         var wanted = ids.ToArray();
