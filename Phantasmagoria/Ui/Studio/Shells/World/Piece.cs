@@ -42,6 +42,8 @@ internal sealed class Piece(string id, Slots? slots = null, EdgeSlot edge = defa
     // Whether it stands where it was asked to, neither dragged elsewhere nor stepped aside.
     public bool IsAtHome => aside == Vector2.Zero;
 
+    public bool IsInTheHand => grabbed;
+
     // The pivot says which point of the piece is put at the place: (0.5, 0) hangs it from the middle of its top edge.
     // A piece given a width keeps it and grows downward only, for words that must wrap. Given a height too, it keeps both.
     public Scope Begin(Vector2 at, Vector2 pivot, float width = 0f, float height = 0f)

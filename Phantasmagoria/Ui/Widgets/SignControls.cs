@@ -27,12 +27,37 @@ internal static class SignControls
         ("Notice", new TextSign { Words = "Drinks · 5k gil\nDances · free", Font = TextFont.Axis, Align = TextAlign.Left, Colour = 0xF0F4FFFF, BackingColour = 0x101830D0, Bold = true }),
     ];
 
-    public static TextSign Draw(TextSign sign)
+    // For the card of the selection: the words, their colour, and the haze round them.
+    public static TextSign DrawShort(TextSign sign, bool brief)
+    {
+        sign = Colour(Words(sign));
+        return (brief ? sign : Glow(sign)).Clean();
+    }
+
+    private static TextSign Words(TextSign sign)
     {
         var words = sign.Words;
         PropertyGrid.Row("Words", $"Up to {TextSign.MostLines} lines, {TextSign.LongestWords} letters. Missing letters show as ?.");
         ImGui.InputTextMultiline("##words", ref words, TextSign.LongestWords * 4, new Vector2(-1, ImGui.GetTextLineHeight() * 3.4f));
-        sign = sign with { Words = TextSign.CleanWords(words) };
+        return sign with { Words = TextSign.CleanWords(words) };
+    }
+
+    private static TextSign Colour(TextSign sign)
+    {
+        PropertyGrid.Row("Colour");
+        return sign with { Colour = Colour("##colour", sign.Colour, alpha: false) };
+    }
+
+    private static TextSign Glow(TextSign sign)
+    {
+        PropertyGrid.Row("Glow", "Pair with Shines for neon.");
+        (var glowColour, var glow) = Effect("glow", sign.GlowColour, sign.Glow, TextSign.WidestGlow, sign.Colour & 0xFFFFFF00 | 0xA0, 0.25f);
+        return sign with { GlowColour = glowColour, Glow = glow };
+    }
+
+    public static TextSign Draw(TextSign sign)
+    {
+        sign = Words(sign);
 
         PropertyGrid.Row("Font");
         sign = sign with { Font = Choice("##font", Fonts, sign.Font) };
@@ -47,8 +72,7 @@ internal static class SignControls
         ImGui.Checkbox("Italic", ref italic);
         sign = sign with { Bold = bold, Italic = italic };
 
-        PropertyGrid.Row("Colour");
-        sign = sign with { Colour = Colour("##colour", sign.Colour, alpha: false) };
+        sign = Colour(sign);
         PropertyGrid.Row("Fade to", "Top to bottom.");
         sign = sign with { FadeTo = Optional("fade", sign.FadeTo, sign.Colour) };
 
@@ -58,9 +82,7 @@ internal static class SignControls
         PropertyGrid.Row("Shadow");
         (var shadowColour, var shadow) = Effect("shadow", sign.ShadowColour, sign.Shadow, TextSign.LongestShadow, 0x000000B0, 0.06f);
         sign = sign with { ShadowColour = shadowColour, Shadow = shadow };
-        PropertyGrid.Row("Glow", "Pair with Shines for neon.");
-        (var glowColour, var glow) = Effect("glow", sign.GlowColour, sign.Glow, TextSign.WidestGlow, sign.Colour & 0xFFFFFF00 | 0xA0, 0.25f);
-        sign = sign with { GlowColour = glowColour, Glow = glow };
+        sign = Glow(sign);
         PropertyGrid.Row("Backing", "A rounded panel behind the words.");
         sign = sign with { BackingColour = Optional("backing", sign.BackingColour, 0x101010D0) };
 

@@ -37,6 +37,21 @@ internal sealed class ZoneEditor(Workbench bench, EnvironmentBoard board, Enviro
         DrawStanding(zone);
     }
 
+    // For the card of the selection: its shape, how far it reaches and fades, and how strongly it is laid on.
+    public void DrawShort(bool brief)
+    {
+        if (Selected is not { } zone)
+        {
+            return;
+        }
+
+        using var grid = new PropertyGrid("zone");
+        if (grid.Shown)
+        {
+            DrawSize(zone, onTheCard: true, withStrength: !brief);
+        }
+    }
+
     public void DrawEnvironment()
     {
         if (Selected is not { } zone)
@@ -57,7 +72,7 @@ internal sealed class ZoneEditor(Workbench bench, EnvironmentBoard board, Enviro
         environment.Draw();
     }
 
-    private void DrawSize(Zone zone)
+    private void DrawSize(Zone zone, bool onTheCard = false, bool withStrength = true)
     {
         var id = zone.Id;
         var shape = (int)zone.Shape;
@@ -86,10 +101,13 @@ internal sealed class ZoneEditor(Workbench bench, EnvironmentBoard board, Enviro
             }
 
             var degrees = zone.TurnRadians * DegreesPerRadian;
-            PropertyGrid.Row("Turn", "A zone stands upright and turns only about the upright axis.");
-            if (ImGui.DragFloat("##turn", ref degrees, 0.5f, -180f, 180f, "%.1f°"))
+            if (!onTheCard)
             {
-                bench.Apply(scene => scene.Rezoned(id, each => each with { TurnRadians = degrees / DegreesPerRadian }), gesture: $"zone turn {id}");
+                PropertyGrid.Row("Turn", "About the upright axis only.");
+                if (ImGui.DragFloat("##turn", ref degrees, 0.5f, -180f, 180f, "%.1f°"))
+                {
+                    bench.Apply(scene => scene.Rezoned(id, each => each with { TurnRadians = degrees / DegreesPerRadian }), gesture: $"zone turn {id}");
+                }
             }
         }
 
@@ -98,6 +116,11 @@ internal sealed class ZoneEditor(Workbench bench, EnvironmentBoard board, Enviro
         if (ImGui.DragFloat("##falloff", ref falloff, 0.05f, 0f, ZoneLimits.LongestFalloff, "%.2f"))
         {
             bench.Apply(scene => scene.Rezoned(id, each => each with { Falloff = falloff }), gesture: $"zone fade {id}");
+        }
+
+        if (!withStrength)
+        {
+            return;
         }
 
         var strength = zone.Strength;

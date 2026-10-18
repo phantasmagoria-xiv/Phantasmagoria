@@ -63,6 +63,9 @@ internal sealed class Slots(Workbench bench, HudSurvey hud)
     public void Drop(string piece, ScreenBox box) =>
         bench.Layouts.Change(layout => layout.WithWorld(layout.InTheWorld.WithSlot(piece, EdgeSlots.Nearest(box, Screen, Kit.Scale))));
 
+    // A piece let go of by the host stands where its owner puts it again.
+    public void PutBack(string piece) => bench.Layouts.Change(layout => layout.WithWorld(layout.InTheWorld.WithoutSlot(piece)));
+
     // What a drawer must end before: the other pieces, and the game's HUD unless its rail was dragged.
     public IReadOnlyList<ScreenBox> InTheWayOf(string piece, bool withTheHud) =>
         withTheHud ? [.. OthersThan(piece), .. hud.Settled.Boxes] : OthersThan(piece);

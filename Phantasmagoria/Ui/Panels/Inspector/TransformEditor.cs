@@ -8,6 +8,16 @@ using Phantasmagoria.Ui.Widgets;
 
 namespace Phantasmagoria.Ui.Panels.Inspector;
 
+// Which rows of one item's transform are drawn: the Inspector draws them all, the card of the selection a few.
+[Flags]
+internal enum TransformRows
+{
+    Position = 1,
+    Rotation = 2,
+    Scale = 4,
+    All = Position | Rotation | Scale,
+}
+
 internal sealed class TransformEditor(Workbench bench)
 {
     private const float EvenWithin = 0.0005f;
@@ -15,7 +25,7 @@ internal sealed class TransformEditor(Workbench bench)
     private bool scaleEvenly = true;
     private Guid? evenlyDecidedFor;
 
-    public void Draw(SelectionFacts facts)
+    public void Draw(SelectionFacts facts, TransformRows rows = TransformRows.All)
     {
         using var grid = new PropertyGrid("transform");
         if (!grid.Shown)
@@ -25,7 +35,7 @@ internal sealed class TransformEditor(Workbench bench)
 
         if (facts.IsSingle)
         {
-            DrawOne(facts);
+            DrawOne(facts, rows);
         }
         else
         {
@@ -33,19 +43,23 @@ internal sealed class TransformEditor(Workbench bench)
         }
     }
 
-    private void DrawOne(SelectionFacts facts)
+    private void DrawOne(SelectionFacts facts, TransformRows rows)
     {
         if (bench.Selection.Selected is not { } id || bench.Scene.PlacementOf(id) is not { } placement)
         {
             return;
         }
 
-        var position = placement.Position;
-        PropertyGrid.Row("Position", "East-west, height, north-south. Drag, or Ctrl-click to type.");
-        ImGui.DragFloat3("##position", ref position, 0.02f, 0f, 0f, "%.2f");
-        var edited = placement with { Position = position };
+        var edited = placement;
+        if (rows.HasFlag(TransformRows.Position))
+        {
+            var position = placement.Position;
+            PropertyGrid.Row("Position", "East-west, height, north-south. Ctrl-click to type.");
+            ImGui.DragFloat3("##position", ref position, 0.02f, 0f, 0f, "%.2f");
+            edited = placement with { Position = position };
+        }
 
-        if (facts.CanTurn && facts.Zones + facts.Effects == 0)
+        if (rows.HasFlag(TransformRows.Rotation) && facts.CanTurn && facts.Zones + facts.Effects == 0)
         {
             var orientation = Orientation.From(placement.Rotation);
             var degrees = new Vector3(orientation.Yaw, orientation.Pitch, orientation.Roll);
@@ -56,7 +70,7 @@ internal sealed class TransformEditor(Workbench bench)
             }
         }
 
-        if (facts.CanScale && facts.Zones + facts.Effects == 0)
+        if (rows.HasFlag(TransformRows.Scale) && facts.CanScale && facts.Zones + facts.Effects == 0)
         {
             edited = edited with { Scale = DrawScale(id, placement.Scale) };
         }

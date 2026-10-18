@@ -25,6 +25,16 @@ internal sealed class EffectEditor(Workbench bench)
         (EffectPlayback.OnCue, "On cue", "Unseen until a cue fires it, then plays once."),
     ];
 
+    [Flags]
+    private enum Rows
+    {
+        Presets = 1,
+        Tint = 2,
+        Opacity = 4,
+        Size = 8,
+        Speed = 16,
+        All = Presets | Tint | Opacity | Size | Speed,
+    }
     private bool sizeEvenly = true;
     private int sizeDecidedFor = -1;
     private (Vector3 Tint, Vector3 Colour, float Brightness) tintShown = (Vector3.One, Vector3.One, 1f);
@@ -89,7 +99,7 @@ internal sealed class EffectEditor(Workbench bench)
         {
             if (grid.Shown)
             {
-                DrawLook(ids, chosen);
+                DrawLook(ids, chosen, Rows.All);
                 DrawTurn(ids, chosen);
                 DrawPlayback(ids, chosen);
             }
@@ -105,16 +115,74 @@ internal sealed class EffectEditor(Workbench bench)
         }
     }
 
-    private void DrawLook(IReadOnlySet<Guid> ids, EffectsChosen chosen)
+    // For the card of the selection: the ready-made looks, the size, how solid it is, and when it plays.
+    public void DrawShort(bool brief)
     {
-        var look = chosen.First.Drawn;
-        var lit = chosen.MixedTint || chosen.MixedOpacity || chosen.MixedSpeed ? null : EffectLookPreset.Matching(look);
-        PropertyGrid.Row("Presets", "Ready-made tints, fades and paces. They leave the size as it is.");
-        if (Presets(EffectLookPreset.All, lit) is { } preset)
+        var ids = bench.Selection.All.ToHashSet();
+        if (bench.Scene.EffectsOf(ids) is not { } chosen)
         {
-            bench.Apply(scene => scene.Relooked(ids, preset.On));
+            return;
         }
 
+        using var grid = new PropertyGrid("effect");
+        if (grid.Shown)
+        {
+            DrawLook(ids, chosen, Rows.Presets | Rows.Size | Rows.Opacity);
+            if (!brief)
+            {
+                DrawPlayback(ids, chosen);
+            }
+        }
+    }
+
+    private void DrawLook(IReadOnlySet<Guid> ids, EffectsChosen chosen, Rows rows)
+    {
+        var look = chosen.First.Drawn;
+        if (rows.HasFlag(Rows.Presets))
+        {
+            var lit = chosen.MixedTint || chosen.MixedOpacity || chosen.MixedSpeed ? null : EffectLookPreset.Matching(look);
+            PropertyGrid.Row("Presets", "Ready-made tints, fades and paces. Size stays.");
+            if (Presets(EffectLookPreset.All, lit) is { } preset)
+            {
+                bench.Apply(scene => scene.Relooked(ids, preset.On));
+            }
+        }
+
+        var after = rows.HasFlag(Rows.Tint) ? DrawTint(look, chosen) : look;
+        if (rows.HasFlag(Rows.Opacity))
+        {
+            PropertyGrid.Row("Opacity", "100% is as solid as the game draws it.");
+            var opacity = look.Opacity * 100f;
+            if (ImGui.SliderFloat("##opacity", ref opacity, 0f, 100f, chosen.MixedOpacity ? "Mixed" : "%.0f%%"))
+            {
+                after = after with { Opacity = opacity / 100f };
+            }
+        }
+
+        if (rows.HasFlag(Rows.Size) && DrawSize(look.Size, chosen.MixedSize) is { } size)
+        {
+            after = after with { Size = size };
+        }
+
+        if (rows.HasFlag(Rows.Speed))
+        {
+            PropertyGrid.Row("Speed", "A quarter to three times its own pace.");
+            var speed = look.Speed;
+            if (ImGui.SliderFloat("##speed", ref speed, EffectLook.SlowestSpeed, EffectLook.FastestSpeed, chosen.MixedSpeed ? "Mixed" : "%.2fx"))
+            {
+                after = after with { Speed = speed };
+            }
+        }
+
+        if (after != look)
+        {
+            var kept = after.Clamped();
+            bench.Apply(scene => scene.Relooked(ids, each => each.Carrying(look, kept)), gesture: $"effect look {bench.Selection.Changes}");
+        }
+    }
+
+    private EffectLook DrawTint(EffectLook look, EffectsChosen chosen)
+    {
         var after = look;
         var (colour, brightness) = ColourOf(look.Tint);
         PropertyGrid.Row(
@@ -135,32 +203,7 @@ internal sealed class EffectEditor(Workbench bench)
             after = after with { Tint = tintShown.Tint };
         }
 
-        after = DrawRecolour(after, chosen.MixedRecolour);
-
-        PropertyGrid.Row("Opacity", "0% is invisible, 100% is as solid as the game draws it.");
-        var opacity = look.Opacity * 100f;
-        if (ImGui.SliderFloat("##opacity", ref opacity, 0f, 100f, chosen.MixedOpacity ? "Mixed" : "%.0f%%"))
-        {
-            after = after with { Opacity = opacity / 100f };
-        }
-
-        if (DrawSize(look.Size, chosen.MixedSize) is { } size)
-        {
-            after = after with { Size = size };
-        }
-
-        PropertyGrid.Row("Speed", "How fast it plays, from a quarter of its own pace to three times as fast.");
-        var speed = look.Speed;
-        if (ImGui.SliderFloat("##speed", ref speed, EffectLook.SlowestSpeed, EffectLook.FastestSpeed, chosen.MixedSpeed ? "Mixed" : "%.2fx"))
-        {
-            after = after with { Speed = speed };
-        }
-
-        if (after != look)
-        {
-            var kept = after.Clamped();
-            bench.Apply(scene => scene.Relooked(ids, each => each.Carrying(look, kept)), gesture: $"effect look {bench.Selection.Changes}");
-        }
+        return DrawRecolour(after, chosen.MixedRecolour);
     }
 
     // Each recolour is a file of its own, made and served before it shows, so a colour is taken once the picker rests
