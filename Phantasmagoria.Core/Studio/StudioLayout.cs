@@ -18,7 +18,8 @@ public sealed record StudioLayout(
     ImmutableList<MacroIconPick>? RecentMacroIcons = null,
     Shell Shell = Shell.Classic,
     ImmutableSortedDictionary<string, Shell>? ShellFor = null,
-    WorldShellLayout? World = null)
+    WorldShellLayout? World = null,
+    bool ShellPromptSeen = false)
 {
     public CueKeys KeysForCues => (CueKeys ?? Studio.CueKeys.Default).Sound();
 
