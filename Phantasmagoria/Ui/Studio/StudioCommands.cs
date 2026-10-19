@@ -58,6 +58,16 @@ internal sealed class StudioCommands(
             bench.SwapLayout,
             Shortcuts.LabelOf(StudioCommand.SwapLayout),
             Also: "minified compact overlay window");
+        if (bench.Layouts.Layout.ShellInView == Shell.World)
+        {
+            yield return new StudioAction(
+                bench.IsFocused ? "Focus: show the controls" : "Focus: hide the controls",
+                "layout",
+                bench.FocusOrNot,
+                Shortcuts.LabelOf(StudioCommand.Focus),
+                Also: "hide shell clear screen zen");
+        }
+
         if (bench.Layouts.Layout.InTheWorld.HasMovedPieces)
         {
             yield return new StudioAction(

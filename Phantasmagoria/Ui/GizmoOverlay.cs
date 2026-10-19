@@ -63,11 +63,39 @@ internal sealed class GizmoOverlay(Workbench bench, SceneSelection selection, St
                 Apply(placement, moved);
             }
 
+            DrawLetters(camera, placement, action, screen.Pos, screen.Size);
             pointerIsOnTheGizmo = ImGuizmo.IsOver() || ImGuizmo.IsUsing();
         }
 
         ImGui.End();
     }
+
+    // The axes are told apart by their letters as well as their colours.
+    private void DrawLetters(CameraMatrices camera, Placement placement, GizmoAction action, Vector2 corner, Vector2 size)
+    {
+        var axes = AlongTheWorld(action) ? Quaternion.Identity : placement.Rotation;
+        var aspect = size.X / MathF.Max(size.Y, 1f);
+        var places = action == GizmoAction.Turn
+            ? HandleLetters.OnTheRings(camera.View, camera.Projection, placement.Position, axes, aspect)
+            : HandleLetters.AtTheTips(camera.View, camera.Projection, placement.Position, axes, aspect);
+        var canvas = ImGui.GetWindowDrawList();
+        var plate = Palette.Packed(Palette.Faded(Palette.Base, 0.85f));
+        for (var axis = 0; axis < places.Length; axis++)
+        {
+            if (places[axis] is not { } seen)
+            {
+                continue;
+            }
+
+            var at = corner + new Vector2((seen.X + 1f) / 2f * size.X, (1f - seen.Y) / 2f * size.Y);
+            var letter = HandleLetters.Names[axis];
+            var room = ImGui.CalcTextSize(letter);
+            canvas.AddCircleFilled(at, room.Y * 0.62f, plate, 16);
+            canvas.AddText(at - room / 2f, Palette.Packed(GizmoTheme.Axes[axis]), letter);
+        }
+    }
+
+    private bool AlongTheWorld(GizmoAction action) => selection.AlongWorldAxes && action != GizmoAction.Scale;
 
     private bool SeveralAreMovable => handled.Count > 1;
 
@@ -143,7 +171,7 @@ internal sealed class GizmoOverlay(Workbench bench, SceneSelection selection, St
             GizmoAction.Scale => ImGuizmoOperation.Scale,
             _ => ImGuizmoOperation.Translate,
         };
-        var mode = selection.AlongWorldAxes && action != GizmoAction.Scale ? ImGuizmoMode.World : ImGuizmoMode.Local;
+        var mode = AlongTheWorld(action) ? ImGuizmoMode.World : ImGuizmoMode.Local;
 
         var (view, projection) = camera;
         var matrix =

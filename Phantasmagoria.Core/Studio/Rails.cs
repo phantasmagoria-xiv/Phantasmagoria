@@ -83,7 +83,7 @@ public sealed record WorldShellLayout(
     public WorldShellLayout Sound()
     {
         var sound = Slots?.Where(pair => pair.Key is not null && pair.Value.IsSound).ToImmutableSortedDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
-        return this with { Slots = sound is { IsEmpty: false } ? sound : null, Picking = Enum.IsDefined(Picking) ? Picking : PickingReach.MarkersAndItems };
+        return this with { Slots = sound is { IsEmpty: false } ? sound : null, Picking = Enum.IsDefined(Picking) ? Picking : PickingReach.MarkersAndItems, Fade = Enum.IsDefined(Fade) ? Fade : ShellFading.ALittle };
     }
 
     public bool IsPinned(RailSide side) => side == RailSide.Left ? LeftPinned : RightPinned;
