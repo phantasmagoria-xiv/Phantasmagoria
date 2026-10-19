@@ -14,8 +14,8 @@ namespace Phantasmagoria.Ui.Studio.Shells.World;
 // Selecting by clicking in the world. Lights, effects and zones have no shape, so each wears a marker and is picked by
 // it. A furnishing is picked by its box. A click belongs first to any window, then to the handle, then to the placing
 // tool, then to the game when it has something of its own nearer, and only then to this. The mouse is read, not taken:
-// only a click on a marker is kept from the game.
-internal sealed class WorldPicker(Workbench bench, IGameGui gameGui, ITargetManager targets, GizmoOverlay gizmo, GroundProbe probe, FurnishingBounds bounds)
+// only a click on a marker is kept from the game. A right-click released on an item selects it and opens the wheel there.
+internal sealed class WorldPicker(Workbench bench, IGameGui gameGui, ITargetManager targets, GizmoOverlay gizmo, GroundProbe probe, FurnishingBounds bounds, ActionWheel wheel)
 {
     private const float FurthestWall = 400f;
     private const float MarkerSize = 5f;
@@ -25,11 +25,14 @@ internal sealed class WorldPicker(Workbench bench, IGameGui gameGui, ITargetMana
     private static readonly int[] Axes = [1, 2, 4];
 
     private readonly WorldClick left = new();
+    private readonly WorldClick right = new();
     private readonly PickCycle cycle = new();
     private readonly HoverRest rest = new();
     private readonly List<PickMarker> markers = [];
     private readonly List<PickBox> boxes = [];
     private bool theCatcherHadThePointer;
+    private bool theRightButtonWasDown;
+    private Vector3 lookedWhenPressed;
     private int drawnInFrame = -2;
     private int pickedInFrame = -2;
 
@@ -40,7 +43,8 @@ internal sealed class WorldPicker(Workbench bench, IGameGui gameGui, ITargetMana
     public void Draw()
     {
         var frame = ImGui.GetFrameCount();
-        var (leftIsDown, resumed) = (SystemKeys.IsDown(SystemKeys.LeftMouseButton), frame - drawnInFrame > 1);
+        var (leftIsDown, rightIsDown) = (SystemKeys.IsDown(SystemKeys.LeftMouseButton), SystemKeys.IsDown(SystemKeys.RightMouseButton));
+        var resumed = frame - drawnInFrame > 1;
         drawnInFrame = frame;
         var caught = theCatcherHadThePointer;
         theCatcherHadThePointer = false;
@@ -48,6 +52,8 @@ internal sealed class WorldPicker(Workbench bench, IGameGui gameGui, ITargetMana
         if (resumed || reach == PickingReach.Nothing || GameCamera.Read() is not { } camera)
         {
             left.Forget(leftIsDown);
+            right.Forget(rightIsDown);
+            theRightButtonWasDown = rightIsDown;
             rest.Rested(null, 0);
             return;
         }
@@ -66,8 +72,16 @@ internal sealed class WorldPicker(Workbench bench, IGameGui gameGui, ITargetMana
         var isFree = ClickOrder.TheWorldIsFree(io.WantCaptureMouse && !caught, gizmo.HasThePointer, bench.Placement.IsArmed);
         var now = Environment.TickCount64;
         var clicked = left.Follow(leftIsDown, pointer, isFree, now, Kit.Scaled(WorldClick.FurthestMove));
+        var looks = new Vector3(camera.View.M13, camera.View.M23, camera.View.M33);
+        if (rightIsDown && !theRightButtonWasDown)
+        {
+            lookedWhenPressed = looks;
+        }
+
+        theRightButtonWasDown = rightIsDown;
+        var rightClicked = Wheel.Opens(right.Follow(rightIsDown, pointer, isFree, now, Kit.Scaled(WorldClick.FurthestMove)), lookedWhenPressed, looks);
         var isInView = onScreen is { X: >= 0f and <= 1f, Y: >= 0f and <= 1f };
-        if (!isInView || !(isFree || clicked))
+        if (!isInView || !(isFree || clicked || rightClicked))
         {
             rest.Rested(null, now);
             return;
@@ -77,6 +91,10 @@ internal sealed class WorldPicker(Workbench bench, IGameGui gameGui, ITargetMana
         if (clicked)
         {
             Take(under, ray, pointer, adding: io.KeyCtrl);
+        }
+        else if (rightClicked)
+        {
+            OpenTheWheel(under, ray, pointer);
         }
         else if ((!leftIsDown || caught) && under.Count > 0 && rest.Rested(under[0].Id, now))
         {
@@ -132,9 +150,7 @@ internal sealed class WorldPicker(Workbench bench, IGameGui gameGui, ITargetMana
     // A click on a guest in front of an item is meant for the guest.
     private void Take(IReadOnlyList<Picked> under, Ray ray, Vector2 pointer, bool adding)
     {
-        float? theGamesTargetAt = targets.MouseOverTarget is { } target ? Vector3.Distance(ray.Origin, target.Position) : null;
-        float? nearest = under.Count > 0 ? under[0].Distance : null;
-        if (ClickOrder.Of(false, false, false, theGamesTargetAt, nearest) != ClickTaker.ThePicker || cycle.Next(under, pointer, Kit.Scaled(PickCycle.SamePlace)) is not { } picked)
+        if (TheGameTakes(ray, under.Count > 0 ? under[0].Distance : null) || cycle.Next(under, pointer, Kit.Scaled(PickCycle.SamePlace)) is not { } picked)
         {
             return;
         }
@@ -150,6 +166,30 @@ internal sealed class WorldPicker(Workbench bench, IGameGui gameGui, ITargetMana
 
         bench.LookAtTheSelection();
         pickedInFrame = ImGui.GetFrameCount();
+    }
+
+    // The wheel is for what is under the pointer: something not selected is selected first, alone.
+    private void OpenTheWheel(IReadOnlyList<Picked> under, Ray ray, Vector2 pointer)
+    {
+        if (under.Count == 0 || TheGameTakes(ray, under[0].Distance))
+        {
+            return;
+        }
+
+        if (!bench.Selection.All.Contains(under[0].Id))
+        {
+            bench.Selection.Selected = under[0].Id;
+        }
+
+        bench.LookAtTheSelection();
+        pickedInFrame = ImGui.GetFrameCount();
+        wheel.Open(pointer);
+    }
+
+    private bool TheGameTakes(Ray ray, float? nearest)
+    {
+        float? theGamesTargetAt = targets.MouseOverTarget is { } target ? Vector3.Distance(ray.Origin, target.Position) : null;
+        return ClickOrder.Of(false, false, false, theGamesTargetAt, nearest) != ClickTaker.ThePicker;
     }
 
     // A dot for each light, a diamond for each effect and a square for each zone, so they are told apart without colour.

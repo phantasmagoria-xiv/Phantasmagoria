@@ -51,6 +51,7 @@ internal sealed class StudioSuite
     private readonly GizmoOverlay gizmo;
     private readonly SelectionMarkers markers;
     private readonly WorldPicker picker;
+    private readonly ActionWheel wheel;
     private readonly StudioShortcuts shortcuts;
     private readonly StudioEngagement engagement;
     private readonly PlacingBanner banner;
@@ -269,6 +270,7 @@ internal sealed class StudioSuite
             notices,
             log);
         var drawers = new Drawers();
+        var itemActions = new ItemActions(bench);
         var world = new WorldShell(
             bench,
             host,
@@ -279,15 +281,16 @@ internal sealed class StudioSuite
             new StatusLine(bench, budgets, new LimiterShield(clubKit), lantern, slots),
             drawers,
             [.. Rails.Sides.Select(side => new Rail(side, bench, host, drawers, slots))],
-            new SelectionCard(bench, gameGui, slots, new ItemActions(bench), arrange, cardEditors),
+            new SelectionCard(bench, gameGui, slots, itemActions, arrange, cardEditors),
             commandBox);
         Shells = new StudioShells(bench, host, Studio, world, log);
 
         gizmo = new GizmoOverlay(bench, selection, layouts);
         markers = new SelectionMarkers(bench, gameGui);
-        picker = new WorldPicker(bench, gameGui, targets, gizmo, probe, new FurnishingBounds(data, sceneryCatalogue, models, signs, log));
+        wheel = new ActionWheel(bench, itemActions);
+        picker = new WorldPicker(bench, gameGui, targets, gizmo, probe, new FurnishingBounds(data, sceneryCatalogue, models, signs, log), wheel);
         shortcuts = new StudioShortcuts(keys, bench);
-        engagement = new StudioEngagement(Shells, bench, commandBox, gizmo, picker);
+        engagement = new StudioEngagement(Shells, bench, commandBox, gizmo, picker, wheel);
         Studio.SomethingSmallerTakesEscape = () => engagement.SomethingSmallerTakesEscape;
 
         windows.AddWindow(Studio);
@@ -413,6 +416,7 @@ internal sealed class StudioSuite
                 if (Shells.InForce == Shell.World && showsTheSelection && bench.Stage is not null)
                 {
                     picker.Draw();
+                    wheel.Draw();
                 }
             }
 
