@@ -11,6 +11,9 @@ namespace Phantasmagoria.Ui.Studio.Chrome;
 // The beat where it is watched and tapped: the lights of the bar, the tap button, and the tempo in a line.
 internal sealed class BeatTools(ClubKit club)
 {
+    // With less motion the beat now sounding is lit and does not glow.
+    public Func<bool> LessMotion { get; init; } = () => false;
+
     // The tempo in one line, for where there is no room for the Beat panel's large figures.
     public void DrawTempo()
     {
@@ -36,7 +39,7 @@ internal sealed class BeatTools(ClubKit club)
         {
             var near = corner + new Vector2(beat * (cell + gap), 0f);
             var far = near + new Vector2(cell, size.Y);
-            var glow = phase is { } sounding && sounding.BeatInBar == beat ? MathF.Sin(sounding.WithinBeat * MathF.PI) : 0f;
+            var glow = phase is not { } sounding || sounding.BeatInBar != beat ? 0f : LessMotion() ? 1f : MathF.Sin(sounding.WithinBeat * MathF.PI);
             canvas.AddRectFilled(near, far, Palette.Packed(Palette.Raised), Kit.Scaled(3f));
             canvas.AddRectFilled(near, far, Palette.Packed(Palette.Faded(Palette.Accent, 0.06f + 0.22f * glow)), Kit.Scaled(3f));
             canvas.AddRect(near, far, Palette.Packed(beat == 0 && tempo is not null ? Palette.Faded(Palette.Accent, 0.7f) : Palette.Border), Kit.Scaled(3f));

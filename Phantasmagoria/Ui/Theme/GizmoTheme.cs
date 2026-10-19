@@ -44,6 +44,9 @@ internal static unsafe class GizmoTheme
         TextShadow = Palette.Base,
     };
 
+    // X, Y and Z, in that order.
+    public static readonly IReadOnlyList<Vector4> Axes = [AlongX, AlongY, AlongZ];
+
     private static readonly Lazy<nint> SharedStyle = new(Find);
 
     public static Worn Wear()

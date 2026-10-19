@@ -50,7 +50,10 @@ public sealed record WorldShellLayout(
     bool TimelineOpen = false,
     bool OverTheHud = false,
     ImmutableSortedDictionary<string, KeptSlot>? Slots = null,
-    PickingReach Picking = PickingReach.MarkersAndItems)
+    PickingReach Picking = PickingReach.MarkersAndItems,
+    ShellFading Fade = ShellFading.ALittle,
+    bool Solid = false,
+    bool LessMotion = false)
 {
     public static readonly WorldShellLayout Default = new();
 
@@ -58,6 +61,7 @@ public sealed record WorldShellLayout(
         other is not null
         && (LeftPinned, RightPinned, ConsoleRaised, TimelineOpen, OverTheHud) == (other.LeftPinned, other.RightPinned, other.ConsoleRaised, other.TimelineOpen, other.OverTheHud)
         && Picking == other.Picking
+        && (Fade, Solid, LessMotion) == (other.Fade, other.Solid, other.LessMotion)
         && (Slots ?? NoSlots).SequenceEqual(other.Slots ?? NoSlots);
 
     public override int GetHashCode() => HashCode.Combine(LeftPinned, RightPinned, ConsoleRaised, TimelineOpen, OverTheHud, (Slots ?? NoSlots).Count);
@@ -79,7 +83,7 @@ public sealed record WorldShellLayout(
     public WorldShellLayout Sound()
     {
         var sound = Slots?.Where(pair => pair.Key is not null && pair.Value.IsSound).ToImmutableSortedDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
-        return this with { Slots = sound is { IsEmpty: false } ? sound : null, Picking = Enum.IsDefined(Picking) ? Picking : PickingReach.MarkersAndItems };
+        return this with { Slots = sound is { IsEmpty: false } ? sound : null, Picking = Enum.IsDefined(Picking) ? Picking : PickingReach.MarkersAndItems, Fade = Enum.IsDefined(Fade) ? Fade : ShellFading.ALittle };
     }
 
     public bool IsPinned(RailSide side) => side == RailSide.Left ? LeftPinned : RightPinned;

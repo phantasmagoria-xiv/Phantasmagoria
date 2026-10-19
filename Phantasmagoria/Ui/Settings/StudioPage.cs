@@ -68,31 +68,74 @@ internal sealed class StudioPage(StudioLayoutStore layouts, Func<bool> worldIsFa
 
         Kit.Tip("Pieces step aside from hotbars, chat, minimap and the like. Dragged pieces stay put.");
         DrawPicking(world);
-        Kit.MutedWrapped("Drag any piece by its edge to move it. It stays where you put it, also after a restart. With the game's HUD hidden, the Studio stays on screen.");
-        if (Kit.Button("Put everything back", "Every piece you dragged goes back to its own place.", world.HasMovedPieces ? null : "No piece has been moved."))
+        DrawFading(world);
+        var solid = world.Solid;
+        if (ImGui.Checkbox("Solid panels", ref solid))
+        {
+            Change(kept => kept.WithWorld(kept.InTheWorld with { Solid = solid }));
+        }
+
+        Kit.Tip("Fully opaque, easier to read over a busy room.");
+        var lessMotion = world.LessMotion;
+        if (ImGui.Checkbox("Less motion", ref lessMotion))
+        {
+            Change(kept => kept.WithWorld(kept.InTheWorld with { LessMotion = lessMotion }));
+        }
+
+        Kit.Tip("No sliding or glowing. Dalamud's reduced motion turns this on.");
+        Kit.MutedWrapped("Drag a piece by its edge to move it.");
+        if (Kit.Button("Put everything back", null, world.HasMovedPieces ? null : "Nothing moved."))
         {
             Change(kept => kept.WithWorld(kept.InTheWorld.WithEverythingBack()));
         }
     }
 
-    private void DrawPicking(WorldShellLayout world)
+    private void DrawFading(WorldShellLayout world)
     {
+        if (Chosen("While the camera turns", world.Fade, NameOf) is { } fade)
+        {
+            Change(kept => kept.WithWorld(kept.InTheWorld with { Fade = fade }));
+        }
+
+        Kit.Tip("Fades the Studio while you turn the camera, not while walking.");
+    }
+
+    private static string NameOf(ShellFading fading) => fading switch
+    {
+        ShellFading.Stay => "Stays as it is",
+        ShellFading.Away => "Fades away",
+        _ => "Fades a little",
+    };
+
+    // True when another was chosen.
+    private static T? Chosen<T>(string label, T current, Func<T, string> nameOf)
+        where T : struct, Enum
+    {
+        T? chosen = null;
         ImGui.AlignTextToFramePadding();
-        ImGui.TextUnformatted("A click in the world");
+        ImGui.TextUnformatted(label);
         ImGui.SameLine();
         ImGui.SetNextItemWidth(Kit.Scaled(240f));
-        using (var combo = ImRaii.Combo("##picking", NameOf(world.Picking)))
+        using var combo = ImRaii.Combo($"##{label}", nameOf(current));
+        if (combo)
         {
-            if (combo)
+            foreach (var each in Enum.GetValues<T>())
             {
-                foreach (var reach in Enum.GetValues<PickingReach>())
+                if (ImGui.Selectable(nameOf(each), EqualityComparer<T>.Default.Equals(each, current)))
                 {
-                    if (ImGui.Selectable(NameOf(reach), reach == world.Picking))
-                    {
-                        Change(kept => kept.WithWorld(kept.InTheWorld with { Picking = reach }));
-                    }
+                    chosen = each;
                 }
             }
+        }
+
+        return chosen;
+    }
+
+    private void DrawPicking(WorldShellLayout world)
+    {
+        if (Chosen("A click in the world", world.Picking, NameOf) is { } reach)
+        {
+            Change(kept => kept.WithWorld(kept.InTheWorld with { Picking = reach }));
         }
 
         Kit.Tip("Alt+click reaches through walls and takes locked items. Click again for what's behind. The game gets the click too: pick markers only if that gets in the way.");

@@ -28,7 +28,7 @@ internal sealed class Dock(
     private const float NoticeWidth = 420f;
 
     private readonly Piece tools = new("dock", slots, EdgeSlot.Bottom);
-    private readonly Piece notice = new("stage-notice", slots, EdgeSlot.Bottom, stepsAside: false, inTheWay: false);
+    private readonly Piece notice = new("stage-notice", slots, EdgeSlot.Bottom, stepsAside: false, inTheWay: false, fade: FadeKind.Never);
     private float widthWithWords;
 
     public IReadOnlyList<Piece> Pieces => [tools, notice];
@@ -75,6 +75,12 @@ internal sealed class Dock(
         handles.DrawSnapping(room);
         room.Divider();
         place.Draw(room, whyNot);
+        room.Next(Kit.IconButtonWidth);
+        if (Kit.IconButton(FontAwesomeIcon.Compress, Shortcuts.WithShortcut("Focus: hide the controls", StudioCommand.Focus)))
+        {
+            bench.FocusOrNot();
+        }
+
         if (bench.Selection.All.Count > 0)
         {
             room.Divider();

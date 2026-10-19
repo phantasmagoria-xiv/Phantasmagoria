@@ -251,8 +251,8 @@ internal sealed class StudioSuite
         var waysOut = new WaysOut(commandBox, realWorld, openSettings, openPlaybill);
         var (history, handles, place, arrange) = (new HistoryTools(bench), new HandleTools(bench), new PlaceTools(bench), new ArrangeTools(bench));
         var showControls = new ShowControls(master);
-        var slots = new Slots(bench, new HudSurvey(gameGui));
-        var console = new ShowConsole(bench, host, panels.OfType<CuePadPanel>().Single(), panels.OfType<TimelinePanel>().Single(), cueDeck, showControls, new BeatTools(clubKit), slots);
+        var slots = new Slots(bench, new HudSurvey(gameGui), () => ui.ShouldUseReducedMotion);
+        var console = new ShowConsole(bench, host, panels.OfType<CuePadPanel>().Single(), panels.OfType<TimelinePanel>().Single(), cueDeck, showControls, new BeatTools(clubKit) { LessMotion = () => slots.LessMotion }, slots);
         var sceneMenu = new SceneMenu(bench, sharingControls, shelf, snapshots);
         var standing = new StandingLine(bench, sharing, liveState);
         var budgets = new BudgetGauges(bench);
@@ -279,7 +279,8 @@ internal sealed class StudioSuite
             new StatusLine(bench, budgets, new LimiterShield(clubKit), lantern, slots),
             drawers,
             [.. Rails.Sides.Select(side => new Rail(side, bench, host, drawers, slots))],
-            new SelectionCard(bench, gameGui, slots, new ItemActions(bench), arrange, cardEditors));
+            new SelectionCard(bench, gameGui, slots, new ItemActions(bench), arrange, cardEditors),
+            commandBox);
         Shells = new StudioShells(bench, host, Studio, world, log);
 
         gizmo = new GizmoOverlay(bench, selection, layouts);
@@ -394,17 +395,22 @@ internal sealed class StudioSuite
             else
             {
                 // Perform shows nothing of the selection, so its handle is not left in the world to be dragged unseen.
-                if (bench.Workspace != Workspace.Perform)
+                // Nor in Focus, which shows the scene and nothing of the Studio's.
+                var showsTheSelection = bench.Workspace != Workspace.Perform && !bench.IsFocused;
+                if (showsTheSelection)
                 {
                     gizmo.Draw();
                 }
 
                 banner.Draw();
                 placement.Draw(bench.Layouts.Layout.Snapping.TurnDegrees);
-                markers.Draw();
+                if (!bench.IsFocused)
+                {
+                    markers.Draw();
+                }
 
                 // Nothing is picked in Perform, nor in the classic window, where the selection is made in the Outliner.
-                if (Shells.InForce == Shell.World && bench.Workspace != Workspace.Perform && bench.Stage is not null)
+                if (Shells.InForce == Shell.World && showsTheSelection && bench.Stage is not null)
                 {
                     picker.Draw();
                 }

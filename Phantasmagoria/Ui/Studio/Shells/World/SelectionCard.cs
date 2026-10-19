@@ -32,7 +32,7 @@ internal sealed class SelectionCard(Workbench bench, IGameGui gameGui, Slots slo
     private const float Width = 268f;
     private const float DotEvery = 7f;
 
-    private readonly Piece piece = new(Id, slots, EdgeSlot.Right, stepsAside: false, inTheWay: false);
+    private readonly Piece piece = new(Id, slots, EdgeSlot.Right, stepsAside: false, inTheWay: false, fade: FadeKind.Never);
     private Vector2 shownAt;
     private bool isPlaced;
     private bool isHeld;
@@ -41,9 +41,6 @@ internal sealed class SelectionCard(Workbench bench, IGameGui gameGui, Slots slo
     private int closedFor = -1;
 
     public IReadOnlyList<Piece> Pieces => [piece];
-
-    // With less motion the card does not ease after its item.
-    public bool LessMotion { get; set; }
 
     // Every frame World-first shows a building workspace. The card keeps inside the room it is given and off the drawers.
     public void Draw(ScreenBox room, IReadOnlyList<ScreenBox> drawers)
@@ -72,7 +69,7 @@ internal sealed class SelectionCard(Workbench bench, IGameGui gameGui, Slots slo
         if (isInView && !isHeld)
         {
             var wanted = CardPlacement.Beside(item, size, room, drawers, Kit.Scaled(CardPlacement.Gap), Kit.Scaled(CardPlacement.Clearance));
-            shownAt = isPlaced ? CardPlacement.Followed(shownAt, wanted, ImGui.GetIO().DeltaTime, LessMotion, Kit.Scaled(CardPlacement.LeastMove)) : wanted;
+            shownAt = isPlaced ? CardPlacement.Followed(shownAt, wanted, ImGui.GetIO().DeltaTime, slots.LessMotion, Kit.Scaled(CardPlacement.LeastMove)) : wanted;
             isPlaced = true;
         }
 

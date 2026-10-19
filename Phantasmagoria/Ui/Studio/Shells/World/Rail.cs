@@ -79,7 +79,7 @@ internal sealed class Rail(RailSide side, Workbench bench, PanelHost host, Drawe
         var (from, to) = (slots.WasDragged(icons.Id) ? null : EdgeSlots.ClearSpan(top, bottom, left, right, slots.InTheWayOf(icons.Id, withTheHud: true), margin, shortest))
             ?? EdgeSlots.ClearSpan(top, bottom, left, right, slots.InTheWayOf(icons.Id, withTheHud: false), margin, shortest)
             ?? (top, bottom);
-        middle = appearing ? (from + to) / 2f : Slots.Slid(new Vector2(0f, middle), new Vector2(0f, (from + to) / 2f)).Y;
+        middle = appearing ? (from + to) / 2f : slots.Slid(new Vector2(0f, middle), new Vector2(0f, (from + to) / 2f)).Y;
 
         var height = Math.Clamp(to - from, shortest, Kit.Scaled(TallestDrawer));
         var step = (width + margin) * (opensRightward ? 1f : -1f);
@@ -134,7 +134,7 @@ internal sealed class Rail(RailSide side, Workbench bench, PanelHost host, Drawe
         var pinTip = pinned
             ? "Pinned open. Click to let this drawer close when the world is clicked or something is picked up to place."
             : "Keep this drawer open when the world is clicked or something is picked up to place";
-        if (Kit.IconButton(FontAwesomeIcon.Thumbtack, pinTip, lit: pinned, bare: true))
+        if (Kit.IconButton(pinned ? FontAwesomeIcon.MapPin : FontAwesomeIcon.Thumbtack, pinTip, lit: pinned, bare: true))
         {
             bench.Layouts.Change(layout => layout.WithWorld(layout.InTheWorld.WithPin(side, !pinned)));
         }

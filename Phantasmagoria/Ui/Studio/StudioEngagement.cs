@@ -66,7 +66,7 @@ internal sealed class StudioEngagement(StudioShells shells, Workbench bench, Com
         theLeftButtonWasDown = theLeftButtonIsDown;
 
         var escapeIsDown = SystemKeys.IsDown(SystemKeys.Escape);
-        if (escapeIsDown && !escapeWasDown && HearsBareKeys)
+        if (escapeIsDown && !escapeWasDown && HearsBareKeys && !bench.IsFocused)
         {
             var somethingIsSelected = bench.Workspace != Workspace.Perform && bench.Selection.All.Count > 0;
             StepDown(EscapeLadder.Next(takenBySomethingSmaller, somethingIsSelected, shells.ADrawerWouldClose));

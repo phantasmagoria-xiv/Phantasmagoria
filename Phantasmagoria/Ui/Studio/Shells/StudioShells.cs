@@ -113,6 +113,7 @@ internal sealed class StudioShells
         {
             log.Error(failure, "Could not draw the World-first layout");
             swap.GiveUpOnWorld();
+            bench.LeaveFocus();
             bench.Say("World-first failed. Back to the classic window until reload. See /xllog.", isBad: true);
         }
     }

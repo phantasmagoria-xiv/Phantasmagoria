@@ -9,12 +9,14 @@ namespace Phantasmagoria.Ui.Studio.Shells;
 // The Studio with no window round it. A preview: three capsules along the top of the game's view, a dock and a status
 // line along the bottom, and at each side a rail whose icons open the workspace's panels as drawers. Perform is its
 // console and the capsules, and nothing else.
-internal sealed class WorldShell(Workbench bench, PanelHost host, Slots slots, Capsules capsules, Dock dock, ShowConsole console, StatusLine status, Drawers drawers, Rail[] rails, SelectionCard card) : IStudioShell
+internal sealed class WorldShell(Workbench bench, PanelHost host, Slots slots, Capsules capsules, Dock dock, ShowConsole console, StatusLine status, Drawers drawers, Rail[] rails, SelectionCard card, CommandBox commandBox) : IStudioShell
 {
+    private readonly Piece focus = new("focus", slots, EdgeSlot.Top, inTheWay: false, fade: FadeKind.Never);
+
     private const float Margin = 8f;
 
     // Drawers come and go, so the pieces are gathered afresh.
-    private IEnumerable<Piece> pieces => [.. capsules.Pieces, .. dock.Pieces, .. console.Pieces, .. status.Pieces, .. rails.SelectMany(rail => rail.Pieces), .. card.Pieces];
+    private IEnumerable<Piece> pieces => [.. capsules.Pieces, .. dock.Pieces, .. console.Pieces, .. status.Pieces, .. rails.SelectMany(rail => rail.Pieces), .. card.Pieces, focus];
     private bool wasArmed;
 
     public Shell Kind => Shell.World;
@@ -25,7 +27,7 @@ internal sealed class WorldShell(Workbench bench, PanelHost host, Slots slots, C
 
     public Vector2? Centre => null;
 
-    public bool WasDrawnThisFrame => capsules.HoldsTheCommandBox;
+    public bool WasDrawnThisFrame => capsules.HoldsTheCommandBox || focus.WasDrawnThisFrame;
 
     public ShellHandover Handover => drawers.Handover;
 
@@ -42,6 +44,12 @@ internal sealed class WorldShell(Workbench bench, PanelHost host, Slots slots, C
         var screen = ImGui.GetMainViewport();
         var (corner, size, margin) = (screen.WorkPos, screen.WorkSize, Kit.Scaled(Margin));
         slots.Follow(corner, size);
+        if (bench.IsFocused)
+        {
+            DrawFocus(corner + new Vector2(size.X / 2f, margin));
+            return;
+        }
+
         capsules.Draw(corner, size, margin);
 
         // The console stands at the bottom, and where it shares a workspace with the dock, the dock stands on it.
@@ -72,6 +80,25 @@ internal sealed class WorldShell(Workbench bench, PanelHost host, Slots slots, C
         {
             bench.Layouts.PersistChanges();
         }
+    }
+
+    // All that is left of the Studio in Focus: how to bring it back, and the command box, which still does anything.
+    private void DrawFocus(Vector2 topMiddle)
+    {
+        using (var shown = focus.Begin(topMiddle, new Vector2(0.5f, 0f)))
+        {
+            if (shown)
+            {
+                commandBox.Draw(withLabel: false, withinTheScreen: true);
+                ImGui.SameLine();
+                if (Kit.Button($"Leave Focus ({Shortcuts.LabelOf(StudioCommand.Focus)})", "Controls hidden. The scene, cue keys and command box still work."))
+                {
+                    bench.FocusOrNot();
+                }
+            }
+        }
+
+        bench.Placement.KeepClearOf(focus.Rect);
     }
 
     // What is left of the game's view between the capsules and whatever stands along the bottom.

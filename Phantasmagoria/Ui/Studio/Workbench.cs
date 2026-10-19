@@ -95,6 +95,23 @@ internal sealed class Workbench(
     // Asks for the other layout. The Studio changes over in the first frame nothing is in the hand.
     public void SwapLayout() => layouts.Change(layout => layout.Swapped());
 
+    private bool isFocused;
+
+    // Focus hides the whole of World-first and leaves the scene, the cue keys and the command box working. It is of
+    // World-first only, and lasts until it is left or the plugin is reloaded.
+    public bool IsFocused => isFocused && layouts.Layout.ShellInView == Shell.World;
+
+    public void FocusOrNot()
+    {
+        isFocused = !IsFocused && layouts.Layout.ShellInView == Shell.World;
+        if (isFocused)
+        {
+            placement.Disarm();
+        }
+    }
+
+    public void LeaveFocus() => isFocused = false;
+
     // Set by whoever wants the command box opened. The title bar opens it and clears this.
     public bool CommandBoxIsWanted { get; set; }
 

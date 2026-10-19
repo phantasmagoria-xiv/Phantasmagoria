@@ -15,6 +15,7 @@ public enum StudioCommand
     PerformWorkspace,
     FrameSelection,
     SwapLayout,
+    Focus,
 }
 
 // Keys are Windows virtual-key codes.
@@ -45,6 +46,7 @@ public static class Shortcuts
         (new Shortcut(0x32, "2", Ctrl: true), StudioCommand.LightWorkspace),
         (new Shortcut(0x33, "3", Ctrl: true), StudioCommand.PerformWorkspace),
         (new Shortcut(0x4C, "L", Ctrl: true), StudioCommand.SwapLayout),
+        (new Shortcut(0xC0, "`"), StudioCommand.Focus),
     ];
 
     public static string LabelOf(StudioCommand command) => All.First(entry => entry.Command == command).Keys.Label;
@@ -70,6 +72,7 @@ public static class Shortcuts
         StudioCommand.BuildWorkspace => "the Build workspace",
         StudioCommand.LightWorkspace => "the Light workspace",
         StudioCommand.SwapLayout => "swapping the Studio's layout",
+        StudioCommand.Focus => "Focus",
         _ => "the Perform workspace",
     };
 
@@ -82,7 +85,7 @@ public static class Shortcuts
     public static bool WorksIn(Workspace workspace, StudioCommand command) =>
         workspace != Workspace.Perform
         || command is StudioCommand.Undo or StudioCommand.Redo or StudioCommand.OpenCommandBox
-            or StudioCommand.BuildWorkspace or StudioCommand.LightWorkspace or StudioCommand.PerformWorkspace or StudioCommand.SwapLayout;
+            or StudioCommand.BuildWorkspace or StudioCommand.LightWorkspace or StudioCommand.PerformWorkspace or StudioCommand.SwapLayout or StudioCommand.Focus;
 
     public static StudioCommand For(Workspace workspace) => workspace switch
     {
@@ -90,6 +93,17 @@ public static class Shortcuts
         Workspace.Perform => StudioCommand.PerformWorkspace,
         _ => StudioCommand.BuildWorkspace,
     };
+}
+
+// Focus hides the whole of World-first and leaves the scene, the cue keys and the command box working.
+public static class FocusMode
+{
+    public static bool Hears(StudioCommand command, bool isFocused) =>
+        !isFocused || command is StudioCommand.OpenCommandBox or StudioCommand.Focus;
+
+    // Its key hides the Studio only while the Studio was the last thing touched. With everything hidden there is
+    // nothing left to touch, so the same key brings it back whenever a chord would be heard.
+    public static bool HearsTheKey(bool isFocused, bool hearsBareKeys) => isFocused || hearsBareKeys;
 }
 
 // Turns keys held into commands given once per press. A key already down when listening starts gives nothing until pressed again.

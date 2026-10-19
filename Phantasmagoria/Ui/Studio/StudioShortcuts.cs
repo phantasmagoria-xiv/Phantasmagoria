@@ -1,5 +1,6 @@
 using Dalamud.Bindings.ImGui;
 using Dalamud.Plugin.Services;
+using FFXIVClientStructs.FFXIV.Client.System.Framework;
 using Phantasmagoria.Core.Studio;
 using Phantasmagoria.Ui.Widgets;
 
@@ -17,7 +18,8 @@ internal sealed class StudioShortcuts(IKeyState keys, Workbench bench)
         var mayEdit = bench.Stage is not null && !bench.IsClosed;
         foreach (var command in listener.Heard(IsDown, listening))
         {
-            if (Shortcuts.IsABareKey(command) && !hearsBareKeys)
+            var bareKeyIsHeard = command == StudioCommand.Focus ? FocusMode.HearsTheKey(bench.IsFocused, hearsBareKeys) : hearsBareKeys;
+            if (!FocusMode.Hears(command, bench.IsFocused) || (Shortcuts.IsABareKey(command) && !bareKeyIsHeard))
             {
                 continue;
             }
@@ -36,8 +38,15 @@ internal sealed class StudioShortcuts(IKeyState keys, Workbench bench)
         Shortcuts.ControlKey => ImGui.GetIO().KeyCtrl,
         Shortcuts.ShiftKey => ImGui.GetIO().KeyShift,
         Shortcuts.AltKey => ImGui.GetIO().KeyAlt,
-        _ => keys.IsVirtualKeyValid(key) && keys[key],
+        _ => keys.IsVirtualKeyValid(key) ? keys[key] : TheGameIsInFront() && SystemKeys.IsDown(key),
     };
+
+    // A key the game keeps no state for is read from the system, and only while the game is the window in front.
+    private static unsafe bool TheGameIsInFront()
+    {
+        var framework = Framework.Instance();
+        return framework != null && !framework->WindowInactive;
+    }
 
     // The commands that work without a stage to edit.
     private bool RunAnywhere(StudioCommand command)
@@ -58,6 +67,9 @@ internal sealed class StudioShortcuts(IKeyState keys, Workbench bench)
                 return true;
             case StudioCommand.SwapLayout:
                 bench.SwapLayout();
+                return true;
+            case StudioCommand.Focus:
+                bench.FocusOrNot();
                 return true;
             default:
                 return false;
