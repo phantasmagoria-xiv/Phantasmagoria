@@ -25,7 +25,7 @@ internal sealed class ShowConsole(Workbench bench, PanelHost host, CuePadPanel p
     private const float TimelineHeight = 250f;
     private const float MostOfTheScreen = 0.4f;
 
-    private readonly Piece piece = new("console", slots, EdgeSlot.Bottom);
+    private readonly Piece piece = new("console", slots, EdgeSlot.Bottom, fade: FadeKind.Console);
     private float masterWidth;
 
     public IReadOnlyList<Piece> Pieces => [piece];

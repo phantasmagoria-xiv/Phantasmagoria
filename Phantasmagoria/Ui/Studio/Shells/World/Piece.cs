@@ -11,8 +11,9 @@ namespace Phantasmagoria.Ui.Studio.Shells.World;
 // so that everywhere it is not, the click reaches the game. A piece given its slots can be dragged by its edge, or by
 // any part of it that is not a control. Its edge says which way it steps to keep clear of the game's HUD until a host
 // has dragged it. One that does not step aside is placed by its owner and moves only in the host's hand. One that comes
-// and goes over the others (a drawer, a message) is not in their way: they don't step aside from it.
-internal sealed class Piece(string id, Slots? slots = null, EdgeSlot edge = default, bool stepsAside = true, bool inTheWay = true)
+// and goes over the others (a drawer, a message) is not in their way: they don't step aside from it. While the camera
+// turns it fades with the rest, unless it is one that must be read.
+internal sealed class Piece(string id, Slots? slots = null, EdgeSlot edge = default, bool stepsAside = true, bool inTheWay = true, FadeKind fade = FadeKind.Shell)
 {
     private const ImGuiWindowFlags Chrome = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoSavedSettings
         | ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoDocking;
@@ -48,8 +49,9 @@ internal sealed class Piece(string id, Slots? slots = null, EdgeSlot edge = defa
     // A piece given a width keeps it and grows downward only, for words that must wrap. Given a height too, it keeps both.
     public Scope Begin(Vector2 at, Vector2 pivot, float width = 0f, float height = 0f)
     {
+        ImGui.PushStyleVar(ImGuiStyleVar.Alpha, ImGui.GetStyle().Alpha * (slots?.StrengthOf(fade) ?? 1f));
         theme.PutOn();
-        ImGui.PushStyleColor(ImGuiCol.WindowBg, Palette.Faded(Palette.Base, 0.9f));
+        ImGui.PushStyleColor(ImGuiCol.WindowBg, Palette.Faded(Palette.Base, slots is { Solid: true } ? 1f : 0.9f));
         ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, Kit.Scaled(10f));
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(Kit.Scaled(7f), Kit.Scaled(5f)));
         ImGuiHelpers.ForceNextWindowMainViewport();
@@ -77,7 +79,7 @@ internal sealed class Piece(string id, Slots? slots = null, EdgeSlot edge = defa
         }
 
         var wanted = slots.AsideOf(id, edge, ScreenBox.At(home, Size), stepsAside);
-        return aside = slots.WasDragged(id) || !WasDrawnLately ? wanted : Slots.Slid(aside, wanted);
+        return aside = slots.WasDragged(id) || !WasDrawnLately ? wanted : slots.Slid(aside, wanted);
     }
 
     private void End()
@@ -91,6 +93,7 @@ internal sealed class Piece(string id, Slots? slots = null, EdgeSlot edge = defa
 
         ImGui.End();
         theme.TakeOff();
+        ImGui.PopStyleVar();
     }
 
     // A press on the piece that no control took picks it up. It moves once the pointer has, and is kept where it is let go.

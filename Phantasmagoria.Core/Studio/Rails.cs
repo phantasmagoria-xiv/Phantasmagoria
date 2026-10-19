@@ -50,7 +50,10 @@ public sealed record WorldShellLayout(
     bool TimelineOpen = false,
     bool OverTheHud = false,
     ImmutableSortedDictionary<string, KeptSlot>? Slots = null,
-    PickingReach Picking = PickingReach.MarkersAndItems)
+    PickingReach Picking = PickingReach.MarkersAndItems,
+    ShellFading Fade = ShellFading.ALittle,
+    bool Solid = false,
+    bool LessMotion = false)
 {
     public static readonly WorldShellLayout Default = new();
 
@@ -58,6 +61,7 @@ public sealed record WorldShellLayout(
         other is not null
         && (LeftPinned, RightPinned, ConsoleRaised, TimelineOpen, OverTheHud) == (other.LeftPinned, other.RightPinned, other.ConsoleRaised, other.TimelineOpen, other.OverTheHud)
         && Picking == other.Picking
+        && (Fade, Solid, LessMotion) == (other.Fade, other.Solid, other.LessMotion)
         && (Slots ?? NoSlots).SequenceEqual(other.Slots ?? NoSlots);
 
     public override int GetHashCode() => HashCode.Combine(LeftPinned, RightPinned, ConsoleRaised, TimelineOpen, OverTheHud, (Slots ?? NoSlots).Count);

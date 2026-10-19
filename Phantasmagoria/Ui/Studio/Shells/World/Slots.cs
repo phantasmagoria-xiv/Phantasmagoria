@@ -1,22 +1,31 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Phantasmagoria.Core.Studio;
+using Phantasmagoria.Interop.Cameras;
 using Phantasmagoria.Ui.Widgets;
 
 namespace Phantasmagoria.Ui.Studio.Shells.World;
 
 // Where each piece of World-first that can be moved stands this frame: where the host dragged it, which is kept between
 // sessions, or else its home, or a step aside from the game's HUD. The host's hand wins: a dragged piece is the survey's
-// no longer, until everything is put back.
-internal sealed class Slots(Workbench bench, HudSurvey hud)
+// no longer, until everything is put back. It also carries how the pieces are drawn this frame: how far they are faded
+// while the camera turns, whether they are solid, and whether they move at once.
+internal sealed class Slots(Workbench bench, HudSurvey hud, Func<bool> lessMotionIsAskedFor)
 {
     private const float Gap = 8f;
     private const float SlideRate = 14f;
 
+    private readonly ShellFade fade = new();
     private readonly Dictionary<string, SteppingAside> asides = [];
     private readonly Dictionary<string, (ScreenBox Box, int InFrame)> standing = [];
 
     public ScreenBox Screen { get; private set; }
+
+    public bool LessMotion { get; private set; }
+
+    public bool Solid => Kept.Solid;
+
+    public float StrengthOf(FadeKind kind) => fade.Of(kind);
 
     private WorldShellLayout Kept => bench.Layouts.Layout.InTheWorld;
 
@@ -25,6 +34,8 @@ internal sealed class Slots(Workbench bench, HudSurvey hud)
     {
         Screen = ScreenBox.At(corner, size);
         hud.Follow(keepsClear: !Kept.OverTheHud);
+        LessMotion = Kept.LessMotion || lessMotionIsAskedFor();
+        fade.Follow(GameCamera.Read()?.View, Environment.TickCount64, ImGui.GetIO().DeltaTime, Kept.Fade, LessMotion);
     }
 
     public bool WasDragged(string piece) => Kept.SlotOf(piece) is not null;
@@ -50,9 +61,14 @@ internal sealed class Slots(Workbench bench, HudSurvey hud)
         return aside.Follow(home, edge, Screen, hud.Settled, OthersThan(piece), Kit.Scaled(Gap));
     }
 
-    // A piece slides to where it is wanted, and is there once it is within half a pixel.
-    public static Vector2 Slid(Vector2 shown, Vector2 wanted)
+    // A piece slides to where it is wanted, and is there once it is within half a pixel. With less motion it is there at once.
+    public Vector2 Slid(Vector2 shown, Vector2 wanted)
     {
+        if (LessMotion)
+        {
+            return wanted;
+        }
+
         var next = Vector2.Lerp(shown, wanted, 1f - MathF.Exp(-ImGui.GetIO().DeltaTime * SlideRate));
         return Vector2.Distance(next, wanted) < 0.5f ? wanted : next;
     }
