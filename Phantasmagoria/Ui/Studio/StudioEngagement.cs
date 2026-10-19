@@ -10,7 +10,7 @@ namespace Phantasmagoria.Ui.Studio;
 // The one answer to "may the Studio's keys be heard", for shortcuts and cue keys alike, and what Esc does first.
 // The classic window answers with its focus. World-first has no window to hold focus: there a Ctrl chord is heard
 // whenever the Studio is open and nothing is being typed, and a bare key only while the Studio was the last thing touched.
-internal sealed class StudioEngagement(StudioShells shells, Workbench bench, CommandBox commandBox, GizmoOverlay gizmo, WorldPicker picker)
+internal sealed class StudioEngagement(StudioShells shells, Workbench bench, CommandBox commandBox, GizmoOverlay gizmo, WorldPicker picker, ActionWheel wheel)
 {
     private readonly StudioTouch touch = new();
     private bool escapeHadSomethingSmallerToClose;
@@ -34,7 +34,7 @@ internal sealed class StudioEngagement(StudioShells shells, Workbench bench, Com
             if (frame != askedInFrame)
             {
                 var somethingSmaller = ImGui.GetIO().WantTextInput || Kit.APopupIsOpen;
-                somethingSmallerTakesEscape = bench.Placement.HoldsEscape || commandBox.IsOpen || somethingSmaller || escapeHadSomethingSmallerToClose;
+                somethingSmallerTakesEscape = bench.Placement.HoldsEscape || commandBox.IsOpen || wheel.HoldsEscape || somethingSmaller || escapeHadSomethingSmallerToClose;
                 (escapeHadSomethingSmallerToClose, askedInFrame) = (somethingSmaller, frame);
             }
 
@@ -53,7 +53,7 @@ internal sealed class StudioEngagement(StudioShells shells, Workbench bench, Com
 
         var aButtonIsDown = SystemKeys.IsDown(SystemKeys.LeftMouseButton) || SystemKeys.IsDown(SystemKeys.RightMouseButton);
         var touchesTheStudio = aButtonIsDown && (shells.HasFocus && ImGui.GetIO().WantCaptureMouse || gizmo.HasThePointer || bench.Placement.IsArmed);
-        touch.Follow(touchesTheStudio || picker.PickedThisFrame, aButtonIsDown && !aButtonWasDown && !ImGui.GetIO().WantCaptureMouse, Environment.TickCount64);
+        touch.Follow(touchesTheStudio || picker.PickedThisFrame || wheel.IsOpen, aButtonIsDown && !aButtonWasDown && !ImGui.GetIO().WantCaptureMouse, Environment.TickCount64);
         aButtonWasDown = aButtonIsDown;
 
         // A click in the world, not one on a handle or one that places, closes the drawers not pinned open.
