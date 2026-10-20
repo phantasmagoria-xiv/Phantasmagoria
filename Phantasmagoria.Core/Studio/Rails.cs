@@ -53,8 +53,13 @@ public sealed record WorldShellLayout(
     PickingReach Picking = PickingReach.MarkersAndItems,
     ShellFading Fade = ShellFading.ALittle,
     bool Solid = false,
-    bool LessMotion = false)
+    bool LessMotion = false,
+    ImmutableSortedDictionary<string, float>? DrawerWidths = null)
 {
+    // How wide a drawer may be made by dragging its edge, in unscaled pixels.
+    public const float NarrowestDrawer = 200f;
+    public const float WidestDrawer = 720f;
+
     public static readonly WorldShellLayout Default = new();
 
     public bool Equals(WorldShellLayout? other) =>
@@ -62,11 +67,18 @@ public sealed record WorldShellLayout(
         && (LeftPinned, RightPinned, ConsoleRaised, TimelineOpen, OverTheHud) == (other.LeftPinned, other.RightPinned, other.ConsoleRaised, other.TimelineOpen, other.OverTheHud)
         && Picking == other.Picking
         && (Fade, Solid, LessMotion) == (other.Fade, other.Solid, other.LessMotion)
-        && (Slots ?? NoSlots).SequenceEqual(other.Slots ?? NoSlots);
+        && (Slots ?? NoSlots).SequenceEqual(other.Slots ?? NoSlots)
+        && (DrawerWidths ?? NoWidths).SequenceEqual(other.DrawerWidths ?? NoWidths);
 
     public override int GetHashCode() => HashCode.Combine(LeftPinned, RightPinned, ConsoleRaised, TimelineOpen, OverTheHud, (Slots ?? NoSlots).Count);
 
     private static readonly ImmutableSortedDictionary<string, KeptSlot> NoSlots = ImmutableSortedDictionary.Create<string, KeptSlot>(StringComparer.Ordinal);
+    private static readonly ImmutableSortedDictionary<string, float> NoWidths = ImmutableSortedDictionary.Create<string, float>(StringComparer.Ordinal);
+
+    public float? WidthOf(string panel) => DrawerWidths is not null && DrawerWidths.TryGetValue(panel, out var width) ? width : null;
+
+    public WorldShellLayout WithDrawerWidth(string panel, float width) =>
+        this with { DrawerWidths = (DrawerWidths ?? NoWidths).SetItem(panel, Math.Clamp(width, NarrowestDrawer, WidestDrawer)) };
 
     public bool HasMovedPieces => Slots is { IsEmpty: false };
 
@@ -76,14 +88,17 @@ public sealed record WorldShellLayout(
 
     public WorldShellLayout WithoutSlot(string piece) => Slots is null ? this : this with { Slots = Slots.Remove(piece) is { IsEmpty: false } left ? left : null };
 
-    // Put everything back: every piece goes home, and is the survey's to move again.
-    public WorldShellLayout WithEverythingBack() => this with { Slots = null };
+    // Put everything back: every piece goes home at its own size, and is the survey's to move again.
+    public WorldShellLayout WithEverythingBack() => this with { Slots = null, DrawerWidths = null };
 
     // A place that cannot be read is forgotten, and its piece stands at home.
     public WorldShellLayout Sound()
     {
         var sound = Slots?.Where(pair => pair.Key is not null && pair.Value.IsSound).ToImmutableSortedDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
-        return this with { Slots = sound is { IsEmpty: false } ? sound : null, Picking = Enum.IsDefined(Picking) ? Picking : PickingReach.MarkersAndItems, Fade = Enum.IsDefined(Fade) ? Fade : ShellFading.ALittle };
+        var widths = DrawerWidths?.Where(pair => pair.Key is not null && float.IsFinite(pair.Value))
+            .ToImmutableSortedDictionary(pair => pair.Key, pair => Math.Clamp(pair.Value, NarrowestDrawer, WidestDrawer), StringComparer.Ordinal);
+        return this with { Slots = sound is { IsEmpty: false } ? sound : null, DrawerWidths = widths is { IsEmpty: false } ? widths : null, Picking
+ = Enum.IsDefined(Picking) ? Picking : PickingReach.MarkersAndItems, Fade = Enum.IsDefined(Fade) ? Fade : ShellFading.ALittle };
     }
 
     public bool IsPinned(RailSide side) => side == RailSide.Left ? LeftPinned : RightPinned;
