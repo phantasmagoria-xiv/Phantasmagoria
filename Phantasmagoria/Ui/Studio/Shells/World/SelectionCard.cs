@@ -26,7 +26,7 @@ internal sealed record CardEditors(
 // A small card beside what is selected: what is done to it most, and the few rows of the Inspector its kind is most
 // often selected for. It follows its item as the camera moves, never stands over it, and holds still while it is in
 // use. Dragged, or pinned, it stays where it was put and serves whatever is selected.
-internal sealed class SelectionCard(Workbench bench, IGameGui gameGui, Slots slots, ItemActions actions, ArrangeTools arrange, CardEditors editors)
+internal sealed class SelectionCard(Workbench bench, IGameGui gameGui, Slots slots, ItemActions actions, ArrangeTools arrange, CardEditors editors, GizmoOverlay gizmo, WorldPicker picker)
 {
     private const string Id = "card";
     private const float Width = 268f;
@@ -68,7 +68,7 @@ internal sealed class SelectionCard(Workbench bench, IGameGui gameGui, Slots slo
         var size = piece.Size is { Y: > 0f } known ? known : new Vector2(Kit.Scaled(Width), Kit.Scaled(Width));
         if (isInView && !isHeld)
         {
-            var wanted = CardPlacement.Beside(item, size, room, drawers, Kit.Scaled(CardPlacement.Gap), Kit.Scaled(CardPlacement.Clearance));
+            var wanted = CardPlacement.Beside(item, Footprint(item), size, room, drawers, Kit.Scaled(CardPlacement.Gap), Kit.Scaled(CardPlacement.Clearance));
             shownAt = isPlaced ? CardPlacement.Followed(shownAt, wanted, ImGui.GetIO().DeltaTime, slots.LessMotion, Kit.Scaled(CardPlacement.LeastMove)) : wanted;
             isPlaced = true;
         }
@@ -97,6 +97,11 @@ internal sealed class SelectionCard(Workbench bench, IGameGui gameGui, Slots slo
         var isInUse = ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows) && ImGui.IsAnyItemActive();
         isHeld = piece.IsInTheHand || isOver || isInUse || (isHeld && Kit.APopupIsOpen);
     }
+
+    // All of the selection the card must leave in sight: where it stands, the outline of each furnishing in it, and the
+    // arms of its handle.
+    private ScreenBox Footprint(Vector2 item) =>
+        ScreenBox.Around([item, .. bench.Selection.All.SelectMany(picker.OutlineOf), .. gizmo.Reach]) ?? new ScreenBox(item, item);
 
     private Vector3? Anchor()
     {

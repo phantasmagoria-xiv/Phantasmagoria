@@ -274,6 +274,9 @@ internal sealed class StudioSuite
             log);
         var drawers = new Drawers();
         var itemActions = new ItemActions(bench);
+        gizmo = new GizmoOverlay(bench, selection, layouts);
+        wheel = new ActionWheel(bench, itemActions);
+        picker = new WorldPicker(bench, gameGui, targets, gizmo, probe, new FurnishingBounds(data, sceneryCatalogue, models, signs, log), wheel);
         var world = new WorldShell(
             bench,
             host,
@@ -284,19 +287,16 @@ internal sealed class StudioSuite
             new StatusLine(bench, budgets, new LimiterShield(clubKit), lantern, slots),
             drawers,
             [.. Rails.Sides.Select(side => new Rail(side, bench, host, drawers, slots))],
-            new SelectionCard(bench, gameGui, slots, itemActions, arrange, cardEditors),
+            new SelectionCard(bench, gameGui, slots, itemActions, arrange, cardEditors, gizmo, picker),
             commandBox);
         Shells = new StudioShells(bench, host, Studio, world, log);
 
-        gizmo = new GizmoOverlay(bench, selection, layouts);
         markers = new SelectionMarkers(bench, gameGui);
-        wheel = new ActionWheel(bench, itemActions);
         layoutPrompt = new LayoutPrompt(
             bench,
             () => cueDeck.Playing.Count > 0,
             () => sharing is { IsLive: true, Audience: > 1 },
             () => gameConfig.TryGet(UiConfigOption.PadMode, out uint padMode) && padMode != 0);
-        picker = new WorldPicker(bench, gameGui, targets, gizmo, probe, new FurnishingBounds(data, sceneryCatalogue, models, signs, log), wheel);
         shortcuts = new StudioShortcuts(keys, bench);
         engagement = new StudioEngagement(Shells, bench, commandBox, gizmo, picker, wheel);
         Studio.SomethingSmallerTakesEscape = () => engagement.SomethingSmallerTakesEscape;

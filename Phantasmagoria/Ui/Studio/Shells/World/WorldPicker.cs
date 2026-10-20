@@ -39,6 +39,21 @@ internal sealed class WorldPicker(Workbench bench, IGameGui gameGui, ITargetMana
     // A pick is a touch of the Studio, as a click on one of its pieces is.
     public bool PickedThisFrame => pickedInFrame == ImGui.GetFrameCount();
 
+    // The corners of a furnishing's box on screen, as last measured. None for anything else.
+    public IEnumerable<Vector2> OutlineOf(Guid id)
+    {
+        foreach (var box in boxes.Where(each => each.Id == id))
+        {
+            foreach (var corner in box.Corners())
+            {
+                if (gameGui.WorldToScreen(corner, out var onScreen, out _))
+                {
+                    yield return onScreen;
+                }
+            }
+        }
+    }
+
     // Every frame World-first shows a building workspace with a stage to edit.
     public void Draw()
     {

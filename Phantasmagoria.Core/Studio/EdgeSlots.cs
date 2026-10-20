@@ -7,6 +7,20 @@ public readonly record struct ScreenBox(Vector2 Min, Vector2 Max)
 {
     public static ScreenBox At(Vector2 corner, Vector2 size) => new(corner, corner + size);
 
+    // The smallest box holding every point. None, when there are none.
+    public static ScreenBox? Around(IEnumerable<Vector2> points)
+    {
+        var (min, max, any) = (new Vector2(float.MaxValue), new Vector2(float.MinValue), false);
+        foreach (var point in points)
+        {
+            (min, max, any) = (Vector2.Min(min, point), Vector2.Max(max, point), true);
+        }
+
+        return any ? new ScreenBox(min, max) : null;
+    }
+
+    public ScreenBox Grown(float by) => new(Min - new Vector2(by), Max + new Vector2(by));
+
     public Vector2 Size => Max - Min;
 
     public Vector2 Centre => (Min + Max) / 2f;
