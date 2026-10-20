@@ -102,6 +102,32 @@ public static class HandleLetters
         ];
     }
 
+    // Points round the rings and the outer ring that turns about the view, from -1 to 1 like the letters.
+    public static IEnumerable<Vector2> AroundTheRings(Matrix4x4 view, Matrix4x4 projection, Vector3 origin, Quaternion axes, float aspect)
+    {
+        var both = view * projection;
+        if (Reach(view, both, origin, aspect) is not { } reach)
+        {
+            yield break;
+        }
+
+        foreach (var axis in Axes(axes))
+        {
+            var across = Vector3.Normalize(Vector3.Cross(axis, MathF.Abs(axis.Y) < 0.9f ? Vector3.UnitY : Vector3.UnitX));
+            var along = Vector3.Cross(axis, across);
+            for (var step = 0; step < 24; step++)
+            {
+                var angle = step * MathF.Tau / 24f;
+                if (Seen(both, origin + (across * MathF.Cos(angle) + along * MathF.Sin(angle)) * reach * OuterRing) is { } seen)
+                {
+                    yield return seen;
+                }
+            }
+        }
+    }
+
+    private const float OuterRing = 1.25f;
+
     private static Vector3[] Axes(Quaternion axes) =>
         [Vector3.Transform(Vector3.UnitX, axes), Vector3.Transform(Vector3.UnitY, axes), Vector3.Transform(Vector3.UnitZ, axes)];
 

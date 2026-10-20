@@ -83,6 +83,12 @@ internal sealed class GizmoOverlay(Workbench bench, SceneSelection selection, St
         var places = action == GizmoAction.Turn
             ? HandleLetters.OnTheRings(camera.View, camera.Projection, placement.Position, axes, aspect)
             : HandleLetters.AtTheTips(camera.View, camera.Projection, placement.Position, axes, aspect);
+        if (action == GizmoAction.Turn)
+        {
+            reach.AddRange(HandleLetters.AroundTheRings(camera.View, camera.Projection, placement.Position, axes, aspect)
+                .Select(seen => corner + new Vector2((seen.X + 1f) / 2f * size.X, (1f - seen.Y) / 2f * size.Y)));
+        }
+
         var canvas = ImGui.GetWindowDrawList();
         var plate = Palette.Packed(Palette.Faded(Palette.Base, 0.85f));
         for (var axis = 0; axis < places.Length; axis++)
