@@ -27,13 +27,18 @@ internal sealed class GizmoOverlay(Workbench bench, SceneSelection selection, St
     private readonly HashSet<Guid> handled = [];
     private bool pointerIsOnTheGizmo;
     private int drawnInFrame = -1;
+    private readonly List<Vector2> reach = [];
 
     // Whether the pointer is on the handle, or dragging it, in a frame the handle was drawn.
     public bool HasThePointer => pointerIsOnTheGizmo && ImGui.GetFrameCount() - drawnInFrame <= 1;
 
+    // Where the handle's arms and letters reach on screen this frame, for the card to stay clear of.
+    public IReadOnlyList<Vector2> Reach => reach;
+
     public void Draw()
     {
         drawnInFrame = ImGui.GetFrameCount();
+        reach.Clear();
         HandleOnlyWhatIsInSight();
         if (!selection.GizmoShown
             || HandleOfTheSelection() is not { } placement
@@ -91,6 +96,8 @@ internal sealed class GizmoOverlay(Workbench bench, SceneSelection selection, St
             var letter = HandleLetters.Names[axis];
             var room = ImGui.CalcTextSize(letter);
             canvas.AddCircleFilled(at, room.Y * 0.62f, plate, 16);
+            reach.Add(at - new Vector2(room.Y));
+            reach.Add(at + new Vector2(room.Y));
             canvas.AddText(at - room / 2f, Palette.Packed(GizmoTheme.Axes[axis]), letter);
         }
     }
