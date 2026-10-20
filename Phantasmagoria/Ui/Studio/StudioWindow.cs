@@ -69,6 +69,9 @@ internal sealed class StudioWindow : ThemedWindow
     // Where the middle of the window last was, for what should open over it.
     public Vector2? Centre { get; private set; }
 
+    // The middle of its lower edge, for what is hung under it.
+    public Vector2 Foot { get; private set; }
+
     // Whether Esc has something smaller than the window to close first. Set by whoever keeps the Studio's keys.
     public Func<bool> SomethingSmallerTakesEscape { get; set; } = () => false;
 
@@ -78,6 +81,7 @@ internal sealed class StudioWindow : ThemedWindow
     {
         drawnInFrame = ImGui.GetFrameCount();
         Centre = ImGui.GetWindowPos() + ImGui.GetWindowSize() / 2f;
+        Foot = ImGui.GetWindowPos() + ImGui.GetWindowSize() * new Vector2(0.5f, 1f);
         titleBar.Draw();
         toolRow.Draw();
         sharing.DrawMenu();

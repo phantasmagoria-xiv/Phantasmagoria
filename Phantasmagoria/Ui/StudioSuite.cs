@@ -1,4 +1,5 @@
 using Dalamud.Bindings.ImGui;
+using Dalamud.Game.Config;
 using Dalamud.Interface;
 using Dalamud.Interface.Windowing;
 using Dalamud.Plugin.Services;
@@ -52,6 +53,7 @@ internal sealed class StudioSuite
     private readonly SelectionMarkers markers;
     private readonly WorldPicker picker;
     private readonly ActionWheel wheel;
+    private readonly LayoutPrompt layoutPrompt;
     private readonly StudioShortcuts shortcuts;
     private readonly StudioEngagement engagement;
     private readonly PlacingBanner banner;
@@ -69,6 +71,7 @@ internal sealed class StudioSuite
         IKeyState keys,
         IGameGui gameGui,
         ITargetManager targets,
+        IGameConfig gameConfig,
         ITextureProvider textures,
         IObjectTable objects,
         IPlayerState player,
@@ -221,7 +224,7 @@ internal sealed class StudioSuite
         var showingLimits = new ShowingLimitsStore(Path.Combine(configDirectory, ShowingLimitsFileName), log);
         realiser.Limiter.Limits = showingLimits.Load();
         var vouching = new HouseVouching(lantern, data);
-        Setup = new SetupWindow(new SetupStore(Path.Combine(configDirectory, SetupFileName), log), lantern, consent, vouching, cache, log, () => Shells!.IsOpen = true, () => Playbill!.IsOpen = true) { HasPenumbra = () => whyNoPosters() is null };
+        Setup = new SetupWindow(new SetupStore(Path.Combine(configDirectory, SetupFileName), log), lantern, consent, vouching, cache, log, () => Shells!.IsOpen = true, () => Playbill!.IsOpen = true) { HasPenumbra = () => whyNoPosters() is null, Layouts = layouts };
         Settings = new SettingsWindow(
             log,
             () => Shells!.IsOpen = true,
@@ -288,6 +291,11 @@ internal sealed class StudioSuite
         gizmo = new GizmoOverlay(bench, selection, layouts);
         markers = new SelectionMarkers(bench, gameGui);
         wheel = new ActionWheel(bench, itemActions);
+        layoutPrompt = new LayoutPrompt(
+            bench,
+            () => cueDeck.Playing.Count > 0,
+            () => sharing is { IsLive: true, Audience: > 1 },
+            () => gameConfig.TryGet(UiConfigOption.PadMode, out uint padMode) && padMode != 0);
         picker = new WorldPicker(bench, gameGui, targets, gizmo, probe, new FurnishingBounds(data, sceneryCatalogue, models, signs, log), wheel);
         shortcuts = new StudioShortcuts(keys, bench);
         engagement = new StudioEngagement(Shells, bench, commandBox, gizmo, picker, wheel);
@@ -418,6 +426,12 @@ internal sealed class StudioSuite
                     picker.Draw();
                     wheel.Draw();
                 }
+            }
+
+            // The window is drawn after this, so its foot is the one it had a frame ago.
+            if (Shells.InForce == Shell.Classic && Studio.Centre is not null)
+            {
+                layoutPrompt.Draw(Studio.Foot);
             }
 
             engagement.Follow();

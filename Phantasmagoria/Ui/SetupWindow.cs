@@ -9,6 +9,7 @@ using Phantasmagoria.Core.Consent;
 using Phantasmagoria.Core.Lantern;
 using Phantasmagoria.Core.Onboarding;
 using Phantasmagoria.Core.Safety;
+using Phantasmagoria.Core.Studio;
 using Phantasmagoria.Net;
 using Phantasmagoria.Storage;
 using Phantasmagoria.Ui.Theme;
@@ -438,9 +439,39 @@ internal sealed class SetupWindow : ThemedWindow
 
         ImGui.Spacing();
         ImGui.Separator();
+        DrawTheLayout();
+        ImGui.Spacing();
+        ImGui.Separator();
         DrawHosting();
         ImGui.Spacing();
         Kit.MutedWrapped("\"/phantasm setup\" reopens this. \"/phantasm off\" hides everything. \"/phantasm on\" allows scenes again. Never shown in combat, duties, cutscenes or PvP.");
+    }
+
+    // The Studio's own settings, where its layout is chosen.
+    public StudioLayoutStore? Layouts { get; init; }
+
+    // Asked here with the other first choices. An answer here is the answer to the Studio's own question.
+    private void DrawTheLayout()
+    {
+        if (Layouts is not { } layouts)
+        {
+            return;
+        }
+
+        Kit.Heading("The Studio's layout");
+        Kit.MutedWrapped("Classic keeps the panels in one window. World-first (preview) puts them round the screen edges. Change it later in Settings, Studio.");
+        foreach (var shell in Enum.GetValues<Shell>())
+        {
+            if (ImGui.RadioButton(shell == Shell.World ? $"{ShellNames.Of(shell)} (preview)" : ShellNames.Of(shell), layouts.Layout.Shell == shell))
+            {
+                layouts.Change(layout => ShellPrompt.Answered(layout, shell));
+                layouts.PersistChanges();
+            }
+
+            ImGui.SameLine();
+        }
+
+        ImGui.NewLine();
     }
 
     private void DrawWhatIsSet(SetupFacts facts)
