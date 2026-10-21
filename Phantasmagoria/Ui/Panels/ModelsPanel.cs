@@ -102,7 +102,7 @@ internal sealed class ModelsPanel : IStudioPanel, IPlaceableSource
             return;
         }
 
-        ImGui.TextUnformatted(chosen.Name);
+        ImGui.TextWrapped(chosen.Name);
         Kit.Muted(Describe(chosen));
         placer.Draw(chosen.Name, WhyNot(), AddAround, scene => scene with { Furnishings = scene.Furnishings.RemoveAll(item => item.Model.IsMade) }, bench.Scene.Furnishings.Count(item => item.Model.IsMade));
     }

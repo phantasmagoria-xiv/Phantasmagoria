@@ -49,8 +49,9 @@ internal sealed class Placer(
             bench.Drafting(owner, () => addAround(feet, 0f));
         }
 
-        ImGui.SameLine();
+        Kit.NextInRow(Kit.ButtonWidth("Place in the world"));
         if (bench.Placement.IsArmedBy(owner))
+
         {
             if (Kit.Button("Stop placing", "Or right-click, or press Esc."))
             {

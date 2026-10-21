@@ -137,7 +137,7 @@ internal sealed class PicturesPanel : IStudioPanel, IPlaceableSource
             return;
         }
 
-        ImGui.TextUnformatted(chosen.Name);
+        ImGui.TextWrapped(chosen.Name);
         Kit.Muted($"{chosen.Width} × {chosen.Height}{(chosen.Frames > 1 ? $", moving, {chosen.Frames} frames" : string.Empty)}");
 
         var posters = whyNoPosters();
@@ -146,9 +146,9 @@ internal sealed class PicturesPanel : IStudioPanel, IPlaceableSource
             use = PictureUse.Poster;
         }
 
-        Kit.Tip("A flat picture where you click, lit like the furnishings around it. Turn it to hang it on a wall.");
-        ImGui.SameLine();
-        if (ImGui.RadioButton("Lit by a spot light", use == PictureUse.Projected))
+        Kit.Tip("A flat picture. Turn it to hang it on a wall.");
+        Kit.NextInRow(ImGui.GetFrameHeight() + ImGui.GetStyle().ItemInnerSpacing.X + ImGui.CalcTextSize("Spot light").X);
+        if (ImGui.RadioButton("Spot light", use == PictureUse.Projected))
         {
             use = PictureUse.Projected;
         }
@@ -159,8 +159,9 @@ internal sealed class PicturesPanel : IStudioPanel, IPlaceableSource
             Kit.Notice(FontAwesomeIcon.InfoCircle, posters, Palette.Caution);
         }
 
-        ImGui.SetNextItemWidth(Kit.Scaled(160f));
-        ImGui.SliderFloat("Size", ref size, 0.5f, 12f, "%.1f yalms");
+        ImGui.SetNextItemWidth(Kit.Room(Kit.Scaled(160f) + ImGui.GetStyle().ItemInnerSpacing.X + ImGui.CalcTextSize("Size").X) - ImGui.GetStyle().ItemInnerSpacing.X - ImGui.CalcTextSize("Size").X);
+        ImGui.SliderFloat("Size"
+, ref size, 0.5f, 12f, "%.1f yalms");
         Kit.Tip(use == PictureUse.Poster ? "Width. Height follows the picture." : "Width on the floor.");
         placer.Draw(chosen.Name, WhyNot(), AddAround, WithoutPictures, bench.Scene.Furnishings.Count(item => item.Model.IsPoster) + bench.Scene.Lights.Count(light => light.Picture is not null));
     }

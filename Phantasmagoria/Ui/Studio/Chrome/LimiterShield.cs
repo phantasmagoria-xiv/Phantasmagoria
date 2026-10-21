@@ -26,7 +26,9 @@ internal sealed class LimiterShield(ClubKit club)
 
         Kit.Icon(FontAwesomeIcon.ShieldAlt, working ? Palette.Caution : Palette.Good);
         ImGui.SameLine();
+        ImGui.PushTextWrapPos(0f);
         ImGui.TextColored(working ? Palette.Caution : Palette.Muted, says);
+        ImGui.PopTextWrapPos();
         Kit.Tip(WhatItIs);
     }
 }
