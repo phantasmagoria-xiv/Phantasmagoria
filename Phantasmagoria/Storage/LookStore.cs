@@ -1,4 +1,5 @@
 using Dalamud.Plugin.Services;
+using Phantasmagoria.Core.Effects;
 using Phantasmagoria.Core.Environment;
 using Phantasmagoria.Core.Lights;
 
