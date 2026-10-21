@@ -393,6 +393,9 @@ enum EffectSource {
   EFFECT_SOURCE_GROUND_MARKER = 2;
   // One the game's own zones place. Its name is the file's path under bg/ or bgcommon/, without the extension.
   EFFECT_SOURCE_ZONE = 3;
+  // Once effects of our own, made from a recipe or a design. No longer drawn.
+  reserved 4, 5;
+  reserved "EFFECT_SOURCE_CUSTOM", "EFFECT_SOURCE_DESIGN";
 }
 
 // An effect is named, never addressed by file path. Each client builds the path itself. Its turn and size along each
@@ -403,6 +406,8 @@ message Effect {
   // Unset draws the effect as the game does.
   EffectLook look = 3;
   EffectPlayback playback = 4;
+  reserved 5, 6;
+  reserved "recipe", "design";
 }
 
 // Applied by each guest's game to its own copy of the effect.
