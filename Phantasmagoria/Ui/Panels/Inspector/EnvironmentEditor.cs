@@ -584,7 +584,16 @@ internal sealed class EnvironmentEditor(
             Kit.Tip(fitted == summary ? null : summary);
         }
 
-        ImGui.SameLine(MathF.Max(right, AfterLastItem()));
+        // Where the name leaves no room, the badge and its buttons stand on the line below, at the right.
+        if (right >= AfterLastItem())
+        {
+            ImGui.SameLine(right);
+        }
+        else
+        {
+            ImGui.SetCursorPosX(MathF.Max(rowStart, right));
+        }
+
         Kit.Pill(badgeText, ink, Palette.Faded(ink, 0.15f), badgeTip);
         ImGui.SameLine();
         DrawTakeButton(layer, name, whyNot);
@@ -773,7 +782,7 @@ internal sealed class EnvironmentEditor(
             ImGui.SetKeyboardFocusHere();
         }
 
-        ImGui.SetNextItemWidth(Kit.Scaled(200f));
+        ImGui.SetNextItemWidth(Kit.Room(Kit.Scaled(200f)));
         var entered = ImGui.InputTextWithHint("##look-name", "e.g. Blizzard", ref lookName, LookNameLength, ImGuiInputTextFlags.EnterReturnsTrue);
         ImGui.SameLine();
         var name = lookName.Trim();

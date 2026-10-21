@@ -85,15 +85,17 @@ internal sealed class FurnishingBrowser : IStudioPanel, IPlaceableSource
 
     private void DrawSearch()
     {
-        var trailing = Kit.IconButtonWidth + Kit.Scaled(150f) + ImGui.GetStyle().ItemSpacing.X * 2f;
-        Kit.Search("##search", "Search furnishings by name", ref search, ImGui.GetContentRegionAvail().X - trailing);
+        var count = $"{found.Length} of {catalogue.AllowedCount}";
+        var trailing = Kit.IconButtonWidth + ImGui.CalcTextSize(count).X + ImGui.GetStyle().ItemSpacing.X * 2f;
+        var beside = Kit.FieldBeside(trailing);
+        ImGui.InputTextWithHint("##search", "Search furnishings", ref search, 64);
         if (search != searched)
         {
             searched = search;
             found = [.. catalogue.Search(search.Trim(), int.MaxValue)];
         }
 
-        ImGui.SameLine();
+        Kit.BesideOrBelow(beside);
         if (Kit.IconButton(asTiles ? FontAwesomeIcon.List : FontAwesomeIcon.Th, asTiles ? "Show as list" : "Show as tiles", lit: asTiles))
         {
             asTiles = !asTiles;
@@ -101,7 +103,8 @@ internal sealed class FurnishingBrowser : IStudioPanel, IPlaceableSource
 
         ImGui.SameLine();
         ImGui.AlignTextToFramePadding();
-        Kit.Muted($"{found.Length} of {catalogue.AllowedCount}");
+        ImGui.TextColored(Palette.Muted, count);
+
         Kit.Tip($"Obtainable furnishings only. {catalogue.KeptOut.Count} hidden.");
     }
 
@@ -204,7 +207,7 @@ internal sealed class FurnishingBrowser : IStudioPanel, IPlaceableSource
         icons.Draw(chosen.IconId, Kit.Scaled(40f));
         ImGui.SameLine();
         using var name = ImRaii.Group();
-        ImGui.TextUnformatted(chosen.Name);
+        ImGui.TextWrapped(chosen.Name);
         Kit.Muted(chosen.Model.Kind == FurnishingKind.Outdoor ? $"Outdoor {chosen.Model.ModelKey}" : $"Indoor {chosen.Model.ModelKey}");
     }
 

@@ -154,7 +154,7 @@ internal sealed class EffectBrowser : IStudioPanel, IPlaceableSource
 
     private void DrawSearch()
     {
-        ImGui.SetNextItemWidth(Kit.Scaled(190f));
+        ImGui.SetNextItemWidth(Kit.Room(Kit.Scaled(190f)));
         using (var combo = ImRaii.Combo("##view", ViewName(viewIndex)))
         {
             if (combo)
@@ -186,7 +186,7 @@ internal sealed class EffectBrowser : IStudioPanel, IPlaceableSource
 
         ImGui.SameLine();
         ImGui.AlignTextToFramePadding();
-        Kit.Muted(matching > MostShown ? $"first {MostShown}" : $"{matching} found");
+        ImGui.TextColored(Palette.Muted, count);
         Kit.Tip(matching > MostShown ? $"{matching} in all. Type to narrow." : null);
     }
 
@@ -257,8 +257,9 @@ internal sealed class EffectBrowser : IStudioPanel, IPlaceableSource
             Kit.NextInRow(width);
         }
 
-        ImGui.SetNextItemWidth(width);
-        ImGui.Combo("##order", ref orderIndex, OrderNames, OrderNames.Length);
+        ImGui.SetNextItemWidth(Kit.Room(width));
+        ImGui.Combo("##order"
+, ref orderIndex, OrderNames, OrderNames.Length);
         Kit.Tip("Named first: game-named effects before bare file names.");
     }
 
@@ -324,10 +325,14 @@ internal sealed class EffectBrowser : IStudioPanel, IPlaceableSource
             canvas.AddText(new Vector2(corner.X + Kit.Scaled(3f), textTop), Palette.Packed(Palette.Accent), IconOf(entry.Source).ToIconString());
         }
 
-        var (name, what) = Parts(entry);
-        var whatWidth = ImGui.CalcTextSize(what).X;
+        // The name comes first: what kind it is gets what the name leaves, and never more than a third of the row.
+        var (name, kindOf) = Parts(entry);
         var nameLeft = corner.X + Kit.Scaled(IconColumn + 4f);
-        canvas.AddText(new Vector2(nameLeft, textTop), Palette.Packed(Palette.Text), Kit.Fitted(name, corner.X + width - nameLeft - whatWidth - ImGui.GetStyle().ItemSpacing.X * 2f));
+        var room = corner.X + width - nameLeft - ImGui.GetStyle().ItemSpacing.X * 2f;
+        var what = Kit.Fitted(kindOf, MathF.Max(room - ImGui.CalcTextSize(name).X, width / 3f));
+        var whatWidth = ImGui.CalcTextSize(what).X;
+        canvas.AddText(new Vector2(nameLeft, textTop), Palette.Packed(Palette.Text), Kit.Fitted(name, room - whatWidth));
+
         canvas.AddText(new Vector2(corner.X + width - whatWidth - Kit.Scaled(4f), textTop), Palette.Packed(Palette.Muted), what);
 
         ImGui.SameLine();

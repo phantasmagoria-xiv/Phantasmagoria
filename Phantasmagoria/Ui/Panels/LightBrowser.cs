@@ -140,9 +140,10 @@ internal sealed class LightBrowser : IStudioPanel, IPlaceableSource
     {
         Kit.Heading("Save as preset");
         var saveWidth = Kit.ButtonWidth("Save") + ImGui.GetStyle().ItemSpacing.X;
-        ImGui.SetNextItemWidth(MathF.Max(ImGui.GetContentRegionAvail().X - saveWidth, Kit.Scaled(80f)));
+        var beside = Kit.FieldBeside(saveWidth);
         ImGui.InputTextWithHint("##preset-name", "e.g. Stage wash", ref presetName, PresetNameLength);
-        ImGui.SameLine();
+        Kit.BesideOrBelow(beside);
+
         if (Kit.Button("Save", "Replaces a preset of the same name.", presetName.Trim().Length == 0 ? "Name it first." : null))
         {
             store.Library.Save(new SavedLight(presetName, shape, look, animation));

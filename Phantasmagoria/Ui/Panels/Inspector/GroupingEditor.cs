@@ -18,12 +18,15 @@ internal sealed class GroupingEditor(Workbench bench)
         Kit.Muted(facts.SharedGroup is { } shared ? $"In group {shared}" : facts.AnyIsGrouped ? "In more than one group" : "Not in a group");
         Kit.Tip("A folder in the outliner. Dance floor/Rig nests one. Chases run across a folder's lights.");
 
+        // The name takes what the buttons leave. Too little, and the buttons go below it.
         var buttons = Kit.ButtonWidth("Group") + Kit.ButtonWidth("Ungroup") + ImGui.GetStyle().ItemSpacing.X * 2f;
-        ImGui.SetNextItemWidth(MathF.Max(ImGui.GetContentRegionAvail().X - buttons, Kit.Scaled(80f)));
-        ImGui.InputTextWithHint("##group-name", "a short name, or Folder/Name", ref groupName, GroupNameBytes);
+        var beside = Kit.FieldBeside(buttons);
+        ImGui.InputTextWithHint("##group-name", "Name, or Folder/Name", ref groupName, GroupNameBytes);
         var name = GroupPath.Clean(groupName);
 
-        ImGui.SameLine();
+        Kit.BesideOrBelow(beside);
+
+
         var whyNotGroup = name is null ? $"A name of up to {GroupName.Longest} characters, at most {GroupPath.Deepest} deep." : name == facts.SharedGroup ? "Already in this group." : null;
         if (Kit.Button("Group##make", null, whyNotGroup) && name is not null)
         {
