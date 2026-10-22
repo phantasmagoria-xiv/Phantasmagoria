@@ -99,6 +99,7 @@ internal sealed class SetupWindow : ThemedWindow
 
     public override void OnOpen()
     {
+        base.OnOpen();
         hasBeenOffered = true;
         seen = Facts;
         step = SetupGuide.StartingStep(store.Record, seen);

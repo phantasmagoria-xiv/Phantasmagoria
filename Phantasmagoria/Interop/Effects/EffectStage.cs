@@ -77,6 +77,14 @@ internal sealed unsafe class EffectStage : ISceneStage
 
     public int TotalSpawned { get; private set; }
 
+    // What the stage holds, for debugging.
+    public object Described => new
+    {
+        playing = effects.Values.Select(playing => new { playing.Effect.Path, playing.Effect.Name, playing.IsPlaying, playing.Waiting }),
+        refused = refused.Count,
+        visible,
+    };
+
     public int TotalDestroyed { get; private set; }
 
     public int LoopRefreshes { get; private set; }

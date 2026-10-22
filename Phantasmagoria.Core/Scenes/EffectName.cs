@@ -1,5 +1,4 @@
 using System.Text.RegularExpressions;
-using Phantasmagoria.Core.Effects;
 
 namespace Phantasmagoria.Core.Scenes;
 

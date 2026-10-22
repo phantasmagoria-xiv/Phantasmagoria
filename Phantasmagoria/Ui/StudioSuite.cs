@@ -236,17 +236,17 @@ internal sealed class StudioSuite
             new KeysPage(layouts, cueHotkeys, cueDeck, new RememberedIconList(MacroIconKeeper, icons)),
             new StoragePage(cache, venues, sharing, realiser),
             new DiagnosticsPage(capabilities, liveState, realiser, objects, furnishingCatalogue, furnishings, lights, effects, transitions) { HasPenumbra = () => whyNoPosters() is null });
-        Playbill = new PlaybillWindow(consent, realiser, lantern, Setup, log, () => Settings.IsOpen = true) { HasPenumbra = () => whyNoPosters() is null };
+        Playbill = new PlaybillWindow(consent, realiser, lantern, Setup, log, () => Settings.Bring()) { HasPenumbra = () => whyNoPosters() is null };
 
         host = new PanelHost(panels, bench, layouts, log);
         library.Host = host;
-        Action openSettings = () => Settings.IsOpen = true;
-        Action openPlaybill = () => Playbill.IsOpen = true;
+        Action openSettings = () => Settings.Bring();
+        Action openPlaybill = () => Playbill.Bring();
         var sharingControls = new SharingControls(bench, sharing, lantern, openSettings);
         var realWorld = new RealWorldSwitch(panic, crashMarker);
         var shelf = new LookShelf(bench, board, looks);
         var snapshots = new SnapshotShelf(bench, new SnapshotStore(Path.Combine(configDirectory, SnapshotFolderName), log), () => sharing.IsEditingLive);
-        commands = new StudioCommands(bench, sharingControls, realWorld, master, cueDeck, shelf, snapshots, panels, openSettings, openPlaybill, () => Setup.IsOpen = true);
+        commands = new StudioCommands(bench, sharingControls, realWorld, master, cueDeck, shelf, snapshots, panels, openSettings, openPlaybill, () => Setup.Bring());
         var commandBox = new CommandBox(bench, commands);
 
         // The Studio's controls, each made once and drawn by whichever layout is in force.
@@ -415,7 +415,7 @@ internal sealed class StudioSuite
 
                 banner.Draw();
                 placement.Draw(bench.Layouts.Layout.Snapping.TurnDegrees);
-                if (!bench.IsFocused)
+                if (showsTheSelection)
                 {
                     markers.Draw();
                 }
