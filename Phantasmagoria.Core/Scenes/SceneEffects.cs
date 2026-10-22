@@ -22,5 +22,9 @@ public static class SceneEffects
         Playback = Enum.IsDefined(effect.Playback) ? effect.Playback : EffectPlayback.Loop,
     };
 
-    public static Scene WithEffectsMadeSound(this Scene scene) => scene with { Effects = [.. scene.Effects.Select(Sound)] };
+    // Effects of our own were dropped. One still in a saved scene is left out.
+    private const string OurOwnFolder = "vfx/phantasmagoria/";
+
+    public static Scene WithEffectsMadeSound(this Scene scene) =>
+        scene with { Effects = [.. scene.Effects.Where(effect => !effect.Path.StartsWith(OurOwnFolder, StringComparison.Ordinal)).Select(Sound)] };
 }
