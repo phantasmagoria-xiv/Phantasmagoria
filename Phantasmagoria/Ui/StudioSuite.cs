@@ -415,7 +415,7 @@ internal sealed class StudioSuite
 
                 banner.Draw();
                 placement.Draw(bench.Layouts.Layout.Snapping.TurnDegrees);
-                if (!bench.IsFocused)
+                if (showsTheSelection)
                 {
                     markers.Draw();
                 }
