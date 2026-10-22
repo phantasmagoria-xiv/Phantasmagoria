@@ -88,25 +88,57 @@ internal sealed class Rail(RailSide side, Workbench bench, PanelHost host, Drawe
 
         var height = Math.Clamp(to - from, shortest, Kit.Scaled(TallestDrawer));
         var at = new Vector2(opensRightward ? far.X + margin : near.X - margin, middle);
-        foreach (var open in drawers.OpenOn(side).ToArray())
+        var open = drawers.OpenOn(side).ToArray();
+        var placed = open.Select(DrawerOf).Where(drawer => slots.WasDragged(drawer.Id) && drawer.WasDrawnLately).Select(drawer => drawer.Rect).ToList();
+        foreach (var title in open)
         {
-            if (panels.FirstOrDefault(panel => panel.Title == open) is not { } panel)
+            if (panels.FirstOrDefault(panel => panel.Title == title) is not { } panel)
             {
                 continue;
             }
 
-            var drawerWidth = WidthOf(open);
-            using (var held = DrawerOf(open).Begin(at, new Vector2(opensRightward ? 0f : 1f, 0.5f), drawerWidth, height))
+            var drawer = DrawerOf(title);
+            var drawerWidth = WidthOf(title);
+            var ownPlace = slots.WasDragged(drawer.Id);
+            if (!ownPlace)
+            {
+                at.X = ClearOf(placed, at, drawerWidth, height, opensRightward, margin);
+            }
+
+            using (var held = drawer.Begin(at, new Vector2(opensRightward ? 0f : 1f, 0.5f), drawerWidth, height))
             {
                 if (held)
                 {
                     DrawDrawer(panel);
-                    DrawGrip(open, drawerWidth, opensRightward);
+                    DrawGrip(title, drawerWidth, opensRightward);
                 }
             }
 
-            at.X += (drawerWidth + margin) * (opensRightward ? 1f : -1f);
+            if (!ownPlace)
+            {
+                at.X += (drawerWidth + margin) * (opensRightward ? 1f : -1f);
+            }
         }
+    }
+
+    // A drawer the rail places steps past the drawers the host put somewhere of their own, so none covers another.
+    private static float ClearOf(IReadOnlyList<(Vector2 Min, Vector2 Max)> placed, Vector2 at, float width, float height, bool opensRightward, float margin)
+    {
+        var x = at.X;
+        for (var step = 0; step <= placed.Count; step++)
+        {
+            var (left, right) = opensRightward ? (x, x + width) : (x - width, x);
+            var (top, bottom) = (at.Y - height / 2f, at.Y + height / 2f);
+            var hit = placed.FirstOrDefault(box => box.Min.X < right && box.Max.X > left && box.Min.Y < bottom && box.Max.Y > top);
+            if (hit == default)
+            {
+                break;
+            }
+
+            x = opensRightward ? hit.Max.X + margin : hit.Min.X - margin;
+        }
+
+        return x;
     }
 
     private WorldShellLayout Pins => bench.Layouts.Layout.InTheWorld;
