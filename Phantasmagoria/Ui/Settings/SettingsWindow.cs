@@ -38,7 +38,7 @@ internal sealed class SettingsWindow : ThemedWindow
     public void Show<TPage>()
         where TPage : ISettingsPage
     {
-        IsOpen = true;
+        Bring();
         wanted = pages.OfType<TPage>().FirstOrDefault()?.Title;
     }
 
