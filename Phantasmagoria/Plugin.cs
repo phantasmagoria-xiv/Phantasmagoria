@@ -270,7 +270,9 @@ public sealed class Plugin : IDalamudPlugin
             ShowForMacros(),
             chat);
 
-        windows.AddWindow(new ReleaseNotesWindow(Path.Combine(pluginInterface.ConfigDirectory.FullName, ReleaseNotesSeenFileName), log));
+        var releaseNotes = new ReleaseNotesWindow(Path.Combine(pluginInterface.ConfigDirectory.FullName, ReleaseNotesSeenFileName), log);
+        windows.AddWindow(releaseNotes);
+        suite.Settings.ShowReleaseNotes = releaseNotes.Bring;
         pluginInterface.UiBuilder.Draw += windows.Draw;
         pluginInterface.UiBuilder.Draw += suite.DrawInTheWorld;
         pluginInterface.UiBuilder.OpenMainUi += suite.ToggleTheRightWindow;
