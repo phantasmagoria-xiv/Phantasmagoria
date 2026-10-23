@@ -29,6 +29,7 @@ public sealed class Plugin : IDalamudPlugin
 {
     private const string CrashMarkerFileName = "live.marker";
     private const string ReleaseNotesSeenFileName = "release-notes.txt";
+    private const string DiscordInvitePage = "v1/auth/discord/invite";
     private const string PictureFolderName = "pictures";
     private const string ModelFolderName = "models";
     private const string SceneryCatalogueFileName = "scenery.json";
@@ -273,6 +274,7 @@ public sealed class Plugin : IDalamudPlugin
         var releaseNotes = new ReleaseNotesWindow(Path.Combine(pluginInterface.ConfigDirectory.FullName, ReleaseNotesSeenFileName), log);
         windows.AddWindow(releaseNotes);
         suite.Settings.ShowReleaseNotes = releaseNotes.Bring;
+        suite.Settings.OpenDiscord = () => lantern.OpenLightbox(DiscordInvitePage);
         pluginInterface.UiBuilder.Draw += windows.Draw;
         pluginInterface.UiBuilder.Draw += suite.DrawInTheWorld;
         pluginInterface.UiBuilder.OpenMainUi += suite.ToggleTheRightWindow;
