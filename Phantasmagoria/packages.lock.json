@@ -24,6 +24,9 @@
         "dependencies": {
           "Google.Protobuf": "[3.36.2, )"
         }
+      },
+      "usher": {
+        "type": "Project"
       }
     }
   }

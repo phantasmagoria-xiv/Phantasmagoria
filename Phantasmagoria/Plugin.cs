@@ -22,6 +22,7 @@ using Phantasmagoria.Ui.Widgets;
 using Phantasmagoria.Safety;
 using Phantasmagoria.Storage;
 using Phantasmagoria.Ui;
+using Usher;
 
 namespace Phantasmagoria;
 
@@ -30,6 +31,9 @@ public sealed class Plugin : IDalamudPlugin
     private const string CrashMarkerFileName = "live.marker";
     private const string ReleaseNotesSeenFileName = "release-notes.txt";
     private const string DiscordInvitePage = "v1/auth/discord/invite";
+    private const string TutorialFolderName = "tutorials";
+    private const string TutorialProgressFileName = "tutorial-progress.json";
+    private const string FirstStepsTutorial = "phantasmagoria.first-steps";
     private const string PictureFolderName = "pictures";
     private const string ModelFolderName = "models";
     private const string SceneryCatalogueFileName = "scenery.json";
@@ -81,6 +85,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly WorkshopCache workshop;
     private readonly ModelStage modelStage;
     private readonly PhantasmCommand command;
+    private readonly TutorialGuide usher;
 
     public Plugin(
         IDalamudPluginInterface pluginInterface,
@@ -275,6 +280,16 @@ public sealed class Plugin : IDalamudPlugin
         windows.AddWindow(releaseNotes);
         suite.Settings.ShowReleaseNotes = releaseNotes.Bring;
         suite.Settings.OpenDiscord = () => lantern.OpenLightbox(DiscordInvitePage);
+        // The tutorials that ship with the plugin, and any dropped into the config folder.
+        usher = new TutorialGuide(new GuideOptions
+        {
+            Name = "Phantasmagoria",
+            Folders = [Path.Combine(pluginInterface.AssemblyLocation.DirectoryName!, TutorialFolderName), Path.Combine(pluginInterface.ConfigDirectory.FullName, TutorialFolderName)],
+            ProgressFile = Path.Combine(pluginInterface.ConfigDirectory.FullName, TutorialProgressFileName),
+            Log = message => log.Warning(message),
+        });
+        suite.Settings.ShowMeAround = () => usher.Start(FirstStepsTutorial);
+        pluginInterface.UiBuilder.Draw += usher.Draw;
         pluginInterface.UiBuilder.Draw += windows.Draw;
         pluginInterface.UiBuilder.Draw += suite.DrawInTheWorld;
         pluginInterface.UiBuilder.OpenMainUi += suite.ToggleTheRightWindow;
@@ -404,5 +419,7 @@ public sealed class Plugin : IDalamudPlugin
         timeAndWeatherHooks.Dispose();
         effectDetacher.Dispose();
         gobos.Dispose();
+        pluginInterface.UiBuilder.Draw -= usher.Draw;
+        usher.Dispose();
     }
 }
