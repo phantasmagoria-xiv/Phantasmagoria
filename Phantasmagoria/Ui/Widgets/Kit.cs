@@ -17,6 +17,9 @@ internal static class Kit
 
     public static float Scaled(float pixels) => pixels * Scale;
 
+    // Told the name of each button as it is drawn, so a tutorial can point at the button by that name.
+    public static Action<string> Mark { get; set; } = _ => { };
+
     // A menu, a combo's list, a confirmation or any other popup, of any window.
     public static bool APopupIsOpen => ImGui.IsPopupOpen(string.Empty, ImGuiPopupFlags.AnyPopupId | ImGuiPopupFlags.AnyPopupLevel);
 
@@ -72,6 +75,7 @@ internal static class Kit
         using (ImRaii.PushFont(UiBuilder.IconFont))
         {
             pressed = ImGui.Button(icon.ToIconString(), new Vector2(IconButtonWidth, ImGui.GetFrameHeight()));
+            Mark(tip);
         }
 
         Tip(enabled ? tip : $"{tip}\n{whyNot}");
@@ -91,6 +95,7 @@ internal static class Kit
         using (ImRaii.PushColor(ImGuiCol.Text, colour ?? Palette.Text))
         {
             pressed = ImGui.Button(label);
+            Mark(VisiblePart(label));
         }
 
         Tip(enabled ? tip : tip is null ? whyNot : $"{tip}\n{whyNot}");
@@ -110,6 +115,7 @@ internal static class Kit
         using (ImRaii.PushColor(ImGuiCol.ButtonActive, fill is { } held ? Palette.Faded(held, 0.7f) : Palette.Faded(Palette.Accent, 0.45f)))
         {
             pressed = ImGui.Button($"##{label}", size);
+            Mark(VisiblePart(label));
         }
 
         var padding = ImGui.GetStyle().FramePadding;
@@ -143,6 +149,7 @@ internal static class Kit
         using (ImRaii.PushFont(UiBuilder.IconFont))
         {
             pressed = ImGui.Button(icon.ToIconString(), new Vector2(IconButtonWidth, ImGui.GetFrameHeight()));
+            Mark(label);
         }
 
         Tip(enabled ? $"{label}\n{tip}" : $"{label}\n{tip}\n{whyNot}");
@@ -163,6 +170,7 @@ internal static class Kit
         using (ImRaii.PushColor(ImGuiCol.Text, ink))
         {
             pressed = ImGui.Button(text);
+            Mark(VisiblePart(text));
         }
 
         Tip(tip);

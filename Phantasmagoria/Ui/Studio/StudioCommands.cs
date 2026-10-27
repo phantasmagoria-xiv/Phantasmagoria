@@ -24,7 +24,8 @@ internal sealed class StudioCommands(
     IReadOnlyList<IStudioPanel> panels,
     Action openSettings,
     Action openPlaybill,
-    Action openSetup)
+    Action openSetup,
+    Action openTutorials)
 {
     public IReadOnlyList<StudioAction> All()
     {
@@ -80,6 +81,7 @@ internal sealed class StudioCommands(
         yield return new StudioAction("Open Settings", "window", openSettings);
         yield return new StudioAction("Open the Playbill", "window", openPlaybill);
         yield return new StudioAction("Open Setup", "window", openSetup);
+        yield return new StudioAction("Open the tutorials", "window", openTutorials, Also: "help show me around guide tour learn how");
         yield return realWorld.ScenesAreHeldBack
             ? new StudioAction("Allow scenes again", "safety", realWorld.AllowScenesAgain)
             : new StudioAction("Hide everything", "safety", realWorld.Restore);

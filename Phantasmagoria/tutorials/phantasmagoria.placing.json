@@ -1,0 +1,141 @@
+{
+  "id": "phantasmagoria.placing",
+  "title": "Place and move a furnishing",
+  "plugin": "Phantasmagoria",
+  "order": 3,
+  "description": "Pick a furnishing from the Library, put it in the world, move it with a handle and change it in the Inspector.",
+  "steps": [
+    {
+      "title": "Open the Studio",
+      "body": "Type /phantasm studio in chat, or press Open the Studio in Settings. The Studio works in a house or its yard.",
+      "target": {
+        "kind": "mark",
+        "mark": "Build"
+      },
+      "ifMissing": "The Studio isn't open. Type /phantasm studio in chat. It opens when you're in a house or its yard.",
+      "advance": {
+        "on": "found"
+      }
+    },
+    {
+      "title": "Place",
+      "body": "Place opens the Library so you can choose what to put down. After the first time it places the same thing again: Ctrl+P does that too.",
+      "target": {
+        "kind": "mark",
+        "mark": "Place"
+      },
+      "ifMissing": "Place is hidden in the Perform workspace. Click Build to see it."
+    },
+    {
+      "title": "Choose a furnishing",
+      "body": "In the Library, click Furnishings under Set dressing. Search by name if you like. Click a furnishing to pick it up.",
+      "target": {
+        "kind": "window",
+        "window": "##phantasmagoria-drawer-Library",
+        "or": {
+          "kind": "window",
+          "window": "###phantasmagoria-studio",
+          "child": "contents-Library",
+          "or": {
+            "kind": "window",
+            "window": "###phantasmagoria-panel-Library",
+            "or": {
+              "kind": "mark",
+              "mark": "Library",
+              "note": "The Library panel is closed. Click this icon to open it."
+            }
+          }
+        }
+      },
+      "ifMissing": "The Library panel isn't on screen. Click Build at the top of the Studio. In the world-first layout, then click the panel's icon on the left edge of the screen."
+    },
+    {
+      "title": "Click in the world",
+      "body": "While you hold something, a banner names it. Click in the world to place one. Shift+click keeps placing, Ctrl+scroll turns it, and right-click or Esc stops.",
+      "target": {
+        "kind": "window",
+        "window": "##phantasmagoria-placing-banner"
+      },
+      "ifMissing": "Nothing is picked up yet. Click an entry in the Library and this step carries on by itself.",
+      "advance": {
+        "on": "found"
+      }
+    },
+    {
+      "title": "Select it",
+      "body": "A new item is selected as you place it. Later, click it in the Outliner to select it again. In the world-first layout you can also click the item itself.",
+      "target": {
+        "kind": "window",
+        "window": "##phantasmagoria-drawer-Outliner",
+        "or": {
+          "kind": "window",
+          "window": "###phantasmagoria-studio",
+          "child": "contents-Outliner",
+          "or": {
+            "kind": "window",
+            "window": "###phantasmagoria-panel-Outliner",
+            "or": {
+              "kind": "mark",
+              "mark": "Outliner",
+              "note": "The Outliner panel is closed. Click this icon to open it.",
+              "or": {
+                "kind": "tab",
+                "window": "###phantasmagoria-studio",
+                "tab": "Outliner",
+                "note": "The Outliner panel is behind this tab. Click the tab to bring it forward."
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "The Outliner panel isn't on screen. Click Build at the top of the Studio. In the world-first layout, then click the panel's icon on the left edge of the screen."
+    },
+    {
+      "title": "Move, turn and scale",
+      "body": "Choose Move, Turn or Scale here and a handle shows on the item in the world. Drag an arrow or a ring of the handle. Snapping, further along this row, makes it move in steps.",
+      "target": {
+        "kind": "mark",
+        "mark": "Move handle"
+      },
+      "ifMissing": "The handle tools are hidden in the Perform workspace. Click Build to see them."
+    },
+    {
+      "title": "The Inspector",
+      "body": "The Inspector has the same item as numbers. Transform holds Position, Rotation and Scale. Furnishing holds Solid, Dye, Hologram, Opacity and Flicker.",
+      "target": {
+        "kind": "window",
+        "window": "##phantasmagoria-drawer-Inspector",
+        "or": {
+          "kind": "window",
+          "window": "###phantasmagoria-studio",
+          "child": "contents-Inspector",
+          "or": {
+            "kind": "window",
+            "window": "###phantasmagoria-panel-Inspector",
+            "or": {
+              "kind": "mark",
+              "mark": "Inspector",
+              "note": "The Inspector panel is closed. Click this icon to open it.",
+              "or": {
+                "kind": "tab",
+                "window": "###phantasmagoria-studio",
+                "tab": "Inspector",
+                "note": "The Inspector panel is behind this tab. Click the tab to bring it forward."
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "The Inspector panel isn't on screen. Click Build at the top of the Studio. In the world-first layout, then click the panel's icon on the right edge of the screen."
+    },
+    {
+      "title": "Undo",
+      "body": "Every change can be undone. Ctrl+Z undoes and Ctrl+Y redoes. Delete removes the selection and Ctrl+D duplicates it.",
+      "target": {
+        "kind": "mark",
+        "mark": "Undo (Ctrl+Z)"
+      },
+      "ifMissing": "Undo is hidden in the Perform workspace. Ctrl+Z still works."
+    }
+  ]
+}

@@ -1,0 +1,207 @@
+{
+  "id": "phantasmagoria.lights",
+  "title": "Lights",
+  "plugin": "Phantasmagoria",
+  "order": 4,
+  "description": "Add a light, shape and colour it, animate it, and keep it as a preset.",
+  "steps": [
+    {
+      "title": "Open the Studio",
+      "body": "Type /phantasm studio in chat, or press Open the Studio in Settings. The Studio works in a house or its yard.",
+      "target": {
+        "kind": "mark",
+        "mark": "Build"
+      },
+      "ifMissing": "The Studio isn't open. Type /phantasm studio in chat. It opens when you're in a house or its yard.",
+      "advance": {
+        "on": "found"
+      }
+    },
+    {
+      "title": "The Light workspace",
+      "body": "Click Light. This workspace shows the Lights, Environment and Beat panels, with the Cue pad and Timeline below them.",
+      "target": {
+        "kind": "mark",
+        "mark": "Light"
+      },
+      "ifMissing": "The Studio isn't open. Type /phantasm studio in chat. It opens when you're in a house or its yard.",
+      "advance": {
+        "on": "click"
+      }
+    },
+    {
+      "title": "The Lights panel",
+      "body": "Starters are ready-made lights. Click one to pick it up, then click in the world to hang it. Add above me puts one over your head instead.",
+      "target": {
+        "kind": "window",
+        "window": "##phantasmagoria-drawer-Lights",
+        "or": {
+          "kind": "window",
+          "window": "###phantasmagoria-studio",
+          "child": "contents-Lights",
+          "or": {
+            "kind": "window",
+            "window": "###phantasmagoria-panel-Lights",
+            "or": {
+              "kind": "mark",
+              "mark": "Lights",
+              "note": "The Lights panel is closed. Click this icon to open it.",
+              "or": {
+                "kind": "tab",
+                "window": "###phantasmagoria-studio",
+                "tab": "Lights",
+                "note": "The Lights panel is behind this tab. Click the tab to bring it forward."
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "The Lights panel isn't on screen. Click Light at the top of the Studio. In the world-first layout, then click the panel's icon on the left edge of the screen."
+    },
+    {
+      "title": "The next light",
+      "body": "Under The next light you set up a light before you place it. Save keeps that set-up as a preset under Presets.",
+      "target": {
+        "kind": "window",
+        "window": "##phantasmagoria-drawer-Lights",
+        "or": {
+          "kind": "window",
+          "window": "###phantasmagoria-studio",
+          "child": "contents-Lights",
+          "or": {
+            "kind": "window",
+            "window": "###phantasmagoria-panel-Lights",
+            "or": {
+              "kind": "mark",
+              "mark": "Lights",
+              "note": "The Lights panel is closed. Click this icon to open it.",
+              "or": {
+                "kind": "tab",
+                "window": "###phantasmagoria-studio",
+                "tab": "Lights",
+                "note": "The Lights panel is behind this tab. Click the tab to bring it forward."
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "The Lights panel isn't on screen. Click Light at the top of the Studio. In the world-first layout, then click the panel's icon on the left edge of the screen."
+    },
+    {
+      "title": "Shape and colour",
+      "body": "Select a light and the Inspector shows it. Shape is Point, Spot or Flat. Then Colour, Intensity, Range and Falloff. A spot also has a Cone angle.",
+      "target": {
+        "kind": "window",
+        "window": "##phantasmagoria-drawer-Inspector",
+        "or": {
+          "kind": "window",
+          "window": "###phantasmagoria-studio",
+          "child": "contents-Inspector",
+          "or": {
+            "kind": "window",
+            "window": "###phantasmagoria-panel-Inspector",
+            "or": {
+              "kind": "mark",
+              "mark": "Inspector",
+              "note": "The Inspector panel is closed. Click this icon to open it.",
+              "or": {
+                "kind": "tab",
+                "window": "###phantasmagoria-studio",
+                "tab": "Inspector",
+                "note": "The Inspector panel is behind this tab. Click the tab to bring it forward."
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "The Inspector panel isn't on screen. Click Light at the top of the Studio. In the world-first layout, then click the panel's icon on the right edge of the screen."
+    },
+    {
+      "title": "Animation",
+      "body": "Animation makes the light change by itself, with Speed and Depth to tune it. Guests who have turned flashing lights off see strobes as steady light.",
+      "target": {
+        "kind": "window",
+        "window": "##phantasmagoria-drawer-Inspector",
+        "or": {
+          "kind": "window",
+          "window": "###phantasmagoria-studio",
+          "child": "contents-Inspector",
+          "or": {
+            "kind": "window",
+            "window": "###phantasmagoria-panel-Inspector",
+            "or": {
+              "kind": "mark",
+              "mark": "Inspector",
+              "note": "The Inspector panel is closed. Click this icon to open it.",
+              "or": {
+                "kind": "tab",
+                "window": "###phantasmagoria-studio",
+                "tab": "Inspector",
+                "note": "The Inspector panel is behind this tab. Click the tab to bring it forward."
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "The Inspector panel isn't on screen. Click Light at the top of the Studio. In the world-first layout, then click the panel's icon on the right edge of the screen."
+    },
+    {
+      "title": "Shadows",
+      "body": "Shadows chooses what casts a shadow in this light: None, People or Everything. Shadows are costly to draw, so only a few lights in a scene can cast them.",
+      "target": {
+        "kind": "window",
+        "window": "##phantasmagoria-drawer-Inspector",
+        "or": {
+          "kind": "window",
+          "window": "###phantasmagoria-studio",
+          "child": "contents-Inspector",
+          "or": {
+            "kind": "window",
+            "window": "###phantasmagoria-panel-Inspector",
+            "or": {
+              "kind": "mark",
+              "mark": "Inspector",
+              "note": "The Inspector panel is closed. Click this icon to open it.",
+              "or": {
+                "kind": "tab",
+                "window": "###phantasmagoria-studio",
+                "tab": "Inspector",
+                "note": "The Inspector panel is behind this tab. Click the tab to bring it forward."
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "The Inspector panel isn't on screen. Click Light at the top of the Studio. In the world-first layout, then click the panel's icon on the right edge of the screen."
+    },
+    {
+      "title": "Every light at once",
+      "body": "Give every light this look, in the Lights panel, gives every light in the scene the colour, strength and animation of the next light.",
+      "target": {
+        "kind": "window",
+        "window": "##phantasmagoria-drawer-Lights",
+        "or": {
+          "kind": "window",
+          "window": "###phantasmagoria-studio",
+          "child": "contents-Lights",
+          "or": {
+            "kind": "window",
+            "window": "###phantasmagoria-panel-Lights",
+            "or": {
+              "kind": "mark",
+              "mark": "Lights",
+              "note": "The Lights panel is closed. Click this icon to open it.",
+              "or": {
+                "kind": "tab",
+                "window": "###phantasmagoria-studio",
+                "tab": "Lights",
+                "note": "The Lights panel is behind this tab. Click the tab to bring it forward."
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "The Lights panel isn't on screen. Click Light at the top of the Studio. In the world-first layout, then click the panel's icon on the left edge of the screen."
+    }
+  ]
+}

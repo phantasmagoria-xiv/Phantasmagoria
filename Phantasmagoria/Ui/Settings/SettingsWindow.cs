@@ -118,7 +118,7 @@ internal sealed class SettingsWindow : ThemedWindow
         }
 
         ImGui.SameLine();
-        if (Kit.IconTextOrIconButton(withLabels, FontAwesomeIcon.MapSigns, "Show me around", "A short walk through settings: linking this device, the safety switch and the way to the Studio."))
+        if (Kit.IconTextOrIconButton(withLabels, FontAwesomeIcon.MapSigns, "Show me around", "Short tutorials for settings, the Studio and its editors."))
         {
             ShowMeAround();
         }

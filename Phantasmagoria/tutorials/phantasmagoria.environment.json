@@ -1,0 +1,206 @@
+{
+  "id": "phantasmagoria.environment",
+  "title": "The environment",
+  "plugin": "Phantasmagoria",
+  "order": 6,
+  "description": "Weather, time of day and the sky for the whole scene, looks you can keep, and zones with an environment of their own.",
+  "steps": [
+    {
+      "title": "Open the Studio",
+      "body": "Type /phantasm studio in chat, or press Open the Studio in Settings. The Studio works in a house or its yard.",
+      "target": {
+        "kind": "mark",
+        "mark": "Build"
+      },
+      "ifMissing": "The Studio isn't open. Type /phantasm studio in chat. It opens when you're in a house or its yard.",
+      "advance": {
+        "on": "found"
+      }
+    },
+    {
+      "title": "Clear the selection",
+      "body": "The environment belongs to the scene, not to an item. With nothing selected, the Inspector shows the scene's own settings. Open Environment there.",
+      "target": {
+        "kind": "window",
+        "window": "##phantasmagoria-drawer-Inspector",
+        "or": {
+          "kind": "window",
+          "window": "###phantasmagoria-studio",
+          "child": "contents-Inspector",
+          "or": {
+            "kind": "window",
+            "window": "###phantasmagoria-panel-Inspector",
+            "or": {
+              "kind": "mark",
+              "mark": "Inspector",
+              "note": "The Inspector panel is closed. Click this icon to open it.",
+              "or": {
+                "kind": "tab",
+                "window": "###phantasmagoria-studio",
+                "tab": "Inspector",
+                "note": "The Inspector panel is behind this tab. Click the tab to bring it forward."
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "The Inspector panel isn't on screen. Click Build at the top of the Studio. In the world-first layout, then click the panel's icon on the right edge of the screen."
+    },
+    {
+      "title": "Weather and time",
+      "body": "Under Environment, choose a weather or one of your looks from the list. Time of day sets the hour, and Hold the hour keeps it there.",
+      "target": {
+        "kind": "window",
+        "window": "##phantasmagoria-drawer-Inspector",
+        "or": {
+          "kind": "window",
+          "window": "###phantasmagoria-studio",
+          "child": "contents-Inspector",
+          "or": {
+            "kind": "window",
+            "window": "###phantasmagoria-panel-Inspector",
+            "or": {
+              "kind": "mark",
+              "mark": "Inspector",
+              "note": "The Inspector panel is closed. Click this icon to open it.",
+              "or": {
+                "kind": "tab",
+                "window": "###phantasmagoria-studio",
+                "tab": "Inspector",
+                "note": "The Inspector panel is behind this tab. Click the tab to bring it forward."
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "The Inspector panel isn't on screen. Click Build at the top of the Studio. In the world-first layout, then click the panel's icon on the right edge of the screen."
+    },
+    {
+      "title": "Layers",
+      "body": "Layers are the parts of the environment: Sky, Light, Fog, Clouds, Rain, Snow and dust, Wind, Weather effects and Colour grade. Each can be on or off. Copy from the game starts from what the game shows now.",
+      "target": {
+        "kind": "window",
+        "window": "##phantasmagoria-drawer-Inspector",
+        "or": {
+          "kind": "window",
+          "window": "###phantasmagoria-studio",
+          "child": "contents-Inspector",
+          "or": {
+            "kind": "window",
+            "window": "###phantasmagoria-panel-Inspector",
+            "or": {
+              "kind": "mark",
+              "mark": "Inspector",
+              "note": "The Inspector panel is closed. Click this icon to open it.",
+              "or": {
+                "kind": "tab",
+                "window": "###phantasmagoria-studio",
+                "tab": "Inspector",
+                "note": "The Inspector panel is behind this tab. Click the tab to bring it forward."
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "The Inspector panel isn't on screen. Click Build at the top of the Studio. In the world-first layout, then click the panel's icon on the right edge of the screen."
+    },
+    {
+      "title": "Keep it as a look",
+      "body": "Save as a look keeps the environment under a name. Looks are listed in the Environment panel: Starters come with the plugin, Your looks are the ones you saved. Use puts one on the scene.",
+      "target": {
+        "kind": "window",
+        "window": "##phantasmagoria-drawer-Environment",
+        "or": {
+          "kind": "window",
+          "window": "###phantasmagoria-studio",
+          "child": "contents-Environment",
+          "or": {
+            "kind": "window",
+            "window": "###phantasmagoria-panel-Environment",
+            "or": {
+              "kind": "mark",
+              "mark": "Environment",
+              "or": {
+                "kind": "window",
+                "window": "##phantasmagoria-drawer-Inspector",
+                "or": {
+                  "kind": "window",
+                  "window": "###phantasmagoria-studio",
+                  "child": "contents-Inspector",
+                  "or": {
+                    "kind": "window",
+                    "window": "###phantasmagoria-panel-Inspector",
+                    "or": {
+                      "kind": "mark",
+                      "mark": "Inspector",
+                      "note": "The Inspector panel is closed. Click this icon to open it.",
+                      "or": {
+                        "kind": "tab",
+                        "window": "###phantasmagoria-studio",
+                        "tab": "Inspector",
+                        "note": "The Inspector panel is behind this tab. Click the tab to bring it forward."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "The Environment panel isn't on screen. Click Light at the top of the Studio. In the world-first layout, then click the panel's icon on the left edge of the screen."
+    },
+    {
+      "title": "Zones",
+      "body": "A zone is a part of the stage with an environment of its own. In the Library, click Zones under Atmosphere. Add at my feet makes one where you stand, and Place in the world lets you click where it goes.",
+      "target": {
+        "kind": "window",
+        "window": "##phantasmagoria-drawer-Library",
+        "or": {
+          "kind": "window",
+          "window": "###phantasmagoria-studio",
+          "child": "contents-Library",
+          "or": {
+            "kind": "window",
+            "window": "###phantasmagoria-panel-Library",
+            "or": {
+              "kind": "mark",
+              "mark": "Library",
+              "note": "The Library panel is closed. Click this icon to open it."
+            }
+          }
+        }
+      },
+      "ifMissing": "The Library panel isn't on screen. Click Build at the top of the Studio. In the world-first layout, then click the panel's icon on the left edge of the screen."
+    },
+    {
+      "title": "Inside a zone",
+      "body": "Select a zone and the Inspector shows Zone and Environment inside the zone. The Scale handle sizes it in the world.",
+      "target": {
+        "kind": "window",
+        "window": "##phantasmagoria-drawer-Inspector",
+        "or": {
+          "kind": "window",
+          "window": "###phantasmagoria-studio",
+          "child": "contents-Inspector",
+          "or": {
+            "kind": "window",
+            "window": "###phantasmagoria-panel-Inspector",
+            "or": {
+              "kind": "mark",
+              "mark": "Inspector",
+              "note": "The Inspector panel is closed. Click this icon to open it.",
+              "or": {
+                "kind": "tab",
+                "window": "###phantasmagoria-studio",
+                "tab": "Inspector",
+                "note": "The Inspector panel is behind this tab. Click the tab to bring it forward."
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "The Inspector panel isn't on screen. Click Build at the top of the Studio. In the world-first layout, then click the panel's icon on the right edge of the screen."
+    }
+  ]
+}

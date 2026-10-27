@@ -246,7 +246,7 @@ internal sealed class StudioSuite
         var realWorld = new RealWorldSwitch(panic, crashMarker);
         var shelf = new LookShelf(bench, board, looks);
         var snapshots = new SnapshotShelf(bench, new SnapshotStore(Path.Combine(configDirectory, SnapshotFolderName), log), () => sharing.IsEditingLive);
-        commands = new StudioCommands(bench, sharingControls, realWorld, master, cueDeck, shelf, snapshots, panels, openSettings, openPlaybill, () => Setup.Bring());
+        commands = new StudioCommands(bench, sharingControls, realWorld, master, cueDeck, shelf, snapshots, panels, openSettings, openPlaybill, () => Setup.Bring(), () => OpenTutorials());
         var commandBox = new CommandBox(bench, commands);
 
         // The Studio's controls, each made once and drawn by whichever layout is in force.
@@ -325,6 +325,9 @@ internal sealed class StudioSuite
     private readonly CueHotkeys cueHotkeys;
 
     public SettingsWindow Settings { get; }
+
+    // The list of tutorials, which the plugin makes once the Studio is built.
+    public Action OpenTutorials { get; set; } = () => { };
 
     public SetupWindow Setup { get; }
 

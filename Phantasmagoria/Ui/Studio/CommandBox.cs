@@ -64,6 +64,7 @@ internal sealed class CommandBox(Workbench bench, StudioCommands commands)
         using (ImRaii.PushStyle(ImGuiStyleVar.FrameBorderSize, 1f))
         {
             pressed = ImGui.Button($"{Hint}###command-box-field", new Vector2(FullWidth, ImGui.GetFrameHeight()));
+            Kit.Mark("Command box");
         }
 
         Kit.Tip("Place, fire a cue, find an item, switch workspace.");

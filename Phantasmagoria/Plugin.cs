@@ -33,7 +33,6 @@ public sealed class Plugin : IDalamudPlugin
     private const string DiscordInvitePage = "v1/auth/discord/invite";
     private const string TutorialFolderName = "tutorials";
     private const string TutorialProgressFileName = "tutorial-progress.json";
-    private const string FirstStepsTutorial = "phantasmagoria.first-steps";
     private const string PictureFolderName = "pictures";
     private const string ModelFolderName = "models";
     private const string SceneryCatalogueFileName = "scenery.json";
@@ -289,7 +288,10 @@ public sealed class Plugin : IDalamudPlugin
             ProgressFile = Path.Combine(pluginInterface.ConfigDirectory.FullName, TutorialProgressFileName),
             Log = message => log.Warning(message),
         });
-        suite.Settings.ShowMeAround = () => usher.Start(FirstStepsTutorial);
+        var tutorials = new TutorialsWindow(usher, log);
+        windows.AddWindow(tutorials);
+        suite.Settings.ShowMeAround = suite.OpenTutorials = tutorials.Bring;
+        Kit.Mark = usher.Mark;
         pluginInterface.UiBuilder.Draw += usher.Draw;
         pluginInterface.UiBuilder.Draw += windows.Draw;
         pluginInterface.UiBuilder.Draw += suite.DrawInTheWorld;

@@ -1,0 +1,164 @@
+{
+  "id": "phantasmagoria.show",
+  "title": "Run a show",
+  "plugin": "Phantasmagoria",
+  "order": 7,
+  "description": "Cues, the cue pad, the timeline, the beat, and the three buttons that stop everything.",
+  "steps": [
+    {
+      "title": "Open the Studio",
+      "body": "Type /phantasm studio in chat, or press Open the Studio in Settings. The Studio works in a house or its yard.",
+      "target": {
+        "kind": "mark",
+        "mark": "Build"
+      },
+      "ifMissing": "The Studio isn't open. Type /phantasm studio in chat. It opens when you're in a house or its yard.",
+      "advance": {
+        "on": "found"
+      }
+    },
+    {
+      "title": "The Perform workspace",
+      "body": "Click Perform. This workspace clears the building tools away and leaves the Cue pad and the Timeline.",
+      "target": {
+        "kind": "mark",
+        "mark": "Perform"
+      },
+      "ifMissing": "The Studio isn't open. Type /phantasm studio in chat. It opens when you're in a house or its yard.",
+      "advance": {
+        "on": "click"
+      }
+    },
+    {
+      "title": "The cue pad",
+      "body": "A cue is a change you can fire: lights, effects and furnishings doing something on your say. The plus button adds an empty one and opens it in the timeline. Each cue is a pad here.",
+      "target": {
+        "kind": "window",
+        "window": "##phantasmagoria-console",
+        "child": "pads",
+        "or": {
+          "kind": "window",
+          "window": "##phantasmagoria-console",
+          "or": {
+            "kind": "window",
+            "window": "###phantasmagoria-studio",
+            "child": "contents-Cue pad",
+            "or": {
+              "kind": "window",
+              "window": "###phantasmagoria-panel-Cue pad",
+              "or": {
+                "kind": "tab",
+                "window": "###phantasmagoria-studio",
+                "tab": "Cue pad"
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "The Cue pad isn't on screen. Click Perform, or in the Light workspace of the world-first layout press Cues on the dock."
+    },
+    {
+      "title": "Fire a cue",
+      "body": "Click a pad to fire its cue for everyone here. Right-click a pad for more: stop it, fade it out, preview it so only you see it, or make a macro for it.",
+      "target": {
+        "kind": "window",
+        "window": "##phantasmagoria-console",
+        "child": "pads",
+        "or": {
+          "kind": "window",
+          "window": "##phantasmagoria-console",
+          "or": {
+            "kind": "window",
+            "window": "###phantasmagoria-studio",
+            "child": "contents-Cue pad",
+            "or": {
+              "kind": "window",
+              "window": "###phantasmagoria-panel-Cue pad",
+              "or": {
+                "kind": "tab",
+                "window": "###phantasmagoria-studio",
+                "tab": "Cue pad"
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "The Cue pad isn't on screen. Click Perform, or in the Light workspace of the world-first layout press Cues on the dock."
+    },
+    {
+      "title": "The timeline",
+      "body": "The timeline shows the cue in focus: its tracks, keyframes and playhead. Add track chooses what the cue changes. The buttons at the top preview the cue for you alone, or fire it for everyone.",
+      "target": {
+        "kind": "window",
+        "window": "##phantasmagoria-console",
+        "child": "timeline",
+        "or": {
+          "kind": "window",
+          "window": "###phantasmagoria-studio",
+          "child": "contents-Timeline",
+          "or": {
+            "kind": "window",
+            "window": "###phantasmagoria-panel-Timeline",
+            "or": {
+              "kind": "tab",
+              "window": "###phantasmagoria-studio",
+              "tab": "Timeline",
+              "or": {
+                "kind": "window",
+                "window": "##phantasmagoria-console"
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "The Timeline isn't on screen. Click Perform. In the world-first layout it unfolds from the strip above the pads."
+    },
+    {
+      "title": "Stop all, Blackout and Reset",
+      "body": "Stop all stops every cue. Blackout fades every light to dark and keeps it dark, and reads Lights on while it holds. Reset to base puts the scene back as it was before any cue.",
+      "target": {
+        "kind": "mark",
+        "mark": "Stop all"
+      },
+      "ifMissing": "These three are on the cue pad, and on the tool row in the Perform workspace."
+    },
+    {
+      "title": "The beat",
+      "body": "The Beat panel, in the Light workspace, keeps time for lights that move to music. Tap tempo along with the song, or type the BPM. /2 and x2 halve and double it.",
+      "target": {
+        "kind": "window",
+        "window": "##phantasmagoria-drawer-Beat",
+        "or": {
+          "kind": "window",
+          "window": "###phantasmagoria-studio",
+          "child": "contents-Beat",
+          "or": {
+            "kind": "window",
+            "window": "###phantasmagoria-panel-Beat",
+            "or": {
+              "kind": "mark",
+              "mark": "Beat",
+              "note": "The Beat panel is closed. Click this icon to open it.",
+              "or": {
+                "kind": "tab",
+                "window": "###phantasmagoria-studio",
+                "tab": "Beat",
+                "note": "The Beat panel is behind this tab. Click the tab to bring it forward.",
+                "or": {
+                  "kind": "mark",
+                  "mark": "Light",
+                  "note": "The Beat panel is in the Light workspace. Click Light to see it."
+                }
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "The Beat panel shows in the Light workspace."
+    },
+    {
+      "title": "From a hotbar",
+      "body": "Right-click a pad and choose Make a macro to fire a cue from a hotbar. In a macro, /phantasm cue and the cue's name fires it, and /phantasm blackout, /phantasm stopall and /phantasm reset work like their buttons."
+    }
+  ]
+}
