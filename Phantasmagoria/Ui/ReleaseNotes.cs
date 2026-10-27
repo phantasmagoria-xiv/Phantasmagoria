@@ -16,6 +16,24 @@ internal static class ReleaseNotes
     // Newest first, and only what someone using the plugin would notice.
     public static readonly Release[] All =
     [
+        new("0.11",
+        [
+            Important("Removed the fixed limit of three flashes a second."),
+            Entry("With flashing turned on, lights now flash as fast as the host set them.", 1),
+            Entry("Added Limit flashing to the Safety settings, for anyone who wants a cap. You choose how many flashes a second.", 1),
+            Highlight("Added a second Studio layout, World-first, that stands the tools round the game's view."),
+            Entry("You are asked once which layout to use.", 1),
+            Entry("It keeps clear of the game's HUD.", 1),
+            Highlight("Things in the world can now be clicked to select them, with an action wheel under the pointer."),
+            Highlight("Reworked effects."),
+            Entry("Effects can be turned, sized, tinted, recoloured and timed.", 1),
+            Entry("Added the effects the game's own zones place.", 1),
+            Entry("Recolouring needs Penumbra.", 1),
+            Highlight("Added weather effects from other zones."),
+            Entry("Linking from the game is now the only step needed to verify an account."),
+            Entry("Added Release notes, Discord and Show me around buttons to the settings window."),
+            Entry("Fixed windows opening folded, and drawers overlapping in a narrow Studio."),
+        ]),
         new("0.10.1",
         [
             Entry("Shortened text throughout."),

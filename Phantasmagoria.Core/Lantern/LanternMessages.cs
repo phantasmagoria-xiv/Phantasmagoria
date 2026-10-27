@@ -2,6 +2,16 @@ namespace Phantasmagoria.Core.Lantern;
 
 public sealed record LinkStarted(string UserCode, string DeviceSecret, int ExpiresInSeconds, string? ApproveAt = null);
 
+// A link not yet approved has no refresh secret. It waits for the Lodestone when the Discord account approving it is too new to vouch for a character.
+public sealed record LinkClaim(string? RefreshSecret, bool WaitsForTheLodestone)
+{
+    public const string WhyTheLodestone =
+        "Your Discord account is new, so Phantasmagoria asks for a Lodestone check before it trusts a character link. Verify a character on your profile on the Phantasmagoria website, then press Link there again.";
+
+    public const string RanOutWaitingForTheLodestone =
+        "The code ran out while Phantasmagoria waited for your Lodestone check. Once a character is verified on your profile on the website, link again.";
+}
+
 public sealed record AccountSummary(Guid Id, string Handle, string DisplayName, bool Verified = false);
 
 public sealed record TroupeMembership(Guid TroupeId, string Name, string Role)
@@ -9,7 +19,7 @@ public sealed record TroupeMembership(Guid TroupeId, string Name, string Role)
     public bool MayRegisterVenues => Role is "owner" or "projectionist";
 }
 
-// Whether Discord or an operator has confirmed the person is an adult; nobody else is taken for one.
+// Whether the Discord server's adult role or an operator has confirmed the person is an adult. Nobody else is taken for one.
 public sealed record Adulthood(bool Adult = false, string? ConfirmedBy = null, bool ShowsAdult = false);
 
 public sealed record Me(AccountSummary Account, IReadOnlyList<TroupeMembership> Troupes, Adulthood? Adulthood = null)

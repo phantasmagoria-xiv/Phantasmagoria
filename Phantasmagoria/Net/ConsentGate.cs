@@ -107,6 +107,8 @@ internal sealed class ConsentGate(ConsentStore store)
 
     public void Grant(SceneKind kind, bool allowed) => Remember(Book with { Grants = Book.Grants.With(kind, allowed) });
 
+    public void LimitFlashing(bool limited, int flashesPerSecond) => Remember(Book with { LimitsFlashing = limited, FlashesPerSecond = flashesPerSecond });
+
     public void GrantAdult(bool allowed) => Remember(Book with { Grants = Book.Grants with { Adult = allowed } });
 
     private void Attend(Attendance attendance)

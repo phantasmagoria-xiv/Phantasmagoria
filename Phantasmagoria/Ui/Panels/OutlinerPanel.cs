@@ -2,10 +2,12 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
+using Phantasmagoria.Core.Effects;
 using Phantasmagoria.Core.Furnishings;
 using Phantasmagoria.Core.Scenes;
 using Phantasmagoria.Core.Studio;
 using Phantasmagoria.Interop.Furnishing;
+using Phantasmagoria.Ui.Panels.Inspector;
 using Phantasmagoria.Ui.Studio;
 using Phantasmagoria.Ui.Theme;
 using Phantasmagoria.Ui.Widgets;
@@ -45,6 +47,7 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
     private Action<int>? drawRow;
     private (Scene? Scene, StageOutline? Kept) outOfPlayFor;
     private (int Hidden, int Locked) outOfPlay;
+    private (Scene? Scene, Dictionary<Guid, EffectLook> Looks) effectLooks = (null, []);
 
     public string Title => "Outliner";
 
@@ -461,6 +464,15 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
             x += iconSide + style.ItemInnerSpacing.X;
             if (withLabel)
             {
+                if (row.Kind == OutlineKind.Effect && LookOf(row.Id) is { } look)
+                {
+                    var side = ImGui.GetFontSize() * 0.75f;
+                    var top = new Vector2(x, corner.Y + (size.Y - side) / 2f);
+                    canvas.AddRectFilled(top, top + new Vector2(side), Palette.Packed(EffectEditor.Swatch(look)), Kit.Scaled(2f));
+                    canvas.AddRect(top, top + new Vector2(side), Palette.Packed(Palette.Border), Kit.Scaled(2f));
+                    x += side + style.ItemInnerSpacing.X * 2f;
+                }
+
                 canvas.AddText(new Vector2(x, textTop), Palette.Packed(ink), row.Label);
                 var after = x + ImGui.CalcTextSize(row.Label).X + style.ItemInnerSpacing.X * 2f;
                 canvas.AddText(new Vector2(after, textTop), Palette.Packed(Palette.Faded(Palette.Muted, 0.8f)), $"{row.Members.Count}");
@@ -484,6 +496,15 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
             x += TagZone;
             if (withLabel)
             {
+                if (row.Kind == OutlineKind.Effect && LookOf(row.Id) is { } look)
+                {
+                    var side = ImGui.GetFontSize() * 0.75f;
+                    var top = new Vector2(x, corner.Y + (size.Y - side) / 2f);
+                    canvas.AddRectFilled(top, top + new Vector2(side), Palette.Packed(EffectEditor.Swatch(look)), Kit.Scaled(2f));
+                    canvas.AddRect(top, top + new Vector2(side), Palette.Packed(Palette.Border), Kit.Scaled(2f));
+                    x += side + style.ItemInnerSpacing.X * 2f;
+                }
+
                 canvas.AddText(new Vector2(x, textTop), Palette.Packed(ink), row.Label);
                 var after = x + ImGui.CalcTextSize(row.Label).X + style.ItemInnerSpacing.X * 2f;
                 if (row.Note is not null)
@@ -501,6 +522,17 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
 
         canvas.PopClipRect();
         return x;
+    }
+
+    // The look of an effect that is not drawn as the game draws it, for the swatch on its row.
+    private EffectLook? LookOf(Guid id)
+    {
+        if (!ReferenceEquals(effectLooks.Scene, bench.Scene))
+        {
+            effectLooks = (bench.Scene, bench.Scene.Effects.Where(effect => effect.Look is { IsPlain: false }).ToDictionary(effect => effect.Id, effect => effect.Drawn));
+        }
+
+        return effectLooks.Looks.GetValueOrDefault(id);
     }
 
     private static void DrawIcon(ImDrawListPtr canvas, FontAwesomeIcon icon, Vector2 at, Vector4 colour)

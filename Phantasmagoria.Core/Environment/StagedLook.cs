@@ -15,6 +15,8 @@ public enum LookParts
     Wind = 1 << 8,
     Time = 1 << 9,
     Weather = 1 << 10,
+    Grade = 1 << 11,
+    WeatherEffects = 1 << 12,
 }
 
 // The environment one player is to be shown at full strength, built up layer by layer from the game's own:
@@ -22,6 +24,9 @@ public enum LookParts
 // has spoken for are ever blended into the game. The rest is the game's own, untouched.
 public readonly record struct StagedLook(EnvironmentSample Look, LookParts Spoken, float DayTimeSeconds, byte Weather)
 {
+    // The weather effects to play, taken whole like a weather. None leaves the game's own.
+    public WeatherEffectsLook? WeatherEffects { get; init; }
+
     public static LookParts PartsOf(EnvironmentOverride look) =>
         (look.Fog is null ? LookParts.None : LookParts.Fog)
         | (look.Ambient is null ? LookParts.None : LookParts.Ambient)
@@ -33,11 +38,14 @@ public readonly record struct StagedLook(EnvironmentSample Look, LookParts Spoke
         | (look.Particles is null ? LookParts.None : LookParts.Particles)
         | (look.Wind is null ? LookParts.None : LookParts.Wind)
         | (look.DayTimeSeconds is null ? LookParts.None : LookParts.Time)
-        | (look.WeatherId is null ? LookParts.None : LookParts.Weather);
+        | (look.WeatherId is null ? LookParts.None : LookParts.Weather)
+        | (look.Grade is null ? LookParts.None : LookParts.Grade)
+        | (look.WeatherEffects is null ? LookParts.None : LookParts.WeatherEffects);
 
     public bool Speaks(LookParts part) => (Spoken & part) != LookParts.None;
 
-    // Lays a look over this one by a weight. What blends is blended; a sky, a weather or a texture is taken once switched.
+    // Lays a look over this one by a weight. What blends is blended. A sky, a weather, a texture or weather effects are
+    // taken once switched.
     public StagedLook Wearing(EnvironmentOverride look, LookParts parts, float weight, bool switched)
     {
         if (weight <= 0f || parts == LookParts.None)
@@ -49,7 +57,10 @@ public readonly record struct StagedLook(EnvironmentSample Look, LookParts Spoke
             EnvironmentBlend.Toward(Look, look, weight, switched),
             Spoken | parts,
             look.DayTimeSeconds is { } hour ? weight >= 1f ? hour : TimeOfDay.Blend(DayTimeSeconds, hour, weight) : DayTimeSeconds,
-            look.WeatherId is { } weather && switched ? weather : Weather);
+            look.WeatherId is { } weather && switched ? weather : Weather)
+        {
+            WeatherEffects = look.WeatherEffects is { } effects && switched ? effects : WeatherEffects,
+        };
     }
 }
 

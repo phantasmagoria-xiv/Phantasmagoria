@@ -25,7 +25,8 @@ public sealed class LightDesk
         double seconds,
         float presence,
         TimeSpan elapsed,
-        bool flashingGranted)
+        bool flashingGranted,
+        FlashLimit limit)
     {
         if (!ReferenceEquals(lights, choreography.Lights))
         {
@@ -40,7 +41,7 @@ public sealed class LightDesk
             frames = [.. frames.Select(frame => frame with { Look = frame.Look with { Intensity = frame.Look.Intensity * present } })];
         }
 
-        return limiter.Admit(frames, elapsed, flashingGranted);
+        return limiter.Admit(frames, elapsed, flashingGranted, limit);
     }
 
     public void Blackout() => limiter.Blackout();

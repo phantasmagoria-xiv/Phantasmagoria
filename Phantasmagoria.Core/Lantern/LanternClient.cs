@@ -10,7 +10,7 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
     private static readonly TimeSpan RenewalMargin = TimeSpan.FromMinutes(1);
     private static readonly JsonSerializerOptions Wire = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
 
-    private sealed record Claim(string Status, string? RefreshSecret);
+    private sealed record Claim(string Status, string? RefreshSecret, string? WaitingFor = null);
 
     private sealed record AccessGranted(string AccessToken, int ExpiresInSeconds);
 
@@ -62,6 +62,9 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
         }
     }
 
+    // The game account the character plays on, as a digest. Operators use it to keep a banned player out under a new Discord account.
+    public string? GameAccount { get; set; }
+
     public async Task<bool> IsCharacterAddedAsync(CancellationToken cancellation)
     {
         try
@@ -77,7 +80,7 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
 
     public async Task AddCharacterAsync(string ident, string nickname, CancellationToken cancellation)
     {
-        using var response = await SendWithACurrentTokenAsync(HttpMethod.Post, "characters", () => JsonContent.Create(new { ident, nickname }, options: Wire), Speaking.ForTheAccount, cancellation);
+        using var response = await SendWithACurrentTokenAsync(HttpMethod.Post, "characters", () => JsonContent.Create(new { ident, nickname, gameAccount = GameAccount }, options: Wire), Speaking.ForTheAccount, cancellation);
         if (response.StatusCode == HttpStatusCode.Unauthorized)
         {
             throw new NotLinkedException();
@@ -87,13 +90,19 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
         characterToken.Value = null;
     }
 
-    public Task<LinkStarted> StartLinkAsync(string name, CancellationToken cancellation) =>
-        SendAsync<LinkStarted>(HttpMethod.Post, "devices/link", new { name }, Speaking.Unsigned, cancellation);
+    // The character being played comes with the request, so approving the link on the website adds it too.
+    public Task<LinkStarted> StartLinkAsync(string name, string nickname, CancellationToken cancellation) =>
+        SendAsync<LinkStarted>(
+            HttpMethod.Post,
+            "devices/link",
+            new { name, character = Character, nickname = Character is null ? null : nickname, gameAccount = Character is null ? null : GameAccount },
+            Speaking.Unsigned,
+            cancellation);
 
-    public async Task<string?> ClaimLinkAsync(string deviceSecret, CancellationToken cancellation)
+    public async Task<LinkClaim> ClaimLinkAsync(string deviceSecret, CancellationToken cancellation)
     {
         var claim = await SendAsync<Claim>(HttpMethod.Post, "devices/claim", new { deviceSecret }, Speaking.Unsigned, cancellation);
-        return claim.Status == "linked" ? claim.RefreshSecret : null;
+        return new LinkClaim(claim.Status == "linked" ? claim.RefreshSecret : null, claim.WaitingFor == "lodestone");
     }
 
     public async Task ForgetThisDeviceAsync(string refreshSecret, CancellationToken cancellation)
@@ -334,7 +343,8 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
         }
 
         var character = held == characterToken ? Character ?? throw new CharacterNotAddedException() : null;
-        using var response = await http.PostAsJsonAsync("v1/api/devices/token", new { refreshSecret, character }, Wire, cancellation);
+        var gameAccount = character is null ? null : GameAccount;
+        using var response = await http.PostAsJsonAsync("v1/api/devices/token", new { refreshSecret, character, gameAccount }, Wire, cancellation);
         if (response.StatusCode == HttpStatusCode.Unauthorized)
         {
             throw new NotLinkedException();

@@ -50,6 +50,9 @@ internal sealed class ClubKit(SceneRealiser realiser, TableauSharing sharing, Co
 
     public bool IsSoftenedHere => UsesFlashing && !FlashingGranted;
 
+    // The limit this viewer's lights are held to, if they chose one.
+    public FlashLimit FlashLimit => consent.Book.FlashLimit;
+
     public FlashReport Limiter => lights.Desk.Limiter;
 
     public string LimiterSays => Limiter.Describe();

@@ -36,6 +36,7 @@ internal sealed class SceneRealiser : IDisposable
     private readonly LightStage lights;
     private readonly EffectStage effects;
     private readonly StageFollower follower = new();
+    private readonly EffectGuard effectGuard = new();
     private TimeSpan settling = SettleAfterArrival;
     private TimeSpan sinceLastEdit;
     private int savedRevision;
@@ -94,6 +95,10 @@ internal sealed class SceneRealiser : IDisposable
 
     public ShowingLimiter Limiter { get; } = new();
 
+    public Func<bool> FlashingGranted { get; set; } = () => false;
+
+    public Func<FlashLimit> FlashLimitChosen { get; set; } = () => default;
+
     public Func<int> ObjectsPerFrame { get; set; } = () => LoadingChoices.DefaultObjectsPerFrame;
 
     // True while a scene is still being let into the world a few objects at a time.
@@ -110,7 +115,12 @@ internal sealed class SceneRealiser : IDisposable
 
     public ActiveStage? Stage => follower.Active;
 
+    // Shown on this client alone and never kept: what a click would place, while it is on the pointer.
+    public IReadOnlyList<SceneFurnishing> Preview { get; set; } = [];
+
     // The yard's own land. Rooms have none: indoors a scene may go anywhere.
+    public int SceneryLoading => scenery.Loading;
+
     public PlotLand? Land => follower.Active is { Location.Kind: StageKind.Yard } yard ? PlotLand.Of(yard.Location) : null;
 
     public bool IsOnThePremises => follower.Active is { } active && StageKey.For(liveState.Location) == active.Key;
@@ -230,14 +240,15 @@ internal sealed class SceneRealiser : IDisposable
         }
 
         var admitted = Admitted(Editor.Current);
-        var performedEnvironment = Perform(admitted).Environment;
-        if (!zones.AreOf(admitted.Zones))
+        var shown = Perform(admitted);
+        var shownZones = Land is { } land ? land.KeptTo(shown.Zones) : shown.Zones;
+        if (!zones.AreOf(shownZones))
         {
-            zones = new ZoneLayers(admitted.Zones, zones);
+            zones = new ZoneLayers(shownZones, zones);
         }
 
         // The last look is kept while it fades out, so leaving a show never snaps back to the real sky.
-        var isWanted = !performedEnvironment.IsEmpty || !zones.IsEmpty;
+        var isWanted = !shown.Environment.IsEmpty || !zones.IsEmpty;
         if (isWanted || liveState.Weight <= 0f)
         {
             var (performed, atMs) = Performed();
@@ -273,13 +284,15 @@ internal sealed class SceneRealiser : IDisposable
         Timed("Fading the scene in and out", () => FadeTheDressing(Shown));
         furnishings.Show.Tempo = lights.Show.Tempo = effects.Show.Tempo = dressing.Tempo;
         var perFrame = ObjectsPerFrame();
-        var placed = furnishingsComing.Next(dressing.Furnishings, perFrame);
+        var arrived = furnishingsComing.Next(dressing.Furnishings, perFrame);
+        IReadOnlyList<SceneFurnishing> placed = Preview.Count == 0 ? arrived : [.. arrived, .. Preview];
         Timed("Placing furnishings", () => furnishings.Reconcile(placed));
         Timed("Placing scenery", () => scenery.Reconcile(placed));
         Timed("Placing posters and signs", () => posters.Reconcile(placed));
         Timed("Placing models", () => models.Reconcile(placed));
         Timed("Placing lights", () => lights.Reconcile(lightsComing.Next(dressing.Lights, perFrame)));
-        Timed("Placing effects", () => effects.Reconcile(effectsComing.Next(dressing.Effects, perFrame)));
+        var admitted = effectGuard.Admit(effectsComing.Next(dressing.Effects, perFrame), framework.UpdateDelta, FlashingGranted(), FlashLimitChosen());
+        Timed("Placing effects", () => effects.Reconcile(admitted));
     }
 
     private static void Timed(string name, Action work)

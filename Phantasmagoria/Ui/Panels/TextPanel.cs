@@ -51,10 +51,12 @@ internal sealed class TextPanel : IStudioPanel, IPlaceableSource, IDisposable
 
     public void Draw()
     {
-        Kit.Muted("Start from");
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextColored(Theme.Palette.Muted, "Start from");
         foreach (var (name, starter) in SignControls.Starters)
         {
-            ImGui.SameLine();
+            Kit.NextInRow(Kit.ButtonWidth(name));
+
             if (Kit.Button(name, "Picks it up to place."))
             {
                 Choose(starter);

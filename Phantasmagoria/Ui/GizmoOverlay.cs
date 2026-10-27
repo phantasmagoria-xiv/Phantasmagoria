@@ -1,6 +1,7 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Bindings.ImGuizmo;
+using Dalamud.Interface.Utility;
 using Phantasmagoria.Core.Environment;
 using Phantasmagoria.Core.Furnishings;
 using Phantasmagoria.Core.Scenes;
@@ -25,9 +26,19 @@ internal sealed class GizmoOverlay(Workbench bench, SceneSelection selection, St
 
     private readonly HashSet<Guid> handled = [];
     private bool pointerIsOnTheGizmo;
+    private int drawnInFrame = -1;
+    private readonly List<Vector2> reach = [];
+
+    // Whether the pointer is on the handle, or dragging it, in a frame the handle was drawn.
+    public bool HasThePointer => pointerIsOnTheGizmo && ImGui.GetFrameCount() - drawnInFrame <= 1;
+
+    // Where the handle's arms and letters reach on screen this frame, for the card to stay clear of.
+    public IReadOnlyList<Vector2> Reach => reach;
 
     public void Draw()
     {
+        drawnInFrame = ImGui.GetFrameCount();
+        reach.Clear();
         HandleOnlyWhatIsInSight();
         if (!selection.GizmoShown
             || HandleOfTheSelection() is not { } placement
@@ -37,15 +48,17 @@ internal sealed class GizmoOverlay(Workbench bench, SceneSelection selection, St
             return;
         }
 
-        var screen = ImGui.GetIO().DisplaySize;
-        ImGui.SetNextWindowPos(Vector2.Zero);
-        ImGui.SetNextWindowSize(screen);
+        // The game's own view, which is not at the desktop's corner when Dalamud's windows may leave the game.
+        var screen = ImGuiHelpers.MainViewport;
+        ImGuiHelpers.ForceNextWindowMainViewport();
+        ImGui.SetNextWindowPos(screen.Pos);
+        ImGui.SetNextWindowSize(screen.Size);
         var flags = pointerIsOnTheGizmo ? Chrome : Chrome | ImGuiWindowFlags.NoInputs;
         if (ImGui.Begin("##phantasmagoria-gizmo", flags))
         {
             ImGuizmo.BeginFrame();
             ImGuizmo.SetDrawlist();
-            ImGuizmo.SetRect(0f, 0f, screen.X, screen.Y);
+            ImGuizmo.SetRect(screen.Pos.X, screen.Pos.Y, screen.Size.X, screen.Size.Y);
             ImGuizmo.AllowAxisFlip(false);
             using var themed = GizmoTheme.Wear();
 
@@ -55,11 +68,47 @@ internal sealed class GizmoOverlay(Workbench bench, SceneSelection selection, St
                 Apply(placement, moved);
             }
 
+            DrawLetters(camera, placement, action, screen.Pos, screen.Size);
             pointerIsOnTheGizmo = ImGuizmo.IsOver() || ImGuizmo.IsUsing();
         }
 
         ImGui.End();
     }
+
+    // The axes are told apart by their letters as well as their colours.
+    private void DrawLetters(CameraMatrices camera, Placement placement, GizmoAction action, Vector2 corner, Vector2 size)
+    {
+        var axes = AlongTheWorld(action) ? Quaternion.Identity : placement.Rotation;
+        var aspect = size.X / MathF.Max(size.Y, 1f);
+        var places = action == GizmoAction.Turn
+            ? HandleLetters.OnTheRings(camera.View, camera.Projection, placement.Position, axes, aspect)
+            : HandleLetters.AtTheTips(camera.View, camera.Projection, placement.Position, axes, aspect);
+        if (action == GizmoAction.Turn)
+        {
+            reach.AddRange(HandleLetters.AroundTheRings(camera.View, camera.Projection, placement.Position, axes, aspect)
+                .Select(seen => corner + new Vector2((seen.X + 1f) / 2f * size.X, (1f - seen.Y) / 2f * size.Y)));
+        }
+
+        var canvas = ImGui.GetWindowDrawList();
+        var plate = Palette.Packed(Palette.Faded(Palette.Base, 0.85f));
+        for (var axis = 0; axis < places.Length; axis++)
+        {
+            if (places[axis] is not { } seen)
+            {
+                continue;
+            }
+
+            var at = corner + new Vector2((seen.X + 1f) / 2f * size.X, (1f - seen.Y) / 2f * size.Y);
+            var letter = HandleLetters.Names[axis];
+            var room = ImGui.CalcTextSize(letter);
+            canvas.AddCircleFilled(at, room.Y * 0.62f, plate, 16);
+            reach.Add(at - new Vector2(room.Y));
+            reach.Add(at + new Vector2(room.Y));
+            canvas.AddText(at - room / 2f, Palette.Packed(GizmoTheme.Axes[axis]), letter);
+        }
+    }
+
+    private bool AlongTheWorld(GizmoAction action) => selection.AlongWorldAxes && action != GizmoAction.Scale;
 
     private bool SeveralAreMovable => handled.Count > 1;
 
@@ -116,12 +165,13 @@ internal sealed class GizmoOverlay(Workbench bench, SceneSelection selection, St
         var scene = bench.Scene;
         var isFurnishing = scene.Furnishings.Any(item => item.Id == id);
         var isLight = scene.Lights.Any(item => item.Id == id);
+        var isEffect = scene.Effects.Any(item => item.Id == id);
         var zone = id is { } one ? scene.ZoneWith(one) : null;
 
         return selection.Action switch
         {
-            GizmoAction.Turn when isFurnishing || isLight || zone is { Shape: ZoneShape.Box } => GizmoAction.Turn,
-            GizmoAction.Scale when isFurnishing || zone is not null => GizmoAction.Scale,
+            GizmoAction.Turn when isFurnishing || isLight || isEffect || zone is { Shape: ZoneShape.Box } => GizmoAction.Turn,
+            GizmoAction.Scale when isFurnishing || isEffect || zone is not null => GizmoAction.Scale,
             _ => GizmoAction.Move,
         };
     }
@@ -134,7 +184,7 @@ internal sealed class GizmoOverlay(Workbench bench, SceneSelection selection, St
             GizmoAction.Scale => ImGuizmoOperation.Scale,
             _ => ImGuizmoOperation.Translate,
         };
-        var mode = selection.AlongWorldAxes && action != GizmoAction.Scale ? ImGuizmoMode.World : ImGuizmoMode.Local;
+        var mode = AlongTheWorld(action) ? ImGuizmoMode.World : ImGuizmoMode.Local;
 
         var (view, projection) = camera;
         var matrix =

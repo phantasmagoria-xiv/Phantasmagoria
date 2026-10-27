@@ -1,4 +1,6 @@
+using System.Collections.Immutable;
 using System.Numerics;
+using Phantasmagoria.Core.Environment;
 using Phantasmagoria.Core.Scenes;
 
 namespace Phantasmagoria.Core.Stages;
@@ -60,10 +62,13 @@ public readonly record struct PlotLand(int Territory, int Plot, Vector2 Middle, 
             .Concat(scene.Zones.Where(item => !land.Holds(item.Placement().Position)).Select(item => item.Id));
     }
 
-    // The yard as it may be shown and shared: what stands off the land is left out, and the old hand-placed anchor with it.
-    public Scene KeptTo(Scene scene)
+    // The yard as it may be shown and shared: what stands off the land is left out.
+    public Scene KeptTo(Scene scene) => OffTheLand(scene).ToList() is { Count: > 0 } off ? off.Aggregate(scene, (kept, id) => kept.Without(id)) : scene;
+
+    // A cue may carry a zone off the land, where it is no more shown than one placed there.
+    public ImmutableList<Zone> KeptTo(ImmutableList<Zone> zones)
     {
-        var off = OffTheLand(scene).ToList();
-        return off.Count == 0 && scene.Reach is null ? scene : off.Aggregate(scene with { Reach = null }, (kept, id) => kept.Without(id));
+        var land = this;
+        return zones.Exists(zone => !land.Holds(zone.Centre)) ? zones.RemoveAll(zone => !land.Holds(zone.Centre)) : zones;
     }
 }

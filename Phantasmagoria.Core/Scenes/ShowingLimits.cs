@@ -1,3 +1,5 @@
+using Phantasmagoria.Core.Effects;
+
 namespace Phantasmagoria.Core.Scenes;
 
 // How much of other people's scenes this computer draws. Kept on this computer and never sent.
@@ -24,6 +26,14 @@ public sealed record ShowingLimits
 
     public bool LightAnimation { get; init; } = true;
 
+    // Shadows cast by a scene's lights, the costliest part of them to draw.
+    public bool Shadows { get; init; } = true;
+
+    // An effect drawn larger or brighter than these is drawn at them. A large, bright effect can fill the view.
+    public float LargestEffects { get; init; } = EffectLook.LargestSize;
+
+    public float BrightestEffects { get; init; } = EffectLook.BrightestTint;
+
     public bool AlsoForMyOwnScenes { get; init; }
 
     public bool ChangesNothing => Tidied() with { AlsoForMyOwnScenes = false } == Everything;
@@ -35,6 +45,8 @@ public sealed record ShowingLimits
         Effects = Math.Clamp(Effects, 0, SceneBudget.Effects),
         Distance = Distance is { } distance && float.IsFinite(distance) ? Math.Clamp(distance, NearestDistance, FarthestDistance) : null,
         LightStrength = float.IsFinite(LightStrength) ? Math.Clamp(LightStrength, DimmestLights, 1f) : 1f,
+        LargestEffects = float.IsFinite(LargestEffects) ? Math.Clamp(LargestEffects, 1f, EffectLook.LargestSize) : EffectLook.LargestSize,
+        BrightestEffects = float.IsFinite(BrightestEffects) ? Math.Clamp(BrightestEffects, 1f, EffectLook.BrightestTint) : EffectLook.BrightestTint,
     };
 }
 

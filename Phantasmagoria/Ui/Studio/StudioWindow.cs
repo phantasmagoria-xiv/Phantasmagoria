@@ -4,10 +4,10 @@ using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
 using Dalamud.Plugin.Services;
-using Phantasmagoria.Core.Lantern;
 using Phantasmagoria.Core.Studio;
-using Phantasmagoria.Ui.Theme;
 using Phantasmagoria.Net;
+using Phantasmagoria.Ui.Studio.Chrome;
+using Phantasmagoria.Ui.Theme;
 using Phantasmagoria.Ui.Widgets;
 
 namespace Phantasmagoria.Ui.Studio;
@@ -26,14 +26,10 @@ internal sealed class StudioWindow : ThemedWindow
     private readonly StatusBar statusBar;
     private readonly SharingControls sharing;
     private readonly LanternLink lantern;
-    private readonly CommandBox commandBox;
     private readonly PanelHost host;
-    private readonly Action openSettings;
-    private readonly Action openPlaybill;
-    private readonly Dictionary<PanelSlot, List<IStudioPanel>> docked = [];
-    private (object? Floating, Workspace Workspace)? dockedFor;
+    private readonly StageNotices notices;
+    private readonly HashSet<IStudioPanel> shownInFront = [];
     private IStudioPanel? tabInFront;
-    private bool escapeHadSomethingSmallerToClose;
     private int drawnInFrame = -1;
 
     public StudioWindow(
@@ -43,10 +39,8 @@ internal sealed class StudioWindow : ThemedWindow
         StatusBar statusBar,
         SharingControls sharing,
         LanternLink lantern,
-        CommandBox commandBox,
         PanelHost host,
-        Action openSettings,
-        Action openPlaybill,
+        StageNotices notices,
         IPluginLog log)
         : base("Phantasmagoria Studio###phantasmagoria-studio", log, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse)
     {
@@ -56,16 +50,17 @@ internal sealed class StudioWindow : ThemedWindow
         this.statusBar = statusBar;
         this.sharing = sharing;
         this.lantern = lantern;
-        this.commandBox = commandBox;
         this.host = host;
-        this.openSettings = openSettings;
-        this.openPlaybill = openPlaybill;
+        this.notices = notices;
         Size = new Vector2(1100f, 720f);
         SizeCondition = ImGuiCond.FirstUseEver;
         SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(720f, 460f) };
-        host.IsStudioOpen = () => IsOpen;
-        bench.ShowPanel = host.BringForward;
     }
+
+    // What was last shown in front: the middle column speaks for the left rail before the lower pane and the left column do.
+    public ShellHandover Handover => new(
+        (InFrontIn(PanelSlot.Centre) ?? InFrontIn(PanelSlot.Below) ?? InFrontIn(PanelSlot.Left))?.Title,
+        InFrontIn(PanelSlot.Right)?.Title);
 
     public bool HasFocus => IsOpen && (IsFocused || host.AFloatingPanelHasFocus);
 
@@ -74,23 +69,22 @@ internal sealed class StudioWindow : ThemedWindow
     // Where the middle of the window last was, for what should open over it.
     public Vector2? Centre { get; private set; }
 
-    // Esc stops the placing, closes a menu or the command box, or leaves a text box first; only then does it close the studio.
-    // What Esc closed is already gone in the frame it is pressed, so the frame before is remembered.
-    public override void Update()
-    {
-        var somethingSmaller = ImGui.GetIO().WantTextInput || Kit.APopupIsOpen;
-        RespectCloseHotkey = !bench.Placement.HoldsEscape && !commandBox.IsOpen && !somethingSmaller && !escapeHadSomethingSmallerToClose;
-        escapeHadSomethingSmallerToClose = somethingSmaller;
-    }
+    // The middle of its lower edge, for what is hung under it.
+    public Vector2 Foot { get; private set; }
+
+    // Whether Esc has something smaller than the window to close first. Set by whoever keeps the Studio's keys.
+    public Func<bool> SomethingSmallerTakesEscape { get; set; } = () => false;
+
+    public override void Update() => RespectCloseHotkey = !SomethingSmallerTakesEscape();
 
     protected override void DrawContents()
     {
         drawnInFrame = ImGui.GetFrameCount();
         Centre = ImGui.GetWindowPos() + ImGui.GetWindowSize() / 2f;
+        Foot = ImGui.GetWindowPos() + ImGui.GetWindowSize() * new Vector2(0.5f, 1f);
         titleBar.Draw();
         toolRow.Draw();
         sharing.DrawMenu();
-        DrawPlacingBanner();
         AnnouncementBanner.Draw(lantern);
         ImGui.Separator();
 
@@ -109,48 +103,6 @@ internal sealed class StudioWindow : ThemedWindow
         }
     }
 
-    private void DrawPlacingBanner()
-    {
-        var placement = bench.Placement;
-        if (!placement.IsArmed)
-        {
-            return;
-        }
-
-        var padding = ImGui.GetStyle().FramePadding;
-        var corner = ImGui.GetCursorScreenPos();
-        var size = new Vector2(ImGui.GetContentRegionAvail().X, ImGui.GetFrameHeight() + padding.Y * 2f);
-        var canvas = ImGui.GetWindowDrawList();
-        var rounding = Kit.Scaled(4f);
-        canvas.AddRectFilled(corner, corner + size, Palette.Packed(Palette.Faded(Palette.Accent, 0.18f)), rounding);
-        canvas.AddRect(corner, corner + size, Palette.Packed(Palette.Accent), rounding);
-
-        var stopWidth = Kit.ButtonWidth("Stop");
-        var what = $"Placing {placement.Label}: click in the world to place one";
-        ImGui.SetCursorScreenPos(corner + padding);
-        ImGui.AlignTextToFramePadding();
-        Kit.Icon(FontAwesomeIcon.HandPointer, Palette.Accent);
-        ImGui.SameLine();
-        var room = ImGui.GetContentRegionAvail().X - stopWidth - padding.X * 2f;
-        ImGui.TextUnformatted(Kit.Fitted(what, room));
-        ImGui.SameLine();
-        var left = ImGui.GetContentRegionAvail().X - stopWidth - padding.X - ImGui.GetStyle().ItemSpacing.X;
-        if (left >= ImGui.CalcTextSize(PlacementTool.HowToStop).X)
-        {
-            Kit.Muted(PlacementTool.HowToStop);
-            ImGui.SameLine();
-        }
-
-        ImGui.SetCursorScreenPos(new Vector2(corner.X + size.X - stopWidth - padding.X, corner.Y + padding.Y));
-        if (Kit.Button("Stop", PlacementTool.HowToStop))
-        {
-            bench.StopPlacing();
-        }
-
-        ImGui.SetCursorScreenPos(new Vector2(corner.X, corner.Y + size.Y));
-        ImGui.Dummy(new Vector2(size.X, 0f));
-    }
-
     private void DrawBody(Vector2 body)
     {
         using var area = ImRaii.Child("body", body, false, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse);
@@ -159,25 +111,16 @@ internal sealed class StudioWindow : ThemedWindow
             return;
         }
 
-        if (bench.Stage is null)
+        if (notices.Draw())
         {
-            Kit.EmptyState(
-                FontAwesomeIcon.DoorOpen,
-                "Not in a house",
-                "You can only build scenes inside a house or in its yard. Go into a house or onto its plot and the Studio opens that scene.");
             return;
         }
 
-        if (bench.ClosedStage is { } closed)
-        {
-            DrawClosed(closed);
-            return;
-        }
-
-        var (left, centre, below, right) = (Docked(PanelSlot.Left), Docked(PanelSlot.Centre), Docked(PanelSlot.Below), Docked(PanelSlot.Right));
+        shownInFront.Clear();
+        var (left, centre, below, right) = (host.Docked(PanelSlot.Left), host.Docked(PanelSlot.Centre), host.Docked(PanelSlot.Below), host.Docked(PanelSlot.Right));
         if (left.Count + centre.Count + below.Count + right.Count == 0)
         {
-            Kit.EmptyState(FontAwesomeIcon.WindowRestore, "Every panel is floating", "To put a panel back here, close its window or use the button in its title bar.");
+            StageNotices.DrawEveryPanelIsFloating();
             return;
         }
 
@@ -230,31 +173,6 @@ internal sealed class StudioWindow : ThemedWindow
 
             ImGui.SameLine();
             DrawPane("right", right, new Vector2(rightWidth, body.Y), spacing);
-        }
-    }
-
-    // A guest is shown nothing of how a venue is staged: one notice, and the two windows that are theirs.
-    private void DrawClosed(SharedStage closed)
-    {
-        var notice = StudioAccess.ClosedNotice(closed);
-        var available = ImGui.GetContentRegionAvail();
-        var buttons = Kit.IconTextButtonWidth(FontAwesomeIcon.TicketAlt, "Open the Playbill") + ImGui.GetStyle().ItemSpacing.X + Kit.IconTextButtonWidth(FontAwesomeIcon.Cog, "Open Settings");
-        var noticeWidth = MathF.Min(ImGui.CalcTextSize(notice).X, available.X);
-        ImGui.SetCursorPos(new Vector2(MathF.Max((available.X - noticeWidth) / 2f, 0f), MathF.Max(available.Y * 0.4f - ImGui.GetFrameHeight(), 0f)));
-        ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + noticeWidth);
-        ImGui.TextUnformatted(notice);
-        ImGui.PopTextWrapPos();
-        ImGui.Spacing();
-        ImGui.SetCursorPosX(MathF.Max((available.X - buttons) / 2f, 0f));
-        if (Kit.IconTextButton(FontAwesomeIcon.TicketAlt, "Open the Playbill", "What this venue shows you."))
-        {
-            openPlaybill();
-        }
-
-        ImGui.SameLine();
-        if (Kit.IconTextButton(FontAwesomeIcon.Cog, "Open Settings", null))
-        {
-            openSettings();
         }
     }
 
@@ -342,6 +260,7 @@ internal sealed class StudioWindow : ThemedWindow
             host.Float(panel);
         }
 
+        shownInFront.Add(panel);
         DrawContentsOf(panel);
     }
 
@@ -375,6 +294,7 @@ internal sealed class StudioWindow : ThemedWindow
             if (tab)
             {
                 tabInFront = panel;
+                shownInFront.Add(panel);
                 DrawContentsOf(panel);
             }
         }
@@ -402,43 +322,5 @@ internal sealed class StudioWindow : ThemedWindow
         }
     }
 
-    // A panel the workspaces do not name and no panel holds, as one added later would be, docks in Build where its own home says.
-    private List<IStudioPanel> Docked(PanelSlot slot)
-    {
-        var layout = bench.Layouts.Layout;
-        if (dockedFor is not { } known || !ReferenceEquals(known.Floating, layout.Floating) || known.Workspace != layout.Workspace)
-        {
-            dockedFor = (layout.Floating, layout.Workspace);
-            var arrangement = layout.Arrangement;
-            foreach (var place in Enum.GetValues<PanelSlot>())
-            {
-                docked[place] = [];
-            }
-
-            foreach (var title in arrangement.Panels)
-            {
-                if (host.Panels.FirstOrDefault(panel => panel.Title == title) is { } panel && !host.IsFloating(panel))
-                {
-                    docked[arrangement.SlotOf(title)!.Value].Add(panel);
-                }
-            }
-
-            if (layout.Workspace == Workspace.Build)
-            {
-                foreach (var panel in host.Panels.Where(panel => !host.IsFloating(panel) && !host.IsHeld(panel) && Workspaces.NearestShowing(panel.Title, Workspace.Build) is null))
-                {
-                    docked[SlotFor(panel.Home)].Add(panel);
-                }
-            }
-        }
-
-        return docked[slot];
-    }
-
-    private static PanelSlot SlotFor(PanelHome home) => home switch
-    {
-        PanelHome.Left => PanelSlot.Left,
-        PanelHome.Right => PanelSlot.Right,
-        _ => PanelSlot.Centre,
-    };
+    private IStudioPanel? InFrontIn(PanelSlot slot) => host.Docked(slot).FirstOrDefault(shownInFront.Contains);
 }

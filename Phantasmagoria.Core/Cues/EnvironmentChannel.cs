@@ -48,6 +48,16 @@ public enum EnvironmentChannel
     WindDirection = 40,
     WindAngle = 41,
     WindSpeed = 42,
+    GradeHue = 43,
+    GradeSaturation = 44,
+    GradeBrightness = 45,
+    GradeContrast = 46,
+    GradeTint = 47,
+    GradeTintStrength = 48,
+    GradeSepia = 49,
+    GradeMonochrome = 50,
+    GradeCrush = 51,
+    GradeGain = 52,
 }
 
 // The game's own environment as last seen, which a cue starts from where the tableau leaves a group alone.
@@ -70,7 +80,8 @@ public static class EnvironmentChannels
             or EnvironmentChannel.CloudPrimaryColor
             or EnvironmentChannel.CloudSecondaryColor
             or EnvironmentChannel.RainColor
-            or EnvironmentChannel.ParticleColor => CueValueKind.Colour,
+            or EnvironmentChannel.ParticleColor
+            or EnvironmentChannel.GradeTint => CueValueKind.Colour,
         EnvironmentChannel.SkyTexture
             or EnvironmentChannel.Weather
             or EnvironmentChannel.CloudTexture
@@ -84,9 +95,34 @@ public static class EnvironmentChannels
         or EnvironmentChannel.Sunlight
         or EnvironmentChannel.Moonlight
         or EnvironmentChannel.CloudPrimaryColor
-        or EnvironmentChannel.CloudSecondaryColor;
+        or EnvironmentChannel.CloudSecondaryColor
+        or EnvironmentChannel.GradeTint;
 
     public static bool IsTimeOrWeather(EnvironmentChannel channel) => channel is EnvironmentChannel.DayTime or EnvironmentChannel.Weather;
+
+    // The part of a look a channel belongs to, so the channels a look already sets can be told.
+    public static LookParts PartOf(EnvironmentChannel channel) => channel switch
+    {
+        >= EnvironmentChannel.FogColor and <= EnvironmentChannel.FogOpacity => LookParts.Fog,
+        EnvironmentChannel.AmbientColor or EnvironmentChannel.AmbientSaturation => LookParts.Ambient,
+        EnvironmentChannel.SkyTexture => LookParts.Sky,
+        EnvironmentChannel.DayTime => LookParts.Time,
+        EnvironmentChannel.Weather => LookParts.Weather,
+        EnvironmentChannel.Sunlight or EnvironmentChannel.Moonlight => LookParts.Sun,
+        >= EnvironmentChannel.ConstellationIntensity and <= EnvironmentChannel.MoonBrightness => LookParts.Stars,
+        >= EnvironmentChannel.CloudPrimaryColor and <= EnvironmentChannel.CloudSideTexture => LookParts.Clouds,
+        >= EnvironmentChannel.Raindrops and <= EnvironmentChannel.RainColor => LookParts.Rain,
+        >= EnvironmentChannel.ParticleIntensity and <= EnvironmentChannel.ParticleTexture => LookParts.Particles,
+        >= EnvironmentChannel.WindDirection and <= EnvironmentChannel.WindSpeed => LookParts.Wind,
+        >= EnvironmentChannel.GradeHue and <= EnvironmentChannel.GradeGain => LookParts.Grade,
+        _ => LookParts.None,
+    };
+
+    public static IReadOnlyList<EnvironmentChannel> SetBy(EnvironmentOverride look)
+    {
+        var parts = StagedLook.PartsOf(look);
+        return [.. All.Where(channel => (parts & PartOf(channel)) != LookParts.None)];
+    }
 
     // Nothing is read for a sky or weather the tableau does not set: the game's own then stands.
     public static CueValue? Read(EnvironmentOverride look, RealEnvironment real, EnvironmentChannel channel)
@@ -99,6 +135,7 @@ public static class EnvironmentChannels
         var rain = look.Rain ?? real.Look.Rain;
         var particles = look.Particles ?? real.Look.Particles;
         var wind = look.Wind ?? real.Look.Wind;
+        var grade = look.Grade ?? real.Look.Grade;
 
         return channel switch
         {
@@ -144,6 +181,16 @@ public static class EnvironmentChannels
             EnvironmentChannel.WindDirection => CueValue.Number(wind.Direction),
             EnvironmentChannel.WindAngle => CueValue.Number(wind.Angle),
             EnvironmentChannel.WindSpeed => CueValue.Number(wind.Speed),
+            EnvironmentChannel.GradeHue => CueValue.Number(grade.Hue),
+            EnvironmentChannel.GradeSaturation => CueValue.Number(grade.Saturation),
+            EnvironmentChannel.GradeBrightness => CueValue.Number(grade.Brightness),
+            EnvironmentChannel.GradeContrast => CueValue.Number(grade.Contrast),
+            EnvironmentChannel.GradeTint => CueValue.Colour(grade.TintColor),
+            EnvironmentChannel.GradeTintStrength => CueValue.Number(grade.TintStrength),
+            EnvironmentChannel.GradeSepia => CueValue.Number(grade.Sepia),
+            EnvironmentChannel.GradeMonochrome => CueValue.Number(grade.Monochrome),
+            EnvironmentChannel.GradeCrush => CueValue.Number(grade.Crush),
+            EnvironmentChannel.GradeGain => CueValue.Number(grade.Gain),
             _ => null,
         };
     }
@@ -159,6 +206,7 @@ public static class EnvironmentChannels
         var rain = look.Rain ?? real.Look.Rain;
         var particles = look.Particles ?? real.Look.Particles;
         var wind = look.Wind ?? real.Look.Wind;
+        var grade = look.Grade ?? real.Look.Grade;
         var number = value.AsNumber;
         var colour = value.Amount;
         var opaque = value.AsOpaqueColour;
@@ -207,6 +255,16 @@ public static class EnvironmentChannels
             EnvironmentChannel.WindDirection => look with { Wind = wind with { Direction = number } },
             EnvironmentChannel.WindAngle => look with { Wind = wind with { Angle = number } },
             EnvironmentChannel.WindSpeed => look with { Wind = wind with { Speed = number } },
+            EnvironmentChannel.GradeHue => look with { Grade = grade with { Hue = number } },
+            EnvironmentChannel.GradeSaturation => look with { Grade = grade with { Saturation = number } },
+            EnvironmentChannel.GradeBrightness => look with { Grade = grade with { Brightness = number } },
+            EnvironmentChannel.GradeContrast => look with { Grade = grade with { Contrast = number } },
+            EnvironmentChannel.GradeTint => look with { Grade = grade with { TintColor = opaque } },
+            EnvironmentChannel.GradeTintStrength => look with { Grade = grade with { TintStrength = number } },
+            EnvironmentChannel.GradeSepia => look with { Grade = grade with { Sepia = number } },
+            EnvironmentChannel.GradeMonochrome => look with { Grade = grade with { Monochrome = number } },
+            EnvironmentChannel.GradeCrush => look with { Grade = grade with { Crush = number } },
+            EnvironmentChannel.GradeGain => look with { Grade = grade with { Gain = number } },
             _ => look,
         };
     }

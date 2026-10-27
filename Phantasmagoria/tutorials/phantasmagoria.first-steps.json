@@ -1,0 +1,51 @@
+{
+  "id": "phantasmagoria.first-steps",
+  "title": "First steps",
+  "plugin": "Phantasmagoria",
+  "order": 1,
+  "description": "Where Settings is, how to link this device, how to hide everything at once, and the way to the Studio.",
+  "steps": [
+    {
+      "title": "Open Settings",
+      "body": "Type /phantasm settings in chat. Your account and your choices live in this window.",
+      "target": { "kind": "window", "window": "###phantasmagoria-settings" },
+      "advance": { "on": "windowOpens" }
+    },
+    {
+      "title": "The Lantern tab",
+      "body": "Lantern is the Phantasmagoria server. It sends a venue's scene to its guests. Click the Lantern tab.",
+      "target": { "kind": "tab", "window": "###phantasmagoria-settings", "bar": "pages", "tab": "Lantern" },
+      "advance": { "on": "tabSelected" }
+    },
+    {
+      "title": "Link this device",
+      "body": "Link this device opens the Phantasmagoria website in your browser. You sign in there and press Link. You never type a password into the game.",
+      // Kit's buttons are marked by their labels, so the button is found exactly while it is on the page.
+      "target": { "kind": "mark", "mark": "Link this device", "window": "###phantasmagoria-settings", "child": "page-Lantern" },
+      "ifMissing": "This device is linked already, so this page shows your account instead. Press Next."
+    },
+    {
+      "title": "The Safety tab",
+      "body": "This is where you choose what a venue may change for you. Click the Safety tab.",
+      "target": { "kind": "tab", "window": "###phantasmagoria-settings", "bar": "pages", "tab": "Safety" },
+      "advance": { "on": "tabSelected" }
+    },
+    {
+      "title": "Hide everything",
+      "body": "Hide everything now turns off everything Phantasmagoria shows you, at once. /phantasm off does the same from chat, and /phantasm on allows scenes again. You don't need to press it now.",
+      "target": { "kind": "mark", "mark": "Hide everything now", "window": "###phantasmagoria-settings", "child": "page-Safety" },
+      "ifMissing": "Scenes are off just now, so the button on this page reads Allow scenes again."
+    },
+    {
+      "title": "Setup",
+      "body": "Run setup again walks you through linking this device, adding your character and choosing what venues may show you. /phantasm setup opens it too.",
+      "target": { "kind": "mark", "mark": "Run setup again", "window": "###phantasmagoria-settings" }
+    },
+    {
+      "title": "The Studio",
+      "body": "The Studio is where hosts change how a house or yard looks. Anyone can try it in a house. Only you see what you build until the house is a registered venue and you publish. Click Open the Studio to finish, or press Done.",
+      "target": { "kind": "mark", "mark": "Open the Studio", "window": "###phantasmagoria-settings" },
+      "advance": { "on": "click" }
+    }
+  ]
+}

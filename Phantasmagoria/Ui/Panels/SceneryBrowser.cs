@@ -88,8 +88,7 @@ internal sealed class SceneryBrowser : IStudioPanel, IPlaceableSource
 
     private void DrawFilters()
     {
-        var zoneWidth = Kit.Scaled(190f);
-        ImGui.SetNextItemWidth(zoneWidth);
+        ImGui.SetNextItemWidth(Kit.Room(Kit.Scaled(190f)));
         using (var combo = ImRaii.Combo("##zone", zone ?? "Every zone", ImGuiComboFlags.HeightLarge))
         {
             if (combo)
@@ -109,8 +108,8 @@ internal sealed class SceneryBrowser : IStudioPanel, IPlaceableSource
             }
         }
 
-        ImGui.SameLine();
-        ImGui.SetNextItemWidth(Kit.Scaled(150f));
+        Kit.NextInRow(Kit.Scaled(150f));
+        ImGui.SetNextItemWidth(Kit.Room(Kit.Scaled(150f)));
         var sizeIndex = (int)size;
         if (ImGui.Combo("##size", ref sizeIndex, SizeNames, SizeNames.Length))
         {
@@ -122,8 +121,10 @@ internal sealed class SceneryBrowser : IStudioPanel, IPlaceableSource
             Kit.Tip($"Measuring: {catalogue.Measured:P0}. Unmeasured models aren't listed.");
         }
 
-        ImGui.SameLine();
-        Kit.Search("##scenery-search", "Search by name, such as rock, tree or lamp", ref search, ImGui.GetContentRegionAvail().X - Kit.Scaled(110f));
+        var count = found.Length >= MostListed ? $"{MostListed}+ found" : $"{found.Length} found";
+        var countWidth = ImGui.CalcTextSize(count).X + ImGui.GetStyle().ItemSpacing.X;
+        Kit.NextInRow(Kit.Scaled(160f) + countWidth);
+        Kit.Search("##scenery-search", "Search: rock, tree, lamp", ref search, ImGui.GetContentRegionAvail().X - countWidth);
         var measured = size == ScenerySize.Any ? 0 : (int)(catalogue.Measured * 50);
         var asked = (search.Trim(), zone, size, measured, catalogue.IsReady);
         if (asked != searched)
@@ -134,7 +135,7 @@ internal sealed class SceneryBrowser : IStudioPanel, IPlaceableSource
 
         ImGui.SameLine();
         ImGui.AlignTextToFramePadding();
-        Kit.Muted(found.Length >= MostListed ? $"{MostListed}+ found" : $"{found.Length} found");
+        ImGui.TextColored(Palette.Muted, count);
         Kit.Tip($"{catalogue.All.Count} models from {catalogue.Zones.Count} zones");
     }
 
@@ -186,7 +187,7 @@ internal sealed class SceneryBrowser : IStudioPanel, IPlaceableSource
             return;
         }
 
-        ImGui.TextUnformatted(chosen.Name);
+        ImGui.TextWrapped(chosen.Name);
         Kit.Muted(chosen.Zone);
         if (catalogue.SizeOf(chosen.Path) is { } size)
         {

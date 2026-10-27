@@ -30,8 +30,9 @@ internal sealed class ZonesPanel(Workbench bench) : IStudioPanel, IPlaceableSour
             bench.AddZoneAtMyFeet();
         }
 
-        ImGui.SameLine();
-        if (Kit.IconTextButton(FontAwesomeIcon.MousePointer, "Place in the world", "Click in the world to put a zone there.", whyNot))
+        Kit.NextInRow(Kit.IconTextButtonWidth(FontAwesomeIcon.MousePointer, "Place in the world"));
+        if (Kit.IconTextButton(FontAwesomeIcon.MousePointer, "Place in the world"
+, null, whyNot))
         {
             bench.PlaceAZone();
         }

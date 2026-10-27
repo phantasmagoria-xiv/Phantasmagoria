@@ -1,3 +1,4 @@
+using Phantasmagoria.Core.Effects;
 using Phantasmagoria.Core.Environment;
 using Phantasmagoria.Core.Scenes;
 using Phantasmagoria.Core.Studio;
@@ -5,7 +6,11 @@ using Phantasmagoria.Net;
 
 namespace Phantasmagoria.Ui.Studio;
 
-internal sealed record StudioAction(string Title, string Kind, Action Run, string? Shortcut = null, string? WhyNot = null);
+// Also holds words the action should be found by that its title does not say.
+internal sealed record StudioAction(string Title, string Kind, Action Run, string? Shortcut = null, string? WhyNot = null, string? Also = null)
+{
+    public string Searched => Also is null ? Title : $"{Title} {Also}";
+}
 
 // Everything the command box can do, gathered afresh each time it opens.
 internal sealed class StudioCommands(
@@ -19,7 +24,8 @@ internal sealed class StudioCommands(
     IReadOnlyList<IStudioPanel> panels,
     Action openSettings,
     Action openPlaybill,
-    Action openSetup)
+    Action openSetup,
+    Action openTutorials)
 {
     public IReadOnlyList<StudioAction> All()
     {
@@ -30,6 +36,7 @@ internal sealed class StudioCommands(
         }
 
         all.AddRange(Edits());
+        all.AddRange(EffectLooks());
         all.AddRange(Show());
         all.AddRange(Looks());
         all.AddRange(Snapshots());
@@ -46,9 +53,35 @@ internal sealed class StudioCommands(
             yield return new StudioAction($"Workspace: {arrangement.Name}", "workspace", () => bench.Show(arrangement.Workspace), Shortcuts.LabelOf(Shortcuts.For(arrangement.Workspace)));
         }
 
+        yield return new StudioAction(
+            bench.Layouts.Layout.ShellInView == Shell.World ? "Layout: classic window" : "Layout: World-first (preview)",
+            "layout",
+            bench.SwapLayout,
+            Shortcuts.LabelOf(StudioCommand.SwapLayout),
+            Also: "minified compact overlay window");
+        if (bench.Layouts.Layout.ShellInView == Shell.World)
+        {
+            yield return new StudioAction(
+                bench.IsFocused ? "Focus: show the controls" : "Focus: hide the controls",
+                "layout",
+                bench.FocusOrNot,
+                Shortcuts.LabelOf(StudioCommand.Focus),
+                Also: "hide shell clear screen zen");
+        }
+
+        if (bench.Layouts.Layout.InTheWorld.HasMovedPieces)
+        {
+            yield return new StudioAction(
+                "Layout: put everything back",
+                "layout",
+                () => bench.Layouts.Change(layout => layout.WithWorld(layout.InTheWorld.WithEverythingBack())),
+                Also: "pieces positions reset home dock capsule");
+        }
+
         yield return new StudioAction("Open Settings", "window", openSettings);
         yield return new StudioAction("Open the Playbill", "window", openPlaybill);
         yield return new StudioAction("Open Setup", "window", openSetup);
+        yield return new StudioAction("Open the tutorials", "window", openTutorials, Also: "help show me around guide tour learn how");
         yield return realWorld.ScenesAreHeldBack
             ? new StudioAction("Allow scenes again", "safety", realWorld.AllowScenesAgain)
             : new StudioAction("Hide everything", "safety", realWorld.Restore);
@@ -87,11 +120,30 @@ internal sealed class StudioCommands(
         yield return new StudioAction("Align the selection on Z", "arrange", () => bench.AlignSelection(AlignAxis.Z), WhyNot: fewerThanTwo);
         yield return new StudioAction("Distribute the selection evenly", "arrange", bench.DistributeSelection, WhyNot: fewerThanThree);
         yield return new StudioAction("Drop the selection to the floor", "arrange", bench.DropSelection, WhyNot: nothing);
+        yield return new StudioAction("Frame the selection", "camera", bench.FrameSelection, Shortcuts.LabelOf(StudioCommand.FrameSelection), bench.WhyNoFraming);
         yield return new StudioAction(
             bench.Layouts.Layout.Snapping.IsOn ? "Turn snapping off" : "Turn snapping on",
             "arrange",
             () => bench.Layouts.Change(layout => layout with { Snapping = layout.Snapping with { IsOn = !layout.Snapping.IsOn } }));
     }
+
+    private IEnumerable<StudioAction> EffectLooks()
+    {
+        var chosen = bench.Scene.EffectsOf(bench.Selection.All.ToHashSet());
+        var none = chosen is null ? "Select an effect first." : null;
+        foreach (var preset in EffectLookPreset.All)
+        {
+            yield return new StudioAction($"Tint selected effects: {preset.Name}", "effect look", () => bench.Apply(scene => scene.Relooked(SelectedEffects(), preset.On)), WhyNot: none);
+        }
+
+        yield return new StudioAction(
+            "Reset effect look",
+            "effect look",
+            () => bench.Apply(scene => scene.Relooked(SelectedEffects(), _ => EffectLook.Plain)),
+            WhyNot: none ?? (chosen!.AnyHasALook ? null : "Already plain."));
+    }
+
+    private HashSet<Guid> SelectedEffects() => bench.Scene.Effects.Where(effect => bench.Selection.All.Contains(effect.Id)).Select(effect => effect.Id).ToHashSet();
 
     private IEnumerable<StudioAction> Show()
     {
@@ -148,7 +200,7 @@ internal sealed class StudioCommands(
     private IEnumerable<StudioAction> Placeables() =>
         panels.OfType<IPlaceableSource>()
             .OrderBy(source => source.Noun == "furnishing" || source.Noun == "effect")
-            .SelectMany(source => source.Placeables.Select(placeable => new StudioAction($"Place {placeable.Name}", source.Noun, placeable.Arm)));
+            .SelectMany(source => source.Placeables.Select(placeable => new StudioAction($"Place {placeable.Name}", placeable.Kind ?? source.Noun, placeable.Arm)));
 
     private static string KindOf(OutlineKind kind) => kind switch
     {

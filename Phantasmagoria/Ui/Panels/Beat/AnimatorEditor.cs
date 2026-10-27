@@ -241,7 +241,7 @@ internal sealed class AnimatorEditor(Workbench bench, ClubKit club)
         {
             Kit.Notice(
                 FontAwesomeIcon.ExclamationTriangle,
-                "This is flashing. Only guests who allow flashing see it as you made it. Everyone else sees a softened version. The flash limiter keeps it to a safe rate for everyone.",
+                "Flashing: guests who don't allow it see it softened.",
                 Palette.Caution);
         }
     }

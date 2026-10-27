@@ -2,20 +2,18 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Windowing;
 using Dalamud.Plugin.Services;
+using Phantasmagoria.Ui.Theme;
 
 namespace Phantasmagoria.Ui;
 
-// What changed in each version. It opens by itself once after an update and stays away once closed.
-internal sealed class ReleaseNotesWindow : Window
+// What changed in each version. It opens by itself once after an update and stays away once closed. Settings can bring it back.
+internal sealed class ReleaseNotesWindow : ThemedWindow
 {
-    private static readonly Vector4 Highlight = new(0.45f, 0.85f, 0.95f, 1f);
-    private static readonly Vector4 Important = new(1f, 0.45f, 0.4f, 1f);
-
     private readonly string seenPath;
     private readonly IPluginLog log;
 
     public ReleaseNotesWindow(string seenPath, IPluginLog log)
-        : base("Phantasmagoria — release notes###phantasmagoria-release-notes")
+        : base("Phantasmagoria — release notes###phantasmagoria-release-notes", log)
     {
         this.seenPath = seenPath;
         this.log = log;
@@ -37,7 +35,7 @@ internal sealed class ReleaseNotesWindow : Window
         }
     }
 
-    public override void Draw()
+    protected override void DrawContents()
     {
         foreach (var release in ReleaseNotes.All)
         {
@@ -58,7 +56,7 @@ internal sealed class ReleaseNotesWindow : Window
                 }
                 else
                 {
-                    ImGui.PushStyleColor(ImGuiCol.Text, note.Kind == NoteKind.Important ? Important : Highlight);
+                    ImGui.PushStyleColor(ImGuiCol.Text, note.Kind == NoteKind.Important ? Palette.Bad : Palette.Accent);
                     ImGui.TextWrapped(note.Text);
                     ImGui.PopStyleColor();
                 }

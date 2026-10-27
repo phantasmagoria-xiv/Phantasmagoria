@@ -1,0 +1,134 @@
+{
+  "id": "phantasmagoria.effects",
+  "title": "Effects",
+  "plugin": "Phantasmagoria",
+  "order": 5,
+  "description": "Find one of the game's effects, place it, change how it looks and choose when it plays.",
+  "steps": [
+    {
+      "title": "Open the Studio",
+      "body": "Type /phantasm studio in chat, or press Open the Studio in Settings. The Studio works in a house or its yard.",
+      "target": {
+        "kind": "mark",
+        "mark": "Build"
+      },
+      "ifMissing": "The Studio isn't open. Type /phantasm studio in chat. It opens when you're in a house or its yard.",
+      "advance": {
+        "on": "found"
+      }
+    },
+    {
+      "title": "The Effects shelf",
+      "body": "Open the Library and click Effects under Atmosphere. The list at the top chooses favourites, recent ones or a kind of effect. Search effects finds one by name.",
+      "target": {
+        "kind": "window",
+        "window": "##phantasmagoria-drawer-Library",
+        "or": {
+          "kind": "window",
+          "window": "###phantasmagoria-studio",
+          "child": "contents-Library",
+          "or": {
+            "kind": "window",
+            "window": "###phantasmagoria-panel-Library",
+            "or": {
+              "kind": "mark",
+              "mark": "Library",
+              "note": "The Library panel is closed. Click this icon to open it."
+            }
+          }
+        }
+      },
+      "ifMissing": "The Library panel isn't on screen. Click Build at the top of the Studio. In the world-first layout, then click the panel's icon on the left edge of the screen."
+    },
+    {
+      "title": "Place it",
+      "body": "Click an effect to pick it up, then click in the world. Add at my feet puts it where you stand.",
+      "target": {
+        "kind": "window",
+        "window": "##phantasmagoria-drawer-Library",
+        "or": {
+          "kind": "window",
+          "window": "###phantasmagoria-studio",
+          "child": "contents-Library",
+          "or": {
+            "kind": "window",
+            "window": "###phantasmagoria-panel-Library",
+            "or": {
+              "kind": "mark",
+              "mark": "Library",
+              "note": "The Library panel is closed. Click this icon to open it."
+            }
+          }
+        }
+      },
+      "ifMissing": "The Library panel isn't on screen. Click Build at the top of the Studio. In the world-first layout, then click the panel's icon on the left edge of the screen."
+    },
+    {
+      "title": "How it looks",
+      "body": "Select the effect. Under Effect, the Inspector has Presets, Opacity, Speed, Tint, Brightness, Size and Turn. Back to the game's look undoes them all.",
+      "target": {
+        "kind": "window",
+        "window": "##phantasmagoria-drawer-Inspector",
+        "or": {
+          "kind": "window",
+          "window": "###phantasmagoria-studio",
+          "child": "contents-Inspector",
+          "or": {
+            "kind": "window",
+            "window": "###phantasmagoria-panel-Inspector",
+            "or": {
+              "kind": "mark",
+              "mark": "Inspector",
+              "note": "The Inspector panel is closed. Click this icon to open it.",
+              "or": {
+                "kind": "tab",
+                "window": "###phantasmagoria-studio",
+                "tab": "Inspector",
+                "note": "The Inspector panel is behind this tab. Click the tab to bring it forward."
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "The Inspector panel isn't on screen. Click Build at the top of the Studio. In the world-first layout, then click the panel's icon on the right edge of the screen."
+    },
+    {
+      "title": "When it plays",
+      "body": "Plays is Loop, Once or On cue. On cue is for a show: the effect waits for its cue.",
+      "target": {
+        "kind": "window",
+        "window": "##phantasmagoria-drawer-Inspector",
+        "or": {
+          "kind": "window",
+          "window": "###phantasmagoria-studio",
+          "child": "contents-Inspector",
+          "or": {
+            "kind": "window",
+            "window": "###phantasmagoria-panel-Inspector",
+            "or": {
+              "kind": "mark",
+              "mark": "Inspector",
+              "note": "The Inspector panel is closed. Click this icon to open it.",
+              "or": {
+                "kind": "tab",
+                "window": "###phantasmagoria-studio",
+                "tab": "Inspector",
+                "note": "The Inspector panel is behind this tab. Click the tab to bring it forward."
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "The Inspector panel isn't on screen. Click Build at the top of the Studio. In the world-first layout, then click the panel's icon on the right edge of the screen."
+    },
+    {
+      "title": "Scale it",
+      "body": "The Scale handle sizes an effect in the world, the same way it scales a furnishing.",
+      "target": {
+        "kind": "mark",
+        "mark": "Scale handle"
+      },
+      "ifMissing": "The handle tools are hidden in the Perform workspace. Click Build to see them."
+    }
+  ]
+}

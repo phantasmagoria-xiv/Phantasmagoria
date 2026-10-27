@@ -23,7 +23,8 @@ public static class EnvironmentBlend
             target.Clouds is { } clouds ? Mix(real.Clouds, clouds, weight, switched) : real.Clouds,
             target.Rain is { } rain ? Mix(real.Rain, rain, weight) : real.Rain,
             target.Particles is { } particles ? Mix(real.Particles, particles, weight, switched) : real.Particles,
-            target.Wind is { } wind ? Mix(real.Wind, wind, weight) : real.Wind);
+            target.Wind is { } wind ? Mix(real.Wind, wind, weight) : real.Wind,
+            target.Grade is { } grade ? GradeLook.Mix(real.Grade, grade, weight) : real.Grade);
     }
 
     // From the game's own toward a look staged at full strength, in the parts something has spoken for and no others.
@@ -42,12 +43,18 @@ public static class EnvironmentBlend
             Speaks(LookParts.Clouds) ? Mix(real.Clouds, staged.Clouds, weight, switched) : real.Clouds,
             Speaks(LookParts.Rain) ? Mix(real.Rain, staged.Rain, weight) : real.Rain,
             Speaks(LookParts.Particles) ? Mix(real.Particles, staged.Particles, weight, switched) : real.Particles,
-            Speaks(LookParts.Wind) ? Mix(real.Wind, staged.Wind, weight) : real.Wind);
+            Speaks(LookParts.Wind) ? Mix(real.Wind, staged.Wind, weight) : real.Wind,
+            Speaks(LookParts.Grade) ? GradeLook.Mix(real.Grade, staged.Grade, weight) : real.Grade);
     }
 
     public static T Switch<T>(T real, T? target, float weight)
         where T : struct =>
         target is { } chosen && weight >= SwitchPoint ? chosen : real;
+
+    // What cannot be mixed at all is taken from halfway in, and nothing of it before. Null is the game's own.
+    public static T? Take<T>(T? target, float weight)
+        where T : class =>
+        weight >= SwitchPoint ? target : null;
 
     private static FogLook Mix(FogLook from, FogLook to, float weight) => new(
         Vector4.Lerp(from.Color, to.Color, weight),

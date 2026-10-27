@@ -29,6 +29,9 @@ internal sealed class SceneSelection
 
     public bool IsSeveral => chosen.Count > 1;
 
+    // While held, nothing changes what is selected: a placing preview runs the panels' own adding, which selects what it adds.
+    public bool IsHeld { get; set; }
+
     // Counts every change of selection, so one drag of a selection is one undo step and the next selection's is another.
     public int Changes { get; private set; }
 
@@ -67,10 +70,12 @@ internal sealed class SceneSelection
 
     public bool GizmoShown { get; set; } = true;
 
+    public void Handle(GizmoAction action) => (GizmoShown, Action) = (true, action);
+
     public void Select(IEnumerable<Guid> ids)
     {
         var wanted = ids.ToArray();
-        if (chosen.SetEquals(wanted))
+        if (IsHeld || chosen.SetEquals(wanted))
         {
             return;
         }

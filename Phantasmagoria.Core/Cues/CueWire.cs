@@ -88,6 +88,15 @@ public static class CueWire
         CueTargetKind.ItemShown => new Wire.CueTarget { ItemShown = ToWire(target.Item) },
         CueTargetKind.GroupShown => new Wire.CueTarget { GroupShown = target.Group ?? string.Empty },
         CueTargetKind.FurnishingState => new Wire.CueTarget { FurnishingState = ToWire(target.Item) },
+        CueTargetKind.ZoneEnvironment => new Wire.CueTarget
+        {
+            ZoneEnvironment = new Wire.ZoneChannel { Zone = ToWire(target.Item), Channel = (Wire.EnvironmentChannel)(int)target.Channel },
+        },
+        CueTargetKind.ZoneStrength => new Wire.CueTarget { ZoneStrength = ToWire(target.Item) },
+        CueTargetKind.ZoneCentre => new Wire.CueTarget { ZoneCentre = ToWire(target.Item) },
+        CueTargetKind.ZoneExtent => new Wire.CueTarget { ZoneExtent = ToWire(target.Item) },
+        CueTargetKind.EffectTint => new Wire.CueTarget { EffectTint = ToWire(target.Item) },
+        CueTargetKind.EffectFire => new Wire.CueTarget { EffectFire = ToWire(target.Item) },
         _ => new Wire.CueTarget { HouseLights = true },
     };
 
@@ -100,6 +109,13 @@ public static class CueWire
         Wire.CueTarget.OnOneofCase.GroupShown => CueTarget.ShowingGroup(target.GroupShown),
         Wire.CueTarget.OnOneofCase.HouseLights => CueTarget.HouseLights,
         Wire.CueTarget.OnOneofCase.FurnishingState when target.FurnishingState.Length == 16 => CueTarget.StateOf(GuidFrom(target.FurnishingState)),
+        Wire.CueTarget.OnOneofCase.ZoneEnvironment when target.ZoneEnvironment.Zone.Length == 16 =>
+            CueTarget.OfZone(GuidFrom(target.ZoneEnvironment.Zone), (EnvironmentChannel)(int)target.ZoneEnvironment.Channel),
+        Wire.CueTarget.OnOneofCase.ZoneStrength when target.ZoneStrength.Length == 16 => CueTarget.StrengthOf(GuidFrom(target.ZoneStrength)),
+        Wire.CueTarget.OnOneofCase.ZoneCentre when target.ZoneCentre.Length == 16 => CueTarget.CentreOf(GuidFrom(target.ZoneCentre)),
+        Wire.CueTarget.OnOneofCase.ZoneExtent when target.ZoneExtent.Length == 16 => CueTarget.ExtentOf(GuidFrom(target.ZoneExtent)),
+        Wire.CueTarget.OnOneofCase.EffectTint when target.EffectTint.Length == 16 => CueTarget.TintOf(GuidFrom(target.EffectTint)),
+        Wire.CueTarget.OnOneofCase.EffectFire when target.EffectFire.Length == 16 => CueTarget.Firing(GuidFrom(target.EffectFire)),
         _ => null,
     };
 
@@ -121,6 +137,9 @@ public static class CueWire
             case CueValueKind.State:
                 wire.State = (uint)keyframe.Value.AsState;
                 break;
+            case CueValueKind.Point:
+                wire.Point = new Wire.Vec3 { X = amount.X, Y = amount.Y, Z = amount.Z };
+                break;
             default:
                 wire.Number = keyframe.Value.AsNumber;
                 break;
@@ -137,6 +156,7 @@ public static class CueWire
         (CueValueKind.Choice, Wire.Keyframe.ValueOneofCase.Choice) => CueValue.Chosen(keyframe.Choice),
         (CueValueKind.Shown, Wire.Keyframe.ValueOneofCase.Shown) => CueValue.Shown(keyframe.Shown),
         (CueValueKind.State, Wire.Keyframe.ValueOneofCase.State) when keyframe.State < CueLimits.StatesOfAFurnishing => CueValue.InState((int)keyframe.State),
+        (CueValueKind.Point, Wire.Keyframe.ValueOneofCase.Point) => CueValue.Point(new Vector3(keyframe.Point.X, keyframe.Point.Y, keyframe.Point.Z)),
         _ => null,
     };
 

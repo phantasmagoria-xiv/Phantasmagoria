@@ -3,6 +3,7 @@ using Dalamud.Plugin.Services;
 using Phantasmagoria.Core.Capabilities;
 using Phantasmagoria.Core.Diagnostics;
 using Phantasmagoria.Core.Furnishings;
+using Phantasmagoria.Core.Safety;
 using Phantasmagoria.Core.Scenes;
 using Phantasmagoria.Core.Text;
 using Phantasmagoria.Interop.Cameras;
@@ -24,6 +25,7 @@ internal sealed unsafe class PosterStage(PosterAssets assets, SignPanels signs, 
     private const float LitInFront = 0.004f;
 
     private readonly Dictionary<Guid, Placed> placed = [];
+    private readonly Holograms holograms = new();
     private List<SceneFurnishing> wanted = [];
     private bool visible = true;
     private float presence = 1f;
@@ -31,6 +33,8 @@ internal sealed unsafe class PosterStage(PosterAssets assets, SignPanels signs, 
     public ShowTime Show { get; set; } = new();
 
     public Func<bool> FlashingGranted { get; set; } = () => false;
+
+    public Func<FlashLimit> FlashLimitChosen { get; set; } = () => default;
 
     public int LiveCount => placed.Count;
 
@@ -75,6 +79,11 @@ internal sealed unsafe class PosterStage(PosterAssets assets, SignPanels signs, 
     // Each frame: the posters still to make are made once their files are served.
     public void Tend(TimeSpan elapsed)
     {
+        foreach (var poster in placed.Values)
+        {
+            holograms.Tend(poster.Item.Id, poster.Item.Hologram, Show.Seconds, [poster.Address, poster.Lit]);
+        }
+
         if (!capabilities.IsUsable(CapabilityId.Furnishing) || !CanCreate)
         {
             return;
@@ -105,7 +114,7 @@ internal sealed unsafe class PosterStage(PosterAssets assets, SignPanels signs, 
             }
         }
 
-        moving.Play(placed.Values.Select(poster => (poster.Address, 1)), Show.Seconds, FlashingGranted());
+        moving.Play(placed.Values.Select(poster => (poster.Address, 1)), Show.Seconds, FlashingGranted(), FlashLimitChosen());
     }
 
     public void SetVisible(bool shouldBeVisible)
@@ -139,7 +148,7 @@ internal sealed unsafe class PosterStage(PosterAssets assets, SignPanels signs, 
             }
         }
 
-        moving.Play([], Show.Seconds, false);
+        moving.Play([], Show.Seconds, false, FlashLimit.None);
         assets.Serve(new HashSet<string>());
         visible = true;
     }
@@ -152,7 +161,7 @@ internal sealed unsafe class PosterStage(PosterAssets assets, SignPanels signs, 
             Destroy(id, existing);
         }
 
-        moving.Play(placed.Values.Select(poster => (poster.Address, 1)), Show.Seconds, FlashingGranted());
+        moving.Play(placed.Values.Select(poster => (poster.Address, 1)), Show.Seconds, FlashingGranted(), FlashLimitChosen());
 
         foreach (var digest in gone)
         {

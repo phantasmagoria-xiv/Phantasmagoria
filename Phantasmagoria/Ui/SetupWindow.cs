@@ -6,8 +6,10 @@ using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
 using Dalamud.Plugin.Services;
 using Phantasmagoria.Core.Consent;
+using Phantasmagoria.Core.Lantern;
 using Phantasmagoria.Core.Onboarding;
 using Phantasmagoria.Core.Safety;
+using Phantasmagoria.Core.Studio;
 using Phantasmagoria.Net;
 using Phantasmagoria.Storage;
 using Phantasmagoria.Ui.Theme;
@@ -97,6 +99,7 @@ internal sealed class SetupWindow : ThemedWindow
 
     public override void OnOpen()
     {
+        base.OnOpen();
         hasBeenOffered = true;
         seen = Facts;
         step = SetupGuide.StartingStep(store.Record, seen);
@@ -276,8 +279,10 @@ internal sealed class SetupWindow : ThemedWindow
     {
         ImGui.TextWrapped("Venue hosts change how their house and yard look, for guests who opt in. \"/phantasm off\" hides it all at once.");
         ImGui.Spacing();
-        ImGui.TextWrapped("First, link this device to your Lantern account. Lantern is the Phantasmagoria server. The button opens the Phantasmagoria website in your browser. Sign in with Discord and approve the code shown here. You never type a password into the game.");
-        Kit.MutedWrapped("The first time, the website also asks you to prove one character is yours on the Lodestone.");
+        ImGui.TextWrapped("First, link this device to your Lantern account. Lantern is the Phantasmagoria server. The button opens the Phantasmagoria website in your browser. Sign in with Discord and press Link. You never type a password into the game.");
+        Kit.MutedWrapped(link.IsPlayingACharacter
+            ? "Your current character is added as you link. Very new Discord accounts also need a Lodestone check."
+            : "Log in to a character first. It's added as you link.");
         ImGui.Spacing();
         DrawPenumbra();
         ImGui.Spacing();
@@ -308,14 +313,19 @@ internal sealed class SetupWindow : ThemedWindow
         }
         else
         {
-            ImGui.TextWrapped("The approval page is open in your browser. Sign in and approve this code:");
+            ImGui.TextWrapped("In the browser, sign in, check it shows this code and press Link:");
             ImGui.Spacing();
             ImGui.SetWindowFontScale(1.8f);
             ImGui.TextColored(Palette.Accent, code);
             ImGui.SetWindowFontScale(1f);
             ImGui.Spacing();
-            Row(null, "Waiting for you to approve it in the browser… This step moves on by itself once you do.");
-            Kit.MutedWrapped("Browser didn't open? Press \"Open the approval page\", or type the code under Devices on the Phantasmagoria website.");
+            if (link.WaitsForTheLodestone)
+            {
+                Row(false, LinkClaim.WhyTheLodestone);
+            }
+
+            Row(null, "Waiting for approval in the browser…");
+            Kit.MutedWrapped("No browser? Press \"Open the approval page\", or enter the code under Devices on the website. Never approve a code someone sent you.");
             ImGui.Spacing();
             if (Kit.IconTextButton(FontAwesomeIcon.Copy, "Copy the code"))
             {
@@ -430,9 +440,39 @@ internal sealed class SetupWindow : ThemedWindow
 
         ImGui.Spacing();
         ImGui.Separator();
+        DrawTheLayout();
+        ImGui.Spacing();
+        ImGui.Separator();
         DrawHosting();
         ImGui.Spacing();
         Kit.MutedWrapped("\"/phantasm setup\" reopens this. \"/phantasm off\" hides everything. \"/phantasm on\" allows scenes again. Never shown in combat, duties, cutscenes or PvP.");
+    }
+
+    // The Studio's own settings, where its layout is chosen.
+    public StudioLayoutStore? Layouts { get; init; }
+
+    // Asked here with the other first choices. An answer here is the answer to the Studio's own question.
+    private void DrawTheLayout()
+    {
+        if (Layouts is not { } layouts)
+        {
+            return;
+        }
+
+        Kit.Heading("The Studio's layout");
+        Kit.MutedWrapped("Classic keeps the panels in one window. World-first (preview) puts them round the screen edges. Change it later in Settings, Studio.");
+        foreach (var shell in Enum.GetValues<Shell>())
+        {
+            if (ImGui.RadioButton(shell == Shell.World ? $"{ShellNames.Of(shell)} (preview)" : ShellNames.Of(shell), layouts.Layout.Shell == shell))
+            {
+                layouts.Change(layout => ShellPrompt.Answered(layout, shell));
+                layouts.PersistChanges();
+            }
+
+            ImGui.SameLine();
+        }
+
+        ImGui.NewLine();
     }
 
     private void DrawWhatIsSet(SetupFacts facts)
@@ -462,8 +502,10 @@ internal sealed class SetupWindow : ThemedWindow
 
         var grants = consent.Book.Grants;
         var withheld = Grants.Kinds.Where(kind => kind != SceneKind.Flashing && !grants.Allows(kind)).Select(ConsentChoices.NameOf).ToArray();
-        var flashing = grants.Flashing ? $"Flashing lights are allowed, at most {FlashLimiter.MostFlashesPerSecond} a second." : "Flashing lights are off: strobes stay steady for you.";
-        Row(true, $"{(withheld.Length == 0 ? "You allow every kind of change at venues you join." : $"You've switched off: {string.Join(", ", withheld)}.")} {flashing}");
+        var flashing = !grants.Flashing ? "Flashing lights off."
+            : consent.Book.FlashLimit is { IsOn: true, FlashesPerSecond: var most } ? $"Flashing lights allowed, at most {most} a second."
+            : "Flashing lights allowed at any speed.";
+        Row(true, $"{(withheld.Length == 0 ? "Every kind of change allowed." : $"Switched off: {string.Join(", ", withheld)}.")} {flashing}");
         Row(true, consent.Book.PublicVenues switch
         {
             Joining.Always => "Venues open to everyone: always join.",

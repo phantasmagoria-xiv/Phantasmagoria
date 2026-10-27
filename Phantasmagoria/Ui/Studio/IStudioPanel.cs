@@ -37,7 +37,7 @@ internal interface IHoldsPanels
     void Show(IStudioPanel panel);
 }
 
-internal sealed record Placeable(string Name, Action Arm);
+internal sealed record Placeable(string Name, Action Arm, string? Kind = null);
 
 // A panel whose entries can be put on the pointer by name, for the command box.
 internal interface IPlaceableSource

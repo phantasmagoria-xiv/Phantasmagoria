@@ -52,7 +52,10 @@ internal sealed class LanternPage(LanternLink link, TableauSharing sharing, Live
     private void DrawUnlinked()
     {
         Kit.Heading("Link this device");
-        ImGui.TextWrapped("Lantern is the Phantasmagoria server. It sends a venue's scene to its guests. Linking opens the Phantasmagoria website in your browser. Sign in with Discord and approve the code shown here. You never type a password into the game.");
+        ImGui.TextWrapped("Lantern sends a venue's scene to its guests. Linking opens the website: sign in with Discord and press Link. No password in the game.");
+        Kit.MutedWrapped(link.IsPlayingACharacter
+            ? "Your current character is added too."
+            : "Log in to a character first. It's added as you link.");
         ImGui.Spacing();
         using (var grid = new PropertyGrid("linking"))
         {
@@ -66,12 +69,18 @@ internal sealed class LanternPage(LanternLink link, TableauSharing sharing, Live
 
                 PropertyGrid.Row("Name this device", "Tells your computers apart on the website.");
                 ImGui.InputTextWithHint("##device-name", "Home computer", ref deviceName, NameLength);
+                if (link.IsPlayingACharacter)
+                {
+                    PropertyGrid.Row("Nickname this character", "Lantern never learns its real name.");
+                    ImGui.InputTextWithHint("##link-nickname", "Main", ref characterNickname, NameLength);
+                }
             }
         }
 
         if (Kit.IconTextButton(FontAwesomeIcon.Link, "Link this device", colour: Palette.Accent))
         {
-            link.BeginLinking(deviceName);
+            link.BeginLinking(deviceName, characterNickname);
+            characterNickname = string.Empty;
         }
     }
 
@@ -84,8 +93,15 @@ internal sealed class LanternPage(LanternLink link, TableauSharing sharing, Live
         }
         else
         {
-            ImGui.TextWrapped("The Phantasmagoria website is open in your browser. Sign in and approve this code:");
+            ImGui.TextWrapped(link.LinkedWithACharacter
+                ? "On the website, sign in, check it shows this code and press Link. Your current character comes too."
+                : "On the website, sign in, check it shows this code and press Link.");
             ImGui.TextColored(Palette.Accent, code);
+            if (link.WaitsForTheLodestone)
+            {
+                ImGui.TextWrapped(LinkClaim.WhyTheLodestone);
+            }
+
             if (Kit.Button("Open the website again", whyNot: link.ApprovalPage is null ? "No page from Lantern yet." : null))
             {
                 link.OpenApprovalPage();

@@ -19,7 +19,12 @@ internal sealed class SignEditor(Workbench bench)
 
     public bool Takes(SelectionFacts facts) => facts.IsSingle && Chosen() is { Model.IsText: true };
 
-    public void Draw()
+    public void Draw() => Draw(SignControls.Draw, withALight: true);
+
+    // For the card of the selection.
+    public void DrawShort(bool brief) => Draw(sign => SignControls.DrawShort(sign, brief), withALight: false);
+
+    private void Draw(Func<TextSign, TextSign> controls, bool withALight)
     {
         if (Chosen() is not { Model.Text: { } current } item)
         {
@@ -31,7 +36,7 @@ internal sealed class SignEditor(Workbench bench)
         {
             if (grid.Shown)
             {
-                var edited = SignControls.Draw(shown);
+                var edited = controls(shown);
                 if (edited != shown)
                 {
                     pending = (item.Id, edited);
@@ -48,7 +53,7 @@ internal sealed class SignEditor(Workbench bench)
             }
         }
 
-        if (Kit.Button("Add a matching light", "Adds a point light in front of the sign, in the letters' colour, so it lights up what's around it.", SceneBudget.WhyNoRoomFor(bench.Scene, lights: 1)))
+        if (withALight && Kit.Button("Add a matching light", "Adds a point light in front of the sign, in the letters' colour, so it lights up what's around it.", SceneBudget.WhyNoRoomFor(bench.Scene, lights: 1)))
         {
             AddLight(item, current);
         }

@@ -1,4 +1,3 @@
-using System.Numerics;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using Phantasmagoria.Core.Capabilities;
@@ -15,6 +14,7 @@ internal sealed unsafe class EffectStage : ISceneStage
     private const string Pool = "Client.System.Scheduler.Instance.VfxObject";
     private const byte WaitingToPlay = 0x08;
     private const uint WholeEffect = uint.MaxValue;
+    private const long SettleMs = 200;
 
     private sealed class Playing(SceneEffect effect, long turn)
     {
@@ -22,27 +22,42 @@ internal sealed unsafe class EffectStage : ISceneStage
 
         public long Turn { get; set; } = turn;
 
-        public nint Address { get; set; }
+        // The cue firings already seen, so only a firing after this one plays it again.
+        public int Shots { get; set; } = effect.Shots;
+
+        // The game effect it plays, once started.
+        public nint[] Addresses { get; set; } = [];
+
+        public bool IsPlaying => Addresses.Length > 0;
+
+        // When a dragged size or speed last changed, so the effect plays again once, after the slider rests.
+        public long? RestartAfterMs { get; set; }
+
+        // Asked to play while its recoloured copy is still being made; it starts once the copy is served.
+        public bool Waiting { get; set; }
     }
 
     private readonly CapabilityRegistry capabilities;
     private readonly TransitionLog transitions;
     private readonly IDataManager data;
     private readonly CharacterEffectDetacher detacher;
+    private readonly EffectRecolours recolours;
     private readonly IPluginLog log;
     private readonly delegate* unmanaged<VfxObject*, float, uint, VfxObject*> play;
     private readonly Dictionary<Guid, Playing> effects = [];
     private readonly HashSet<Guid> refused = [];
     private readonly HashSet<Guid> stillWanted = [];
+
     private IReadOnlyList<SceneEffect> lastSeen = [];
     private bool visible = true;
 
-    public EffectStage(ISigScanner scanner, CapabilityRegistry capabilities, TransitionLog transitions, IDataManager data, CharacterEffectDetacher detacher, IPluginLog log)
+    public EffectStage(ISigScanner scanner, CapabilityRegistry capabilities, TransitionLog transitions, IDataManager data, CharacterEffectDetacher detacher, EffectRecolours recolours, IPluginLog log)
     {
         this.capabilities = capabilities;
         this.transitions = transitions;
         this.data = data;
         this.detacher = detacher;
+        this.recolours = recolours;
         this.log = log;
         if (!scanner.TryScanText(Signatures.StaticEffectPlay, out var address))
         {
@@ -62,6 +77,14 @@ internal sealed unsafe class EffectStage : ISceneStage
 
     public int TotalSpawned { get; private set; }
 
+    // What the stage holds, for debugging.
+    public object Described => new
+    {
+        playing = effects.Values.Select(playing => new { playing.Effect.Path, playing.Effect.Name, playing.IsPlaying, playing.Waiting }),
+        refused = refused.Count,
+        visible,
+    };
+
     public int TotalDestroyed { get; private set; }
 
     public int LoopRefreshes { get; private set; }
@@ -71,10 +94,9 @@ internal sealed unsafe class EffectStage : ISceneStage
     public bool Exists(string path) =>
         path.EndsWith(".avfx", StringComparison.OrdinalIgnoreCase) && data.FileExists(path);
 
-    public TimeSpan PeriodOf(string path) =>
-        FollowsEffectLengths ? EffectLoop.PeriodOf(detacher.EndFrameOf(path)) : EffectLoop.UsualPeriod;
+    public TimeSpan PeriodOf(string path) => FollowsEffectLengths ? EffectLoop.PeriodOf(TimelineEndFrameOf(path)) : EffectLoop.UsualPeriod;
 
-    public int? TimelineEndFrameOf(string path) => detacher.EndFrameOf(path);
+    public int? TimelineEndFrameOf(string path) => detacher.EndFrameOf(path) ?? recolours.EndFrameOf(path);
 
     public void Reconcile(IReadOnlyList<SceneEffect> wanted)
     {
@@ -121,17 +143,13 @@ internal sealed unsafe class EffectStage : ISceneStage
                 continue;
             }
 
-            var moved = playing.Effect.Position != effect.Position;
-            playing.Effect = effect;
-            if (moved && visible)
-            {
-                Restart(playing);
-            }
+            Change(playing, effect);
         }
     }
 
     public void Tend(TimeSpan elapsed)
     {
+        recolours.Serve(effects.Values.Select(playing => playing.Effect));
         if (!visible || effects.Count == 0 || !IsUsable)
         {
             return;
@@ -141,19 +159,35 @@ internal sealed unsafe class EffectStage : ISceneStage
         var restarted = false;
         foreach (var playing in effects.Values)
         {
-            var turn = EffectLoop.TurnAt(seconds, PeriodOf(playing.Effect.Path));
-            if (turn != playing.Turn)
+            if (playing.Waiting)
+            {
+                Start(playing);
+            }
+
+            var turn = playing.Effect.Playback == EffectPlayback.Loop ? EffectLoop.TurnAt(seconds, PeriodOf(playing.Effect.Path)) : playing.Turn;
+            if (playing.RestartAfterMs is { } due && Environment.TickCount64 >= due)
+            {
+                playing.RestartAfterMs = null;
+                if (playing.IsPlaying)
+                {
+                    Restart(playing);
+                }
+            }
+            else if (turn != playing.Turn)
             {
                 playing.Turn = turn;
                 Restart(playing);
                 restarted = true;
             }
-            else if (playing.Address != 0 && playing.Effect.Motion is { Moves: true } motion)
+            else if (playing.IsPlaying && playing.Effect.Motion is { Moves: true } motion)
             {
-                var standing = motion.At(Placement.At(playing.Effect.Position), Show.Tempo, seconds);
-                var effect = (VfxObject*)playing.Address;
-                effect->Position = standing.Position;
-                effect->Rotation = standing.Rotation;
+                var standing = motion.At(Resting(playing.Effect), Show.Tempo, seconds);
+                foreach (var address in playing.Addresses)
+                {
+                    var effect = (VfxObject*)address;
+                    effect->Position = standing.Position;
+                    effect->Rotation = standing.Rotation;
+                }
             }
         }
 
@@ -176,7 +210,10 @@ internal sealed unsafe class EffectStage : ISceneStage
             if (shouldBeVisible)
             {
                 playing.Turn = TurnNow(playing.Effect.Path);
-                Start(playing);
+                if (playing.Effect.Playback != EffectPlayback.OnCue)
+                {
+                    Start(playing);
+                }
             }
             else
             {
@@ -215,21 +252,76 @@ internal sealed unsafe class EffectStage : ISceneStage
         }
 
         detacher.Track(effect.Path);
+
         var playing = new Playing(effect, TurnNow(effect.Path));
-        if (visible)
+        if (visible && effect.Playback != EffectPlayback.OnCue)
         {
             Start(playing);
-            if (playing.Address == 0)
+            if (!playing.IsPlaying && !playing.Waiting)
             {
                 refused.Add(effect.Id);
                 return;
             }
 
             TotalSpawned++;
-            capabilities.ConfirmSelfTest(CapabilityId.Effect);
         }
 
         effects[effect.Id] = playing;
+    }
+
+    // Colour, opacity and turn take on a playing effect. A new place or recolour plays it again, and a new size or speed once it settles.
+    private void Change(Playing playing, SceneEffect effect)
+    {
+        var before = playing.Effect;
+        var fired = effect.Playback == EffectPlayback.OnCue && effect.Shots > playing.Shots;
+        playing.Effect = effect;
+        playing.Shots = effect.Shots;
+        if (!visible)
+        {
+            return;
+        }
+
+        if (effect.Playback != before.Playback)
+        {
+            playing.Turn = TurnNow(effect.Path);
+            if (effect.Playback == EffectPlayback.OnCue)
+            {
+                Stop(playing);
+            }
+            else
+            {
+                Start(playing);
+            }
+        }
+
+        var redrawn = before.Position != effect.Position || before.Drawn.Recolour != effect.Drawn.Recolour;
+        if (fired || ((playing.IsPlaying || playing.Waiting) && redrawn))
+        {
+            playing.RestartAfterMs = null;
+            Restart(playing);
+            return;
+        }
+
+        if (before.Drawn.Size != effect.Drawn.Size || before.Drawn.Speed != effect.Drawn.Speed)
+        {
+            playing.RestartAfterMs = Environment.TickCount64 + SettleMs;
+        }
+
+        foreach (var address in playing.Addresses)
+        {
+            var drawn = (VfxObject*)address;
+            if (before.Drawn.Colour != effect.Drawn.Colour)
+            {
+                drawn->Color = effect.Drawn.Colour;
+            }
+
+            if (before.Turn != effect.Turn || before.Motion != effect.Motion)
+            {
+                var standing = Standing(effect);
+                drawn->Position = standing.Position;
+                drawn->Rotation = standing.Rotation;
+            }
+        }
     }
 
     private long TurnNow(string path) => EffectLoop.TurnAt(Show.Seconds, PeriodOf(path));
@@ -249,48 +341,82 @@ internal sealed unsafe class EffectStage : ISceneStage
 
     private void Start(Playing playing)
     {
-        if (playing.Address != 0 || play == null)
+        if (playing.IsPlaying || play == null)
         {
             return;
         }
 
-        var effect = VfxObject.Create(playing.Effect.Path, Pool);
-        if (effect == null)
+        string?[] paths = playing.Effect.Drawn.Recolour is { } colour ? [recolours.PathOf(playing.Effect.Path, colour)] : [playing.Effect.Path];
+        playing.Waiting = paths.Any(path => path is null);
+        if (playing.Waiting)
         {
             return;
+        }
+
+        var started = new List<nint>();
+        foreach (var path in paths)
+        {
+            if (Played(path!, playing.Effect) is { } effect)
+            {
+                started.Add(effect);
+            }
+        }
+
+        playing.Addresses = [.. started];
+        if (started.Count > 0)
+        {
+            capabilities.ConfirmSelfTest(CapabilityId.Effect);
+        }
+    }
+
+    private nint? Played(string path, SceneEffect scene)
+    {
+        var effect = VfxObject.Create(path, Pool);
+        if (effect == null)
+        {
+            return null;
         }
 
         effect->Update(0f);
-        var standing = Standing(playing.Effect);
+        var standing = Standing(scene);
+        var drawn = scene.Drawn;
         effect->Position = standing.Position;
         effect->Rotation = standing.Rotation;
-        effect->Scale = Vector3.One;
+        effect->Scale = drawn.Size;
+        effect->Color = drawn.Colour;
+        effect->Speed = drawn.Speed;
         effect->SomeFlags &= unchecked((byte)~WaitingToPlay);
         if (play(effect, 0f, WholeEffect) == null)
         {
             Release(effect);
-            return;
+            return null;
         }
 
-        playing.Address = (nint)effect;
+        // Set again once playing, where colour is known to take hold. Size and speed only take at the start, so changing them restarts the effect.
+        effect->Color = drawn.Colour;
+        effect->Speed = drawn.Speed;
+        return (nint)effect;
     }
 
     private void Stop(Playing playing)
     {
-        if (playing.Address == 0)
+        playing.Waiting = false;
+        foreach (var address in playing.Addresses)
         {
-            return;
+            Release((VfxObject*)address);
         }
 
-        Release((VfxObject*)playing.Address);
-        playing.Address = 0;
+        playing.Addresses = [];
     }
 
     private Placement Standing(SceneEffect effect)
     {
-        var rest = Placement.At(effect.Position);
+        var rest = Resting(effect);
         return effect.Motion is { Moves: true } motion ? motion.At(rest, Show.Tempo, Show.Seconds) : rest;
     }
+
+    // A motion turns the effect on from the turn it was placed with.
+    private static Placement Resting(SceneEffect effect) => Placement.At(effect.Position) with { Rotation = effect.Turn };
 
     private static void Release(VfxObject* effect)
     {

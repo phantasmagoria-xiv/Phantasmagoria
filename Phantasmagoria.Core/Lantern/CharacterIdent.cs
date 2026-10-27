@@ -8,4 +8,7 @@ public static class CharacterIdent
 {
     public static string Of(ulong contentId) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"phantasmagoria-character|{contentId}")));
+
+    public static string? OfGameAccount(ulong accountId) =>
+        accountId == 0 ? null : Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"phantasmagoria-game-account|{accountId}")));
 }

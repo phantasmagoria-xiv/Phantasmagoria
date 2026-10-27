@@ -53,6 +53,14 @@ public sealed record ModelShape(Vector2[] Uvs, ushort[] Indices, ModelFrame[] Fr
         return (min, max);
     }
 
+    // How much room it takes at full size, across, deep and tall, in yalms.
+    public string DescribeSize()
+    {
+        var (min, max) = Bounds();
+        var size = max - min;
+        return $"{size.X:0.0} × {size.Z:0.0} yalms, {size.Y:0.0} tall";
+    }
+
     public static ModelShape? Read(ReadOnlySpan<byte> bytes)
     {
         try

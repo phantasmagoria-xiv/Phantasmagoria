@@ -79,6 +79,9 @@ internal sealed class TableauSharing : IDisposable
 
     public int? Audience { get; private set; }
 
+    // What Lantern runs by itself on this stage, told only to those who may edit it.
+    public AutomatedShow? Automation { get; private set; }
+
     public Performance Playing { get; private set; } = Performance.Nothing;
 
     public ServerClock Clock => live.Clock;
@@ -187,7 +190,7 @@ internal sealed class TableauSharing : IDisposable
                 roomWhenTheLineDropped ??= room;
             }
 
-            (heldByTheRoom, heardFromTheRoom, Audience, consent.KeptBackByLantern) = (null, false, null, []);
+            (heldByTheRoom, heardFromTheRoom, Audience, consent.KeptBackByLantern, Automation) = (null, false, null, [], null);
         }
 
         while (live.TryHear(out var envelope))
@@ -347,7 +350,7 @@ internal sealed class TableauSharing : IDisposable
         latestOnLantern = stage is not null && copy?.VenueId == stage.VenueId ? copy.Revision : 0;
         (publishedMeanwhile, heldByTheRoom, heardFromTheRoom, Notice, comparedRevision, Audience) = (null, null, false, null, -1, null);
         (wasLiveThisVisit, roomWhenTheLineDropped, consent.KeptBackByLantern) = (false, null, []);
-        Playing = Performance.Nothing;
+        (Playing, Automation) = (Performance.Nothing, null);
         sinceTheLineDropped.Reset();
         if (stage is null)
         {
@@ -522,6 +525,10 @@ internal sealed class TableauSharing : IDisposable
 
             case Wire.Envelope.BodyOneofCase.Audience:
                 Audience = (int)envelope.Audience.People;
+                break;
+
+            case Wire.Envelope.BodyOneofCase.Automation:
+                Automation = AutomatedShow.FromWire(envelope.Automation);
                 break;
 
             case Wire.Envelope.BodyOneofCase.Refused:

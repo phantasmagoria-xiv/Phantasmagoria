@@ -5,7 +5,11 @@ namespace Phantasmagoria.Core.Scenes;
 
 public static class ScenePerformance
 {
-    public static bool UsesFlashing(this Scene scene) => scene.Lights.Any(light => light.Animation.Flashes);
+    // Lightning flashes the whole sky, so a weather that strikes counts as flashing wherever it is laid on.
+    public static bool UsesFlashing(this Scene scene) =>
+        scene.Lights.Any(light => light.Animation.Flashes)
+        || scene.Environment.WeatherEffects is { Flashes: true }
+        || scene.Zones.Exists(zone => zone.Look.WeatherEffects is { Flashes: true });
 
     public static int MovingFurnishings(this Scene scene) => scene.Furnishings.Count(item => item.Motion is not null);
 

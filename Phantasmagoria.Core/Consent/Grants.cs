@@ -98,7 +98,6 @@ public sealed record Grants(
         return scene with
         {
             Environment = environment,
-            Reach = Environment ? scene.Reach : null,
             Furnishings = !Furnishings ? [] : Unpostered(Blocking ? scene.Furnishings : Walkable(scene.Furnishings)),
             Lights = !Lights ? [] : Pictures ? scene.Lights : Unpictured(scene.Lights),
             Effects = Effects ? scene.Effects : [],
@@ -166,7 +165,7 @@ public sealed record Grants(
 
     public static bool Uses(Scene scene, SceneKind kind) => CueConsent.CuesUse(scene, kind) || kind switch
     {
-        SceneKind.Environment => scene.Environment with { DayTimeSeconds = null, WeatherId = null } != Core.Environment.EnvironmentOverride.Nothing
+        SceneKind.Environment => !(scene.Environment with { DayTimeSeconds = null, WeatherId = null }).IsEmpty
             || scene.Zones.Exists(zone => !zone.Look.IsEmpty),
         SceneKind.TimeAndWeather => scene.Environment.DayTimeSeconds is not null || scene.Environment.WeatherId is not null
             || scene.Zones.Exists(zone => zone.Look.DayTimeSeconds is not null || zone.Look.WeatherId is not null),

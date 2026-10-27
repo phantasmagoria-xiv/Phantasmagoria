@@ -13,7 +13,7 @@ internal readonly ref struct PropertyGrid
         shown = ImGui.BeginTable(id, 2, ImGuiTableFlags.SizingFixedFit | ImGuiTableFlags.NoSavedSettings);
         if (shown)
         {
-            ImGui.TableSetupColumn("name", ImGuiTableColumnFlags.WidthFixed, MathF.Min(Kit.Scaled(120f), ImGui.GetContentRegionAvail().X * 0.4f));
+            ImGui.TableSetupColumn("name", ImGuiTableColumnFlags.WidthFixed, MathF.Min(Kit.Scaled(120f), ImGui.GetContentRegionAvail().X * 0.32f));
             ImGui.TableSetupColumn("control", ImGuiTableColumnFlags.WidthStretch);
         }
     }
@@ -28,13 +28,17 @@ internal readonly ref struct PropertyGrid
         }
     }
 
-    // Starts a row: the name goes in the first column and the next control fills the second.
+    // Starts a row: the name goes in the first column, wrapping when it is longer than the column, and the next control
+    // fills the second.
     public static void Row(string name, string? tip = null)
     {
         ImGui.TableNextRow();
         ImGui.TableNextColumn();
         ImGui.AlignTextToFramePadding();
+        ImGui.PushTextWrapPos(0f);
         ImGui.TextColored(Palette.Muted, name);
+        ImGui.PopTextWrapPos();
+
         Kit.Tip(tip);
         ImGui.TableNextColumn();
         ImGui.SetNextItemWidth(-float.Epsilon);

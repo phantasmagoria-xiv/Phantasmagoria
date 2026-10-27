@@ -33,6 +33,8 @@ internal sealed class LanternLink : IDisposable
     private bool isListed;
     private ulong playing;
     private string? character;
+    private ulong playingOn;
+    private string? gameAccount;
 
     public LanternLink(LanternSettingsStore store, Action<string> openInBrowser, IPluginLog log)
     {
@@ -55,6 +57,9 @@ internal sealed class LanternLink : IDisposable
     public string? CodeToApprove { get; private set; }
 
     public string? ApprovalPage { get; private set; }
+
+    // The website refused the link for now: the Discord account is new, so a character must be verified on the Lodestone first.
+    public bool WaitsForTheLodestone { get; private set; }
 
     public Me? Me { get; private set; }
 
@@ -172,7 +177,8 @@ internal sealed class LanternLink : IDisposable
         announcements.Forget();
     }
 
-    public void BeginLinking(string name)
+    // The character being played goes with the request, so approving it on the website links the device and adds the character at once.
+    public void BeginLinking(string name, string nickname = "")
     {
         if (State != LinkState.Unlinked)
         {
@@ -180,10 +186,12 @@ internal sealed class LanternLink : IDisposable
         }
 
         linking = CancellationTokenSource.CreateLinkedTokenSource(disposal.Token);
-        State = LinkState.AwaitingApproval;
+        (State, LinkedWithACharacter) = (LinkState.AwaitingApproval, character is not null);
         var cancellation = linking.Token;
-        Run(() => LinkAsync(name, cancellation));
+        Run(() => LinkAsync(name, nickname, cancellation));
     }
+
+    public bool LinkedWithACharacter { get; private set; }
 
     public void Unlink()
     {
@@ -202,6 +210,7 @@ internal sealed class LanternLink : IDisposable
         client.RefreshSecret = null;
         Remember(Settings with { RefreshSecret = null });
         (State, CodeToApprove, ApprovalPage, Me, Here, reportedKey, CharacterIsAdded) = (LinkState.Unlinked, null, null, null, [], null, null);
+        WaitsForTheLodestone = false;
         publicVenues.Forget();
         Vouched = [];
     }
@@ -214,7 +223,7 @@ internal sealed class LanternLink : IDisposable
         }
     }
 
-    // Lightbox is served from Lantern's own address: signing in, verifying on the Lodestone and adding characters happen there.
+    // The website is served from Lantern's own address: signing in, approving links and naming characters happen there.
     public void OpenLightbox(string page = "")
     {
         if (WebPageOrNothing($"{Settings.ServerAddress.TrimEnd('/')}/{page}") is { } address)
@@ -287,8 +296,15 @@ internal sealed class LanternLink : IDisposable
     }
 
     // Lantern hears about a place only when the player enters a house or a ward, and nothing when they leave.
-    public void Notice(StageLocation location, ulong contentId)
+    public void Notice(StageLocation location, ulong contentId, ulong accountId)
     {
+        if (accountId != 0 && accountId != playingOn)
+        {
+            playingOn = accountId;
+            gameAccount = CharacterIdent.OfGameAccount(accountId);
+            client.GameAccount = gameAccount;
+        }
+
         if (contentId != playing)
         {
             playing = contentId;
@@ -343,14 +359,14 @@ internal sealed class LanternLink : IDisposable
     private (HttpClient, LanternClient) ConnectTo(LanternSettings settings)
     {
         var connection = new HttpClient { BaseAddress = new Uri(settings.ServerAddress.TrimEnd('/') + "/"), Timeout = RequestTimeout };
-        return (connection, new LanternClient(connection, () => DateTimeOffset.UtcNow) { RefreshSecret = settings.RefreshSecret, Character = character });
+        return (connection, new LanternClient(connection, () => DateTimeOffset.UtcNow) { RefreshSecret = settings.RefreshSecret, Character = character, GameAccount = gameAccount });
     }
 
-    private async Task LinkAsync(string name, CancellationToken cancellation)
+    private async Task LinkAsync(string name, string nickname, CancellationToken cancellation)
     {
         try
         {
-            var started = await client.StartLinkAsync(name, cancellation);
+            var started = await client.StartLinkAsync(name, nickname, cancellation);
             CodeToApprove = started.UserCode;
             ApprovalPage = WebPageOrNothing(started.ApproveAt);
             OpenApprovalPage();
@@ -359,7 +375,9 @@ internal sealed class LanternLink : IDisposable
             while (DateTimeOffset.UtcNow < deadline)
             {
                 await Task.Delay(ClaimInterval, cancellation);
-                if (await client.ClaimLinkAsync(started.DeviceSecret, cancellation) is not { } refreshSecret)
+                var claim = await client.ClaimLinkAsync(started.DeviceSecret, cancellation);
+                WaitsForTheLodestone = claim.WaitsForTheLodestone;
+                if (claim.RefreshSecret is not { } refreshSecret)
                 {
                     continue;
                 }
@@ -371,7 +389,7 @@ internal sealed class LanternLink : IDisposable
                 return;
             }
 
-            throw new LanternException("The code expired before you approved it. Link again to get a new one.");
+            throw new LanternException(WaitsForTheLodestone ? LinkClaim.RanOutWaitingForTheLodestone : "The code expired before you approved it. Link again to get a new one.");
         }
         catch
         {
@@ -381,6 +399,10 @@ internal sealed class LanternLink : IDisposable
             }
 
             throw;
+        }
+        finally
+        {
+            WaitsForTheLodestone = false;
         }
     }
 

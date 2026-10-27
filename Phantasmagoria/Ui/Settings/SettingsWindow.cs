@@ -24,6 +24,12 @@ internal sealed class SettingsWindow : ThemedWindow
     private readonly SetupWindow setup;
     private string? wanted;
 
+    public Action ShowReleaseNotes { get; set; } = () => { };
+
+    public Action OpenDiscord { get; set; } = () => { };
+
+    public Action ShowMeAround { get; set; } = () => { };
+
     public SettingsWindow(IPluginLog log, Action openStudio, SetupWindow setup, params ISettingsPage[] pages)
         : base("Phantasmagoria — settings###phantasmagoria-settings", log)
     {
@@ -38,7 +44,7 @@ internal sealed class SettingsWindow : ThemedWindow
     public void Show<TPage>()
         where TPage : ISettingsPage
     {
-        IsOpen = true;
+        Bring();
         wanted = pages.OfType<TPage>().FirstOrDefault()?.Title;
     }
 
@@ -78,7 +84,12 @@ internal sealed class SettingsWindow : ThemedWindow
         ImGui.Separator();
         const string studio = "Open the Studio";
         const string again = "Run setup again";
+        const string notes = "Release notes";
+        const string discord = "Discord";
+        const string tour = "Show me around";
         var width = Kit.IconTextButtonWidth(FontAwesomeIcon.PaintBrush, studio) + Kit.IconTextButtonWidth(FontAwesomeIcon.Redo, again) + ImGui.GetStyle().ItemSpacing.X;
+        var links = Kit.IconTextButtonWidth(FontAwesomeIcon.Scroll, notes) + Kit.IconTextButtonWidth(FontAwesomeIcon.Comments, discord) + Kit.IconTextButtonWidth(FontAwesomeIcon.MapSigns, tour) + ImGui.GetStyle().ItemSpacing.X * 2f;
+        DrawLinks(ImGui.GetContentRegionAvail().X - width - links > ImGui.GetStyle().ItemSpacing.X * 2f);
         ImGui.SetCursorPosX(ImGui.GetCursorPosX() + MathF.Max(0f, ImGui.GetContentRegionAvail().X - width));
         if (Kit.IconTextButton(FontAwesomeIcon.Redo, again, "Linking, your character and what venues may show. Also: /phantasm setup"))
         {
@@ -90,5 +101,28 @@ internal sealed class SettingsWindow : ThemedWindow
         {
             openStudio();
         }
+    }
+
+    // On the left, away from the two windows. In a narrow window they keep only their icons.
+    private void DrawLinks(bool withLabels)
+    {
+        if (Kit.IconTextOrIconButton(withLabels, FontAwesomeIcon.Scroll, "Release notes", "What changed in each version."))
+        {
+            ShowReleaseNotes();
+        }
+
+        ImGui.SameLine();
+        if (Kit.IconTextOrIconButton(withLabels, FontAwesomeIcon.Comments, "Discord", "News, known problems and help."))
+        {
+            OpenDiscord();
+        }
+
+        ImGui.SameLine();
+        if (Kit.IconTextOrIconButton(withLabels, FontAwesomeIcon.MapSigns, "Show me around", "Short tutorials for settings, the Studio and its editors."))
+        {
+            ShowMeAround();
+        }
+
+        ImGui.SameLine();
     }
 }

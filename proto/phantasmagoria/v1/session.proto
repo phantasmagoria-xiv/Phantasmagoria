@@ -4,6 +4,7 @@ package phantasmagoria.v1;
 
 import "phantasmagoria/v1/cues.proto";
 import "phantasmagoria/v1/scene.proto";
+import "phantasmagoria/v1/shows.proto";
 
 enum Capability {
   CAPABILITY_UNSPECIFIED = 0;
@@ -16,8 +17,9 @@ enum Capability {
 }
 
 message Envelope {
-  uint64 seq = 1;
-  uint64 ack = 2;
+  // Once a sequence and acknowledgement, never used: the socket keeps its own order.
+  reserved 1, 2;
+  reserved "seq", "ack";
   oneof body {
     Hello hello = 10;
     Welcome welcome = 11;
@@ -35,6 +37,9 @@ message Envelope {
     Audience audience = 24;
     SceneKinds withheld = 25;
     Playing playing = 26;
+    Automation automation = 36;
+    TakeOver take_over = 37;
+    HandBack hand_back = 38;
   }
 }
 
@@ -83,13 +88,14 @@ message Edit {
 }
 
 message Op {
+  // Once a yard's reach, set and cleared. Yards are now bounded by their plot's land.
+  reserved 4, 5;
+  reserved "set_reach", "clear_reach";
   oneof kind {
     Entity put_entity = 1;
     bytes remove_entity = 2;
     // Replaces the whole environment. An empty one restores the game's own.
     Environment set_environment = 3;
-    Reach set_reach = 4;
-    bool clear_reach = 5;
     Cue put_cue = 6;
     bytes remove_cue = 7;
     // A tempo of no beats per minute clears it.

@@ -13,8 +13,6 @@ namespace Phantasmagoria.Net;
 internal sealed class LiveLink : IDisposable
 {
     private const int LargestFrame = 1024 * 1024;
-    private static readonly TimeSpan FirstRetry = TimeSpan.FromSeconds(2);
-    private static readonly TimeSpan LongestRetry = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan BetweenFirstTimeChecks = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan BetweenTimeChecks = TimeSpan.FromSeconds(60);
     private const int FirstTimeChecks = 4;
@@ -95,12 +93,12 @@ internal sealed class LiveLink : IDisposable
 
     private async Task StayOnTheLineAsync(Guid venueId, string stage, CancellationToken cancellation)
     {
-        var retry = FirstRetry;
+        var retry = LiveLine.FirstRetry;
         while (!cancellation.IsCancellationRequested)
         {
             try
             {
-                await TalkAsync(venueId, stage, () => retry = FirstRetry, cancellation);
+                await TalkAsync(venueId, stage, () => retry = LiveLine.FirstRetry, cancellation);
             }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
             {
@@ -127,7 +125,7 @@ internal sealed class LiveLink : IDisposable
                 return;
             }
 
-            retry = retry * 2 < LongestRetry ? retry * 2 : LongestRetry;
+            retry = LiveLine.After(retry);
         }
     }
 
@@ -135,7 +133,7 @@ internal sealed class LiveLink : IDisposable
     {
         using var socket = new ClientWebSocket();
         socket.Options.SetRequestHeader("Authorization", $"Bearer {await link.AccessTokenAsync(cancellation)}");
-        await socket.ConnectAsync(LiveAddressOf(link.Settings.ServerAddress), cancellation);
+        await socket.ConnectAsync(LiveLine.AddressOf(link.Settings.ServerAddress), cancellation);
 
         var sending = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true });
         sending.Writer.TryWrite(new Wire.Envelope { Attend = new Wire.Attend { VenueId = venueId.ToString(), Stage = stage, Granted = granted, Have = Have() } }.ToByteArray());
@@ -209,12 +207,5 @@ internal sealed class LiveLink : IDisposable
 
             heard.Enqueue(envelope);
         }
-    }
-
-    private static Uri LiveAddressOf(string serverAddress)
-    {
-        var address = new UriBuilder(new Uri(new Uri(serverAddress.TrimEnd('/') + "/"), "v1/live"));
-        address.Scheme = address.Scheme == Uri.UriSchemeHttps ? Uri.UriSchemeWss : Uri.UriSchemeWs;
-        return address.Uri;
     }
 }

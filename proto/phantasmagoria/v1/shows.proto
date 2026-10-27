@@ -1,0 +1,31 @@
+syntax = "proto3";
+
+package phantasmagoria.v1;
+
+// A show Lantern is running by itself on the attended stage. Told to those who may edit the stage on attending
+// and whenever it moves on. A state of none means nothing runs by itself there any more.
+message Automation {
+  string show_id = 1;
+  string title = 2;
+  AutomationState state = 3;
+  // On Lantern's clock: when the running order began, and when its next step falls while it runs.
+  int64 started_at_ms = 4;
+  optional int64 next_at_ms = 5;
+  uint32 steps_done = 6;
+  uint32 steps = 7;
+  // Who took the stage over, while it is held.
+  string held_by = 8;
+}
+
+enum AutomationState {
+  AUTOMATION_STATE_UNSPECIFIED = 0;
+  AUTOMATION_STATE_RUNNING = 1;
+  // A host took over: the running order waits, and carries on from its next step when handed back.
+  AUTOMATION_STATE_HELD = 2;
+}
+
+// From a host: hold the show running by itself here. Firing or stopping a cue by hand does the same.
+message TakeOver {}
+
+// From a host: let the held show carry on, its remaining steps as far apart as they were.
+message HandBack {}

@@ -1,6 +1,7 @@
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility.Raii;
 using Phantasmagoria.Core.Cues;
+using Phantasmagoria.Core.Environment;
 using Phantasmagoria.Core.Scenes;
 using Phantasmagoria.Core.Studio;
 using Phantasmagoria.Net;
@@ -35,6 +36,7 @@ internal sealed class TrackMenu(Workbench bench, CueDeck deck, CueWords words)
         ImGui.Separator();
         Offer(cue, playheadMs, CueTargetNames.HouseLights, [CueTarget.HouseLights], room);
         DrawEnvironment(cue, playheadMs, room);
+        DrawZones(cue, playheadMs, room);
         DrawItems(cue, playheadMs, room);
     }
 
@@ -45,7 +47,7 @@ internal sealed class TrackMenu(Workbench bench, CueDeck deck, CueWords words)
         Kit.Heading("From the selection");
         if (chosen.Count == 0)
         {
-            Kit.Muted("Select lights or furnishings in the outliner to list them here.");
+            Kit.Muted("Select items in the outliner to list them here.");
             return;
         }
 
@@ -55,6 +57,18 @@ internal sealed class TrackMenu(Workbench bench, CueDeck deck, CueWords words)
             var whose = lights.Length == 1 ? "the selected light" : $"the {lights.Length} selected lights";
             Offer(cue, playheadMs, $"Intensity of {whose}", [.. lights.Select(CueTarget.IntensityOf)], room);
             Offer(cue, playheadMs, $"Colour of {whose}", [.. lights.Select(CueTarget.ColourOf)], room);
+        }
+
+        var effects = scene.Effects.Where(effect => chosen.Contains(effect.Id)).Select(effect => effect.Id).ToArray();
+        if (effects.Length > 0)
+        {
+            DrawEffect(cue, playheadMs, room, effects, effects.Length == 1 ? "the selected effect" : $"the {effects.Length} selected effects");
+        }
+
+        var zones = scene.Zones.Where(zone => chosen.Contains(zone.Id)).ToArray();
+        if (zones.Length > 0)
+        {
+            DrawZone(cue, playheadMs, room, zones, zones.Length == 1 ? "the selected zone" : $"the {zones.Length} selected zones");
         }
 
         var items = scene.Ids().Where(id => chosen.Contains(id) && scene.ZoneWith(id) is null).ToArray();
@@ -100,6 +114,70 @@ internal sealed class TrackMenu(Workbench bench, CueDeck deck, CueWords words)
         }
     }
 
+    private void DrawZones(Cue cue, int playheadMs, int room)
+    {
+        var zones = bench.Outline.Where(item => item.Kind == OutlineKind.Zone).ToArray();
+        using var menu = ImRaii.Menu("Zones", zones.Length > 0);
+        if (!menu)
+        {
+            return;
+        }
+
+        foreach (var entry in zones)
+        {
+            using var one = ImRaii.Menu($"{entry.Label}##{entry.Id}");
+            if (one.Success && bench.Scene.ZoneWith(entry.Id) is { } zone)
+            {
+                DrawZone(cue, playheadMs, room, [zone], "this zone");
+            }
+        }
+    }
+
+    // A zone can be switched on and off or faded, moved, sized, and have any channel of its look changed.
+    // Several zones at once each get their own track.
+    private void DrawZone(Cue cue, int playheadMs, int room, IReadOnlyList<Zone> zones, string whose)
+    {
+        Offer(cue, playheadMs, $"Switch or fade {whose}", [.. zones.Select(zone => CueTarget.StrengthOf(zone.Id))], room);
+        Kit.Tip("0 is off, 1 is full. A zone set to start off waits for this.");
+        Offer(cue, playheadMs, $"Move {whose}", [.. zones.Select(zone => CueTarget.CentreOf(zone.Id))], room);
+        Offer(cue, playheadMs, $"Resize {whose}", [.. zones.Select(zone => CueTarget.ExtentOf(zone.Id))], room);
+
+        var setting = zones.SelectMany(zone => EnvironmentChannels.SetBy(zone.Look).Select(channel => CueTarget.OfZone(zone.Id, channel))).ToArray();
+        if (setting.Length > 0)
+        {
+            Offer(cue, playheadMs, $"Whole look of {whose} ({setting.Length} tracks)", setting, room);
+            Kit.Tip("A track for each channel the look sets.");
+        }
+
+        using var look = ImRaii.Menu($"The look of {whose}");
+        if (!look)
+        {
+            return;
+        }
+
+        foreach (var (name, channels) in CueTargetNames.EnvironmentGroups)
+        {
+            using var group = ImRaii.Menu(name);
+            if (!group)
+            {
+                continue;
+            }
+
+            foreach (var channel in channels)
+            {
+                Offer(cue, playheadMs, CueTargetNames.Of(channel), [.. zones.Select(zone => CueTarget.OfZone(zone.Id, channel))], room);
+            }
+        }
+    }
+
+    private void DrawEffect(Cue cue, int playheadMs, int room, IReadOnlyList<Guid> effects, string whose)
+    {
+        Offer(cue, playheadMs, $"Tint and fade {whose}", [.. effects.Select(CueTarget.TintOf)], room);
+        Kit.Tip("Colour, brighten or fade it, blending between keyframes.");
+        Offer(cue, playheadMs, $"Fire {whose}", [.. effects.Select(CueTarget.Firing)], room);
+        Kit.Tip("Plays from its start at each keyframe.");
+    }
+
     private void DrawItems(Cue cue, int playheadMs, int room)
     {
         var outline = bench.Outline;
@@ -122,6 +200,29 @@ internal sealed class TrackMenu(Workbench bench, CueDeck deck, CueWords words)
                 foreach (var light in lights)
                 {
                     Offer(cue, playheadMs, $"{light.Label}##{light.Id}", [CueTarget.ColourOf(light.Id)], room);
+                }
+            }
+        }
+
+        var effects = outline.Where(item => item.Kind == OutlineKind.Effect).ToArray();
+        using (var tint = ImRaii.Menu("Effect tint", effects.Length > 0))
+        {
+            if (tint)
+            {
+                foreach (var effect in effects)
+                {
+                    Offer(cue, playheadMs, $"{effect.Label}##{effect.Id}", [CueTarget.TintOf(effect.Id)], room);
+                }
+            }
+        }
+
+        using (var fire = ImRaii.Menu("Fire an effect", effects.Length > 0))
+        {
+            if (fire)
+            {
+                foreach (var effect in effects)
+                {
+                    Offer(cue, playheadMs, $"{effect.Label}##{effect.Id}", [CueTarget.Firing(effect.Id)], room);
                 }
             }
         }
@@ -173,6 +274,7 @@ internal sealed class TrackMenu(Workbench bench, CueDeck deck, CueWords words)
     }
 
     // A track starts with one keyframe at the playhead holding the stage's own value, which changes nothing until it is edited.
+    // A fire track starts with one shot there.
     private void Offer(Cue cue, int playheadMs, string label, IReadOnlyList<CueTarget> targets, int room)
     {
         var missing = targets.Where(target => cue.TrackFor(target) is null).ToArray();

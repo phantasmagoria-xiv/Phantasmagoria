@@ -12,7 +12,7 @@ public static class AvfxTimeline
     private static readonly uint Timeline = Tag("TmLn");
     private static readonly uint Item = Tag("Item");
     private static readonly uint Binder = Tag("BdNo");
-    private static readonly uint End = Tag("EdNo");
+    private static readonly uint End = Tag("EdTm");
 
     public static uint Tag(string name)
     {

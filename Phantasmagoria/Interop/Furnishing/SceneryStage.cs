@@ -18,6 +18,7 @@ internal sealed unsafe class SceneryStage(SceneryCatalogue catalogue, Capability
 
     private readonly Dictionary<Guid, Placed> placed = [];
     private readonly HashSet<Guid> refused = [];
+    private readonly Holograms holograms = new();
     private IReadOnlyList<SceneFurnishing>? given;
     private List<SceneFurnishing> wanted = [];
     private bool waitingForTheCatalogue;
@@ -29,6 +30,11 @@ internal sealed unsafe class SceneryStage(SceneryCatalogue catalogue, Capability
     public int LiveCount => placed.Count;
 
     public int Refused => refused.Count;
+
+    // Scenery still on its way: waiting for the catalogue, or made and still loading its model.
+    public int Loading =>
+        (waitingForTheCatalogue ? wanted.Count(item => !placed.ContainsKey(item.Id) && !refused.Contains(item.Id)) : 0)
+        + (visible ? placed.Values.Count(model => !SceneryFunctions.IsLoaded((BgObject*)model.Address)) : 0);
 
     public nint AddressOf(Guid id) => placed.TryGetValue(id, out var model) ? model.Address : 0;
 
@@ -94,6 +100,11 @@ internal sealed unsafe class SceneryStage(SceneryCatalogue catalogue, Capability
 
     public void Tend(TimeSpan elapsed)
     {
+        foreach (var model in placed.Values)
+        {
+            holograms.Tend(model.Item.Id, model.Item.Hologram, Show.Seconds, [model.Address]);
+        }
+
         if (waitingForTheCatalogue && catalogue.IsReady && given is not null)
         {
             Reconcile(given);

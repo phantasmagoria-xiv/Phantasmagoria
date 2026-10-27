@@ -22,6 +22,7 @@ using Phantasmagoria.Ui.Widgets;
 using Phantasmagoria.Safety;
 using Phantasmagoria.Storage;
 using Phantasmagoria.Ui;
+using Usher;
 
 namespace Phantasmagoria;
 
@@ -29,11 +30,13 @@ public sealed class Plugin : IDalamudPlugin
 {
     private const string CrashMarkerFileName = "live.marker";
     private const string ReleaseNotesSeenFileName = "release-notes.txt";
+    private const string DiscordInvitePage = "v1/auth/discord/invite";
+    private const string TutorialFolderName = "tutorials";
+    private const string TutorialProgressFileName = "tutorial-progress.json";
     private const string PictureFolderName = "pictures";
     private const string ModelFolderName = "models";
     private const string SceneryCatalogueFileName = "scenery.json";
     private const string AssetFolderName = "assets";
-    private const string OldPosterFolderName = "posters";
     private const string TableauFolderName = "tableaux";
     private const string LanternSettingsFileName = "lantern.json";
     private const string ConsentFileName = "consent.json";
@@ -50,6 +53,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly LanternLink lantern;
     private static readonly TimeSpan EstateReadingInterval = TimeSpan.FromSeconds(30);
     private readonly IPlayerState playerState;
+    private readonly IObjectTable objects;
     private ulong vouchingAs;
     private bool hasVouched;
     private DateTime? lookedForEstatesAt;
@@ -62,6 +66,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly IFramework framework;
     private readonly IChatGui chat;
     private readonly EnvironmentStateHook environmentHook;
+    private readonly WeatherEffectsStage weatherEffects;
     private readonly TimeAndWeatherHooks timeAndWeatherHooks;
     private readonly CharacterEffectDetacher effectDetacher;
     private readonly GoboProjector gobos;
@@ -79,6 +84,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly WorkshopCache workshop;
     private readonly ModelStage modelStage;
     private readonly PhantasmCommand command;
+    private readonly TutorialGuide usher;
 
     public Plugin(
         IDalamudPluginInterface pluginInterface,
@@ -97,12 +103,15 @@ public sealed class Plugin : IDalamudPlugin
         ITextureProvider textures,
         ITextureReadbackProvider readback,
         IKeyState keys,
+        ITargetManager targets,
+        IGameConfig gameConfig,
         IPluginLog log)
     {
         this.pluginInterface = pluginInterface;
         this.framework = framework;
         this.chat = chat;
         this.playerState = playerState;
+        this.objects = objects;
 
         var capabilities = new CapabilityRegistry();
         var director = new EnvironmentDirector();
@@ -121,7 +130,6 @@ public sealed class Plugin : IDalamudPlugin
         pictures = new PictureCache(cache.PathOf(PictureFolderName), lantern, () => sharing?.VenueHere?.VenueId, log);
         gobos = new GoboProjector(textures, data, pictures, log);
         penumbra = new PenumbraLink(pluginInterface, log);
-        ForgetOldPosters(Path.Combine(pluginInterface.ConfigDirectory.FullName, OldPosterFolderName));
         var pictureFiles = new PictureTextures(cache.PathOf(AssetFolderName), textures, readback, pictures);
         var posterAssets = new PosterAssets(data, pictureFiles, penumbra, log);
         coveredItems = new CoveredItems(data, pictureFiles, penumbra, log);
@@ -148,7 +156,7 @@ public sealed class Plugin : IDalamudPlugin
         };
         var lights = new LightStage(new LightFunctions(scanner, capabilities), gobos, capabilities, transitions, log);
         effectDetacher = new CharacterEffectDetacher(scanner, interop, capabilities, log);
-        var effects = new EffectStage(scanner, capabilities, transitions, data, effectDetacher, log);
+        var effects = new EffectStage(scanner, capabilities, transitions, data, effectDetacher, new EffectRecolours(cache.PathOf(AssetFolderName), data, penumbra, log), log);
 
         liveState = new LiveStateController(
             framework,
@@ -160,7 +168,8 @@ public sealed class Plugin : IDalamudPlugin
             [furnishings, scenery, posters, models, lights, effects],
             new StageLocator(clientState, playerState, data),
             objects);
-        environmentHook = new EnvironmentStateHook(scanner, interop, capabilities, director, log);
+        weatherEffects = new WeatherEffectsStage(scanner, framework, objects, director, capabilities, log);
+        environmentHook = new EnvironmentStateHook(scanner, interop, capabilities, director, weatherEffects, log);
         timeAndWeatherHooks = new TimeAndWeatherHooks(scanner, interop, capabilities, director, log);
 
         var weathers = new WeatherCatalogue(data);
@@ -207,14 +216,20 @@ public sealed class Plugin : IDalamudPlugin
         var showTime = new ShowTime { ServerMs = () => sharing.ServerTimeMs };
         furnishings.Show = scenery.Show = posters.Show = models.Show = lights.Show = effects.Show = showTime;
         lights.FlashingGranted = furnishings.FlashingGranted = posters.FlashingGranted = models.FlashingGranted = () => consent.Book.Grants.Flashing;
+        environmentHook.FlashingGranted = realiser.FlashingGranted = weatherEffects.FlashingGranted = () => consent.Book.Grants.Flashing;
+        lights.FlashLimitChosen = furnishings.FlashLimitChosen = posters.FlashLimitChosen = models.FlashLimitChosen = environmentHook.FlashLimitChosen = realiser.FlashLimitChosen = weatherEffects.FlashLimitChosen = () => consent.Book.FlashLimit;
+        weatherEffects.Land = () => realiser.Land;
         clubKit = new ClubKit(realiser, sharing, consent, showTime, lights, effects);
 
         suite = new StudioSuite(
             pluginInterface.ConfigDirectory.FullName,
             windows,
+            pluginInterface.UiBuilder,
             log,
             keys,
             gameGui,
+            targets,
+            gameConfig,
             textures,
             objects,
             playerState,
@@ -256,12 +271,28 @@ public sealed class Plugin : IDalamudPlugin
             commands,
             panic,
             crashMarker,
-            new PhantasmWindows(suite.ToggleTheRightWindow, suite.Studio.Toggle, suite.Playbill.Toggle, suite.Settings.Toggle, suite.Setup.Toggle),
+            new PhantasmWindows(suite.ToggleTheRightWindow, suite.Shells.Toggle, suite.Playbill.Toggle, suite.Settings.Toggle, suite.Setup.Toggle, suite.UseLayout),
             consent.Leave,
             ShowForMacros(),
             chat);
 
-        windows.AddWindow(new ReleaseNotesWindow(Path.Combine(pluginInterface.ConfigDirectory.FullName, ReleaseNotesSeenFileName), log));
+        var releaseNotes = new ReleaseNotesWindow(Path.Combine(pluginInterface.ConfigDirectory.FullName, ReleaseNotesSeenFileName), log);
+        windows.AddWindow(releaseNotes);
+        suite.Settings.ShowReleaseNotes = releaseNotes.Bring;
+        suite.Settings.OpenDiscord = () => lantern.OpenLightbox(DiscordInvitePage);
+        // The tutorials that ship with the plugin, and any dropped into the config folder.
+        usher = new TutorialGuide(new GuideOptions
+        {
+            Name = "Phantasmagoria",
+            Folders = [Path.Combine(pluginInterface.AssemblyLocation.DirectoryName!, TutorialFolderName), Path.Combine(pluginInterface.ConfigDirectory.FullName, TutorialFolderName)],
+            ProgressFile = Path.Combine(pluginInterface.ConfigDirectory.FullName, TutorialProgressFileName),
+            Log = message => log.Warning(message),
+        });
+        var tutorials = new TutorialsWindow(usher, log);
+        windows.AddWindow(tutorials);
+        suite.Settings.ShowMeAround = suite.OpenTutorials = tutorials.Bring;
+        Kit.Mark = usher.Mark;
+        pluginInterface.UiBuilder.Draw += usher.Draw;
         pluginInterface.UiBuilder.Draw += windows.Draw;
         pluginInterface.UiBuilder.Draw += suite.DrawInTheWorld;
         pluginInterface.UiBuilder.OpenMainUi += suite.ToggleTheRightWindow;
@@ -306,7 +337,7 @@ public sealed class Plugin : IDalamudPlugin
     private void TellLanternWhereWeAre(IFramework _)
     {
         using var timed = FrameClock.Measure("Lantern");
-        lantern.Notice(liveState.Location, playerState.ContentId);
+        lantern.Notice(liveState.Location, playerState.ContentId, LocalAccount.Of(objects));
         lantern.KeepAnnouncementsCurrent(announcement => chat.Print(AnnouncementBanner.ChatLine(announcement)));
         VouchForTheHousesOfThisCharacter();
         suite.Setup.OfferOnFirstRun();
@@ -338,21 +369,6 @@ public sealed class Plugin : IDalamudPlugin
             {
                 models.ShapeOf(shape);
             }
-        }
-    }
-
-    // Posters were once kept in a folder of their own, made from a panel that could not show transparency.
-    private static void ForgetOldPosters(string folder)
-    {
-        try
-        {
-            if (Directory.Exists(folder))
-            {
-                Directory.Delete(folder, true);
-            }
-        }
-        catch (IOException)
-        {
         }
     }
 
@@ -402,8 +418,11 @@ public sealed class Plugin : IDalamudPlugin
         movingOnModels.Dispose();
         penumbra.Dispose();
         environmentHook.Dispose();
+        weatherEffects.Dispose();
         timeAndWeatherHooks.Dispose();
         effectDetacher.Dispose();
         gobos.Dispose();
+        pluginInterface.UiBuilder.Draw -= usher.Draw;
+        usher.Dispose();
     }
 }

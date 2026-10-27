@@ -8,6 +8,7 @@ using Phantasmagoria.Core.Scenes;
 using Phantasmagoria.Net;
 using Phantasmagoria.Ui.Panels.Beat;
 using Phantasmagoria.Ui.Studio;
+using Phantasmagoria.Ui.Studio.Chrome;
 using Phantasmagoria.Ui.Theme;
 using Phantasmagoria.Ui.Widgets;
 
@@ -22,6 +23,8 @@ internal sealed class BeatPanel(Workbench bench, ClubKit club, AnimatorEditor an
     private const float StartingBpm = 120f;
     private const float AboveThePlayer = 3f;
 
+    private readonly LimiterShield shield = new(club);
+    private readonly BeatTools beat = new(club);
     private int spots = DiscoBall.UsualSpots;
 
     public string Title => "Beat";
@@ -101,26 +104,21 @@ internal sealed class BeatPanel(Workbench bench, ClubKit club, AnimatorEditor an
         }
     }
 
-    // The limiter is only ever reported here. Nothing in the studio switches it off.
+    // The limiter is only ever reported here. Each viewer sets their own in the Safety settings.
     private void DrawSafety()
     {
-        var limiter = club.Limiter;
-        var working = limiter.IsSmoothing || limiter.LightsHeldBack > 0;
-        Kit.Icon(FontAwesomeIcon.ShieldAlt, working ? Palette.Caution : Palette.Good);
-        ImGui.SameLine();
-        ImGui.TextColored(working ? Palette.Caution : Palette.Muted, $"Flash limiter, always on: {club.LimiterSays}");
-        Kit.Tip("Runs on every viewer's own computer. It keeps brightness changes to a safe rate, whatever a scene asks for. This shows what it's doing on yours.");
+        shield.Draw(inWords: true);
 
         if (club.IsSoftenedHere)
         {
             Kit.Notice(
                 FontAwesomeIcon.EyeSlash,
-                "This scene uses strobes or hard-edged chases. You haven't allowed flashing, so you see a softened version: strobes stay steady and hard edges fade. Guests who allow flashing see them as made, within the flash limiter. You can change your choice in the Playbill.",
+                "This scene flashes. You see it softened. Change that in the Playbill.",
                 Palette.Caution);
         }
         else if (club.UsesFlashing)
         {
-            Kit.Muted("This scene uses flashing, which you've allowed. Guests who haven't allowed it see it softened.");
+            Kit.Muted("This scene flashes. Guests who don't allow it see it softened.");
         }
     }
 
@@ -128,20 +126,10 @@ internal sealed class BeatPanel(Workbench bench, ClubKit club, AnimatorEditor an
     {
         var tempo = club.Tempo;
         DrawReadout(tempo);
-        DrawBar(tempo);
+        beat.DrawBar(new Vector2(ImGui.GetContentRegionAvail().X, Kit.Scaled(18f)));
 
         using var locked = ImRaii.Disabled(!club.CanEdit);
-        var wide = ImGui.GetContentRegionAvail().X;
-        using (ImRaii.PushColor(ImGuiCol.Button, Palette.Faded(Palette.Accent, 0.22f)))
-        using (ImRaii.PushColor(ImGuiCol.ButtonHovered, Palette.Faded(Palette.Accent, 0.34f)))
-        {
-            if (ImGui.Button((club.Taps == 0 ? "Tap tempo" : club.Taps < TapTempo.FewestTaps ? $"Tap ({club.Taps})" : $"Tap ({club.Taps}): following") + "###tap", new Vector2(wide, ImGui.GetFrameHeight() * 2f)))
-            {
-                club.Tap();
-            }
-        }
-
-        Kit.Tip($"Tap along to the music. The first tap marks the first beat of the bar. From tap {TapTempo.FewestTaps} on, the tempo follows your taps. A long pause starts the count again.");
+        beat.DrawTap(new Vector2(ImGui.GetContentRegionAvail().X, ImGui.GetFrameHeight() * 2f));
 
         using (var grid = new PropertyGrid("tempo"))
         {
@@ -189,34 +177,6 @@ internal sealed class BeatPanel(Workbench bench, ClubKit club, AnimatorEditor an
         Kit.Tip(club.BeatIsShared
             ? "Lantern's clock: the beat lands together for everyone."
             : "This computer's clock, until Lantern connects.");
-    }
-
-    // A line sweeps across the bar and the beat now sounding glows and fades: nothing here blinks.
-    private void DrawBar(Tempo? tempo)
-    {
-        var size = new Vector2(ImGui.GetContentRegionAvail().X, Kit.Scaled(18f));
-        var corner = ImGui.GetCursorScreenPos();
-        ImGui.Dummy(size);
-        var canvas = ImGui.GetWindowDrawList();
-        var beats = tempo?.BeatsPerBar ?? Tempo.UsualBeatsPerBar;
-        var gap = Kit.Scaled(3f);
-        var cell = (size.X - gap * (beats - 1)) / beats;
-        var phase = club.Phase;
-        for (var beat = 0; beat < beats; beat++)
-        {
-            var near = corner + new Vector2(beat * (cell + gap), 0f);
-            var far = near + new Vector2(cell, size.Y);
-            var glow = phase is { } sounding && sounding.BeatInBar == beat ? MathF.Sin(sounding.WithinBeat * MathF.PI) : 0f;
-            canvas.AddRectFilled(near, far, Palette.Packed(Palette.Raised), Kit.Scaled(3f));
-            canvas.AddRectFilled(near, far, Palette.Packed(Palette.Faded(Palette.Accent, 0.06f + 0.22f * glow)), Kit.Scaled(3f));
-            canvas.AddRect(near, far, Palette.Packed(beat == 0 && tempo is not null ? Palette.Faded(Palette.Accent, 0.7f) : Palette.Border), Kit.Scaled(3f));
-        }
-
-        if (phase is { } now)
-        {
-            var x = corner.X + (now.BeatInBar + now.WithinBeat) / beats * size.X;
-            canvas.AddLine(new Vector2(x, corner.Y), new Vector2(x, corner.Y + size.Y), Palette.Packed(Palette.Text), MathF.Max(2f, Kit.Scaled(2f)));
-        }
     }
 
     private void DrawNumbers(Tempo? tempo)
