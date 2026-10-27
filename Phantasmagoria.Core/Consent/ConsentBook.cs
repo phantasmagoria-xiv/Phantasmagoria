@@ -1,5 +1,7 @@
 using System.Collections.Immutable;
+using System.Text.Json.Serialization;
 using Phantasmagoria.Core.Lantern;
+using Phantasmagoria.Core.Safety;
 
 namespace Phantasmagoria.Core.Consent;
 
@@ -31,6 +33,18 @@ public sealed record ConsentBook(Grants Grants, ImmutableDictionary<Guid, Joinin
 
     // Whether the server info bar names the venue here. The Playbill still asks before anything is shown.
     public bool InServerInfoBar { get; init; } = true;
+
+    // The player's own cap on the flashes they are shown. Off unless they ask for it. The number is kept either way.
+    public bool LimitsFlashing { get; init; }
+
+    public int FlashesPerSecond
+    {
+        get;
+        init => field = Math.Clamp(value, FlashLimit.Fewest, FlashLimit.Most);
+    } = FlashLimit.Usual;
+
+    [JsonIgnore]
+    public FlashLimit FlashLimit => LimitsFlashing ? FlashLimit.Of(FlashesPerSecond) : FlashLimit.None;
 
     public Joining JoiningOf(SharedStage stage) => stage.Access == VenueAccess.Public
         ? Venues.TryGetValue(stage.VenueId, out var chosen) ? chosen : PublicVenues

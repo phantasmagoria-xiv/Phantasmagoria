@@ -2,6 +2,7 @@ using Dalamud.Plugin.Services;
 using Phantasmagoria.Core.Capabilities;
 using Phantasmagoria.Core.Diagnostics;
 using Phantasmagoria.Core.Furnishings;
+using Phantasmagoria.Core.Safety;
 using Phantasmagoria.Core.Scenes;
 using Phantasmagoria.Interop.Furnishing;
 using Phantasmagoria.Interop.Staging;
@@ -27,6 +28,8 @@ internal sealed unsafe class ModelStage(ModelAssets assets, MovingTextures movin
     public ShowTime Show { get; set; } = new();
 
     public Func<bool> FlashingGranted { get; set; } = () => false;
+
+    public Func<FlashLimit> FlashLimitChosen { get; set; } = () => default;
 
     public int LiveCount => placed.Count;
 
@@ -108,7 +111,7 @@ internal sealed unsafe class ModelStage(ModelAssets assets, MovingTextures movin
             }
         }
 
-        moving.Play(placed.Values.SelectMany(model => model.Frames.Select(frame => (frame, 1))), Show.Seconds, FlashingGranted());
+        moving.Play(placed.Values.SelectMany(model => model.Frames.Select(frame => (frame, 1))), Show.Seconds, FlashingGranted(), FlashLimitChosen());
     }
 
     public void SetVisible(bool shouldBeVisible)
@@ -139,7 +142,7 @@ internal sealed unsafe class ModelStage(ModelAssets assets, MovingTextures movin
             }
         }
 
-        moving.Play([], Show.Seconds, false);
+        moving.Play([], Show.Seconds, false, FlashLimit.None);
         assets.Serve([]);
         visible = true;
     }

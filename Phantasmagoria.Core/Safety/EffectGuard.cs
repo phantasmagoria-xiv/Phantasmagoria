@@ -5,9 +5,9 @@ namespace Phantasmagoria.Core.Safety;
 
 // The flash limiter's rule for placed effects, whose tint and opacity cues can swing. What an effect adds to the view
 // is taken as its tint times its opacity, and is watched for brightness and for saturated red as a light's would be,
-// effect by effect and all of them added together. None may make more than six large changes, three flashes, in any
-// second: a change that would be one more is held just short of large. Without the viewer's leave for flashing,
-// a tint or opacity also never changes faster than a soft fade, however a cue asks for it.
+// effect by effect and all of them added together. Under a limit none may make more flashes in any second than it
+// says: a change that would be one too many is held just short of large. Without the viewer's leave for flashing,
+// a tint or opacity never changes faster than a soft fade, however a cue asks for it.
 public sealed class EffectGuard
 {
     public const double SoftFadeSeconds = 0.5;
@@ -28,6 +28,7 @@ public sealed class EffectGuard
     private readonly List<Watched> showing = [];
     private readonly Swing brightness = new(0f);
     private readonly Swing red = new(0f);
+    private FlashLimit limit;
     private double now;
 
     public static float BrightnessOf(Vector4 colour) => FlashLimiter.BrightnessOf(new Vector3(colour.X, colour.Y, colour.Z) * colour.W);
@@ -35,8 +36,9 @@ public sealed class EffectGuard
     public static float RedOf(Vector4 colour) => FlashLimiter.RedOf(new Vector3(colour.X, colour.Y, colour.Z) * colour.W);
 
     // The answer holds every effect asked for, in the order asked. One seen for the first time is shown as it is asked.
-    public IReadOnlyList<SceneEffect> Admit(IReadOnlyList<SceneEffect> wanted, TimeSpan elapsed, bool flashingGranted)
+    public IReadOnlyList<SceneEffect> Admit(IReadOnlyList<SceneEffect> wanted, TimeSpan elapsed, bool flashingGranted, FlashLimit chosen)
     {
+        limit = chosen;
         var passed = double.IsFinite(elapsed.TotalSeconds) ? Math.Max(0d, elapsed.TotalSeconds) : 0d;
         var step = Math.Min(passed, LongestStepSeconds);
         now += passed;
@@ -108,7 +110,7 @@ public sealed class EffectGuard
     }
 
     private bool Refuses(Watched one, Vector4 colour) =>
-        one.Brightness.Refuses(BrightnessOf(colour), now) || one.Red.Refuses(RedOf(colour), now);
+        one.Brightness.Refuses(BrightnessOf(colour), now, limit) || one.Red.Refuses(RedOf(colour), now, limit);
 
     private bool RefusesAll()
     {
@@ -119,7 +121,7 @@ public sealed class EffectGuard
             redness += RedOf(one.Allowed);
         }
 
-        return brightness.Refuses(light, now) || red.Refuses(redness, now);
+        return brightness.Refuses(light, now, limit) || red.Refuses(redness, now, limit);
     }
 
     // How far towards what is wanted the effect may go. Staying put is always allowed.

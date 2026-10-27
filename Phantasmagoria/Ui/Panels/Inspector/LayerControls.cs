@@ -254,7 +254,7 @@ internal sealed class LayerControls(SkyCatalogue skies)
             PropertyGrid.Row("Flash colour");
             ImGui.ColorEdit3("##flash-colour", ref flash, ImGuiColorEditFlags.NoInputs);
             PropertyGrid.Row(string.Empty);
-            Kit.MutedWrapped("Guests who haven't allowed flashing won't see the flashes; everything else here still shows for them.");
+            Kit.MutedWrapped("Hidden from guests who limit flashing.");
         }
 
         var edited = effects with { Near = near, Far = far, FadeSeconds = fade, HiddenUnderRoofs = underRoofs, FlashRate = MathF.Max(rate, 0f), FlashColour = flash };

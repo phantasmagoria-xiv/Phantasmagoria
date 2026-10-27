@@ -6,6 +6,7 @@ using Phantasmagoria.Core.Capabilities;
 using Phantasmagoria.Core.Cues;
 using Phantasmagoria.Core.Diagnostics;
 using Phantasmagoria.Core.Furnishings;
+using Phantasmagoria.Core.Safety;
 using Phantasmagoria.Core.Scenes;
 using Phantasmagoria.Interop.Assets;
 using Phantasmagoria.Interop.Staging;
@@ -57,6 +58,8 @@ internal sealed unsafe class FurnishingStage(
     public ShowTime Show { get; set; } = new();
 
     public Func<bool> FlashingGranted { get; set; } = () => false;
+
+    public Func<FlashLimit> FlashLimitChosen { get; set; } = () => default;
 
     public int LiveCount => placed.Count;
 
@@ -215,7 +218,7 @@ internal sealed unsafe class FurnishingStage(
         LoadedCount = 0;
         visible = true;
         covered.Serve([]);
-        moving.Play([], Show.Seconds, false);
+        moving.Play([], Show.Seconds, false, FlashLimit.None);
     }
 
     // A covered item stands as it is until its picture's files are made and served. Then the covered part is hidden and
@@ -258,7 +261,7 @@ internal sealed unsafe class FurnishingStage(
             worn.Add((furnishing.Worn, ours.Materials));
         }
 
-        moving.Play(worn, Show.Seconds, FlashingGranted());
+        moving.Play(worn, Show.Seconds, FlashingGranted(), FlashLimitChosen());
     }
 
     // The game colours the parts' models, so a dye given before they have loaded would have nothing to land on.

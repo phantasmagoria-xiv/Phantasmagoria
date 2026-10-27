@@ -104,7 +104,7 @@ internal sealed class BeatPanel(Workbench bench, ClubKit club, AnimatorEditor an
         }
     }
 
-    // The limiter is only ever reported here. Nothing in the studio switches it off.
+    // The limiter is only ever reported here. Each viewer sets their own in the Safety settings.
     private void DrawSafety()
     {
         shield.Draw(inWords: true);
@@ -113,12 +113,12 @@ internal sealed class BeatPanel(Workbench bench, ClubKit club, AnimatorEditor an
         {
             Kit.Notice(
                 FontAwesomeIcon.EyeSlash,
-                "This scene uses strobes or hard-edged chases. You haven't allowed flashing, so you see a softened version: strobes stay steady and hard edges fade. Guests who allow flashing see them as made, within the flash limiter. You can change your choice in the Playbill.",
+                "This scene flashes. You see it softened. Change that in the Playbill.",
                 Palette.Caution);
         }
         else if (club.UsesFlashing)
         {
-            Kit.Muted("This scene uses flashing, which you've allowed. Guests who haven't allowed it see it softened.");
+            Kit.Muted("This scene flashes. Guests who don't allow it see it softened.");
         }
     }
 

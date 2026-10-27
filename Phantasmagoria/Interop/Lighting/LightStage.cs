@@ -3,6 +3,7 @@ using Dalamud.Plugin.Services;
 using Phantasmagoria.Core.Capabilities;
 using Phantasmagoria.Core.Diagnostics;
 using Phantasmagoria.Core.Lights;
+using Phantasmagoria.Core.Safety;
 using Phantasmagoria.Core.Scenes;
 using Phantasmagoria.Interop.Staging;
 using GameLight = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Light;
@@ -34,6 +35,8 @@ internal sealed unsafe class LightStage(
     public ShowTime Show { get; set; } = new();
 
     public Func<bool> FlashingGranted { get; set; } = () => false;
+
+    public Func<FlashLimit> FlashLimitChosen { get; set; } = () => default;
 
     public int LiveCount => placed.Count;
 
@@ -83,7 +86,7 @@ internal sealed unsafe class LightStage(
         }
 
         Unpicture(gobos.Forgotten());
-        var frames = Desk.Frame(realised, Show.Tempo, Show.Seconds, Presence, elapsed, FlashingGranted());
+        var frames = Desk.Frame(realised, Show.Tempo, Show.Seconds, Presence, elapsed, FlashingGranted(), FlashLimitChosen());
         shown.Clear();
         foreach (var frame in frames)
         {
@@ -191,7 +194,7 @@ internal sealed unsafe class LightStage(
         var wanted = patterns.GetValueOrDefault(id);
         if (wanted?.Picture is { } picture && gobos.SheetOf(picture) is { } sheet)
         {
-            wanted = wanted with { Frame = sheet.FrameAt(Show.Seconds, FlashingGranted()) };
+            wanted = wanted with { Frame = sheet.FrameAt(Show.Seconds, FlashingGranted(), FlashLimitChosen()) };
         }
 
         if (wanted != existing.Pattern)

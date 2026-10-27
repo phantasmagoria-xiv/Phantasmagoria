@@ -12,9 +12,8 @@ namespace Phantasmagoria.Ui.Widgets;
 internal static class ConsentChoices
 {
     public static readonly string FlashingWarning =
-        "Photosensitivity warning: flashing and strobing lights can trigger seizures in people with photosensitive epilepsy. "
-        + "Leave this off if that could be you or anyone who watches your screen. While it's off, strobes stay steady and sharp chases fade instead of snapping. "
-        + $"Even when it's on, Phantasmagoria limits flashes to at most {FlashLimiter.MostFlashesPerSecond} a second. That limit can't be turned off.";
+        "Photosensitivity warning: flashing lights can trigger seizures in people with photosensitive epilepsy. "
+        + "Off: strobes stay steady and chases fade. On: no limit unless you turn on Limit flashing below.";
 
     private static readonly (Joining Choice, string Label, string Meaning)[] AtPublicVenues =
     [
@@ -80,6 +79,33 @@ internal static class ConsentChoices
         }
 
         Kit.Notice(FontAwesomeIcon.ExclamationTriangle, FlashingWarning, Palette.Caution);
+        DrawFlashLimit(consent);
+    }
+
+    // The player's own cap, for their view alone: nothing about it is sent to a venue.
+    private static void DrawFlashLimit(ConsentGate consent)
+    {
+        var limited = consent.Book.LimitsFlashing;
+        var most = consent.Book.FlashesPerSecond;
+        if (ImGui.Checkbox("Limit flashing", ref limited))
+        {
+            consent.LimitFlashing(limited, most);
+        }
+
+        Kit.Tip("Caps flashes a second in lights, effects, grades and moving pictures. Lightning is dropped under 3. Your view only.");
+        if (!limited)
+        {
+            return;
+        }
+
+        using var indent = ImRaii.PushIndent();
+        ImGui.SetNextItemWidth(Math.Min(ImGui.GetContentRegionAvail().X, 220f * Kit.Scale));
+        if (ImGui.SliderInt("##flashes-a-second", ref most, FlashLimit.Fewest, FlashLimit.Most, most == 1 ? "%d flash a second" : "%d flashes a second"))
+        {
+            consent.LimitFlashing(true, most);
+        }
+
+        Kit.Tip("3 is the usual guideline.");
     }
 
     // Adult content from the workshop is a choice of its own, under pictures and models. Lantern still keeps it from anyone not confirmed as an adult.

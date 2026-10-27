@@ -67,8 +67,8 @@ public sealed record WeatherEffectsLook(WeatherEffectSlot? Near = null, WeatherE
     public const float UsualFade = 2f;
 
     // FlashRate is the game's own number, and despite its name it is the seconds between strikes, give or take a
-    // tenth (ffxiv_dx11 0x14007E620); each strike flickers a few times. Strikes are held at least this far apart so
-    // that, flickers and all, they stay within the flash rules.
+    // tenth (ffxiv_dx11 0x14007E620). Each strike flickers a few times. Strikes are held at least this far apart, as
+    // Lantern holds them, so that no second sees more than one strike's flickers.
     public const float SoonestFlashSeconds = 2f;
     public const float LatestFlashSeconds = 600f;
 
@@ -77,7 +77,7 @@ public sealed record WeatherEffectsLook(WeatherEffectSlot? Near = null, WeatherE
     // The game hides some weathers' near effect under roofs. A stage usually wants it everywhere.
     public bool HiddenUnderRoofs { get; init; }
 
-    // Lightning's flashes of the whole sky. Held to the flash rules and to each guest's consent to flashing.
+    // Lightning's flashes of the whole sky. Held to each guest's consent to flashing and to any limit they set.
     public Vector3 FlashColour { get; init; }
 
     public float FlashRate { get; init; }

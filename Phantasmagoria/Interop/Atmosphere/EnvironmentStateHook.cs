@@ -83,6 +83,8 @@ internal sealed unsafe class EnvironmentStateHook : IDisposable
 
     public Func<bool> FlashingGranted { get; set; } = () => false;
 
+    public Func<FlashLimit> FlashLimitChosen { get; set; } = () => default;
+
     // What the grade guard last let through, for debugging.
     public GradeLook? GradeShown => gradeGuard.Shown;
 
@@ -157,7 +159,7 @@ internal sealed unsafe class EnvironmentStateHook : IDisposable
             return;
         }
 
-        var shown = gradeGuard.Admit(directed, elapsed, FlashingGranted());
+        var shown = gradeGuard.Admit(directed, elapsed, FlashingGranted(), FlashLimitChosen());
         if (shown != real)
         {
             ColourGrade.Apply(ref destination->ColorFilter, shown);

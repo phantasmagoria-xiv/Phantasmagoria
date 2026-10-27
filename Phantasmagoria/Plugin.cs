@@ -218,6 +218,7 @@ public sealed class Plugin : IDalamudPlugin
         furnishings.Show = scenery.Show = posters.Show = models.Show = lights.Show = effects.Show = showTime;
         lights.FlashingGranted = furnishings.FlashingGranted = posters.FlashingGranted = models.FlashingGranted = () => consent.Book.Grants.Flashing;
         environmentHook.FlashingGranted = realiser.FlashingGranted = weatherEffects.FlashingGranted = () => consent.Book.Grants.Flashing;
+        lights.FlashLimitChosen = furnishings.FlashLimitChosen = posters.FlashLimitChosen = models.FlashLimitChosen = environmentHook.FlashLimitChosen = realiser.FlashLimitChosen = weatherEffects.FlashLimitChosen = () => consent.Book.FlashLimit;
         weatherEffects.Land = () => realiser.Land;
         clubKit = new ClubKit(realiser, sharing, consent, showTime, lights, effects);
 

@@ -5,7 +5,7 @@ namespace Phantasmagoria.Core.Environment;
 
 // What one frame hands the game's weather renderer for a look: the files by path, the tints with the opacity folded in
 // (the renderer takes no opacity of its own, and a fainter tint is the nearest it has), the sizes and fade, which roof
-// test the near effect fades by, and the lightning only as the flash rules and the guest allow.
+// test the near effect fades by, and the lightning only as the guest allows.
 public readonly record struct WeatherSlots(
     string? NearPath,
     Vector3 NearTint,
@@ -21,10 +21,10 @@ public readonly record struct WeatherSlots(
     // The first of the game's two roof tests, the one all but a handful of its weathers use.
     public const byte UsualRoofTest = 1;
 
-    public static WeatherSlots For(WeatherEffectsLook look, bool flashingGranted)
+    public static WeatherSlots For(WeatherEffectsLook look, bool flashingGranted, FlashLimit limit)
     {
         var tidied = look.Tidied();
-        var flashRate = FlashLimiter.LightningSecondsBetweenStrikes(tidied.Flashes ? tidied.FlashRate : 0f, flashingGranted);
+        var flashRate = FlashLimiter.LightningSecondsBetweenStrikes(tidied.Flashes ? tidied.FlashRate : 0f, flashingGranted, limit);
         return new WeatherSlots(
             tidied.Near?.Path,
             Lit(tidied.Near),

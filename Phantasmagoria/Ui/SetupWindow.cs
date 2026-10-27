@@ -502,8 +502,10 @@ internal sealed class SetupWindow : ThemedWindow
 
         var grants = consent.Book.Grants;
         var withheld = Grants.Kinds.Where(kind => kind != SceneKind.Flashing && !grants.Allows(kind)).Select(ConsentChoices.NameOf).ToArray();
-        var flashing = grants.Flashing ? $"Flashing lights are allowed, at most {FlashLimiter.MostFlashesPerSecond} a second." : "Flashing lights are off: strobes stay steady for you.";
-        Row(true, $"{(withheld.Length == 0 ? "You allow every kind of change at venues you join." : $"You've switched off: {string.Join(", ", withheld)}.")} {flashing}");
+        var flashing = !grants.Flashing ? "Flashing lights off."
+            : consent.Book.FlashLimit is { IsOn: true, FlashesPerSecond: var most } ? $"Flashing lights allowed, at most {most} a second."
+            : "Flashing lights allowed at any speed.";
+        Row(true, $"{(withheld.Length == 0 ? "Every kind of change allowed." : $"Switched off: {string.Join(", ", withheld)}.")} {flashing}");
         Row(true, consent.Book.PublicVenues switch
         {
             Joining.Always => "Venues open to everyone: always join.",

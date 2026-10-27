@@ -97,6 +97,8 @@ internal sealed class SceneRealiser : IDisposable
 
     public Func<bool> FlashingGranted { get; set; } = () => false;
 
+    public Func<FlashLimit> FlashLimitChosen { get; set; } = () => default;
+
     public Func<int> ObjectsPerFrame { get; set; } = () => LoadingChoices.DefaultObjectsPerFrame;
 
     // True while a scene is still being let into the world a few objects at a time.
@@ -289,7 +291,7 @@ internal sealed class SceneRealiser : IDisposable
         Timed("Placing posters and signs", () => posters.Reconcile(placed));
         Timed("Placing models", () => models.Reconcile(placed));
         Timed("Placing lights", () => lights.Reconcile(lightsComing.Next(dressing.Lights, perFrame)));
-        var admitted = effectGuard.Admit(effectsComing.Next(dressing.Effects, perFrame), framework.UpdateDelta, FlashingGranted());
+        var admitted = effectGuard.Admit(effectsComing.Next(dressing.Effects, perFrame), framework.UpdateDelta, FlashingGranted(), FlashLimitChosen());
         Timed("Placing effects", () => effects.Reconcile(admitted));
     }
 

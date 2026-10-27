@@ -5,6 +5,7 @@ using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Environment;
 using Phantasmagoria.Core.Capabilities;
 using Phantasmagoria.Core.Environment;
+using Phantasmagoria.Core.Safety;
 using Phantasmagoria.Core.Stages;
 
 namespace Phantasmagoria.Interop.Atmosphere;
@@ -83,6 +84,8 @@ internal sealed unsafe class WeatherEffectsStage : IDisposable
 
     public Func<bool> FlashingGranted { get; set; } = () => false;
 
+    public Func<FlashLimit> FlashLimitChosen { get; set; } = () => default;
+
     // The yard being staged, whose middle the far effect stands over.
     public Func<PlotLand?> Land { get; set; } = () => null;
 
@@ -124,7 +127,7 @@ internal sealed unsafe class WeatherEffectsStage : IDisposable
                 return;
             }
 
-            var slots = WeatherSlots.For(look, FlashingGranted());
+            var slots = WeatherSlots.For(look, FlashingGranted(), FlashLimitChosen());
             Write((byte*)destination, slots);
             (Written, wrote) = (slots, true);
             PlaceTheFarEffect();

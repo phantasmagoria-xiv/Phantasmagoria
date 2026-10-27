@@ -3,9 +3,9 @@ using Phantasmagoria.Core.Environment;
 namespace Phantasmagoria.Core.Safety;
 
 // The flash limiter's rule for the one thing that covers the whole view. The grade's effect on a mid grey is watched
-// for brightness and for saturated red, like a light's, and no more than six large changes are let through in any
-// second: a change that would be one more is held just short of large. Without the viewer's leave for flashing,
-// a grade also never changes faster than a soft fade, however a cue or a zone asks for it.
+// for brightness and for saturated red, like a light's. Under a limit no more flashes are let through in any second
+// than it says: a change that would be one too many is held just short of large. Without the viewer's leave for
+// flashing, a grade never changes faster than a soft fade, however a cue or a zone asks.
 public sealed class GradeGuard
 {
     public const double SoftFadeSeconds = 0.5;
@@ -17,6 +17,7 @@ public sealed class GradeGuard
     private Swing brightness = new(0f);
     private Swing red = new(0f);
     private GradeLook? shown;
+    private FlashLimit limit;
     private double now;
 
     public GradeLook? Shown => shown;
@@ -31,8 +32,9 @@ public sealed class GradeGuard
         Show(grade);
     }
 
-    public GradeLook Admit(GradeLook wanted, TimeSpan elapsed, bool flashingGranted)
+    public GradeLook Admit(GradeLook wanted, TimeSpan elapsed, bool flashingGranted, FlashLimit chosen)
     {
+        limit = chosen;
         var step = Pass(elapsed);
         if (shown is not { } from)
         {
@@ -67,7 +69,7 @@ public sealed class GradeGuard
     }
 
     private bool Refuses(GradeLook grade) =>
-        brightness.Refuses(GradePreview.BrightnessOf(grade), now) || red.Refuses(GradePreview.RedOf(grade), now);
+        brightness.Refuses(GradePreview.BrightnessOf(grade), now, limit) || red.Refuses(GradePreview.RedOf(grade), now, limit);
 
     private float Furthest(GradeLook from, GradeLook to)
     {
