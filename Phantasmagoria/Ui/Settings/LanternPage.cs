@@ -18,7 +18,6 @@ internal sealed class LanternPage(LanternLink link, TableauSharing sharing, Live
     private const float LargestYardRadius = 30f;
     private const int NameLength = 32;
 
-    private string serverAddress = link.Settings.ServerAddress;
     private string inviteCode = string.Empty;
     private string deviceName = string.Empty;
     private string characterNickname = string.Empty;
@@ -61,12 +60,6 @@ internal sealed class LanternPage(LanternLink link, TableauSharing sharing, Live
         {
             if (grid.Shown)
             {
-                PropertyGrid.Row("Lantern address", "The Lantern server's address. Leave it unless your group runs its own server.");
-                if (ImGui.InputText("##address", ref serverAddress, 256))
-                {
-                    link.UseServer(serverAddress);
-                }
-
                 PropertyGrid.Row("Name this device", "Tells your computers apart on the website.");
                 ImGui.InputTextWithHint("##device-name", "Home computer", ref deviceName, NameLength);
                 if (link.IsPlayingACharacter)
