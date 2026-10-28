@@ -25,11 +25,11 @@ Use the Discord button in the plugin's settings, or open an issue here.
 3. Save and close.
 4. Open the plugin installer with `/xlplugins`, find Phantasmagoria and install it.
 
-- `https://raw.githubusercontent.com/Liquidize/PhantasmagoriaPlugin/main/repo.json`
+- `https://raw.githubusercontent.com/phantasmagoria-xiv/Phantasmagoria/main/repo.json`
 
 ## Building
 
-Needs the .NET 10 SDK and XIVLauncher, and Usher, my tutorial library, cloned into a folder named `usher` beside this one. Run `dotnet build`, then add `Phantasmagoria/bin/Debug` as a dev plugin location in Dalamud.
+Needs the .NET 10 SDK and XIVLauncher, and [Usher](https://github.com/phantasmagoria-xiv/Usher), my tutorial library, cloned into a folder named `usher` beside this one. Run `dotnet build`, then add `Phantasmagoria/bin/Debug` as a dev plugin location in Dalamud.
 
 ## Source
 
