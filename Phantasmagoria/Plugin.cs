@@ -280,6 +280,7 @@ public sealed class Plugin : IDalamudPlugin
         windows.AddWindow(releaseNotes);
         suite.Settings.ShowReleaseNotes = releaseNotes.Bring;
         suite.Settings.OpenDiscord = () => lantern.OpenLightbox(DiscordInvitePage);
+        suite.Setup.OpenDiscord = suite.Settings.OpenDiscord;
         // The tutorials that ship with the plugin, and any dropped into the config folder.
         usher = new TutorialGuide(new GuideOptions
         {
