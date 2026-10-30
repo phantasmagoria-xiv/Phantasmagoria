@@ -114,6 +114,28 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
     public Task<Me> DescribeMeAsync(CancellationToken cancellation) =>
         SendAsync<Me>(HttpMethod.Get, "me", null, Speaking.ForTheAccount, cancellation);
 
+    public Task<IReadOnlyList<Pair>> ListPairsAsync(CancellationToken cancellation) =>
+        SendAsync<IReadOnlyList<Pair>>(HttpMethod.Get, "pairs", null, Speaking.ForTheAccount, cancellation);
+
+    public Task<Pair> AskToPairAsync(string handle, CancellationToken cancellation) =>
+        SendAsync<Pair>(HttpMethod.Post, "pairs", new { handle }, Speaking.ForTheAccount, cancellation);
+
+    // Withdraws a request not yet answered, or ends a pair for both sides.
+    public async Task UnpairAsync(string handle, CancellationToken cancellation)
+    {
+        using var response = await SendWithACurrentTokenAsync(HttpMethod.Delete, $"pairs/{Uri.EscapeDataString(handle)}", () => null, Speaking.ForTheAccount, cancellation);
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            throw new NotLinkedException();
+        }
+
+        await ThrowIfRefusedAsync(response, cancellation);
+    }
+
+    // The account's own house, made now if no pair has made it yet.
+    public Task<TroupeMembership> MakeOwnHouseGroupAsync(CancellationToken cancellation) =>
+        SendAsync<TroupeMembership>(HttpMethod.Post, "me/own-house", null, Speaking.ForTheAccount, cancellation);
+
     public Task<TroupeMembership> RedeemTroupeInviteAsync(string code, CancellationToken cancellation) =>
         SendAsync<TroupeMembership>(HttpMethod.Post, "troupe-invites/redeem", new { code }, Speaking.ForTheAccount, cancellation);
 
