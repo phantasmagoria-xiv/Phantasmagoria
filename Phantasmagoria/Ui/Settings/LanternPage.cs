@@ -120,6 +120,12 @@ internal sealed class LanternPage(LanternLink link, TableauSharing sharing, Live
         }
 
         ImGui.TextUnformatted($"Linked as {me.Account.DisplayName} ({me.Account.Handle})");
+        ImGui.SameLine();
+        if (Kit.IconButton(FontAwesomeIcon.Copy, "Copy your handle"))
+        {
+            ImGui.SetClipboardText(me.Account.Handle);
+        }
+
         DrawRefreshAndUnlink();
         ImGui.Spacing();
         Kit.Heading("This character");

@@ -231,6 +231,7 @@ internal sealed class StudioSuite
             Setup,
             new StudioPage(layouts, () => Shells!.WorldIsFaulted),
             new LanternPage(lantern, sharing, liveState, realiser, vouching),
+            new PairsPage(lantern),
             new SafetyPage(liveState, panic, crashMarker, consent),
             new ShowingPage(realiser.Limiter, showingLimits),
             new KeysPage(layouts, cueHotkeys, cueDeck, new RememberedIconList(MacroIconKeeper, icons)),
