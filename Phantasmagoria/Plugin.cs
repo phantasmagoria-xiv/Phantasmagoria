@@ -22,6 +22,7 @@ using Phantasmagoria.Ui.Widgets;
 using Phantasmagoria.Safety;
 using Phantasmagoria.Storage;
 using Phantasmagoria.Ui;
+using Phantasmagoria.Ui.Settings;
 using Usher;
 
 namespace Phantasmagoria;
@@ -274,7 +275,8 @@ public sealed class Plugin : IDalamudPlugin
             new PhantasmWindows(suite.ToggleTheRightWindow, suite.Shells.Toggle, suite.Playbill.Toggle, suite.Settings.Toggle, suite.Setup.Toggle, suite.UseLayout),
             consent.Leave,
             ShowForMacros(),
-            chat);
+            chat,
+            AskToPair);
 
         var releaseNotes = new ReleaseNotesWindow(Path.Combine(pluginInterface.ConfigDirectory.FullName, ReleaseNotesSeenFileName), log);
         windows.AddWindow(releaseNotes);
@@ -298,6 +300,30 @@ public sealed class Plugin : IDalamudPlugin
         pluginInterface.UiBuilder.Draw += suite.DrawInTheWorld;
         pluginInterface.UiBuilder.OpenMainUi += suite.ToggleTheRightWindow;
         pluginInterface.UiBuilder.OpenConfigUi += suite.Settings.Toggle;
+    }
+
+    // From chat, a handle is asked for as from the Pairs tab, which opens to show how it went.
+    private string? AskToPair(string typed)
+    {
+        var handle = Pair.Tidied(typed);
+        if (lantern.State != LinkState.Linked)
+        {
+            return "link this device first: /phantasm setup";
+        }
+
+        if (!Pair.LooksLikeAHandle(handle))
+        {
+            return "a handle looks like PHM-ABC234.";
+        }
+
+        if (handle == lantern.Me?.Account.Handle)
+        {
+            return "that's your own handle.";
+        }
+
+        lantern.AskToPair(handle);
+        suite.Settings.Show<PairsPage>();
+        return null;
     }
 
     private PhantasmShow ShowForMacros()
