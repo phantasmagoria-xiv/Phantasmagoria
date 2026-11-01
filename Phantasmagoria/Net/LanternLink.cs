@@ -307,6 +307,14 @@ internal sealed class LanternLink : IDisposable
         await RefreshAsync();
     }
 
+    // One step for the player: their own house is made first if no pair has made it yet.
+    public void RegisterAsOwnHouse(string name, HouseAddress house, VenueYard? yard) => Run(async () =>
+    {
+        var own = Me?.Troupes.FirstOrDefault(troupe => troupe.IsOwnHouse) ?? await client.MakeOwnHouseGroupAsync(disposal.Token);
+        await client.RegisterVenueAsync(own.TroupeId, name, house, yard, disposal.Token);
+        await RefreshAsync();
+    });
+
     public Task<string> AccessTokenAsync(CancellationToken cancellation) => client.CurrentAccessTokenAsync(cancellation);
 
     public void EditLive(bool live) => Remember(Settings with { EditLive = live });
