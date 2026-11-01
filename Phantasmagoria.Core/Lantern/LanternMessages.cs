@@ -14,9 +14,37 @@ public sealed record LinkClaim(string? RefreshSecret, bool WaitsForTheLodestone)
 
 public sealed record AccountSummary(Guid Id, string Handle, string DisplayName, bool Verified = false);
 
-public sealed record TroupeMembership(Guid TroupeId, string Name, string Role)
+// A personal troupe is someone's own house: its owner and the people they have paired with.
+public sealed record TroupeMembership(Guid TroupeId, string Name, string Role, bool Personal = false)
 {
     public bool MayRegisterVenues => Role is "owner" or "projectionist";
+
+    public bool IsOwnHouse => Personal && Role == "owner";
+}
+
+// Someone the account has asked to pair with. A handle nobody holds waits like any other, so the list never tells whether it exists.
+public sealed record Pair(string Handle, string? DisplayName, string State, long SinceSecondsAgo)
+{
+    public bool IsPaired => State == "paired";
+
+    public string Name => DisplayName ?? Handle;
+
+    // As Lantern reads a typed handle: spaces dropped, letters in capitals.
+    public static string Tidied(string typed) => string.Concat(typed.Where(letter => !char.IsWhiteSpace(letter))).ToUpperInvariant();
+
+    public static bool LooksLikeAHandle(string tidied) =>
+        tidied.Length == 10 && tidied.StartsWith("PHM-", StringComparison.Ordinal) && tidied[4..].All(char.IsAsciiLetterOrDigit);
+
+    // Worded as the website words it.
+    public static string Age(long seconds) => seconds switch
+    {
+        < 90 => "just now",
+        < 5400 => $"{Rounded(seconds / 60.0)} minutes ago",
+        < 129600 => $"{Rounded(seconds / 3600.0)} hours ago",
+        _ => $"{Rounded(seconds / 86400.0)} days ago",
+    };
+
+    private static long Rounded(double value) => (long)Math.Round(value, MidpointRounding.AwayFromZero);
 }
 
 // Whether the Discord server's adult role or an operator has confirmed the person is an adult. Nobody else is taken for one.

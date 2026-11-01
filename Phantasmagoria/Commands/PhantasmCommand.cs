@@ -14,7 +14,7 @@ internal sealed record PhantasmShow(Func<string, string?> Fire, Func<string, str
 internal sealed class PhantasmCommand : IDisposable
 {
     private const string Name = "/phantasm";
-    private const string Help = "Opens Phantasmagoria: the Studio for hosts, the Playbill for guests. \"/phantasm off\" hides everything Phantasmagoria shows you at once. \"/phantasm on\" allows scenes again. \"/phantasm playbill\" shows who's changing what you see here. \"/phantasm leave\" leaves the venue you're in. \"/phantasm studio\" opens the Studio. \"/phantasm layout classic\" and \"/phantasm layout world\" choose the Studio's layout. \"/phantasm settings\" opens Settings and your Lantern account. \"/phantasm setup\" helps you link this device and add your character. For hosts' macros: \"/phantasm cue <name>\" fires a cue and \"/phantasm cue stop <name>\" stops it. \"/phantasm blackout\", \"/phantasm stopall\" and \"/phantasm reset\" work like their buttons.";
+    private const string Help = "Opens Phantasmagoria: the Studio for hosts, the Playbill for guests. \"/phantasm off\" hides everything Phantasmagoria shows you at once. \"/phantasm on\" allows scenes again. \"/phantasm playbill\" shows who's changing what you see here. \"/phantasm leave\" leaves the venue you're in. \"/phantasm studio\" opens the Studio. \"/phantasm layout classic\" and \"/phantasm layout world\" choose the Studio's layout. \"/phantasm settings\" opens Settings and your Lantern account. \"/phantasm setup\" helps you link this device and add your character. \"/phantasm pair <handle>\" asks to pair with someone, so each of you sees the changes at the other's own house. For hosts' macros: \"/phantasm cue <name>\" fires a cue and \"/phantasm cue stop <name>\" stops it. \"/phantasm blackout\", \"/phantasm stopall\" and \"/phantasm reset\" work like their buttons.";
 
     private readonly ICommandManager commands;
     private readonly PanicLatch panic;
@@ -23,6 +23,7 @@ internal sealed class PhantasmCommand : IDisposable
     private readonly Action leaveTheVenue;
     private readonly PhantasmShow show;
     private readonly IChatGui chat;
+    private readonly Func<string, string?> askToPair;
 
     public PhantasmCommand(
         ICommandManager commands,
@@ -31,8 +32,10 @@ internal sealed class PhantasmCommand : IDisposable
         PhantasmWindows windows,
         Action leaveTheVenue,
         PhantasmShow show,
-        IChatGui chat)
+        IChatGui chat,
+        Func<string, string?> askToPair)
     {
+        this.askToPair = askToPair;
         this.show = show;
         this.chat = chat;
         this.windows = windows;
@@ -74,6 +77,12 @@ internal sealed class PhantasmCommand : IDisposable
                 Say("To choose the Studio's layout, type /phantasm layout classic or /phantasm layout world.");
             }
 
+            return;
+        }
+
+        if (asked.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries) is [var first, .. var handle] && first.Equals("pair", StringComparison.OrdinalIgnoreCase))
+        {
+            Say(askToPair(handle.FirstOrDefault() ?? string.Empty));
             return;
         }
 

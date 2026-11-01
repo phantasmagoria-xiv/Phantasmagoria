@@ -109,6 +109,14 @@ public static class SharingPhrases
         _ => role,
     };
 
+    // Someone's own house is named for whose it is, since a role there says nothing anyone can act on.
+    public static string GroupName(TroupeMembership troupe) => troupe switch
+    {
+        { IsOwnHouse: true } => "Your own house (for pairs)",
+        { Personal: true } => $"{troupe.Name} house (paired)",
+        _ => troupe.Name,
+    };
+
     private static string Watching(int? audience) => audience switch
     {
         null => string.Empty,

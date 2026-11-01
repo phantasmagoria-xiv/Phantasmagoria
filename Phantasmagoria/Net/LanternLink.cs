@@ -35,6 +35,7 @@ internal sealed class LanternLink : IDisposable
     private string? character;
     private ulong playingOn;
     private string? gameAccount;
+    private bool pairsAreDue = true;
 
     public LanternLink(LanternSettingsStore store, Action<string> openInBrowser, IPluginLog log)
     {
@@ -73,6 +74,11 @@ internal sealed class LanternLink : IDisposable
     public string? LastProblem { get; private set; }
 
     public IReadOnlyList<AttestedEstate> Vouched { get; private set; } = [];
+
+    // Null until Lantern has answered.
+    public IReadOnlyList<Pair>? Pairs { get; private set; }
+
+    public string? PairsNotice { get; private set; }
 
     public bool HasAPublicVenueAt(StageLocation location) => publicVenues.Lists(location);
 
@@ -213,6 +219,7 @@ internal sealed class LanternLink : IDisposable
         WaitsForTheLodestone = false;
         publicVenues.Forget();
         Vouched = [];
+        (Pairs, PairsNotice, pairsAreDue) = (null, null, true);
     }
 
     public void OpenApprovalPage()
@@ -262,6 +269,49 @@ internal sealed class LanternLink : IDisposable
     public void RegisterVenue(Guid troupeId, string name, HouseAddress house, VenueYard? yard) => Run(async () =>
     {
         await client.RegisterVenueAsync(troupeId, name, house, yard, disposal.Token);
+        await RefreshAsync();
+    });
+
+    // Cheap to call every frame: Lantern is asked once per link, and again after each change or refresh.
+    public void KeepPairsCurrent()
+    {
+        if (State == LinkState.Linked && pairsAreDue)
+        {
+            pairsAreDue = false;
+            RefreshPairs();
+        }
+    }
+
+    public void RefreshPairs() => Run(async () => Pairs = await client.ListPairsAsync(disposal.Token));
+
+    // Lantern answers the same whether or not anyone holds the handle, and so does this.
+    public void AskToPair(string handle) => Run(async () =>
+    {
+        PairsNotice = null;
+        await client.AskToPairAsync(handle, disposal.Token);
+        PairsNotice = "Added. You're paired once they add your handle too.";
+        await RefreshPairsAndMeAsync();
+    });
+
+    public void Unpair(Pair pair) => Run(async () =>
+    {
+        PairsNotice = null;
+        await client.UnpairAsync(pair.Handle, disposal.Token);
+        PairsNotice = pair.IsPaired ? "Unpaired." : "Request withdrawn.";
+        await RefreshPairsAndMeAsync();
+    });
+
+    private async Task RefreshPairsAndMeAsync()
+    {
+        Pairs = await client.ListPairsAsync(disposal.Token);
+        await RefreshAsync();
+    }
+
+    // One step for the player: their own house is made first if no pair has made it yet.
+    public void RegisterAsOwnHouse(string name, HouseAddress house, VenueYard? yard) => Run(async () =>
+    {
+        var own = Me?.Troupes.FirstOrDefault(troupe => troupe.IsOwnHouse) ?? await client.MakeOwnHouseGroupAsync(disposal.Token);
+        await client.RegisterVenueAsync(own.TroupeId, name, house, yard, disposal.Token);
         await RefreshAsync();
     });
 
