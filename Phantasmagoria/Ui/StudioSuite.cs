@@ -6,6 +6,7 @@ using Dalamud.Plugin.Services;
 using Phantasmagoria.Core.Capabilities;
 using Phantasmagoria.Core.Diagnostics;
 using Phantasmagoria.Core.Environment;
+using Phantasmagoria.Core.Lantern;
 using Phantasmagoria.Core.Safety;
 using Phantasmagoria.Core.Studio;
 using Phantasmagoria.Diagnostics;
@@ -150,9 +151,9 @@ internal sealed class StudioSuite
         // What can be placed goes on the library's shelves, each in its group: a new asset panel is one more line there.
         var furnishingBrowser = new FurnishingBrowser(bench, furnishingCatalogue, icons);
         var sceneryBrowser = new SceneryBrowser(bench, sceneryCatalogue);
-        var picturesPanel = new PicturesPanel(bench, textures, pictures, TroupeHere, page => lantern.OpenLightbox(page), whyNoPosters);
+        var picturesPanel = new PicturesPanel(bench, textures, pictures, TroupeHere, page => lantern.OpenLightbox(page), whyNoPosters, new AssetUploader(lantern, UploadKind.Picture));
         var textPanel = new TextPanel(bench, signs, textures, () => whyNoPosters() is null ? null : "Text signs need the Penumbra plugin.");
-        var modelsPanel = new ModelsPanel(bench, models, portraits, TroupeHere, page => lantern.OpenLightbox(page), whyNoModels);
+        var modelsPanel = new ModelsPanel(bench, models, portraits, TroupeHere, page => lantern.OpenLightbox(page), whyNoModels, new AssetUploader(lantern, UploadKind.Model), pictures.Refresh);
         var lightBrowser = new LightBrowser(bench, new LightPresetStore(Path.Combine(configDirectory, LightPresetFileName), log));
         var lookBrowser = new LookBrowser(bench, board, looks);
         var libraryMarks = new LibraryMarkStore(Path.Combine(configDirectory, LibraryMarksFileName), log);
