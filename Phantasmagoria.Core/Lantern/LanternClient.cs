@@ -198,9 +198,42 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now, Htt
     public async Task<IReadOnlyList<WorkshopItem>> SubscribedAsync(Guid venueId, CancellationToken cancellation) =>
         (await SendAsync<WorkshopSubscriptions>(HttpMethod.Get, $"venues/{venueId}/workshop", null, Speaking.AsTheCharacter, cancellation)).Items;
 
-    // Kind is prefab or scene; adult items stay hidden unless the account is an adult who asked to see them.
-    public Task<WorkshopLayoutShelf> BrowseLayoutsAsync(string kind, string search, int page, CancellationToken cancellation) =>
-        SendAsync<WorkshopLayoutShelf>(HttpMethod.Get, $"workshop?kind={kind}&search={Uri.EscapeDataString(search)}&page={page}", null, Speaking.AsTheCharacter, cancellation);
+    // Adult items stay hidden unless the account is an adult who asked to see them.
+    public Task<WorkshopFound> BrowseAsync(WorkshopQuery query, CancellationToken cancellation) =>
+        SendAsync<WorkshopFound>(HttpMethod.Get, query.Address(), null, Speaking.AsTheCharacter, cancellation);
+
+    // A picture or model the venue takes from the workshop; its hosts place it as they do the group's own. Only the venue's
+    // owner and projectionists may.
+    public Task SubscribeAsync(Guid venueId, Guid itemId, CancellationToken cancellation) =>
+        SendWithoutAnswerAsync(HttpMethod.Put, $"venues/{venueId}/subscriptions/{itemId}", cancellation);
+
+    public Task UnsubscribeAsync(Guid venueId, Guid itemId, CancellationToken cancellation) =>
+        SendWithoutAnswerAsync(HttpMethod.Delete, $"venues/{venueId}/subscriptions/{itemId}", cancellation);
+
+    // A picture's current version, or the picture that paints a model, as a PNG.
+    public async Task<byte[]> FetchWorkshopPreviewAsync(Guid itemId, CancellationToken cancellation)
+    {
+        using var response = await SendWithACurrentTokenAsync(HttpMethod.Get, $"workshop/items/{itemId}/picture", () => null, Speaking.AsTheCharacter, cancellation);
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            throw new NotLinkedException();
+        }
+
+        await ThrowIfRefusedAsync(response, cancellation);
+        return await response.Content.ReadAsByteArrayAsync(cancellation);
+    }
+
+    // Whether the workshop shows the account adult content. Lantern refuses to show it to anyone not confirmed as an adult.
+    public async Task ShowAdultAsync(bool shows, CancellationToken cancellation)
+    {
+        using var response = await SendWithACurrentTokenAsync(HttpMethod.Put, "me/shows-adult", () => JsonContent.Create(new { shows }, options: Wire), Speaking.ForTheAccount, cancellation);
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            throw new NotLinkedException();
+        }
+
+        await ThrowIfRefusedAsync(response, cancellation);
+    }
 
     public async Task<byte[]> FetchLayoutAsync(Guid itemId, CancellationToken cancellation)
     {
@@ -328,9 +361,11 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now, Htt
             ?? throw new LanternException("Lantern sent an empty reply.");
     }
 
-    private async Task RemoveAsync(string path, CancellationToken cancellation)
+    private Task RemoveAsync(string path, CancellationToken cancellation) => SendWithoutAnswerAsync(HttpMethod.Delete, path, cancellation);
+
+    private async Task SendWithoutAnswerAsync(HttpMethod method, string path, CancellationToken cancellation)
     {
-        using var response = await SendWithACurrentTokenAsync(HttpMethod.Delete, path, () => null, Speaking.AsTheCharacter, cancellation);
+        using var response = await SendWithACurrentTokenAsync(method, path, () => null, Speaking.AsTheCharacter, cancellation);
         if (response.StatusCode == HttpStatusCode.Unauthorized)
         {
             throw new NotLinkedException();

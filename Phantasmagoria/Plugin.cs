@@ -198,6 +198,7 @@ public sealed class Plugin : IDalamudPlugin
         workshop = new WorkshopCache(lantern, () => sharing?.VenueHere?.VenueId);
         pictures.FromTheWorkshop = () => workshop.Pictures;
         groupModels.FromTheWorkshop = () => workshop.Models;
+        consent.AdultChosen += lantern.ShowAdult;
         realiser.Admit = scene => workshop.Shelf.Applied(consent.Admit(scene), consent.Book.Grants.Adult && lantern.Me?.IsAdult == true).Without(selection.Hidden);
         realiser.ObjectsPerFrame = () => cache.Choices.ObjectsPerFrame;
         var venues = new VenueCache(cache.PathOf(VenueFolderName), log) { Warm = scene => WarmUp(scene, sceneryCatalogue, groupModels) };
@@ -265,7 +266,8 @@ public sealed class Plugin : IDalamudPlugin
             () => modelAssets.WhyNot,
             signs,
             cache,
-            venues);
+            venues,
+            workshop);
         framework.Update += TellLanternWhereWeAre;
         playbillEntry = new PlaybillEntry(dtrBar, framework, consent, suite.Playbill.Toggle);
         command = new PhantasmCommand(

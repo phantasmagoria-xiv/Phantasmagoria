@@ -172,6 +172,25 @@ internal sealed class LanternLink : IDisposable
         Run(async () => Vouched = await client.AttestEstatesAsync(estates, disposal.Token));
     }
 
+    // Whether the workshop shows the account adult content, as the website's Privacy and security page sets it. Only an
+    // account confirmed as an adult can be shown it, so for anyone else there is nothing to change.
+    public void ShowAdult(bool shows)
+    {
+        if (State != LinkState.Linked || Me is not { IsAdult: true, Adulthood: { } adulthood } || adulthood.ShowsAdult == shows)
+        {
+            return;
+        }
+
+        Run(async () =>
+        {
+            await client.ShowAdultAsync(shows, disposal.Token);
+            if (Me is { Adulthood: { } current } me)
+            {
+                Me = me with { Adulthood = current with { ShowsAdult = shows } };
+            }
+        });
+    }
+
     public void UseServer(string address)
     {
         if (State != LinkState.Unlinked || !Uri.TryCreate(address, UriKind.Absolute, out _))
