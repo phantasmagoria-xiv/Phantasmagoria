@@ -35,6 +35,9 @@ internal sealed class ConsentGate(ConsentStore store)
 
     public event Action? Asked;
 
+    // The Adult content choice, changed here, so the account's own workshop choice can follow it.
+    public event Action<bool>? AdultChosen;
+
     public void Notice(SharedStage? stage, bool isOnThePremises)
     {
         StageBelongsToAVenue = stage is not null;
@@ -109,7 +112,11 @@ internal sealed class ConsentGate(ConsentStore store)
 
     public void LimitFlashing(bool limited, int flashesPerSecond) => Remember(Book with { LimitsFlashing = limited, FlashesPerSecond = flashesPerSecond });
 
-    public void GrantAdult(bool allowed) => Remember(Book with { Grants = Book.Grants with { Adult = allowed } });
+    public void GrantAdult(bool allowed)
+    {
+        Remember(Book with { Grants = Book.Grants with { Adult = allowed } });
+        AdultChosen?.Invoke(allowed);
+    }
 
     private void Attend(Attendance attendance)
     {

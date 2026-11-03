@@ -19,6 +19,17 @@ internal sealed class WorkshopCache(LanternLink lantern, Func<Guid?> venueHere)
 
     public IReadOnlyList<GroupModel> Models => Current.Models;
 
+    // The venue here, as the subscriptions were last asked for.
+    public Guid? Venue => Current.Venue;
+
+    public bool Subscribes(Guid itemId) => Current.Shelf.Items.Any(item => item.Id == itemId);
+
+    // Asked for again on the next look, after the player subscribed or unsubscribed here.
+    public void Refresh()
+    {
+        held = held with { At = default };
+    }
+
     private Held Current
     {
         get
