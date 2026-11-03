@@ -25,7 +25,7 @@ internal sealed class ModelCache(string folder, LanternLink lantern, Func<Guid?>
     private Shelf shelf = new(default, default, []);
     private DateTimeOffset refusalsChecked;
 
-    private sealed record Shelf(Guid Troupe, DateTimeOffset At, IReadOnlyList<GroupModel> Models);
+    private sealed record Shelf(Guid Troupe, DateTimeOffset At, IReadOnlyList<GroupModel> Models, int Most = 20);
 
     public Func<IReadOnlyList<GroupModel>> FromTheWorkshop { get; set; } = () => [];
 
@@ -62,13 +62,28 @@ internal sealed class ModelCache(string folder, LanternLink lantern, Func<Guid?>
                 var library = await client.ListModelsAsync(troupe, cancellation);
                 if (shelf.Troupe == troupe)
                 {
-                    shelf = shelf with { Models = library };
+                    shelf = shelf with { Models = library.Models, Most = library.Most };
                 }
             });
         }
 
         return current.Models;
     }
+
+    // Asked for again on the next look, after the player uploaded or removed one here.
+    public void Refresh(Guid troupe)
+    {
+        if (shelf.Troupe == troupe)
+        {
+            shelf = shelf with { At = default };
+        }
+    }
+
+    // How many the group holds of the most it may, as last asked.
+    public (int Held, int Most) CountOf(Guid troupe) => shelf.Troupe == troupe ? (shelf.Models.Count, shelf.Most) : (0, shelf.Most);
+
+    // The group's own, which an editor may remove; not one the venue takes from the workshop.
+    public bool IsTheGroupsOwn(string digest) => shelf.Models.Any(each => each.Digest == digest);
 
     // The shape, once it has arrived and been read. Null while it is on its way or if it could not be read. Reading and
     // checking happen away from the frame, so a large model never stalls it.

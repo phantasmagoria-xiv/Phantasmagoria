@@ -22,7 +22,8 @@ internal enum PictureUse
     Projected,
 }
 
-// The group's own pictures, uploaded on the website: hung as posters and signs, or thrown onto the floor by a spot light.
+// The group's own pictures, uploaded here or on the website: hung as posters and signs, or thrown onto the floor by a
+// spot light.
 internal sealed class PicturesPanel : IStudioPanel, IPlaceableSource
 {
     private const float TileSide = 84f;
@@ -34,13 +35,15 @@ internal sealed class PicturesPanel : IStudioPanel, IPlaceableSource
     private readonly Func<Guid?> troupeHere;
     private readonly Action<string> openOnTheWebsite;
     private readonly Func<string?> whyNoPosters;
+    private readonly AssetUploader uploader;
     private readonly Placer placer;
 
     private GroupPicture? chosen;
     private PictureUse use = PictureUse.Poster;
     private float size = 2f;
+    private string? arriving;
 
-    public PicturesPanel(Workbench bench, ITextureProvider textures, PictureCache pictures, Func<Guid?> troupeHere, Action<string> openOnTheWebsite, Func<string?> whyNoPosters)
+    public PicturesPanel(Workbench bench, ITextureProvider textures, PictureCache pictures, Func<Guid?> troupeHere, Action<string> openOnTheWebsite, Func<string?> whyNoPosters, AssetUploader uploader)
     {
         this.bench = bench;
         this.textures = textures;
@@ -48,6 +51,7 @@ internal sealed class PicturesPanel : IStudioPanel, IPlaceableSource
         this.troupeHere = troupeHere;
         this.openOnTheWebsite = openOnTheWebsite;
         this.whyNoPosters = whyNoPosters;
+        this.uploader = uploader;
         placer = new Placer(bench, this, "pictures", 1, 0.5f, 6f, 2f, whyNoRoom: WhyNoRoom);
     }
 
@@ -69,16 +73,17 @@ internal sealed class PicturesPanel : IStudioPanel, IPlaceableSource
             return;
         }
 
+        uploader.DrawEveryFrame();
         var library = pictures.LibraryOf(troupe);
-        if (ImGui.Button("Upload on the website"))
+        if (arriving is { } digest && library.FirstOrDefault(each => each.Digest == digest) is { } uploaded)
         {
-            openOnTheWebsite($"groups/{troupe}/pictures");
+            (chosen, arriving) = (uploaded, null);
         }
 
-        Kit.Tip("You upload and remove pictures on the group's Pictures page. They show up here within a minute.");
         if (library.Count == 0)
         {
-            Kit.EmptyState(FontAwesomeIcon.Images, "No pictures yet", "Upload a PNG, JPEG, WebP or GIF on the group's Pictures page.");
+            Kit.EmptyState(FontAwesomeIcon.Images, "No pictures yet", "Upload a PNG, JPEG, WebP or GIF below.");
+            DrawUploading(troupe, ImGuiTreeNodeFlags.DefaultOpen);
             return;
         }
 
@@ -98,6 +103,44 @@ internal sealed class PicturesPanel : IStudioPanel, IPlaceableSource
 
         using var options = ImRaii.Group();
         DrawChosen();
+        if (chosen is { } shown && pictures.IsTheGroupsOwn(shown.Digest))
+        {
+            uploader.DrawRemove(troupe, shown.Digest, shown.Name, () => Removed(troupe, shown));
+        }
+
+        ImGui.Spacing();
+        DrawUploading(troupe, ImGuiTreeNodeFlags.None);
+    }
+
+    private void DrawUploading(Guid troupe, ImGuiTreeNodeFlags open)
+    {
+        if (ImGui.CollapsingHeader("Upload a picture", open))
+        {
+            uploader.Draw(troupe, pictures.CountOf(troupe), kept => Uploaded(troupe, kept));
+        }
+
+        if (Kit.IconTextButton(FontAwesomeIcon.ExternalLinkAlt, "Manage on the website", "Also shares pictures in the workshop."))
+        {
+            openOnTheWebsite($"groups/{troupe}/pictures");
+        }
+    }
+
+    // Picked once it shows up in the list, which Lantern is asked for again now.
+    private void Uploaded(Guid troupe, UploadedAsset kept)
+    {
+        arriving = kept.Digest;
+        pictures.Refresh(troupe);
+    }
+
+    private void Removed(Guid troupe, GroupPicture picture)
+    {
+        if (chosen == picture)
+        {
+            chosen = null;
+        }
+
+        pictures.Refresh(troupe);
+        bench.Say($"Removed {picture.Name} from the group.");
     }
 
     private void DrawTiles(IReadOnlyList<GroupPicture> library)

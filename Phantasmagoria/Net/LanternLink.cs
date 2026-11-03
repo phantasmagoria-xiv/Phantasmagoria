@@ -15,6 +15,7 @@ internal sealed class LanternLink : IDisposable
 {
     private static readonly TimeSpan ClaimInterval = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan UploadTimeout = TimeSpan.FromMinutes(2);
 
     private readonly LanternSettingsStore store;
     private readonly IPluginLog log;
@@ -26,6 +27,7 @@ internal sealed class LanternLink : IDisposable
     private volatile bool isAskingForAnnouncements;
     private IReadOnlyList<Announcement>? answered;
     private HttpClient http;
+    private HttpClient uploads;
     private LanternClient client;
     private CancellationTokenSource? linking;
     private string? reportedKey;
@@ -43,7 +45,7 @@ internal sealed class LanternLink : IDisposable
         this.openInBrowser = openInBrowser;
         this.log = log;
         Settings = store.Load();
-        (http, client) = ConnectTo(Settings);
+        (http, uploads, client) = ConnectTo(Settings);
         if (Settings.RefreshSecret is not null)
         {
             State = LinkState.Linked;
@@ -179,7 +181,8 @@ internal sealed class LanternLink : IDisposable
 
         Remember(Settings with { ServerAddress = address });
         http.Dispose();
-        (http, client) = ConnectTo(Settings);
+        uploads.Dispose();
+        (http, uploads, client) = ConnectTo(Settings);
         announcements.Forget();
     }
 
@@ -404,12 +407,16 @@ internal sealed class LanternLink : IDisposable
     {
         disposal.Cancel();
         http.Dispose();
+        uploads.Dispose();
     }
 
-    private (HttpClient, LanternClient) ConnectTo(LanternSettings settings)
+    // Uploads have a connection of their own: a large file on a slow line takes longer than anything else is given.
+    private (HttpClient, HttpClient, LanternClient) ConnectTo(LanternSettings settings)
     {
-        var connection = new HttpClient { BaseAddress = new Uri(settings.ServerAddress.TrimEnd('/') + "/"), Timeout = RequestTimeout };
-        return (connection, new LanternClient(connection, () => DateTimeOffset.UtcNow) { RefreshSecret = settings.RefreshSecret, Character = character, GameAccount = gameAccount });
+        var address = new Uri(settings.ServerAddress.TrimEnd('/') + "/");
+        var connection = new HttpClient { BaseAddress = address, Timeout = RequestTimeout };
+        var uploading = new HttpClient { BaseAddress = address, Timeout = UploadTimeout };
+        return (connection, uploading, new LanternClient(connection, () => DateTimeOffset.UtcNow, uploading) { RefreshSecret = settings.RefreshSecret, Character = character, GameAccount = gameAccount });
     }
 
     private async Task LinkAsync(string name, string nickname, CancellationToken cancellation)

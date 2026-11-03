@@ -57,14 +57,20 @@ public sealed record Me(AccountSummary Account, IReadOnlyList<TroupeMembership> 
 
 public sealed record GroupPicture(string Digest, string Name, int Width, int Height, int Frames = 1);
 
-public sealed record PictureLibrary(IReadOnlyList<GroupPicture> Images);
+// Most is how many pictures the group may hold.
+public sealed record PictureLibrary(IReadOnlyList<GroupPicture> Images, int Most = 40);
 
 public sealed record RefusedPictures(IReadOnlyList<string> Digests);
 
 // A group's own model. Picture is the one Lantern took from the upload to paint it, if it carried one.
 public sealed record GroupModel(string Digest, string Name, int Triangles, int Frames = 1, string? Picture = null);
 
-public sealed record ModelLibrary(IReadOnlyList<GroupModel> Models);
+// Most is how many models the group may hold.
+public sealed record ModelLibrary(IReadOnlyList<GroupModel> Models, int Most = 20);
+
+// A picture or model as Lantern kept it. Lantern rebuilds what is sent, so the digest is not the sent file's. A model's
+// Picture is the one it was painted with, which joins the group's pictures too.
+public sealed record UploadedAsset(string Digest, string? Picture = null);
 
 // A picture or model the venue subscribes to in the workshop, with every version it has had; a model's Picture paints its current one.
 public sealed record WorkshopItem(

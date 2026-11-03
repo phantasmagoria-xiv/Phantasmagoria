@@ -5,7 +5,8 @@ using System.Text.Json;
 
 namespace Phantasmagoria.Core.Lantern;
 
-public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
+// Uploads go by a connection of their own when one is given, with a deadline long enough for a large file on a slow line.
+public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now, HttpClient? uploads = null)
 {
     private static readonly TimeSpan RenewalMargin = TimeSpan.FromMinutes(1);
     private static readonly JsonSerializerOptions Wire = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
@@ -173,8 +174,15 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
     public async Task<IReadOnlyList<string>> RefusedPicturesAsync(CancellationToken cancellation) =>
         (await SendAsync<RefusedPictures>(HttpMethod.Get, "images/refused", null, Speaking.AsTheCharacter, cancellation)).Digests;
 
-    public async Task<IReadOnlyList<GroupPicture>> ListPicturesAsync(Guid troupeId, CancellationToken cancellation) =>
-        (await SendAsync<PictureLibrary>(HttpMethod.Get, $"troupes/{troupeId}/images", null, Speaking.AsTheCharacter, cancellation)).Images;
+    public Task<PictureLibrary> ListPicturesAsync(Guid troupeId, CancellationToken cancellation) =>
+        SendAsync<PictureLibrary>(HttpMethod.Get, $"troupes/{troupeId}/images", null, Speaking.AsTheCharacter, cancellation);
+
+    // The uploader has said the file is theirs, or theirs to use. Lantern keeps only what it rebuilds from it.
+    public Task<UploadedAsset> UploadPictureAsync(Guid troupeId, string name, byte[] file, CancellationToken cancellation) =>
+        UploadAsync($"troupes/{troupeId}/images", name, file, cancellation);
+
+    public Task RemovePictureAsync(Guid troupeId, string digest, CancellationToken cancellation) =>
+        RemoveAsync($"troupes/{troupeId}/images/{Uri.EscapeDataString(digest)}", cancellation);
 
     public async Task<byte[]> FetchModelAsync(Guid venueId, string digest, CancellationToken cancellation)
     {
@@ -216,8 +224,15 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
         return shared.Id;
     }
 
-    public async Task<IReadOnlyList<GroupModel>> ListModelsAsync(Guid troupeId, CancellationToken cancellation) =>
-        (await SendAsync<ModelLibrary>(HttpMethod.Get, $"troupes/{troupeId}/models", null, Speaking.AsTheCharacter, cancellation)).Models;
+    public Task<ModelLibrary> ListModelsAsync(Guid troupeId, CancellationToken cancellation) =>
+        SendAsync<ModelLibrary>(HttpMethod.Get, $"troupes/{troupeId}/models", null, Speaking.AsTheCharacter, cancellation);
+
+    // A .glb file. Lantern keeps only the shape it reads from it, and the picture it was painted with beside the group's pictures.
+    public Task<UploadedAsset> UploadModelAsync(Guid troupeId, string name, byte[] file, CancellationToken cancellation) =>
+        UploadAsync($"troupes/{troupeId}/models", name, file, cancellation);
+
+    public Task RemoveModelAsync(Guid troupeId, string digest, CancellationToken cancellation) =>
+        RemoveAsync($"troupes/{troupeId}/models/{Uri.EscapeDataString(digest)}", cancellation);
 
     // Asked without a token, so a plugin that has not linked yet still hears of maintenance and outages.
     public async Task<IReadOnlyList<Announcement>> FetchAnnouncementsAsync(CancellationToken cancellation)
@@ -299,6 +314,31 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
         await ThrowIfRefusedAsync(response, cancellation);
     }
 
+    private async Task<UploadedAsset> UploadAsync(string library, string name, byte[] file, CancellationToken cancellation)
+    {
+        var path = $"{library}?rights=true&name={Uri.EscapeDataString(name)}";
+        using var response = await SendWithACurrentTokenAsync(HttpMethod.Post, path, () => new ByteArrayContent(file), Speaking.AsTheCharacter, cancellation, by: uploads);
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            throw new NotLinkedException();
+        }
+
+        await ThrowIfRefusedAsync(response, cancellation);
+        return await response.Content.ReadFromJsonAsync<UploadedAsset>(Wire, cancellation)
+            ?? throw new LanternException("Lantern sent an empty reply.");
+    }
+
+    private async Task RemoveAsync(string path, CancellationToken cancellation)
+    {
+        using var response = await SendWithACurrentTokenAsync(HttpMethod.Delete, path, () => null, Speaking.AsTheCharacter, cancellation);
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            throw new NotLinkedException();
+        }
+
+        await ThrowIfRefusedAsync(response, cancellation);
+    }
+
     private async Task<T> SendAsync<T>(HttpMethod method, string path, object? body, Speaking speaking, CancellationToken cancellation)
     {
         using var response = await SendWithACurrentTokenAsync(method, path, () => body is null ? null : JsonContent.Create(body, options: Wire), speaking, cancellation);
@@ -313,10 +353,10 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
     }
 
     // A token Lantern no longer accepts, after a restart for instance, is replaced once before the link is given up as lost.
-    private async Task<HttpResponseMessage> SendWithACurrentTokenAsync(HttpMethod method, string path, Func<HttpContent?> body, Speaking speaking, CancellationToken cancellation, string? unlessStill = null)
+    private async Task<HttpResponseMessage> SendWithACurrentTokenAsync(HttpMethod method, string path, Func<HttpContent?> body, Speaking speaking, CancellationToken cancellation, string? unlessStill = null, HttpClient? by = null)
     {
         var mayHoldAStaleToken = HeldFor(speaking)?.Value is not null;
-        var response = await SendOnceAsync(method, path, body, speaking, cancellation, unlessStill);
+        var response = await SendOnceAsync(method, path, body, speaking, cancellation, unlessStill, by ?? http);
         if (!mayHoldAStaleToken || response.StatusCode != HttpStatusCode.Unauthorized)
         {
             return response;
@@ -324,10 +364,10 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
 
         response.Dispose();
         HeldFor(speaking)!.Value = null;
-        return await SendOnceAsync(method, path, body, speaking, cancellation, unlessStill);
+        return await SendOnceAsync(method, path, body, speaking, cancellation, unlessStill, by ?? http);
     }
 
-    private async Task<HttpResponseMessage> SendOnceAsync(HttpMethod method, string path, Func<HttpContent?> body, Speaking speaking, CancellationToken cancellation, string? unlessStill)
+    private async Task<HttpResponseMessage> SendOnceAsync(HttpMethod method, string path, Func<HttpContent?> body, Speaking speaking, CancellationToken cancellation, string? unlessStill, HttpClient by)
     {
         using var request = new HttpRequestMessage(method, $"v1/api/{path}") { Content = body() };
         if (unlessStill is not null)
@@ -340,7 +380,7 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now)
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await CurrentTokenAsync(held, cancellation));
         }
 
-        return await http.SendAsync(request, cancellation);
+        return await by.SendAsync(request, cancellation);
     }
 
     public Task<string> CurrentAccessTokenAsync(CancellationToken cancellation) => CurrentTokenAsync(characterToken, cancellation);
