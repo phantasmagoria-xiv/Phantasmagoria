@@ -41,6 +41,14 @@ internal sealed class TableauSharing : IDisposable
     private readonly Stopwatch sinceTheLineDropped = new();
     private bool wasLiveThisVisit;
     private Scene? roomWhenTheLineDropped;
+    private (string StageKey, Guid VenueId, Scene Room)? roomWhenLeft;
+    private readonly UnsavedEdits unsaved = new();
+    private readonly Stopwatch sinceARefusal = new();
+    private TimeSpan waitAfterARefusal;
+    private bool wasJustRefused;
+    private bool wasEditLive;
+    private Scene? publishing;
+    private (int Revision, Scene? Room) comparedForLive;
     private Wire.SceneKinds accepting = new();
     private (string? StageKey, Holding Holding) held;
 
@@ -54,6 +62,7 @@ internal sealed class TableauSharing : IDisposable
         this.realiser = realiser;
         this.copies = copies;
         this.consent = consent;
+        wasEditLive = link.Settings.EditLive;
         framework.Update += OnFrameworkUpdate;
     }
 
@@ -95,6 +104,7 @@ internal sealed class TableauSharing : IDisposable
 
     public void Dispose()
     {
+        SendWhatIsLeft();
         framework.Update -= OnFrameworkUpdate;
         SaveTheCopy();
     }
@@ -129,7 +139,7 @@ internal sealed class TableauSharing : IDisposable
         var scene = realiser.Land is { } land ? land.KeptTo(realiser.Editor.Current) : realiser.Editor.Current;
         var leftOut = realiser.Land is { } yard ? yard.OffTheLand(realiser.Editor.Current).Count() : 0;
         var basedOn = latestOnLantern;
-        IsBusy = true;
+        (IsBusy, publishing) = (true, scene);
         link.Do(async (lantern, cancellation) =>
         {
             try
@@ -153,15 +163,17 @@ internal sealed class TableauSharing : IDisposable
             }
             finally
             {
-                arrivals.Enqueue(() => IsBusy = false);
+                arrivals.Enqueue(() => (IsBusy, publishing) = (false, null));
             }
         });
     }
 
+    // Nothing from Lantern is acted on while the realiser is still reading the host's own scene in: it would be weighed
+    // against an empty stage, and then the scene read in would land over it.
     private void OnFrameworkUpdate(IFramework _)
     {
         using var timed = FrameClock.Measure("Venue sharing");
-        while (arrivals.TryDequeue(out var arrival))
+        while (!realiser.IsOpening && arrivals.TryDequeue(out var arrival))
         {
             arrival();
         }
@@ -169,9 +181,14 @@ internal sealed class TableauSharing : IDisposable
         var venueHere = SharedStage.Of(realiser.Stage, link.Here, link.Me);
         consent.Notice(venueHere, realiser.IsOnThePremises);
         VenueHere = venueHere;
+        var standingOn = consent.IsJoined ? venueHere : null;
+        if (standingOn != Stage)
+        {
+            SendWhatIsLeft();
+        }
+
         KeepOnlyWhatThePlayerJoins(venueHere);
         HoldOnlyWhatThePlayerMay(venueHere);
-        var standingOn = consent.IsJoined ? venueHere : null;
         if (standingOn != Stage)
         {
             Arrive(standingOn);
@@ -183,17 +200,19 @@ internal sealed class TableauSharing : IDisposable
             live.Grant(accepting);
         }
 
+        // Edits Lantern hadn't stored may have been lost with the line, so what the host changed is counted from before them.
         if (!live.IsConnected)
         {
-            if (heldByTheRoom is { } room && link.Settings.EditLive && Stage is { MayPublish: true })
+            if (heldByTheRoom is { } room && Stage is { MayPublish: true })
             {
-                roomWhenTheLineDropped ??= room;
+                roomWhenTheLineDropped ??= unsaved.Before ?? room;
             }
 
+            unsaved.Clear();
             (heldByTheRoom, heardFromTheRoom, Audience, consent.KeptBackByLantern, Automation) = (null, false, null, [], null);
         }
 
-        while (live.TryHear(out var envelope))
+        while (!realiser.IsOpening && live.TryHear(out var envelope))
         {
             Hear(envelope);
         }
@@ -204,8 +223,36 @@ internal sealed class TableauSharing : IDisposable
             hasLocalChanges = SharedCopy.HasLocalChanges(copy, stage.VenueId, realiser.Editor.Current);
         }
 
+        SendWhenLiveIsTurnedOn();
         SendLiveEditsWhenDue();
         NoticeTheLine();
+    }
+
+    // Turning Live on sends whatever differs from the room, even work kept aside from a stage someone else changed meanwhile.
+    private void SendWhenLiveIsTurnedOn()
+    {
+        var editLive = link.Settings.EditLive;
+        if (editLive && !wasEditLive)
+        {
+            (waitAfterARefusal, comparedForLive) = (TimeSpan.Zero, (-1, null));
+            sinceARefusal.Reset();
+            if (IsLive && heldByTheRoom is null && publishedMeanwhile is { } room && Stage is { MayPublish: true } stage)
+            {
+                (copy, publishedMeanwhile) = (SharedCopy.Of(stage.VenueId, latestOnLantern, room), null);
+                Follow(stage, room);
+            }
+        }
+
+        wasEditLive = editLive;
+    }
+
+    // The last edit made before leaving goes out ahead of the line closing, while the editor still holds this stage.
+    private void SendWhatIsLeft()
+    {
+        if (Stage is { } here && realiser.Stage?.Key == here.StageKey && !realiser.IsOpening)
+        {
+            SendLiveEditsWhenDue(evenIfEarly: true);
+        }
     }
 
     // Kept venue scenes are read ahead for the ward, and a venue the player leaves or declines takes its own with it.
@@ -310,7 +357,8 @@ internal sealed class TableauSharing : IDisposable
         _ => false,
     };
 
-    // What a host changed while the line was down is laid over the stage as it stands on their return, and sent.
+    // What a host changed while the line was down, or while they were away, is laid over the stage as it stands on their
+    // return, and sent if they edit live.
     private bool SendWhatWaited(SharedStage stage, long revision, Scene shown)
     {
         if (roomWhenTheLineDropped is not { } before)
@@ -321,14 +369,20 @@ internal sealed class TableauSharing : IDisposable
         roomWhenTheLineDropped = null;
         var waiting = SceneOps.Between(before, realiser.Editor.Current);
         var merged = SceneOps.Apply(shown, waiting);
-        if (waiting.Count == 0 || !link.Settings.EditLive || !stage.MayPublish || !SceneBudget.Admits(merged))
+        if (waiting.Count == 0 || !stage.MayPublish || !SceneBudget.Admits(merged))
         {
             return false;
         }
 
         realiser.Editor.Receive(merged);
-        (heldByTheRoom, latestOnLantern, publishedMeanwhile) = (shown, revision, null);
-        Notice = waiting.Count == 1 ? "Sent the change you made while disconnected." : $"Sent the {waiting.Count} changes you made while disconnected.";
+        Remember(stage, revision, shown);
+        Notice = (link.Settings.EditLive, waiting.Count) switch
+        {
+            (true, 1) => "Sent the change you made while disconnected.",
+            (true, var count) => $"Sent the {count} changes you made while disconnected.",
+            (false, 1) => "Kept the change you made while disconnected. Publish or turn on Live to share it.",
+            (false, var count) => $"Kept the {count} changes you made while disconnected. Publish or turn on Live to share them.",
+        };
         return true;
     }
 
@@ -338,6 +392,7 @@ internal sealed class TableauSharing : IDisposable
         if (!isTheSamePlace)
         {
             SaveTheCopy();
+            RememberTheRoomOnLeaving();
         }
 
         Stage = stage;
@@ -349,8 +404,10 @@ internal sealed class TableauSharing : IDisposable
         copy = stage is null ? null : copies.Load(stage.StageKey);
         latestOnLantern = stage is not null && copy?.VenueId == stage.VenueId ? copy.Revision : 0;
         (publishedMeanwhile, heldByTheRoom, heardFromTheRoom, Notice, comparedRevision, Audience) = (null, null, false, null, -1, null);
-        (wasLiveThisVisit, roomWhenTheLineDropped, consent.KeptBackByLantern) = (false, null, []);
-        (Playing, Automation) = (Performance.Nothing, null);
+        (wasLiveThisVisit, roomWhenTheLineDropped, consent.KeptBackByLantern) = (false, TheRoomWhenLeft(stage), []);
+        (Playing, Automation, waitAfterARefusal, wasJustRefused, comparedForLive) = (Performance.Nothing, null, TimeSpan.Zero, false, (-1, null));
+        unsaved.Clear();
+        sinceARefusal.Reset();
         sinceTheLineDropped.Reset();
         if (stage is null)
         {
@@ -363,6 +420,18 @@ internal sealed class TableauSharing : IDisposable
         live.Attend(stage.VenueId, stage.StageName, accepting);
         Ask(replacingLocalChanges: false);
     }
+
+    // A host who walks away and comes back counts what they changed meanwhile from the room as they left it.
+    private void RememberTheRoomOnLeaving()
+    {
+        if (Stage is { MayPublish: true } left && (unsaved.Before ?? heldByTheRoom ?? roomWhenTheLineDropped) is { } room)
+        {
+            roomWhenLeft = (left.StageKey, left.VenueId, room);
+        }
+    }
+
+    private Scene? TheRoomWhenLeft(SharedStage? stage) =>
+        roomWhenLeft is { } left && stage is { MayPublish: true } && left.StageKey == stage.StageKey && left.VenueId == stage.VenueId ? left.Room : null;
 
     private void Ask(bool replacingLocalChanges)
     {
@@ -424,19 +493,60 @@ internal sealed class TableauSharing : IDisposable
         var local = realiser.Editor.Current;
         if (ReferenceEquals(published, local) || SharedCopy.DigestOf(published) == SharedCopy.DigestOf(local))
         {
+            roomWhenTheLineDropped = null;
             Remember(stage, revision, local);
             return true;
         }
 
         var changedHere = SharedCopy.HasLocalChanges(copy, stage.VenueId, local);
-        if (replacingLocalChanges || SharedCopy.OnNewerRevision(stage.MayPublish, changedHere) == Arrival.Adopt)
+        var roomMovedOn = SharedCopy.HasLocalChanges(copy, stage.VenueId, published);
+        switch (replacingLocalChanges ? Arrival.Adopt : SharedCopy.OnNewerRevision(stage.MayPublish, changedHere, roomMovedOn))
         {
-            Take(published, revision);
-            return true;
+            case Arrival.Adopt:
+                Take(published, revision);
+                return true;
+            case Arrival.LayOver:
+                Remember(stage, revision, published);
+                return true;
         }
 
         (publishedMeanwhile, latestOnLantern) = (published, revision);
         return false;
+    }
+
+    // What the room holds, on arriving or when it is replaced whole. A host's own publish, heard before Lantern's answer to
+    // it, is the room as they left it. Whatever they changed since is sent from there.
+    private void TakeTheRoom(SharedStage stage, long revision, Scene shown)
+    {
+        if (SendWhatWaited(stage, revision, shown))
+        {
+            return;
+        }
+
+        if (publishing is { } sent && SharedCopy.DigestOf(sent) == SharedCopy.DigestOf(shown))
+        {
+            Remember(stage, revision, shown);
+            return;
+        }
+
+        if (!Settle(stage, revision, shown, replacingLocalChanges: false))
+        {
+            heldByTheRoom = null;
+            if (stage.MayPublish && link.Settings.EditLive)
+            {
+                Notice = "Someone else changed this stage while your changes waited, so yours aren't live. Publish to send them, or return to the published version.";
+            }
+        }
+    }
+
+    // Lantern refused an edit and sent the stage as it holds it. The host's scene is kept, not replaced, and offered again
+    // after a wait that grows while it is still refused. The reason stays in view.
+    private void TryAgainLater(SharedStage stage, long revision, Scene shown)
+    {
+        waitAfterARefusal = waitAfterARefusal == TimeSpan.Zero ? LiveLine.FirstWaitAfterARefusal : LiveLine.After(waitAfterARefusal);
+        sinceARefusal.Restart();
+        (latestOnLantern, publishedMeanwhile, comparedForLive) = (revision, null, (-1, null));
+        Follow(stage, shown);
     }
 
     // The stage a snapshot shows: the kept copy when Lantern says it is still current, else what it sent, which is kept.
@@ -476,6 +586,9 @@ internal sealed class TableauSharing : IDisposable
             return;
         }
 
+        // A refused edit is answered with the stage straight after, before anything else. A refused cue is not.
+        var afterARefusal = wasJustRefused && !unsaved.AllStored;
+        wasJustRefused = false;
         switch (envelope.BodyCase)
         {
             case Wire.Envelope.BodyOneofCase.Snapshot when IsOf(stage, envelope.Snapshot):
@@ -486,9 +599,14 @@ internal sealed class TableauSharing : IDisposable
                     return;
                 }
 
-                if (!SendWhatWaited(stage, envelope.Snapshot.Revision, shown))
+                unsaved.Clear();
+                if (afterARefusal && stage.MayPublish)
                 {
-                    heldByTheRoom = Settle(stage, envelope.Snapshot.Revision, shown, replacingLocalChanges: false) ? realiser.Editor.Current : null;
+                    TryAgainLater(stage, envelope.Snapshot.Revision, shown);
+                }
+                else
+                {
+                    TakeTheRoom(stage, envelope.Snapshot.Revision, shown);
                 }
 
                 break;
@@ -514,6 +632,13 @@ internal sealed class TableauSharing : IDisposable
 
             case Wire.Envelope.BodyOneofCase.Saved:
                 latestOnLantern = envelope.Saved.Revision;
+                unsaved.Stored(envelope.Saved.EditsStored);
+                if (envelope.Saved.EditsStored > 0 && unsaved.AllStored && waitAfterARefusal > TimeSpan.Zero)
+                {
+                    (waitAfterARefusal, Notice) = (TimeSpan.Zero, null);
+                    sinceARefusal.Reset();
+                }
+
                 if (heldByTheRoom is { } stored)
                 {
                     copy = SharedCopy.Of(stage.VenueId, envelope.Saved.Revision, stored);
@@ -533,6 +658,7 @@ internal sealed class TableauSharing : IDisposable
 
             case Wire.Envelope.BodyOneofCase.Refused:
                 Notice = $"Lantern didn't accept a change: {envelope.Refused.Reason}.";
+                wasJustRefused = true;
                 break;
         }
     }
@@ -540,28 +666,35 @@ internal sealed class TableauSharing : IDisposable
     private static bool IsOf(SharedStage stage, Wire.Snapshot snapshot) =>
         snapshot.Stage == stage.StageName && Guid.TryParse(snapshot.VenueId, out var venue) && venue == stage.VenueId;
 
+    // A yard's dressing off its own land is never sent, as it is never published. Changes too many for one edit go a part
+    // per edit, one edit at a time as usual, so Lantern never has to be asked to slow down.
     private void SendLiveEditsWhenDue(bool evenIfEarly = false)
     {
         if (!IsEditingLive
             || Stage is not { } stage
             || heldByTheRoom is not { } room
             || ReferenceEquals(room, realiser.Editor.Current)
-            || (!evenIfEarly && sinceLastLiveEdit.Elapsed < BetweenLiveEdits))
+            || (comparedForLive.Revision == realiser.Editor.Revision && ReferenceEquals(comparedForLive.Room, room))
+            || (!evenIfEarly && sinceLastLiveEdit.Elapsed < BetweenLiveEdits)
+            || (sinceARefusal.IsRunning && sinceARefusal.Elapsed < waitAfterARefusal))
         {
             return;
         }
 
-        var current = realiser.Editor.Current;
+        var current = realiser.Land is { } land ? land.KeptTo(realiser.Editor.Current) : realiser.Editor.Current;
         var ops = SceneOps.Between(room, current);
-        if (ops.Count > 0)
+        var part = SceneOps.FirstLiveEdit(ops);
+        if (part.Count > 0)
         {
-            var edit = new Wire.Edit();
-            edit.Ops.AddRange(ops);
+            var edit = new Wire.Edit { Sequence = unsaved.Sent(room) };
+            edit.Ops.AddRange(part);
             live.Send(new Wire.Envelope { Edit = edit });
             sinceLastLiveEdit.Restart();
         }
 
-        Follow(stage, current);
+        var isWhole = part.Count == ops.Count;
+        Follow(stage, isWhole ? current : SceneOps.Apply(room, part));
+        comparedForLive = isWhole ? (realiser.Editor.Revision, heldByTheRoom) : (-1, null);
     }
 
     // The room moved on, by our edit or someone else's. The revision changes only when Lantern stores it.
@@ -579,6 +712,8 @@ internal sealed class TableauSharing : IDisposable
             return;
         }
 
+        // Nothing the host changed is left waiting to be laid over a stage they took as it is.
+        roomWhenTheLineDropped = null;
         if (stage.MayPublish)
         {
             realiser.Editor.Open(published);
