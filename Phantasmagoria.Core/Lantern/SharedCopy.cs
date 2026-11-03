@@ -15,6 +15,7 @@ public enum Arrival
 {
     Keep,
     Adopt,
+    LayOver,
 }
 
 // What this plugin last took from, or gave to, Lantern for one stage.
@@ -27,9 +28,10 @@ public sealed record SharedCopy(Guid VenueId, long Revision, string Digest)
     public static bool HasLocalChanges(SharedCopy? copy, Guid venueId, Scene local) =>
         copy is not null && copy.VenueId == venueId ? DigestOf(local) != copy.Digest : !local.IsEmpty;
 
-    // A member always sees what the host published. A host keeps unpublished work until they choose between the two.
-    public static Arrival OnNewerRevision(bool mayPublish, bool hasLocalChanges) =>
-        mayPublish && hasLocalChanges ? Arrival.Keep : Arrival.Adopt;
+    // A member always sees what the host published. A host's own work is laid over a stage that still holds what they
+    // last shared, to be sent from there. Over one someone else changed too it is kept aside until they choose.
+    public static Arrival OnNewerRevision(bool mayPublish, bool hasLocalChanges, bool roomMovedOn) =>
+        !mayPublish || !hasLocalChanges ? Arrival.Adopt : roomMovedOn ? Arrival.Keep : Arrival.LayOver;
 
     public static Standing StandingOf(SharedCopy? copy, Guid venueId, long latestOnLantern, bool hasLocalChanges)
     {
