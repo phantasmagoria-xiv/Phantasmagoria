@@ -21,7 +21,7 @@ internal sealed class PictureCache(string folder, LanternLink lantern, Func<Guid
     private Shelf shelf = new(default, default, []);
     private DateTimeOffset refusalsChecked;
 
-    private sealed record Shelf(Guid Troupe, DateTimeOffset At, IReadOnlyList<GroupPicture> Images);
+    private sealed record Shelf(Guid Troupe, DateTimeOffset At, IReadOnlyList<GroupPicture> Images, int Most = 40);
 
     private readonly ConcurrentDictionary<string, PictureSheet?> sheets = new();
 
@@ -61,13 +61,28 @@ internal sealed class PictureCache(string folder, LanternLink lantern, Func<Guid
                 var library = await client.ListPicturesAsync(troupe, cancellation);
                 if (shelf.Troupe == troupe)
                 {
-                    shelf = shelf with { Images = library };
+                    shelf = shelf with { Images = library.Images, Most = library.Most };
                 }
             });
         }
 
         return current.Images;
     }
+
+    // Asked for again on the next look, after the player uploaded or removed one here.
+    public void Refresh(Guid troupe)
+    {
+        if (shelf.Troupe == troupe)
+        {
+            shelf = shelf with { At = default };
+        }
+    }
+
+    // How many the group holds of the most it may, as last asked.
+    public (int Held, int Most) CountOf(Guid troupe) => shelf.Troupe == troupe ? (shelf.Images.Count, shelf.Most) : (0, shelf.Most);
+
+    // The group's own, which an editor may remove; not one the venue takes from the workshop.
+    public bool IsTheGroupsOwn(string digest) => shelf.Images.Any(each => each.Digest == digest);
 
     // Pictures an operator took down since they were saved here are deleted, and named once so their textures can go too.
     public IReadOnlyList<string> DropTakenDown()
