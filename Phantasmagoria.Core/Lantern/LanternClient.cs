@@ -198,10 +198,6 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now, Htt
     public async Task<IReadOnlyList<WorkshopItem>> SubscribedAsync(Guid venueId, CancellationToken cancellation) =>
         (await SendAsync<WorkshopSubscriptions>(HttpMethod.Get, $"venues/{venueId}/workshop", null, Speaking.AsTheCharacter, cancellation)).Items;
 
-    // Kind is prefab or scene; adult items stay hidden unless the account is an adult who asked to see them.
-    public Task<WorkshopLayoutShelf> BrowseLayoutsAsync(string kind, string search, int page, CancellationToken cancellation) =>
-        SendAsync<WorkshopLayoutShelf>(HttpMethod.Get, $"workshop?kind={kind}&search={Uri.EscapeDataString(search)}&page={page}", null, Speaking.AsTheCharacter, cancellation);
-
     // Adult items stay hidden unless the account is an adult who asked to see them.
     public Task<WorkshopFound> BrowseAsync(WorkshopQuery query, CancellationToken cancellation) =>
         SendAsync<WorkshopFound>(HttpMethod.Get, query.Address(), null, Speaking.AsTheCharacter, cancellation);

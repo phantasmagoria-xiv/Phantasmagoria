@@ -92,24 +92,6 @@ public sealed record WorkshopItem(
 
 public sealed record WorkshopSubscriptions(IReadOnlyList<WorkshopItem> Items);
 
-// A prefab or whole scene shared in the workshop, as the Studio lists it.
-public sealed record WorkshopLayout(
-    Guid Id,
-    string Kind,
-    string Name,
-    string Description,
-    string Creator,
-    bool Mine,
-    IReadOnlyList<string> Tags,
-    long Subscribers = 0,
-    int? Furnishings = null,
-    int? Lights = null,
-    int? Effects = null,
-    int? Zones = null,
-    int? Cues = null);
-
-public sealed record WorkshopLayoutShelf(IReadOnlyList<WorkshopLayout> Items, bool More, long Total);
-
 // Anything shared in the workshop, as a search lists it: a picture or model has its size and the picture that paints it,
 // a prefab or scene what it holds.
 public sealed record WorkshopListing(
