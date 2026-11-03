@@ -45,6 +45,7 @@ internal sealed class StudioSuite
     private const string SetupFileName = "setup.json";
     private const string MacroIconsFileName = "macro-icons.json";
     private const string ShowingLimitsFileName = "showing.json";
+    private const string WorkshopPreviewFolderName = "workshop-previews";
 
     private readonly IPluginLog log;
     private readonly LanternLink lantern;
@@ -107,7 +108,8 @@ internal sealed class StudioSuite
         Func<string?> whyNoModels,
         SignPanels signs,
         CacheFolder cache,
-        VenueCache venues)
+        VenueCache venues,
+        WorkshopCache workshop)
     {
         this.log = log;
         this.ui = ui;
@@ -161,6 +163,19 @@ internal sealed class StudioSuite
         var zonesPanel = new ZonesPanel(bench);
         var prefabBrowser = new PrefabBrowser(bench, furnishingCatalogue, new PrefabStore(Path.Combine(configDirectory, PrefabLibraryFileName), log), lantern);
         var shareCodePanel = new ShareCodePanel(bench, furnishingCatalogue, new ShareFileStore(Path.Combine(configDirectory, ShareCodeFolderName), log), lantern);
+        var workshopPanel = new WorkshopPanel(
+            lantern,
+            workshop,
+            new WorkshopPreviews(cache.PathOf(WorkshopPreviewFolderName), lantern, textures),
+            () => sharing.VenueHere,
+            () => consent.Book.Grants.Adult,
+            prefabBrowser.TakeFromTheWorkshop,
+            (item, document) =>
+            {
+                shareCodePanel.OpenFromTheWorkshop(item, document);
+                host!.BringForward(shareCodePanel);
+            },
+            page => lantern.OpenLightbox(page));
         var library = new LibraryPanel(
             bench,
             libraryMarks,
@@ -170,6 +185,7 @@ internal sealed class StudioSuite
                 new LibraryShelf(textPanel, ShelfGroup.SetDressing, scene => scene.Furnishings.Count(item => item.Model.IsText)),
                 new LibraryShelf(picturesPanel, ShelfGroup.FromYourGroup, scene => scene.Furnishings.Count(item => item.Model.IsPoster) + scene.Lights.Count(light => light.Picture is not null)),
                 new LibraryShelf(modelsPanel, ShelfGroup.FromYourGroup, scene => scene.Furnishings.Count(item => item.Model.IsMade)),
+                new LibraryShelf(workshopPanel, ShelfGroup.FromYourGroup),
                 new LibraryShelf(lightBrowser, ShelfGroup.Lighting, scene => scene.Lights.Count),
                 new LibraryShelf(lookBrowser, ShelfGroup.Atmosphere),
                 new LibraryShelf(zonesPanel, ShelfGroup.Atmosphere, scene => scene.Zones.Count),
@@ -213,6 +229,7 @@ internal sealed class StudioSuite
             textPanel,
             picturesPanel,
             modelsPanel,
+            workshopPanel,
             lightBrowser,
             lookBrowser,
             effectBrowser,

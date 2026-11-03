@@ -266,7 +266,8 @@ public sealed class Plugin : IDalamudPlugin
             () => modelAssets.WhyNot,
             signs,
             cache,
-            venues);
+            venues,
+            workshop);
         framework.Update += TellLanternWhereWeAre;
         playbillEntry = new PlaybillEntry(dtrBar, framework, consent, suite.Playbill.Toggle);
         command = new PhantasmCommand(
