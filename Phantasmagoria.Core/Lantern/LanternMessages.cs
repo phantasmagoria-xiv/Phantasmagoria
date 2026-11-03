@@ -84,7 +84,8 @@ public sealed record WorkshopItem(
     int? Height = null,
     int Frames = 1,
     int? Triangles = null,
-    string? Picture = null)
+    string? Picture = null,
+    int? Columns = null)
 {
     public bool IsModel => Kind == "model";
 }
@@ -108,6 +109,55 @@ public sealed record WorkshopLayout(
     int? Cues = null);
 
 public sealed record WorkshopLayoutShelf(IReadOnlyList<WorkshopLayout> Items, bool More, long Total);
+
+// Anything shared in the workshop, as a search lists it: a picture or model has its size and the picture that paints it,
+// a prefab or scene what it holds.
+public sealed record WorkshopListing(
+    Guid Id,
+    string Kind,
+    string Name,
+    string Description,
+    string Creator,
+    bool Mine,
+    IReadOnlyList<string> Tags,
+    long Subscribers = 0,
+    int? Furnishings = null,
+    int? Lights = null,
+    int? Effects = null,
+    int? Zones = null,
+    int? Cues = null,
+    bool Adult = false,
+    string Current = "",
+    IReadOnlyList<string>? Versions = null,
+    int? Width = null,
+    int? Height = null,
+    int Frames = 1,
+    int? Columns = null,
+    int? Triangles = null,
+    string? Picture = null,
+    long UpdatedSecondsAgo = 0)
+{
+    public bool IsLayout => Kind is WorkshopKinds.Prefab or WorkshopKinds.Scene;
+
+    // A model uploaded without a picture has nothing to preview.
+    public bool HasPicture => Kind == WorkshopKinds.Picture || (Kind == WorkshopKinds.Model && Picture is not null);
+}
+
+public sealed record WorkshopTag(string Tag, long Items);
+
+// One page of a search. When the words find nothing, the closest names and tags come back instead, and none of the counts.
+public sealed record WorkshopFound(
+    IReadOnlyList<WorkshopListing> Items,
+    bool More,
+    long Total,
+    bool AdultShown = false,
+    bool CloseMatches = false,
+    long Pictures = 0,
+    long Models = 0,
+    long Prefabs = 0,
+    long Scenes = 0,
+    IReadOnlyList<WorkshopTag>? Tags = null,
+    string Sort = WorkshopSorts.Popular);
 
 public sealed record WorkshopShared(Guid Id);
 
