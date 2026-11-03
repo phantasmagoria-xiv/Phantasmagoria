@@ -16,6 +16,7 @@ internal sealed class LiveLink : IDisposable
     private static readonly TimeSpan BetweenFirstTimeChecks = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan BetweenTimeChecks = TimeSpan.FromSeconds(60);
     private const int FirstTimeChecks = 4;
+    private static readonly TimeSpan LetTheLastFramesOut = TimeSpan.FromMilliseconds(500);
 
     private readonly LanternLink link;
     private readonly IPluginLog log;
@@ -54,9 +55,8 @@ internal sealed class LiveLink : IDisposable
             HangUp();
             granted = accepting;
             attending = (venueId, stage);
-            line = CancellationTokenSource.CreateLinkedTokenSource(disposal.Token);
-            var cancellation = line.Token;
-            Task.Run(() => StayOnTheLineAsync(venueId, stage, cancellation), cancellation);
+            var own = line = CancellationTokenSource.CreateLinkedTokenSource(disposal.Token);
+            Task.Run(() => StayOnTheLineAsync(venueId, stage, own), own.Token);
         }
     }
 
@@ -80,25 +80,28 @@ internal sealed class LiveLink : IDisposable
 
     public void Dispose()
     {
-        disposal.Cancel();
         Leave();
+        disposal.CancelAfter(LetTheLastFramesOut);
     }
 
+    // A line hung up still sends what was already given to it, for a moment, but nothing it hears is passed on.
     private void HangUp()
     {
-        line?.Cancel();
+        outgoing?.Writer.TryComplete();
+        line?.CancelAfter(LetTheLastFramesOut);
         (line, attending, outgoing, IsConnected) = (null, null, null, false);
         heard.Clear();
     }
 
-    private async Task StayOnTheLineAsync(Guid venueId, string stage, CancellationToken cancellation)
+    private async Task StayOnTheLineAsync(Guid venueId, string stage, CancellationTokenSource own)
     {
+        var cancellation = own.Token;
         var retry = LiveLine.FirstRetry;
-        while (!cancellation.IsCancellationRequested)
+        while (!cancellation.IsCancellationRequested && line == own)
         {
             try
             {
-                await TalkAsync(venueId, stage, () => retry = LiveLine.FirstRetry, cancellation);
+                await TalkAsync(venueId, stage, own, () => retry = LiveLine.FirstRetry, cancellation);
             }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
             {
@@ -110,7 +113,7 @@ internal sealed class LiveLink : IDisposable
             }
             finally
             {
-                if (!cancellation.IsCancellationRequested)
+                if (!cancellation.IsCancellationRequested && line == own)
                 {
                     (IsConnected, outgoing) = (false, null);
                 }
@@ -129,7 +132,7 @@ internal sealed class LiveLink : IDisposable
         }
     }
 
-    private async Task TalkAsync(Guid venueId, string stage, Action connected, CancellationToken cancellation)
+    private async Task TalkAsync(Guid venueId, string stage, CancellationTokenSource own, Action connected, CancellationToken cancellation)
     {
         using var socket = new ClientWebSocket();
         socket.Options.SetRequestHeader("Authorization", $"Bearer {await link.AccessTokenAsync(cancellation)}");
@@ -137,12 +140,21 @@ internal sealed class LiveLink : IDisposable
 
         var sending = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true });
         sending.Writer.TryWrite(new Wire.Envelope { Attend = new Wire.Attend { VenueId = venueId.ToString(), Stage = stage, Granted = granted, Have = Have() } }.ToByteArray());
-        (outgoing, IsConnected) = (sending, true);
+        lock (gate)
+        {
+            if (line != own)
+            {
+                return;
+            }
+
+            (outgoing, IsConnected) = (sending, true);
+        }
+
         connected();
 
         using var either = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         var speaking = SpeakAsync(socket, sending.Reader, either.Token);
-        var listening = ListenAsync(socket, either.Token);
+        var listening = ListenAsync(socket, own, either.Token);
         var timing = AskTheTimeAsync(sending.Writer, either.Token);
         var first = await Task.WhenAny(speaking, listening);
         await either.CancelAsync();
@@ -175,7 +187,7 @@ internal sealed class LiveLink : IDisposable
         }
     }
 
-    private async Task ListenAsync(ClientWebSocket socket, CancellationToken cancellation)
+    private async Task ListenAsync(ClientWebSocket socket, CancellationTokenSource own, CancellationToken cancellation)
     {
         var buffer = new byte[LargestFrame];
         while (true)
@@ -205,7 +217,10 @@ internal sealed class LiveLink : IDisposable
                 continue;
             }
 
-            heard.Enqueue(envelope);
+            if (line == own)
+            {
+                heard.Enqueue(envelope);
+            }
         }
     }
 }
