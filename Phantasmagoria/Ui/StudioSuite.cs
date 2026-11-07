@@ -153,9 +153,9 @@ internal sealed class StudioSuite
         // What can be placed goes on the library's shelves, each in its group: a new asset panel is one more line there.
         var furnishingBrowser = new FurnishingBrowser(bench, furnishingCatalogue, icons);
         var sceneryBrowser = new SceneryBrowser(bench, sceneryCatalogue);
-        var picturesPanel = new PicturesPanel(bench, textures, pictures, TroupeHere, page => lantern.OpenLightbox(page), whyNoPosters, new AssetUploader(lantern, UploadKind.Picture));
+        var picturesPanel = new PicturesPanel(bench, textures, pictures, workshop, TroupeHere, page => lantern.OpenLightbox(page), whyNoPosters, new AssetUploader(lantern, UploadKind.Picture));
         var textPanel = new TextPanel(bench, signs, textures, () => whyNoPosters() is null ? null : "Text signs need the Penumbra plugin.");
-        var modelsPanel = new ModelsPanel(bench, models, portraits, TroupeHere, page => lantern.OpenLightbox(page), whyNoModels, new AssetUploader(lantern, UploadKind.Model), pictures.Refresh);
+        var modelsPanel = new ModelsPanel(bench, models, workshop, portraits, TroupeHere, page => lantern.OpenLightbox(page), whyNoModels, new AssetUploader(lantern, UploadKind.Model), pictures.Refresh);
         var lightBrowser = new LightBrowser(bench, new LightPresetStore(Path.Combine(configDirectory, LightPresetFileName), log));
         var lookBrowser = new LookBrowser(bench, board, looks);
         var libraryMarks = new LibraryMarkStore(Path.Combine(configDirectory, LibraryMarksFileName), log);
@@ -174,6 +174,18 @@ internal sealed class StudioSuite
             {
                 shareCodePanel.OpenFromTheWorkshop(item, document);
                 host!.BringForward(shareCodePanel);
+            },
+            item =>
+            {
+                if (item.IsModel)
+                {
+                    modelsPanel.Take(WorkshopCache.ModelOf(item));
+                    host!.BringForward(modelsPanel);
+                    return;
+                }
+
+                picturesPanel.Take(WorkshopCache.PictureOf(item));
+                host!.BringForward(picturesPanel);
             },
             page => lantern.OpenLightbox(page));
         var library = new LibraryPanel(

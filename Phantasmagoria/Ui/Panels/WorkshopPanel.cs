@@ -13,9 +13,10 @@ using Phantasmagoria.Ui.Widgets;
 
 namespace Phantasmagoria.Ui.Panels;
 
-// What people share in the workshop, browsed as the website does. A picture or model is used at the venue here by
-// subscribing it, and then placed from Pictures or Models; a prefab joins Prefabs and a scene opens under Share codes.
-// Lantern's answers come back to the frame, where the scene and the panels are changed.
+// What people share in the workshop, browsed as the website does. A picture or model is saved to the player's own shelf
+// or to the group's, and placed from Pictures or Models on any stage. Placing one from here saves it to the player's shelf
+// first. A prefab joins Prefabs and a scene opens under Share codes. Lantern's answers come back to the frame, where the
+// scene and the panels are changed.
 internal sealed class WorkshopPanel(
     LanternLink lantern,
     WorkshopCache workshop,
@@ -24,16 +25,19 @@ internal sealed class WorkshopPanel(
     Func<bool> adultChosen,
     Action<WorkshopListing, byte[]> takePrefab,
     Action<WorkshopListing, byte[]> openScene,
+    Action<WorkshopItem> place,
     Action<string> openOnTheWebsite) : IStudioPanel
 {
     private const float PictureSide = 56f;
 
+    // The player's own shelf, among the groups' shelves this panel changed.
+    private static readonly Guid MyShelf = Guid.Empty;
+
     private readonly WorkshopBrowsing browsing = new(lantern);
     private readonly ConcurrentQueue<Action> answered = new();
 
-    // What this panel changed, until the venue's subscriptions are asked for again and agree.
-    private readonly Dictionary<Guid, bool> told = [];
-    private Guid? toldFor;
+    // What this panel changed on which shelf, until the shelves are asked for again and agree.
+    private readonly Dictionary<(Guid Shelf, Guid Item), bool> told = [];
     private volatile bool changing;
     private volatile bool fetching;
     private string? outcome;
@@ -59,7 +63,7 @@ internal sealed class WorkshopPanel(
             return;
         }
 
-        ForgetWhatTheVenueAgreesWith();
+        ForgetWhatTheShelvesAgreeWith();
         using var tabs = ImRaii.TabBar("workshop-tabs");
         if (!tabs)
         {
@@ -74,34 +78,34 @@ internal sealed class WorkshopPanel(
             }
         }
 
-        using (var tab = ImRaii.TabItem("Used at this venue"))
+        using (var tab = ImRaii.TabItem("Shelves"))
         {
             if (tab)
             {
-                DrawSubscribed();
+                DrawShelves();
             }
         }
     }
 
-    private void ForgetWhatTheVenueAgreesWith()
+    private void ForgetWhatTheShelvesAgreeWith()
     {
-        var venue = venueHere()?.VenueId;
-        if (venue != toldFor)
+        foreach (var ((shelf, item), saved) in told.ToArray())
         {
-            (toldFor, outcome) = (venue, null);
-            told.Clear();
-        }
-
-        foreach (var (item, subscribed) in told.ToArray())
-        {
-            if (workshop.Venue == venue && workshop.Subscribes(item) == subscribed)
+            var agrees = shelf == MyShelf ? workshop.OnMyShelf(item) == saved : workshop.GroupAsked == shelf && workshop.OnGroupShelf(item) == saved;
+            if (agrees)
             {
-                told.Remove(item);
+                told.Remove((shelf, item));
             }
         }
     }
 
-    private bool Subscribes(Guid item) => told.TryGetValue(item, out var subscribed) ? subscribed : workshop.Subscribes(item);
+    private bool OnMyShelf(Guid item) => told.TryGetValue((MyShelf, item), out var saved) ? saved : workshop.OnMyShelf(item);
+
+    private bool OnGroupShelf(Guid troupe, Guid item) =>
+        told.TryGetValue((troupe, item), out var saved) ? saved : workshop.GroupAsked == troupe && workshop.OnGroupShelf(item);
+
+    // The venue here when the player belongs to its group, whose shelf they read.
+    private SharedStage? GroupHere() => venueHere() is { Access: VenueAccess.Member } here && here.TroupeId != Guid.Empty ? here : null;
 
     private void DrawBrowsing()
     {
@@ -229,91 +233,136 @@ internal sealed class WorkshopPanel(
                 return;
         }
 
-        var here = venueHere();
-        if (here is not null && Subscribes(item.Id))
-        {
-            ImGui.AlignTextToFramePadding();
-            Kit.Icon(FontAwesomeIcon.Check, Palette.Good);
-            ImGui.SameLine();
-            ImGui.TextColored(Palette.Good, $"Used at {here.VenueName}");
-            ImGui.SameLine();
-            DrawUnsubscribe(here, item.Id, item.Name);
-            return;
-        }
-
-        var place = item.Kind == WorkshopKinds.Model ? "Models" : "Pictures";
-        var tip = here is null
-            ? "Subscribes the venue to it, so its hosts can place it and guests see it there."
-            : $"Subscribes {here.VenueName} to it, so its hosts can place it from {place} and guests see it there. A new version reaches the venue by itself.";
-        if (Kit.IconTextButton(FontAwesomeIcon.Plus, "Use at this venue", tip, WhyNotChange(here)) && here is not null)
-        {
-            Change(here, item.Id, item.Name, item.Kind, subscribe: true);
-        }
+        var shaped = new WorkshopItem(item.Id, item.Kind, item.Name, item.Adult, item.Current, item.Versions ?? [item.Current], item.Width, item.Height, item.Frames, item.Triangles, item.Picture, item.Columns);
+        DrawShelfActions(shaped);
     }
 
-    private void DrawUnsubscribe(SharedStage here, Guid item, string name)
+    // Place, and save to either shelf or take off it, for a picture or model.
+    private void DrawShelfActions(WorkshopItem item)
     {
-        var question = $"Stop using {name} at {here.VenueName}? Scenes that place it stop showing it. You can use it again from the workshop while it's listed.";
-        if (Confirm.Button("Stop using it", question, "Stop using it", "Unsubscribes the venue from it.", WhyNotChange(here)))
+        var where = item.IsModel ? "Models" : "Pictures";
+        var mine = OnMyShelf(item.Id);
+        var sending = changing ? "Sending…" : null;
+        if (Kit.IconTextButton(FontAwesomeIcon.MousePointer, "Place", $"Opens it in {where}.{(mine ? string.Empty : " Also saves it to your shelf.")}", sending))
         {
-            Change(here, item, name, string.Empty, subscribe: false);
+            if (!mine)
+            {
+                Change(MyShelf, item, string.Empty, save: true, quietly: true);
+            }
+
+            place(item);
+        }
+
+        var myLabel = mine ? "On my shelf" : "Save to my shelf";
+        Kit.NextInRow(Kit.IconTextButtonWidth(FontAwesomeIcon.Check, myLabel));
+        if (mine
+            ? Kit.IconTextButton(FontAwesomeIcon.Check, myLabel, "Click to take it off. Scenes using it keep it.", sending, Palette.Good)
+            : Kit.IconTextButton(FontAwesomeIcon.Plus, myLabel, $"Offered in {where} on any stage you edit.", sending))
+        {
+            Change(MyShelf, item, string.Empty, save: !mine);
+        }
+
+        var here = venueHere();
+        var group = GroupHere();
+        var theirs = group is not null && OnGroupShelf(group.TroupeId, item.Id);
+        var groupLabel = theirs ? "On the group's shelf" : "Save to the group's shelf";
+        Kit.NextInRow(Kit.IconTextButtonWidth(FontAwesomeIcon.Check, groupLabel));
+        var whyNot = WhyNotChangeTheGroupsShelf(here);
+        if (theirs
+            ? Kit.IconTextButton(FontAwesomeIcon.Check, groupLabel, $"On {group!.TroupeName}'s shelf. Click to take it off. Scenes using it keep it.", whyNot, Palette.Good)
+            : Kit.IconTextButton(FontAwesomeIcon.Plus, groupLabel, group is null ? "For every editor of the group whose venue you're in." : $"Offered in {where} to every editor of {group.TroupeName}.", whyNot))
+        {
+            if (group is not null)
+            {
+                Change(group.TroupeId, item, group.TroupeName, save: !theirs);
+            }
         }
     }
 
-    // Only the venue's owner and its projectionists choose what it takes from the workshop.
-    private string? WhyNotChange(SharedStage? here) =>
-        here is null ? "Stand in a venue you host to use it there."
-        : lantern.Me?.Troupes.FirstOrDefault(troupe => troupe.TroupeId == here.TroupeId) is not { MayRegisterVenues: true } ? "Only the venue's owner and projectionists can choose what it uses."
+    // Only a group's owner and its projectionists change what is on its shelf.
+    private string? WhyNotChangeTheGroupsShelf(SharedStage? here) =>
+        here is null || here.TroupeId == Guid.Empty ? "Stand in one of your group's venues."
+        : here.Access != VenueAccess.Member ? $"Only {here.TroupeName}'s owner and projectionists change its shelf."
+        : lantern.Me?.Troupes.FirstOrDefault(troupe => troupe.TroupeId == here.TroupeId) is not { MayRegisterVenues: true } ? $"Only {here.TroupeName}'s owner and projectionists change its shelf."
         : changing ? "Sending…"
         : null;
 
-    private void DrawSubscribed()
+    private void DrawShelves()
     {
-        if (venueHere() is not { } here)
-        {
-            Kit.EmptyState(FontAwesomeIcon.MapMarkerAlt, "Stand in one of your group's venues", "What a venue takes from the workshop shows up here when you're in it.");
-            return;
-        }
-
-        var items = workshop.Venue == here.VenueId ? workshop.Shelf.Items.Where(item => told.GetValueOrDefault(item.Id, true)).ToList() : [];
-        if (items.Count == 0)
-        {
-            Kit.EmptyState(FontAwesomeIcon.Store, "No subscriptions yet", "Find a picture or model under Browse and use it at this venue.");
-            DrawOutcome();
-            return;
-        }
-
-        Kit.MutedWrapped($"Pictures and models {here.VenueName} subscribes to. Each one shows its newest version; place them from Pictures and Models.");
         DrawOutcome();
-        using var list = ImRaii.Child("workshop-subscribed", Vector2.Zero, true);
+        using var list = ImRaii.Child("workshop-shelves", Vector2.Zero, true);
         if (!list)
         {
             return;
         }
 
-        var adult = adultChosen();
-        foreach (var item in items)
+        Kit.Heading("My shelf");
+        var mine = workshop.MyShelf.Where(item => told.GetValueOrDefault((MyShelf, item.Id), true)).ToList();
+        Kit.MutedWrapped(mine.Count == 0
+            ? "Empty. Save pictures and models under Browse."
+            : "Offered in Pictures and Models on any stage you edit.");
+        foreach (var item in mine)
         {
-            using var id = ImRaii.PushId(item.Id.ToString());
-            var painted = (!item.Adult || adult) && (!item.IsModel || item.Picture is not null);
-            DrawPicture(item.Id, item.Current, item.Kind, painted, item.Frames, item.Columns);
-            ImGui.SameLine();
-            using (ImRaii.Group())
-            {
-                ImGui.TextUnformatted(item.Name);
-                if (item.Adult)
-                {
-                    ImGui.SameLine();
-                    ImGui.TextColored(Palette.Caution, "Adult");
-                }
+            DrawShelved(item, MyShelf, string.Empty, null);
+        }
 
-                var shape = new WorkshopListing(item.Id, item.Kind, item.Name, string.Empty, string.Empty, false, [], Width: item.Width, Height: item.Height, Frames: item.Frames, Triangles: item.Triangles);
-                Kit.Muted(item.Versions.Count > 1 ? $"{WorkshopWords.Shape(shape)} · version {item.Versions.Count}" : WorkshopWords.Shape(shape));
-                DrawUnsubscribe(here, item.Id, item.Name);
+        ImGui.Spacing();
+        if (GroupHere() is not { } group)
+        {
+            Kit.Heading("The group's shelf");
+            Kit.MutedWrapped("Stand in one of your group's venues to see it.");
+            return;
+        }
+
+        Kit.Heading($"{group.TroupeName}'s shelf");
+        var whyNot = WhyNotChangeTheGroupsShelf(group);
+        var held = workshop.GroupAsked == group.TroupeId ? workshop.GroupShelf.Where(item => told.GetValueOrDefault((group.TroupeId, item.Id), true)).ToList() : [];
+        Kit.MutedWrapped(held.Count > 0 ? "Offered in Pictures and Models to the group's editors."
+            : whyNot is null ? "Empty. Save pictures and models to it under Browse."
+            : "Empty.");
+        foreach (var item in held)
+        {
+            DrawShelved(item, group.TroupeId, group.TroupeName, whyNot);
+        }
+    }
+
+    private void DrawShelved(WorkshopItem item, Guid shelf, string groupName, string? whyNot)
+    {
+        using var id = ImRaii.PushId($"{shelf}-{item.Id}");
+        var painted = (!item.Adult || adultChosen()) && (!item.IsModel || item.Picture is not null);
+        DrawPicture(item.Id, item.Current, item.Kind, painted, item.Frames, item.Columns);
+        ImGui.SameLine();
+        using (ImRaii.Group())
+        {
+            ImGui.TextUnformatted(item.Name);
+            if (item.Adult)
+            {
+                ImGui.SameLine();
+                ImGui.TextColored(Palette.Caution, "Adult");
             }
 
-            ImGui.Separator();
+            var shape = new WorkshopListing(item.Id, item.Kind, item.Name, string.Empty, string.Empty, false, [], Width: item.Width, Height: item.Height, Frames: item.Frames, Triangles: item.Triangles);
+            Kit.Muted(item.Versions.Count > 1 ? $"{WorkshopWords.Shape(shape)} · version {item.Versions.Count}" : WorkshopWords.Shape(shape));
+            if (Kit.IconTextButton(FontAwesomeIcon.MousePointer, "Place", $"Opens it in {(item.IsModel ? "Models" : "Pictures")}.", changing ? "Sending…" : null))
+            {
+                if (!OnMyShelf(item.Id))
+                {
+                    Change(MyShelf, item, string.Empty, save: true, quietly: true);
+                }
+
+                place(item);
+            }
+
+            ImGui.SameLine();
+            var whose = shelf == MyShelf ? "your shelf" : $"{groupName}'s shelf";
+            var question = $"Take {item.Name} off {whose}? Scenes using it keep it.";
+            if (Confirm.Button("Take it off", question, "Take it off", null, whyNot ?? (changing ? "Sending…" : null)))
+            {
+                Change(shelf, item, groupName, save: false);
+            }
         }
+
+        ImGui.Separator();
     }
 
     // The picture's first frame, or the picture that paints a model, fitted in a square. An icon until it has arrived.
@@ -362,26 +411,31 @@ internal sealed class WorkshopPanel(
         }
     }
 
-    private void Change(SharedStage venue, Guid item, string name, string kind, bool subscribe)
+    // The player's own shelf is MyShelf. Any other is the group's of that id.
+    private void Change(Guid shelf, WorkshopItem item, string groupName, bool save, bool quietly = false)
     {
         (changing, outcome) = (true, null);
         lantern.DoQuietly(async (client, cancellation) =>
         {
             try
             {
-                await (subscribe ? client.SubscribeAsync(venue.VenueId, item, cancellation) : client.UnsubscribeAsync(venue.VenueId, item, cancellation));
+                await (shelf == MyShelf
+                    ? save ? client.SaveToMyShelfAsync(item.Id, cancellation) : client.RemoveFromMyShelfAsync(item.Id, cancellation)
+                    : save ? client.SaveToGroupShelfAsync(shelf, item.Id, cancellation) : client.RemoveFromGroupShelfAsync(shelf, item.Id, cancellation));
                 answered.Enqueue(() =>
                 {
-                    if (toldFor == venue.VenueId)
-                    {
-                        told[item] = subscribe;
-                    }
-
+                    told[(shelf, item.Id)] = save;
                     workshop.Refresh();
                     browsing.AskAgain();
-                    (outcome, outcomeIsBad) = subscribe
-                        ? ($"{venue.VenueName} uses {name} now. Place it from {(kind == WorkshopKinds.Model ? "Models" : "Pictures")}.", false)
-                        : ($"{venue.VenueName} no longer uses {name}.", false);
+                    if (quietly)
+                    {
+                        return;
+                    }
+
+                    var whose = shelf == MyShelf ? "your shelf" : $"{groupName}'s shelf";
+                    (outcome, outcomeIsBad) = save
+                        ? ($"{item.Name} is on {whose}.", false)
+                        : ($"{item.Name} is off {whose}.", false);
                 });
             }
             catch (OperationCanceledException) when (!cancellation.IsCancellationRequested)

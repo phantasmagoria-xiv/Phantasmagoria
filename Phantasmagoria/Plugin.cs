@@ -195,11 +195,10 @@ public sealed class Plugin : IDalamudPlugin
 
         liveLink = new LiveLink(lantern, log);
         var consent = new ConsentGate(new ConsentStore(Path.Combine(pluginInterface.ConfigDirectory.FullName, ConsentFileName), log));
-        workshop = new WorkshopCache(lantern, () => sharing?.VenueHere?.VenueId);
-        pictures.FromTheWorkshop = () => workshop.Pictures;
-        groupModels.FromTheWorkshop = () => workshop.Models;
+        workshop = new WorkshopCache(lantern, () => sharing?.VenueHere is { Access: VenueAccess.Member, TroupeId: var troupe } && troupe != Guid.Empty ? troupe : null);
+        pictures.Workshop = groupModels.Workshop = workshop;
         consent.AdultChosen += lantern.ShowAdult;
-        realiser.Admit = scene => workshop.Shelf.Applied(consent.Admit(scene), consent.Book.Grants.Adult && lantern.Me?.IsAdult == true).Without(selection.Hidden);
+        realiser.Admit = scene => workshop.Applied(consent.Admit(scene), consent.Book.Grants.Adult && lantern.Me?.IsAdult == true).Without(selection.Hidden);
         realiser.ObjectsPerFrame = () => cache.Choices.ObjectsPerFrame;
         var venues = new VenueCache(cache.PathOf(VenueFolderName), log) { Warm = scene => WarmUp(scene, sceneryCatalogue, groupModels) };
         sharing = new TableauSharing(
