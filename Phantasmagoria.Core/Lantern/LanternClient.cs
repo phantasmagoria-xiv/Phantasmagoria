@@ -194,21 +194,42 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now, Htt
     public async Task<IReadOnlyList<string>> RefusedModelsAsync(CancellationToken cancellation) =>
         (await SendAsync<RefusedPictures>(HttpMethod.Get, "models/refused", null, Speaking.AsTheCharacter, cancellation)).Digests;
 
-    // Adult items are left out by Lantern for anyone not confirmed as an adult.
-    public async Task<IReadOnlyList<WorkshopItem>> SubscribedAsync(Guid venueId, CancellationToken cancellation) =>
-        (await SendAsync<WorkshopSubscriptions>(HttpMethod.Get, $"venues/{venueId}/workshop", null, Speaking.AsTheCharacter, cancellation)).Items;
+    // A picture from the workshop, any version of it, wherever a scene places it.
+    public Task<byte[]> FetchWorkshopPictureAsync(string digest, CancellationToken cancellation) =>
+        FetchBytesAsync($"workshop/assets/pictures/{Uri.EscapeDataString(digest)}", cancellation);
+
+    public Task<byte[]> FetchWorkshopModelAsync(string digest, CancellationToken cancellation) =>
+        FetchBytesAsync($"workshop/assets/models/{Uri.EscapeDataString(digest)}", cancellation);
+
+    // The items behind digests a scene places, with every version of each. Digests no shared item has had are left out, and so
+    // are adult items unless the account is an adult who asked to see them.
+    public async Task<IReadOnlyList<WorkshopItem>> NewestAsync(IReadOnlyCollection<string> digests, CancellationToken cancellation) =>
+        (await SendAsync<WorkshopItems>(HttpMethod.Post, "workshop/newest", new { digests }, Speaking.AsTheCharacter, cancellation)).Items;
+
+    // Adult items are left out by Lantern unless the account is an adult who asked to see them.
+    public Task<WorkshopItems> MyShelfAsync(CancellationToken cancellation) =>
+        SendAsync<WorkshopItems>(HttpMethod.Get, "me/shelf", null, Speaking.AsTheCharacter, cancellation);
+
+    public Task<WorkshopItems> GroupShelfAsync(Guid troupeId, CancellationToken cancellation) =>
+        SendAsync<WorkshopItems>(HttpMethod.Get, $"troupes/{troupeId}/shelf", null, Speaking.AsTheCharacter, cancellation);
 
     // Adult items stay hidden unless the account is an adult who asked to see them.
     public Task<WorkshopFound> BrowseAsync(WorkshopQuery query, CancellationToken cancellation) =>
         SendAsync<WorkshopFound>(HttpMethod.Get, query.Address(), null, Speaking.AsTheCharacter, cancellation);
 
-    // A picture or model the venue takes from the workshop; its hosts place it as they do the group's own. Only the venue's
-    // owner and projectionists may.
-    public Task SubscribeAsync(Guid venueId, Guid itemId, CancellationToken cancellation) =>
-        SendWithoutAnswerAsync(HttpMethod.Put, $"venues/{venueId}/subscriptions/{itemId}", cancellation);
+    // A picture or model kept at hand, offered in Pictures and Models on any stage. Anyone keeps their own shelf. Only a
+    // group's owner and projectionists change the group's.
+    public Task SaveToMyShelfAsync(Guid itemId, CancellationToken cancellation) =>
+        SendWithoutAnswerAsync(HttpMethod.Put, $"me/shelf/{itemId}", cancellation);
 
-    public Task UnsubscribeAsync(Guid venueId, Guid itemId, CancellationToken cancellation) =>
-        SendWithoutAnswerAsync(HttpMethod.Delete, $"venues/{venueId}/subscriptions/{itemId}", cancellation);
+    public Task RemoveFromMyShelfAsync(Guid itemId, CancellationToken cancellation) =>
+        SendWithoutAnswerAsync(HttpMethod.Delete, $"me/shelf/{itemId}", cancellation);
+
+    public Task SaveToGroupShelfAsync(Guid troupeId, Guid itemId, CancellationToken cancellation) =>
+        SendWithoutAnswerAsync(HttpMethod.Put, $"troupes/{troupeId}/shelf/{itemId}", cancellation);
+
+    public Task RemoveFromGroupShelfAsync(Guid troupeId, Guid itemId, CancellationToken cancellation) =>
+        SendWithoutAnswerAsync(HttpMethod.Delete, $"troupes/{troupeId}/shelf/{itemId}", cancellation);
 
     // A picture's current version, or the picture that paints a model, as a PNG.
     public async Task<byte[]> FetchWorkshopPreviewAsync(Guid itemId, CancellationToken cancellation)
@@ -362,6 +383,13 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now, Htt
     }
 
     private Task RemoveAsync(string path, CancellationToken cancellation) => SendWithoutAnswerAsync(HttpMethod.Delete, path, cancellation);
+
+    private async Task<byte[]> FetchBytesAsync(string path, CancellationToken cancellation)
+    {
+        using var response = await SendWithACurrentTokenAsync(HttpMethod.Get, path, () => null, Speaking.AsTheCharacter, cancellation);
+        await ThrowIfRefusedAsync(response, cancellation);
+        return await response.Content.ReadAsByteArrayAsync(cancellation);
+    }
 
     private async Task SendWithoutAnswerAsync(HttpMethod method, string path, CancellationToken cancellation)
     {

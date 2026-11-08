@@ -126,11 +126,11 @@ public static class WorkshopWords
 
         var shape = Shape(item);
         var versions = item.Versions is { Count: > 1 } held ? $" · version {held.Count}" : string.Empty;
-        var venues = item.Subscribers == 1 ? "1 venue" : $"{Number(item.Subscribers)} venues";
-        return $"{shape}{versions} · {venues}";
+        var saves = item.Saves == 1 ? "saved once" : $"saved {Number(item.Saves)} times";
+        return $"{shape}{versions} · {saves}";
     }
 
-    // What a picture or model is, without how many venues use it.
+    // What a picture or model is, without how many shelves keep it.
     public static string Shape(WorkshopListing item) => item.Kind == WorkshopKinds.Model
         ? $"Model, {Number(item.Triangles ?? 0)} triangles{(item.Frames > 1 ? $", {item.Frames} shapes in a loop" : string.Empty)}"
         : $"Picture, {item.Width ?? 0} × {item.Height ?? 0}{(item.Frames > 1 ? $", moving, {item.Frames} frames" : string.Empty)}";

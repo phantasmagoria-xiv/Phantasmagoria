@@ -60,7 +60,7 @@ internal sealed class WorkshopBrowsing(LanternLink lantern, string? onlyKind = n
         }
     }
 
-    // Asked again after something changed what it would find, such as a subscription.
+    // Asked again after something changed what it would find, such as a save to a shelf.
     public void AskAgain() => asked = null;
 
     public void DrawSearch(string hint)

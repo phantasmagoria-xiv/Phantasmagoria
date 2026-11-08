@@ -72,7 +72,8 @@ public sealed record ModelLibrary(IReadOnlyList<GroupModel> Models, int Most = 2
 // Picture is the one it was painted with, which joins the group's pictures too.
 public sealed record UploadedAsset(string Digest, string? Picture = null);
 
-// A picture or model the venue subscribes to in the workshop, with every version it has had; a model's Picture paints its current one.
+// A picture or model from the workshop, kept on a shelf or found behind a digest a scene places, with every version it has
+// had. A model's Picture paints its current one.
 public sealed record WorkshopItem(
     Guid Id,
     string Kind,
@@ -90,7 +91,8 @@ public sealed record WorkshopItem(
     public bool IsModel => Kind == "model";
 }
 
-public sealed record WorkshopSubscriptions(IReadOnlyList<WorkshopItem> Items);
+// Most is how many a shelf may hold.
+public sealed record WorkshopItems(IReadOnlyList<WorkshopItem> Items, int Most = 200);
 
 // Anything shared in the workshop, as a search lists it: a picture or model has its size and the picture that paints it,
 // a prefab or scene what it holds.
@@ -102,7 +104,7 @@ public sealed record WorkshopListing(
     string Creator,
     bool Mine,
     IReadOnlyList<string> Tags,
-    long Subscribers = 0,
+    long Saves = 0,
     int? Furnishings = null,
     int? Lights = null,
     int? Effects = null,

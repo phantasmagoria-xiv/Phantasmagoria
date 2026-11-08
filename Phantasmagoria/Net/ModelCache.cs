@@ -27,21 +27,21 @@ internal sealed class ModelCache(string folder, LanternLink lantern, Func<Guid?>
 
     private sealed record Shelf(Guid Troupe, DateTimeOffset At, IReadOnlyList<GroupModel> Models, int Most = 20);
 
-    public Func<IReadOnlyList<GroupModel>> FromTheWorkshop { get; set; } = () => [];
+    // The workshop's shelves and what a scene places from it, beside the group's own list.
+    public WorkshopCache? Workshop { get; set; }
 
     private (IReadOnlyList<GroupModel> Own, IReadOnlyList<GroupModel> Shared, IReadOnlyList<GroupModel> Both) merged = ([], [], []);
 
     // Changes whenever the names known here may have.
-    public object NamesKnown => (shelf, FromTheWorkshop());
+    public object NamesKnown => (shelf, Workshop?.Shelf);
 
     // A name for something a scene shows, from the group's list or the workshop's, once either has been asked for.
-    public string? NameOf(string digest) =>
-        (shelf.Models.FirstOrDefault(each => each.Digest == digest) ?? FromTheWorkshop().FirstOrDefault(each => each.Digest == digest))?.Name;
+    public string? NameOf(string digest) => shelf.Models.FirstOrDefault(each => each.Digest == digest)?.Name ?? Workshop?.NameOf(digest);
 
-    // The group's own, then what the venue here subscribes to in the workshop.
+    // The group's own, then what the group's shelf and the player's own shelf hold.
     public IReadOnlyList<GroupModel> LibraryOf(Guid troupe)
     {
-        var (own, shared) = (OwnLibraryOf(troupe), FromTheWorkshop());
+        var (own, shared) = (OwnOf(troupe), Workshop?.Models ?? []);
         if (!ReferenceEquals(own, merged.Own) || !ReferenceEquals(shared, merged.Shared))
         {
             merged = (own, shared, [.. own, .. shared.Where(each => !own.Any(mine => mine.Digest == each.Digest))]);
@@ -50,7 +50,8 @@ internal sealed class ModelCache(string folder, LanternLink lantern, Func<Guid?>
         return merged.Both;
     }
 
-    private IReadOnlyList<GroupModel> OwnLibraryOf(Guid troupe)
+    // What the group uploaded itself, asked for again now and then while someone is looking at it.
+    public IReadOnlyList<GroupModel> OwnOf(Guid troupe)
     {
         var now = DateTimeOffset.UtcNow;
         var current = shelf;
@@ -82,7 +83,7 @@ internal sealed class ModelCache(string folder, LanternLink lantern, Func<Guid?>
     // How many the group holds of the most it may, as last asked.
     public (int Held, int Most) CountOf(Guid troupe) => shelf.Troupe == troupe ? (shelf.Models.Count, shelf.Most) : (0, shelf.Most);
 
-    // The group's own, which an editor may remove; not one the venue takes from the workshop.
+    // The group's own, which an editor may remove. Not one from the workshop.
     public bool IsTheGroupsOwn(string digest) => shelf.Models.Any(each => each.Digest == digest);
 
     // The shape, once it has arrived and been read. Null while it is on its way or if it could not be read. Reading and
@@ -169,15 +170,19 @@ internal sealed class ModelCache(string folder, LanternLink lantern, Func<Guid?>
     private void Fetch(string digest, string path)
     {
         var now = DateTimeOffset.UtcNow;
-        if (venueHere() is not { } venue || (asked.TryGetValue(digest, out var when) && now - when < AskAgainAfter))
+        if (asked.TryGetValue(digest, out var when) && now - when < AskAgainAfter)
         {
             return;
         }
 
+        // The group's own come through the venue here, which passes on the workshop's too. The workshop's come straight
+        // from it wherever the player is.
+        var venue = Workshop?.Knows(digest) == true ? null : venueHere();
+
         asked[digest] = now;
         lantern.DoQuietly(async (client, cancellation) =>
         {
-            var bytes = await client.FetchModelAsync(venue, digest, cancellation);
+            var bytes = venue is { } through ? await client.FetchModelAsync(through, digest, cancellation) : await client.FetchWorkshopModelAsync(digest, cancellation);
             if (!Convert.ToHexStringLower(SHA256.HashData(bytes)).Equals(digest, StringComparison.Ordinal))
             {
                 log.Warning("A model from Lantern did not match its name {Digest} and was not kept", digest);

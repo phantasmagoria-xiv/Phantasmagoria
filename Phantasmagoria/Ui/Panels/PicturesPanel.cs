@@ -22,8 +22,8 @@ internal enum PictureUse
     Projected,
 }
 
-// The group's own pictures, uploaded here or on the website: hung as posters and signs, or thrown onto the floor by a
-// spot light.
+// The group's own pictures, uploaded here or on the website, and those kept on the group's shelf and the player's own
+// from the workshop: hung as posters and signs, or thrown onto the floor by a spot light.
 internal sealed class PicturesPanel : IStudioPanel, IPlaceableSource
 {
     private const float TileSide = 84f;
@@ -32,22 +32,25 @@ internal sealed class PicturesPanel : IStudioPanel, IPlaceableSource
     private readonly Workbench bench;
     private readonly ITextureProvider textures;
     private readonly PictureCache pictures;
+    private readonly WorkshopCache workshop;
     private readonly Func<Guid?> troupeHere;
     private readonly Action<string> openOnTheWebsite;
     private readonly Func<string?> whyNoPosters;
     private readonly AssetUploader uploader;
     private readonly Placer placer;
+    private readonly LibrarySources sources = new("picture-sources", "pictures");
 
     private GroupPicture? chosen;
     private PictureUse use = PictureUse.Poster;
     private float size = 2f;
     private string? arriving;
 
-    public PicturesPanel(Workbench bench, ITextureProvider textures, PictureCache pictures, Func<Guid?> troupeHere, Action<string> openOnTheWebsite, Func<string?> whyNoPosters, AssetUploader uploader)
+    public PicturesPanel(Workbench bench, ITextureProvider textures, PictureCache pictures, WorkshopCache workshop, Func<Guid?> troupeHere, Action<string> openOnTheWebsite, Func<string?> whyNoPosters, AssetUploader uploader)
     {
         this.bench = bench;
         this.textures = textures;
         this.pictures = pictures;
+        this.workshop = workshop;
         this.troupeHere = troupeHere;
         this.openOnTheWebsite = openOnTheWebsite;
         this.whyNoPosters = whyNoPosters;
@@ -63,27 +66,42 @@ internal sealed class PicturesPanel : IStudioPanel, IPlaceableSource
 
     public string Noun => "picture";
 
-    public IEnumerable<Placeable> Placeables => troupeHere() is { } troupe ? pictures.LibraryOf(troupe).Select(each => new Placeable(each.Name, () => Choose(each))) : [];
+    public IEnumerable<Placeable> Placeables =>
+        (troupeHere() is { } troupe ? pictures.LibraryOf(troupe) : workshop.MyPictures).Select(each => new Placeable(each.Name, () => Choose(each)));
+
+    // A picture from the workshop, chosen to place as soon as it is picked in the Workshop panel.
+    public void Take(GroupPicture picture)
+    {
+        sources.Show(LibrarySource.MyShelf);
+        Choose(picture);
+    }
 
     public void Draw()
     {
-        if (troupeHere() is not { } troupe)
+        uploader.DrawEveryFrame();
+        sources.Draw();
+        var troupe = troupeHere();
+        var library = sources.Chosen switch
         {
-            Kit.EmptyState(FontAwesomeIcon.MapMarkerAlt, "Stand in one of your group's venues", "Pictures belong to a group. They show up here when you're in one of its venues.");
+            LibrarySource.MyShelf => workshop.MyPictures,
+            LibrarySource.GroupShelf when troupe is not null => workshop.GroupPictures,
+            LibrarySource.TheGroups when troupe is { } group => pictures.OwnOf(group),
+            _ => [],
+        };
+        if (sources.DrawWhyNothing(troupe, library.Count))
+        {
             return;
         }
 
-        uploader.DrawEveryFrame();
-        var library = pictures.LibraryOf(troupe);
         if (arriving is { } digest && library.FirstOrDefault(each => each.Digest == digest) is { } uploaded)
         {
             (chosen, arriving) = (uploaded, null);
         }
 
-        if (library.Count == 0)
+        if (library.Count == 0 && troupe is { } empty)
         {
             Kit.EmptyState(FontAwesomeIcon.Images, "No pictures yet", "Upload a PNG, JPEG, WebP or GIF below.");
-            DrawUploading(troupe, ImGuiTreeNodeFlags.DefaultOpen);
+            DrawUploading(empty, ImGuiTreeNodeFlags.DefaultOpen);
             return;
         }
 
@@ -103,13 +121,18 @@ internal sealed class PicturesPanel : IStudioPanel, IPlaceableSource
 
         using var options = ImRaii.Group();
         DrawChosen();
+        if (troupe is not { } owner || sources.Chosen != LibrarySource.TheGroups)
+        {
+            return;
+        }
+
         if (chosen is { } shown && pictures.IsTheGroupsOwn(shown.Digest))
         {
-            uploader.DrawRemove(troupe, shown.Digest, shown.Name, () => Removed(troupe, shown));
+            uploader.DrawRemove(owner, shown.Digest, shown.Name, () => Removed(owner, shown));
         }
 
         ImGui.Spacing();
-        DrawUploading(troupe, ImGuiTreeNodeFlags.None);
+        DrawUploading(owner, ImGuiTreeNodeFlags.None);
     }
 
     private void DrawUploading(Guid troupe, ImGuiTreeNodeFlags open)
