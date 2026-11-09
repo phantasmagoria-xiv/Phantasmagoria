@@ -17,7 +17,6 @@ internal sealed class WorldShell(Workbench bench, PanelHost host, Slots slots, C
 
     // Drawers come and go, so the pieces are gathered afresh.
     private IEnumerable<Piece> pieces => [.. capsules.Pieces, .. dock.Pieces, .. console.Pieces, .. status.Pieces, .. rails.SelectMany(rail => rail.Pieces), .. card.Pieces, focus];
-    private bool wasArmed;
 
     public Shell Kind => Shell.World;
 
@@ -139,13 +138,7 @@ internal sealed class WorldShell(Workbench bench, PanelHost host, Slots slots, C
             return;
         }
 
-        var isArmed = bench.Placement.IsArmed;
-        if (isArmed && !wasArmed)
-        {
-            LetGoOfDrawers();
-        }
-
-        wasArmed = isArmed;
+        // Drawers stay open while placing: the library and outliner are still wanted, and placing keeps clear of them.
         foreach (var rail in rails)
         {
             rail.Draw(corner, size, margin);
