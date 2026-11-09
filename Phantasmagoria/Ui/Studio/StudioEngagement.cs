@@ -19,6 +19,7 @@ internal sealed class StudioEngagement(StudioShells shells, Workbench bench, Com
     private bool escapeWasDown;
     private bool aButtonWasDown;
     private bool theLeftButtonWasDown;
+    private bool wasPlacing;
 
     public bool HearsChords => shells.IsEngaged && !TheGameIsBeingTypedInto();
 
@@ -56,14 +57,16 @@ internal sealed class StudioEngagement(StudioShells shells, Workbench bench, Com
         touch.Follow(touchesTheStudio || picker.PickedThisFrame || wheel.IsOpen, aButtonIsDown && !aButtonWasDown && !ImGui.GetIO().WantCaptureMouse, Environment.TickCount64);
         aButtonWasDown = aButtonIsDown;
 
-        // A click in the world, not one on a handle or one that places, closes the drawers not pinned open.
+        // A click in the world, not one on a handle or one that places, closes the drawers not pinned open. The click that
+        // places may end the placing before this is asked, so placing in the frame before counts too.
         var theLeftButtonIsDown = SystemKeys.IsDown(SystemKeys.LeftMouseButton);
-        if (theLeftButtonIsDown && !theLeftButtonWasDown && !ImGui.GetIO().WantCaptureMouse && !gizmo.HasThePointer && !bench.Placement.IsArmed)
+        var placing = bench.Placement.IsArmed;
+        if (theLeftButtonIsDown && !theLeftButtonWasDown && !ImGui.GetIO().WantCaptureMouse && !gizmo.HasThePointer && !placing && !wasPlacing)
         {
             shells.LetGoOfDrawers();
         }
 
-        theLeftButtonWasDown = theLeftButtonIsDown;
+        (theLeftButtonWasDown, wasPlacing) = (theLeftButtonIsDown, placing);
 
         var escapeIsDown = SystemKeys.IsDown(SystemKeys.Escape);
         if (escapeIsDown && !escapeWasDown && HearsBareKeys && !bench.IsFocused)
