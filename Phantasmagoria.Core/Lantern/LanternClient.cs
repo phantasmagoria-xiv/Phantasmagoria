@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Phantasmagoria.Core.Consent;
 
 namespace Phantasmagoria.Core.Lantern;
 
@@ -117,6 +118,21 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now, Htt
 
     public Task<IReadOnlyList<Pair>> ListPairsAsync(CancellationToken cancellation) =>
         SendAsync<IReadOnlyList<Pair>>(HttpMethod.Get, "pairs", null, Speaking.ForTheAccount, cancellation);
+
+    // The player's pauses and groups' own grants, as Lantern keeps them for every device of the account.
+    public Task<IReadOnlyList<GroupChoiceOnLantern>> ListGroupChoicesAsync(CancellationToken cancellation) =>
+        SendAsync<IReadOnlyList<GroupChoiceOnLantern>>(HttpMethod.Get, "me/group-choices", null, Speaking.ForTheAccount, cancellation);
+
+    public async Task ChooseAboutGroupAsync(GroupChoiceOnLantern choice, CancellationToken cancellation)
+    {
+        using var response = await SendWithACurrentTokenAsync(HttpMethod.Put, $"me/group-choices/{choice.TroupeId}", () => JsonContent.Create(new { choice.Paused, choice.Grants }, options: Wire), Speaking.ForTheAccount, cancellation);
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            throw new NotLinkedException();
+        }
+
+        await ThrowIfRefusedAsync(response, cancellation);
+    }
 
     public Task<Pair> AskToPairAsync(string handle, CancellationToken cancellation) =>
         SendAsync<Pair>(HttpMethod.Post, "pairs", new { handle }, Speaking.ForTheAccount, cancellation);

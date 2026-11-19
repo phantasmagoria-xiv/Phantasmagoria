@@ -44,7 +44,7 @@ internal sealed class ClubKit(SceneRealiser realiser, TableauSharing sharing, Co
     public Action<string, bool> Say { get; set; } = (_, _) => { };
 
     // The viewer's own choice. Without it strobes hold steady and hard edges fade, whatever the tableau says.
-    public bool FlashingGranted => consent.Book.Grants.Flashing;
+    public bool FlashingGranted => consent.Granted.Flashing;
 
     public bool UsesFlashing => realiser.Editor.Current.UsesFlashing();
 

@@ -194,9 +194,9 @@ internal sealed class TableauSharing : IDisposable
             Arrive(standingOn);
         }
 
-        if (Stage is not null && !WireOf(consent.Book.Grants).Equals(accepting))
+        if (Stage is not null && !WireOf(consent.Granted).Equals(accepting))
         {
-            accepting = WireOf(consent.Book.Grants);
+            accepting = WireOf(consent.Granted);
             live.Grant(accepting);
         }
 
@@ -415,7 +415,7 @@ internal sealed class TableauSharing : IDisposable
             return;
         }
 
-        accepting = WireOf(consent.Book.Grants);
+        accepting = WireOf(consent.Granted);
         venues.Begin(stage);
         live.Attend(stage.VenueId, stage.StageName, accepting);
         Ask(replacingLocalChanges: false);

@@ -14,10 +14,11 @@ public sealed record LinkClaim(string? RefreshSecret, bool WaitsForTheLodestone)
 
 public sealed record AccountSummary(Guid Id, string Handle, string DisplayName, bool Verified = false);
 
-// A personal troupe is someone's own house: its owner and the people they have paired with.
+// A personal troupe is someone's own house: its owner and the people they have paired with. A moderator edits as an
+// editor does and looks after the group's people too.
 public sealed record TroupeMembership(Guid TroupeId, string Name, string Role, bool Personal = false)
 {
-    public bool MayRegisterVenues => Role is "owner" or "projectionist";
+    public bool MayRegisterVenues => Role is "owner" or "moderator" or "projectionist";
 
     public bool IsOwnHouse => Personal && Role == "owner";
 }
