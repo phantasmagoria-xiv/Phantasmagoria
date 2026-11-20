@@ -73,6 +73,17 @@ internal sealed class PlaybillWindow : ThemedWindow
                 }
 
                 break;
+            case { Attendance: Attendance.Paused } visit:
+                DrawHeading(visit, FontAwesomeIcon.Pause, Palette.Muted, "Paused");
+                ImGui.TextWrapped(IsOpenToEveryone(visit)
+                    ? $"This is {Introduce(visit)}. {visit.TroupeName} is paused: its venues stay hidden until you resume."
+                    : $"This is {Introduce(visit)}. {visit.TroupeName} is paused: its venues stay hidden until you resume. You stay in the group.");
+                if (Kit.IconTextButton(FontAwesomeIcon.Play, $"Resume {visit.TroupeName}", "Applies on all your devices."))
+                {
+                    consent.Pause(visit.TroupeId, false);
+                }
+
+                break;
             case { } visit:
                 DrawHeading(visit, FontAwesomeIcon.Ban, Palette.Muted, "Never joining");
                 ImGui.TextWrapped(IsOpenToEveryone(visit)
@@ -198,6 +209,12 @@ internal sealed class PlaybillWindow : ThemedWindow
         }
 
         ImGui.SameLine();
+        if (Kit.IconTextButton(FontAwesomeIcon.Pause, $"Pause {visit.TroupeName}", "Hides this group's venues until you resume, on all your devices."))
+        {
+            consent.Pause(visit.TroupeId, true);
+        }
+
+        ImGui.SameLine();
         var choices = IsOpenToEveryone(visit) ? consent.Book.Venues : consent.Book.Troupes;
         var always = choices.TryGetValue(visit.ChoiceKey, out var chosen) && chosen == Joining.Always;
         if (ImGui.Checkbox(IsOpenToEveryone(visit) ? "Always join here" : $"Always join {visit.TroupeName}", ref always))
@@ -264,7 +281,7 @@ internal sealed class PlaybillWindow : ThemedWindow
     {
         Kit.Heading("What venues you join may change for you");
         ConsentChoices.DrawGrants(consent);
-        Kit.MutedWrapped("These choices stay on this computer and apply to every venue.");
+        Kit.MutedWrapped("Saved on this computer, for every venue. Set a group's own on the Lantern tab in Settings.");
     }
 
     private static string Describe(SceneKind kind, Scene scene) => kind switch

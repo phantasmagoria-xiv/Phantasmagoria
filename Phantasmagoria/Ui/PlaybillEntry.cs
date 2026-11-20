@@ -50,6 +50,7 @@ internal sealed class PlaybillEntry : IDisposable
         {
             Attendance.Joined => visit.IsOnThePremises ? $"Watching: {visit.VenueName}" : $"Nearby: {visit.VenueName}",
             Attendance.Asked => $"Join {visit.VenueName}?",
+            Attendance.Paused => $"Paused: {visit.VenueName}",
             _ => $"Not watching: {visit.VenueName}",
         };
         entry.Tooltip = $"{PlaybillWindow.Introduce(visit)}. Click for the Playbill.";

@@ -260,7 +260,7 @@ internal sealed class StudioSuite
             () => Shells!.IsOpen = true,
             Setup,
             new StudioPage(layouts, () => Shells!.WorldIsFaulted),
-            new LanternPage(lantern, sharing, liveState, realiser, vouching),
+            new LanternPage(lantern, sharing, liveState, realiser, vouching, consent),
             new PairsPage(lantern),
             new SafetyPage(liveState, panic, crashMarker, consent),
             new ShowingPage(realiser.Limiter, showingLimits),

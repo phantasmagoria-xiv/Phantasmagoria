@@ -82,6 +82,34 @@ internal static class ConsentChoices
         DrawFlashLimit(consent);
     }
 
+    // A group's own grants stand in for the usual ones at its venues alone. Adult content stays the one choice for every group.
+    public static void DrawGroupGrants(ConsentGate consent, Guid troupeId)
+    {
+        var own = consent.Book.ChoiceAbout(troupeId).Grants;
+        var custom = own is not null;
+        if (ImGui.Checkbox("Choose for this group", ref custom))
+        {
+            consent.GrantFrom(troupeId, custom ? consent.Book.Grants with { Adult = false } : null);
+        }
+
+        Kit.Tip("On: only what you tick here, for this group's venues. Off: your usual choices.");
+        var grants = own ?? consent.Book.Grants;
+        using var disabled = ImRaii.Disabled(own is null);
+        foreach (var kind in Grants.Kinds)
+        {
+            var allowed = grants.Allows(kind);
+            if (ImGui.Checkbox(NameOf(kind), ref allowed))
+            {
+                consent.GrantFrom(troupeId, grants.With(kind, allowed));
+            }
+
+            if (kind == SceneKind.Flashing)
+            {
+                Kit.Tip(FlashingWarning);
+            }
+        }
+    }
+
     // The player's own cap, for their view alone: nothing about it is sent to a venue.
     private static void DrawFlashLimit(ConsentGate consent)
     {
