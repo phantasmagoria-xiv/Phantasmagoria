@@ -20,11 +20,16 @@ internal sealed class ConsentGate(ConsentStore store)
 
     private bool MayEditTheStage { get; set; }
 
+    private Guid? TroupeHere { get; set; }
+
+    // What the player lets the group here change: its own grants if they gave it some, otherwise their usual ones.
+    public Grants Granted => TroupeHere is { } troupeId ? Book.GrantsFor(troupeId) : Book.Grants;
+
     // A scene the player may edit is solid where its hosts made it so, whatever the player lets others' scenes do.
     // A host sees what they build whatever they would allow as a guest.
-    public bool ShowsOnlyBecauseTheyHost(SceneKind kind) => MayEditTheStage && !Book.Grants.Allows(kind) && Heeded.Allows(kind);
+    public bool ShowsOnlyBecauseTheyHost(SceneKind kind) => MayEditTheStage && !Granted.Allows(kind) && Heeded.Allows(kind);
 
-    private Grants Heeded => MayEditTheStage ? Book.Grants with { Blocking = true, Pictures = true, Models = true, Text = true } : Book.Grants;
+    private Grants Heeded => MayEditTheStage ? Granted with { Blocking = true, Pictures = true, Models = true, Text = true } : Granted;
 
     // A guest sees a show only while Lantern is on the line. A host keeps their working copy.
     public bool IsCutOff { get; set; }
@@ -38,10 +43,14 @@ internal sealed class ConsentGate(ConsentStore store)
     // The Adult content choice, changed here, so the account's own workshop choice can follow it.
     public event Action<bool>? AdultChosen;
 
+    // A pause or a group's own grants, changed here, so Lantern can keep them for the player's other devices.
+    public event Action<Guid, GroupChoice>? GroupChosen;
+
     public void Notice(SharedStage? stage, bool isOnThePremises)
     {
         StageBelongsToAVenue = stage is not null;
         MayEditTheStage = stage is { MayPublish: true };
+        TroupeHere = stage?.TroupeId;
         var continuing = Core.Consent.Visit.Continuing(Visit, stage, isOnThePremises, Book);
         if (continuing == Visit)
         {
@@ -111,6 +120,22 @@ internal sealed class ConsentGate(ConsentStore store)
     public void Grant(SceneKind kind, bool allowed) => Remember(Book with { Grants = Book.Grants.With(kind, allowed) });
 
     public void LimitFlashing(bool limited, int flashesPerSecond) => Remember(Book with { LimitsFlashing = limited, FlashesPerSecond = flashesPerSecond });
+
+    // Pausing takes effect at once: the visit here, if it is the group's, turns to paused on the next frame.
+    public void Pause(Guid troupeId, bool paused) => Choose(troupeId, Book.ChoiceAbout(troupeId) with { Paused = paused });
+
+    // Null goes back to the player's usual grants.
+    public void GrantFrom(Guid troupeId, Grants? grants) => Choose(troupeId, Book.ChoiceAbout(troupeId) with { Grants = grants });
+
+    public void TakeGroupChoices(IReadOnlyList<GroupChoiceOnLantern> onLantern) => Remember(Book.WithGroupsFrom(onLantern));
+
+    public void GroupChoiceSent(Guid troupeId, GroupChoice sent) => Remember(Book.Sent(troupeId, sent));
+
+    private void Choose(Guid troupeId, GroupChoice choice)
+    {
+        Remember(Book.With(troupeId, choice));
+        GroupChosen?.Invoke(troupeId, Book.ChoiceAbout(troupeId));
+    }
 
     public void GrantAdult(bool allowed)
     {

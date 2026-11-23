@@ -13,8 +13,9 @@ using Phantasmagoria.Ui.Widgets;
 
 namespace Phantasmagoria.Ui.Settings;
 
-// The Lantern account: linking this device, adding the character, groups, vouching for houses, and registering the house as a venue.
-internal sealed class LanternPage(LanternLink link, TableauSharing sharing, LiveStateController liveState, SceneRealiser realiser, HouseVouching vouching) : ISettingsPage
+// The Lantern account: linking this device, adding the character, groups and what each may show, vouching for houses, and
+// registering the house as a venue.
+internal sealed class LanternPage(LanternLink link, TableauSharing sharing, LiveStateController liveState, SceneRealiser realiser, HouseVouching vouching, ConsentGate consent) : ISettingsPage
 {
     private const float LargestYardRadius = 30f;
     private const int NameLength = 32;
@@ -201,14 +202,16 @@ internal sealed class LanternPage(LanternLink link, TableauSharing sharing, Live
         }
         else
         {
-            using var table = ImRaii.Table("troupes", 2, ImGuiTableFlags.RowBg | ImGuiTableFlags.NoSavedSettings);
+            using var table = ImRaii.Table("troupes", 3, ImGuiTableFlags.RowBg | ImGuiTableFlags.NoSavedSettings);
             if (table)
             {
                 ImGui.TableSetupColumn("Group", ImGuiTableColumnFlags.WidthStretch);
                 ImGui.TableSetupColumn("Your role", ImGuiTableColumnFlags.WidthFixed, Kit.Scaled(120f));
+                ImGui.TableSetupColumn("What it shows you", ImGuiTableColumnFlags.WidthFixed, Kit.Scaled(150f));
                 ImGui.TableHeadersRow();
                 foreach (var troupe in me.Troupes)
                 {
+                    using var id = ImRaii.PushId(troupe.TroupeId.ToString());
                     ImGui.TableNextRow();
                     ImGui.TableNextColumn();
                     ImGui.TextUnformatted(SharingPhrases.GroupName(troupe));
@@ -217,8 +220,16 @@ internal sealed class LanternPage(LanternLink link, TableauSharing sharing, Live
                     {
                         ImGui.TextColored(troupe.MayRegisterVenues ? Palette.Accent : Palette.Muted, SharingPhrases.RoleName(troupe.Role));
                     }
+
+                    ImGui.TableNextColumn();
+                    if (!troupe.IsOwnHouse)
+                    {
+                        DrawWhatTheGroupShows(troupe);
+                    }
                 }
             }
+
+            Kit.MutedWrapped("Pausing hides a group's venues without leaving it. Pauses and grants follow your account.");
         }
 
         ImGui.SetNextItemWidth(Kit.Scaled(200f));
@@ -228,6 +239,43 @@ internal sealed class LanternPage(LanternLink link, TableauSharing sharing, Live
         {
             link.RedeemTroupeInvite(inviteCode);
             inviteCode = string.Empty;
+        }
+    }
+
+    // Pause takes effect at once, here and at the group's venue the player may be standing in.
+    private void DrawWhatTheGroupShows(TroupeMembership troupe)
+    {
+        var choice = consent.Book.ChoiceAbout(troupe.TroupeId);
+        if (choice.Paused)
+        {
+            if (Kit.IconButton(FontAwesomeIcon.Play, $"Resume {troupe.Name}", colour: Palette.Caution))
+            {
+                consent.Pause(troupe.TroupeId, false);
+            }
+
+            ImGui.SameLine();
+            Kit.Muted("Paused");
+            return;
+        }
+
+        if (Kit.IconButton(FontAwesomeIcon.Pause, $"Pause {troupe.Name}: hides its venues"))
+        {
+            consent.Pause(troupe.TroupeId, true);
+        }
+
+        ImGui.SameLine();
+        if (Kit.IconButton(FontAwesomeIcon.SlidersH, $"What {troupe.Name} may change for you", lit: choice.Grants is not null))
+        {
+            ImGui.OpenPopup("group-grants");
+        }
+
+        ImGui.SameLine();
+        Kit.Muted(choice.Grants is null ? "Usual" : "Own grants");
+        using var popup = ImRaii.Popup("group-grants");
+        if (popup)
+        {
+            Kit.Heading($"What {troupe.Name} may change for you");
+            ConsentChoices.DrawGroupGrants(consent, troupe.TroupeId);
         }
     }
 

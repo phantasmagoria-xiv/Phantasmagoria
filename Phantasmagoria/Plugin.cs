@@ -63,6 +63,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly CueDeck cueDeck;
     private readonly ClubKit clubKit;
     private readonly PlaybillEntry playbillEntry;
+    private readonly GroupChoiceSync groupChoices;
     private readonly LiveLink liveLink;
     private readonly IFramework framework;
     private readonly IChatGui chat;
@@ -211,13 +212,14 @@ public sealed class Plugin : IDalamudPlugin
             venues);
         sharing.PreloadTheWard = () => cache.Choices.PreloadTheWard;
         reporter = new ClientReporter(framework, lantern, sharing, consent, realiser, capabilities);
+        groupChoices = new GroupChoiceSync(framework, lantern, consent);
         cueDeck = new CueDeck(realiser, sharing, director) { RestingStateOf = model => furnishingCatalogue.StatesOf(model).Resting };
         realiser.Perform = cueDeck.Perform;
         realiser.Performed = () => cueDeck.PerformedLook;
         var showTime = new ShowTime { ServerMs = () => sharing.ServerTimeMs };
         furnishings.Show = scenery.Show = posters.Show = models.Show = lights.Show = effects.Show = showTime;
-        lights.FlashingGranted = furnishings.FlashingGranted = posters.FlashingGranted = models.FlashingGranted = () => consent.Book.Grants.Flashing;
-        environmentHook.FlashingGranted = realiser.FlashingGranted = weatherEffects.FlashingGranted = () => consent.Book.Grants.Flashing;
+        lights.FlashingGranted = furnishings.FlashingGranted = posters.FlashingGranted = models.FlashingGranted = () => consent.Granted.Flashing;
+        environmentHook.FlashingGranted = realiser.FlashingGranted = weatherEffects.FlashingGranted = () => consent.Granted.Flashing;
         lights.FlashLimitChosen = furnishings.FlashLimitChosen = posters.FlashLimitChosen = models.FlashLimitChosen = environmentHook.FlashLimitChosen = realiser.FlashLimitChosen = weatherEffects.FlashLimitChosen = () => consent.Book.FlashLimit;
         weatherEffects.Land = () => realiser.Land;
         clubKit = new ClubKit(realiser, sharing, consent, showTime, lights, effects);
@@ -433,6 +435,7 @@ public sealed class Plugin : IDalamudPlugin
 
         framework.Update -= TellLanternWhereWeAre;
         playbillEntry.Dispose();
+        groupChoices.Dispose();
         reporter.Dispose();
         sharing.Dispose();
         liveLink.Dispose();

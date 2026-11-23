@@ -104,6 +104,7 @@ public static class SharingPhrases
     public static string RoleName(string role) => role switch
     {
         "owner" => "Owner",
+        "moderator" => "Moderator",
         "projectionist" => "Editor",
         "member" => "Member",
         _ => role,

@@ -12,7 +12,8 @@ public enum Joining
     Never,
 }
 
-// The player's standing choices. They are kept on this computer and never sent to Lantern.
+// The player's standing choices, kept on this computer. Only the choices about groups, a pause and a group's own grants,
+// go to Lantern, so they follow the player to their other devices.
 public sealed record ConsentBook(Grants Grants, ImmutableDictionary<Guid, Joining> Troupes)
 {
     public static readonly ConsentBook Empty = new(Grants.Everything, ImmutableDictionary<Guid, Joining>.Empty);
@@ -30,6 +31,39 @@ public sealed record ConsentBook(Grants Grants, ImmutableDictionary<Guid, Joinin
     } = ImmutableDictionary<Guid, Joining>.Empty;
 
     public Joining PublicVenues { get; init; } = Joining.Ask;
+
+    public ImmutableDictionary<Guid, GroupChoice> Groups
+    {
+        get;
+        init => field = value ?? ImmutableDictionary<Guid, GroupChoice>.Empty;
+    } = ImmutableDictionary<Guid, GroupChoice>.Empty;
+
+    // Groups chosen about here and not yet sent to Lantern, sent once the device is linked.
+    public ImmutableHashSet<Guid> UnsentGroups
+    {
+        get;
+        init => field = value ?? ImmutableHashSet<Guid>.Empty;
+    } = ImmutableHashSet<Guid>.Empty;
+
+    public GroupChoice ChoiceAbout(Guid troupeId) => Groups.TryGetValue(troupeId, out var chosen) ? chosen : GroupChoice.Usual;
+
+    public bool IsPaused(Guid troupeId) => ChoiceAbout(troupeId).Paused;
+
+    // A group's own grants stand in for the usual ones. Adult content stays one choice for every group.
+    public Grants GrantsFor(Guid troupeId) => ChoiceAbout(troupeId).Grants is { } own ? own with { Adult = Grants.Adult } : Grants;
+
+    public ConsentBook With(Guid troupeId, GroupChoice choice) => this with
+    {
+        Groups = choice.IsUsual ? Groups.Remove(troupeId) : Groups.SetItem(troupeId, choice),
+        UnsentGroups = UnsentGroups.Add(troupeId),
+    };
+
+    public ConsentBook WithGroupsFrom(IReadOnlyList<GroupChoiceOnLantern> onLantern) =>
+        this with { Groups = GroupChoices.Reconciled(Groups, UnsentGroups, onLantern) };
+
+    // Lantern has it. Unless the player has changed it again since, it no longer waits to be sent.
+    public ConsentBook Sent(Guid troupeId, GroupChoice sent) =>
+        UnsentGroups.Contains(troupeId) && ChoiceAbout(troupeId) == sent ? this with { UnsentGroups = UnsentGroups.Remove(troupeId) } : this;
 
     // Whether the server info bar names the venue here. The Playbill still asks before anything is shown.
     public bool InServerInfoBar { get; init; } = true;
