@@ -13,6 +13,9 @@ public enum StudioCommand
     BuildWorkspace,
     LightWorkspace,
     PerformWorkspace,
+    FrameSelection,
+    SwapLayout,
+    Focus,
 }
 
 // Keys are Windows virtual-key codes.
@@ -38,9 +41,12 @@ public static class Shortcuts
         (new Shortcut(0x48, "H", Ctrl: true), StudioCommand.HideOrShowSelection),
         (new Shortcut(0x4B, "K", Ctrl: true), StudioCommand.OpenCommandBox),
         (new Shortcut(0x50, "P", Ctrl: true), StudioCommand.PlaceAgain),
+        (new Shortcut(0x46, "F", Ctrl: true), StudioCommand.FrameSelection),
         (new Shortcut(0x31, "1", Ctrl: true), StudioCommand.BuildWorkspace),
         (new Shortcut(0x32, "2", Ctrl: true), StudioCommand.LightWorkspace),
         (new Shortcut(0x33, "3", Ctrl: true), StudioCommand.PerformWorkspace),
+        (new Shortcut(0x4C, "L", Ctrl: true), StudioCommand.SwapLayout),
+        (new Shortcut(0xC0, "`"), StudioCommand.Focus),
     ];
 
     public static string LabelOf(StudioCommand command) => All.First(entry => entry.Command == command).Keys.Label;
@@ -62,10 +68,16 @@ public static class Shortcuts
         StudioCommand.HideOrShowSelection => "Hide or show",
         StudioCommand.OpenCommandBox => "the command box",
         StudioCommand.PlaceAgain => "Place again",
+        StudioCommand.FrameSelection => "Frame the selection",
         StudioCommand.BuildWorkspace => "the Build workspace",
         StudioCommand.LightWorkspace => "the Light workspace",
+        StudioCommand.SwapLayout => "swapping the Studio's layout",
+        StudioCommand.Focus => "Focus",
         _ => "the Perform workspace",
     };
+
+    // A key pressed with nothing held, which a hand on the keyboard to play may press without meaning the Studio.
+    public static bool IsABareKey(StudioCommand command) => All.Any(entry => entry.Command == command && !entry.Keys.Ctrl);
 
     public static string WithShortcut(string what, StudioCommand command) => $"{what} ({LabelOf(command)})";
 
@@ -73,7 +85,7 @@ public static class Shortcuts
     public static bool WorksIn(Workspace workspace, StudioCommand command) =>
         workspace != Workspace.Perform
         || command is StudioCommand.Undo or StudioCommand.Redo or StudioCommand.OpenCommandBox
-            or StudioCommand.BuildWorkspace or StudioCommand.LightWorkspace or StudioCommand.PerformWorkspace;
+            or StudioCommand.BuildWorkspace or StudioCommand.LightWorkspace or StudioCommand.PerformWorkspace or StudioCommand.SwapLayout or StudioCommand.Focus;
 
     public static StudioCommand For(Workspace workspace) => workspace switch
     {
@@ -81,6 +93,17 @@ public static class Shortcuts
         Workspace.Perform => StudioCommand.PerformWorkspace,
         _ => StudioCommand.BuildWorkspace,
     };
+}
+
+// Focus hides the whole of World-first and leaves the scene, the cue keys and the command box working.
+public static class FocusMode
+{
+    public static bool Hears(StudioCommand command, bool isFocused) =>
+        !isFocused || command is StudioCommand.OpenCommandBox or StudioCommand.Focus;
+
+    // Its key hides the Studio only while the Studio was the last thing touched. With everything hidden there is
+    // nothing left to touch, so the same key brings it back whenever a chord would be heard.
+    public static bool HearsTheKey(bool isFocused, bool hearsBareKeys) => isFocused || hearsBareKeys;
 }
 
 // Turns keys held into commands given once per press. A key already down when listening starts gives nothing until pressed again.

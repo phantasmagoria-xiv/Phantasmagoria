@@ -7,7 +7,9 @@ import "phantasmagoria/v1/cues.proto";
 
 message Tableau {
   Environment environment = 1;
-  Reach reach = 2;
+  // Once a yard's reach. Yards are now bounded by their plot's land.
+  reserved 2;
+  reserved "reach";
   repeated Entity entities = 3;
   repeated Cue cues = 4;
   Tempo tempo = 5;
@@ -66,6 +68,35 @@ message Environment {
   Rain rain = 9;
   Particles particles = 10;
   Wind wind = 11;
+  Grade grade = 12;
+  WeatherEffects weather_effects = 13;
+  // Where the look was taken from, for hosts. Nothing about drawing it depends on this.
+  LookSource source = 14;
+}
+
+// Played by each guest's own weather renderer. A slot names a file in the game's weather effect folder
+// (bgcommon/nature/vfx/eff/) by its name alone, without the extension. An empty name is no effect.
+message WeatherEffects {
+  WeatherEffectSlot near = 1;
+  WeatherEffectSlot far = 2;
+  float fade_seconds = 3;
+  bool hidden_under_roofs = 4;
+  Color flash_color = 5;
+  float flash_rate = 6;
+}
+
+message WeatherEffectSlot {
+  string name = 1;
+  // Alpha is the opacity. Unset is white and opaque.
+  Color tint = 2;
+  // 0 means 1.
+  float size = 3;
+}
+
+message LookSource {
+  string file = 1;
+  uint32 weather_id = 2;
+  optional float hour = 3;
 }
 
 message Fog {
@@ -131,11 +162,29 @@ message Wind {
   float speed = 3;
 }
 
-// How far from a yard its environment is felt: whole inside full_radius, fading out over fade_distance.
-message Reach {
-  Vec3 centre = 1;
-  float full_radius = 2;
-  float fade_distance = 3;
+// The colour filter over the whole view, as changes from normal: every field at 0 is no grade. Lantern refuses
+// values past the limits that keep the view from going black, white or washed out.
+message Grade {
+  // Degrees, -180 to 180.
+  float hue = 1;
+  // -1 (no colour) to 1.
+  float saturation = 2;
+  // -0.5 to 0.3.
+  float brightness = 3;
+  // -0.5 to 0.5.
+  float contrast = 4;
+  // Opaque. Each part 0 to 1. Ignored while tint_strength is 0.
+  Color tint = 5;
+  // 0 to 0.8.
+  float tint_strength = 6;
+  // 0 to 1.
+  float sepia = 7;
+  // 0 to 1.
+  float monochrome = 8;
+  // Raises the black point, 0 to 0.25.
+  float crush = 9;
+  // Lowers the white point, 0 to 0.25.
+  float gain = 10;
 }
 
 enum ZoneShape {
@@ -160,6 +209,8 @@ message Zone {
   optional string name = 7;
   uint32 tag = 8;
   optional string note = 9;
+  // How strongly the zone is laid on, from 0 to 1. Absent is 1. At 0 it does nothing until a cue brings it up.
+  optional float strength = 10;
 }
 
 message Entity {
@@ -191,6 +242,50 @@ enum FurnishingKind {
   FURNISHING_KIND_POSTER = 4;
   // A group's own model, uploaded by a host, named by shape and painted with picture.
   FURNISHING_KIND_MODEL = 5;
+  // Words on a flat panel, drawn by each guest's plugin in one of the game's own fonts, described by text.
+  FURNISHING_KIND_TEXT = 6;
+}
+
+enum TextFont {
+  TEXT_FONT_UNSPECIFIED = 0;
+  TEXT_FONT_AXIS = 1;
+  TEXT_FONT_JUPITER = 2;
+  TEXT_FONT_TRUMP_GOTHIC = 3;
+  TEXT_FONT_MIEDINGER = 4;
+}
+
+enum TextAlign {
+  TEXT_ALIGN_UNSPECIFIED = 0;
+  TEXT_ALIGN_LEFT = 1;
+  TEXT_ALIGN_CENTRE = 2;
+  TEXT_ALIGN_RIGHT = 3;
+}
+
+// Colours are 0xRRGGBBAA. A colour with no alpha is left out. Sizes are fractions of the font's height.
+message TextSign {
+  string words = 1;
+  TextFont font = 2;
+  TextAlign align = 3;
+  uint32 colour = 4;
+  // A second colour the letters fade to from top to bottom.
+  uint32 fade_to = 5;
+  // Outline, shadow and glow are measured in letter heights: an outline of 0.1 is a tenth as thick as a letter is tall.
+  uint32 outline_colour = 6;
+  float outline = 7;
+  uint32 shadow_colour = 8;
+  float shadow = 9;
+  uint32 glow_colour = 10;
+  float glow = 11;
+  uint32 backing_colour = 12;
+  // Extra room between letters in letter heights, which may be less than none, and how far lines stand apart, 0 meaning one.
+  float letter_spacing = 13;
+  float line_spacing = 14;
+  bool bold = 15;
+  bool italic = 16;
+  // Turns to face each guest's camera, upright, wherever they stand.
+  bool faces_viewer = 17;
+  // How far the panel lights itself, from 0 (lit by the scene) to 1 (shining at full strength in the dark).
+  float self_lit = 18;
 }
 
 message Furnishing {
@@ -208,6 +303,19 @@ message Furnishing {
   bytes shape = 7;
   // For a model: a tint over its picture, as 0x01RRGGBB. Unset, it keeps the picture's own colours.
   uint32 tint = 8;
+  // For text: the words and how they're drawn.
+  TextSign text = 9;
+  // Drawn faded, as a hologram. Unset, it is fully visible.
+  Hologram hologram = 10;
+  // For a dyeable housing item: one of the game's dyes, by its row in the game's Stain sheet, from 1 to 200. Unset, it keeps its own colour.
+  uint32 dye = 11;
+}
+
+message Hologram {
+  // From 0 (invisible) to 1 (fully visible).
+  float opacity = 1;
+  // Shimmers and now and then drops out, in step for everyone from the show clock.
+  bool flickers = 2;
 }
 
 enum LightShape {
@@ -251,6 +359,16 @@ message Light {
   uint32 gobo = 21;
   // A picture the venue's group uploaded to Lantern, named by the SHA-256 of the PNG Lantern holds. Projected in place of gobo.
   bytes picture = 22;
+  // What casts shadows in this light. Unset, nothing does. A scene has at most four lights that cast shadows.
+  LightShadows shadows = 23;
+}
+
+enum LightShadows {
+  LIGHT_SHADOWS_UNSPECIFIED = 0;
+  // Characters cast shadows.
+  LIGHT_SHADOWS_PEOPLE = 1;
+  // Characters, furnishings and the room cast shadows.
+  LIGHT_SHADOWS_EVERYTHING = 2;
 }
 
 // Chase and pattern run over the lights that share a group. One cycle is one step.
@@ -273,10 +391,41 @@ enum EffectSource {
   EFFECT_SOURCE_UNSPECIFIED = 0;
   EFFECT_SOURCE_COMMON = 1;
   EFFECT_SOURCE_GROUND_MARKER = 2;
+  // One the game's own zones place. Its name is the file's path under bg/ or bgcommon/, without the extension.
+  EFFECT_SOURCE_ZONE = 3;
+  // Once effects of our own, made from a recipe or a design. No longer drawn.
+  reserved 4, 5;
+  reserved "EFFECT_SOURCE_CUSTOM", "EFFECT_SOURCE_DESIGN";
 }
 
-// An effect is named, never addressed by file path; each client builds the path itself.
+// An effect is named, never addressed by file path. Each client builds the path itself. Its turn and size along each
+// side ride in the entity's transform. An unset scale is 1.
 message Effect {
   EffectSource source = 1;
   string name = 2;
+  // Unset draws the effect as the game does.
+  EffectLook look = 3;
+  EffectPlayback playback = 4;
+  reserved 5, 6;
+  reserved "recipe", "design";
+}
+
+// Applied by each guest's game to its own copy of the effect.
+message EffectLook {
+  // Multiplies the effect's colours, 0 to 2 each. Alpha is its opacity, 0 to 1. Unset is white and opaque.
+  Color tint = 1;
+  // 0.25 to 3. 0 means 1.
+  float speed = 2;
+  // Redraws the effect in this colour, 0 to 1 each, keeping its light and shade. The tint multiplies over it. Alpha is
+  // ignored. Unset keeps the effect's own colours.
+  Color recolour = 3;
+}
+
+enum EffectPlayback {
+  // Again and again, in step for every guest.
+  EFFECT_PLAYBACK_UNSPECIFIED = 0;
+  // Once, when it appears.
+  EFFECT_PLAYBACK_HOLD = 1;
+  // Only when a cue fires it.
+  EFFECT_PLAYBACK_ON_CUE = 2;
 }

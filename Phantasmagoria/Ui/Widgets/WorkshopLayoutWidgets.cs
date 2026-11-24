@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
@@ -12,20 +13,21 @@ namespace Phantasmagoria.Ui.Widgets;
 // so the panel changes the scene on the game's own thread.
 internal sealed class WorkshopLayoutBrowser(LanternLink lantern, string kind)
 {
-    private const int LongestSearch = 64;
-
-    private string search = string.Empty;
-    private string? asked;
-    private WorkshopLayoutShelf? shelf;
+    private readonly WorkshopBrowsing browsing = new(lantern, kind);
+    private readonly ConcurrentQueue<Action> answered = new();
+    private volatile bool fetching;
     private string? problem;
-    private bool asking;
-    private Guid? fetching;
-    private (WorkshopLayout Item, byte[] Document)? arrived;
+    private (WorkshopListing Item, byte[] Document)? arrived;
 
-    private string Plural => kind == WorkshopLayouts.Prefab ? "prefabs" : "scenes";
+    private string Plural => WorkshopKinds.Plural(kind);
 
-    public void Draw(string takeLabel, Action<WorkshopLayout, byte[]> take)
+    public void Draw(string takeLabel, Action<WorkshopListing, byte[]> take)
     {
+        while (answered.TryDequeue(out var answer))
+        {
+            answer();
+        }
+
         if (arrived is { } ready)
         {
             arrived = null;
@@ -38,34 +40,28 @@ internal sealed class WorkshopLayoutBrowser(LanternLink lantern, string kind)
             return;
         }
 
-        ImGui.SetNextItemWidth(-1);
-        ImGui.InputTextWithHint("##workshop-search", $"Search {Plural} in the workshop", ref search, LongestSearch);
-        if (!asking && search.Trim() != asked)
-        {
-            Ask(search.Trim());
-        }
-
+        browsing.Follow();
+        browsing.DrawSearch($"Search {Plural}");
+        browsing.DrawTags();
         if (problem is not null)
         {
             Kit.Notice(FontAwesomeIcon.ExclamationTriangle, problem, Palette.Caution);
         }
 
-        if (shelf is not { } found)
+        if (!browsing.DrawStatus() || browsing.Found is not { } found)
         {
-            Kit.Muted(asking ? "Looking…" : string.Empty);
             return;
         }
 
-        if (found.Items.Count == 0)
-        {
-            Kit.MutedWrapped(asked is { Length: > 0 } ? $"No {Plural} match that." : $"Nobody's shared any {Plural} yet.");
-            return;
-        }
-
-        using var list = ImRaii.Child("workshop-layouts", new System.Numerics.Vector2(0f, Kit.Scaled(180f)), true);
+        using var list = ImRaii.Child("workshop-layouts", new System.Numerics.Vector2(0f, Kit.Scaled(220f)), true);
         if (!list)
         {
             return;
+        }
+
+        if (browsing.TakeArrival())
+        {
+            ImGui.SetScrollY(0f);
         }
 
         foreach (var item in found.Items)
@@ -73,73 +69,47 @@ internal sealed class WorkshopLayoutBrowser(LanternLink lantern, string kind)
             DrawItem(item, takeLabel);
         }
 
-        if (found.More)
-        {
-            Kit.Muted($"Showing {found.Items.Count} of {found.Total}. Search to narrow it down.");
-        }
+        browsing.DrawPaging();
     }
 
-    private void DrawItem(WorkshopLayout item, string takeLabel)
+    private void DrawItem(WorkshopListing item, string takeLabel)
     {
         using var id = ImRaii.PushId(item.Id.ToString());
         var takeWidth = Kit.ButtonWidth(takeLabel);
         ImGui.TextUnformatted(item.Name);
         ImGui.SameLine(MathF.Max(ImGui.GetContentRegionAvail().X - takeWidth + ImGui.GetCursorPosX(), ImGui.GetCursorPosX()));
-        var busy = fetching is not null ? "Wait for the last one to arrive." : null;
-        if (Kit.Button(takeLabel, whyNot: busy))
+        if (Kit.Button(takeLabel, whyNot: fetching ? "Fetching…" : null))
         {
             Fetch(item);
         }
 
-        var counts = WorkshopLayouts.Counts(item.Furnishings ?? 0, item.Lights ?? 0, item.Effects ?? 0, item.Zones ?? 0, item.Cues ?? 0);
-        Kit.Muted($"by {item.Creator} · {counts}");
-        var about = string.Join("\n", new[] { item.Description, item.Tags.Count > 0 ? $"Tags: {string.Join(", ", item.Tags)}" : string.Empty }.Where(line => line.Length > 0));
-        if (about.Length > 0)
+        Kit.Muted($"by {item.Creator} · {WorkshopWords.Describe(item)}");
+        if (item.Description.Length > 0)
         {
-            Kit.Tip(about);
+            Kit.Tip(item.Description);
         }
 
+        browsing.DrawTagsOf(item.Tags);
         ImGui.Separator();
     }
 
-    private void Ask(string words)
+    private void Fetch(WorkshopListing item)
     {
-        (asked, asking) = (words, true);
+        (fetching, problem) = (true, null);
         lantern.DoQuietly(async (client, cancellation) =>
         {
             try
             {
-                shelf = await client.BrowseLayoutsAsync(kind, words, 0, cancellation);
-                problem = null;
+                var document = await client.FetchLayoutAsync(item.Id, cancellation);
+                answered.Enqueue(() => arrived = (item, document));
             }
-            catch (Exception failure) when (failure is not OperationCanceledException)
+            catch (Exception failure) when (failure is not OperationCanceledException || !cancellation.IsCancellationRequested)
             {
-                problem = $"Couldn't search the workshop: {failure.Message}";
-            }
-            finally
-            {
-                asking = false;
-            }
-        });
-    }
-
-    private void Fetch(WorkshopLayout item)
-    {
-        fetching = item.Id;
-        lantern.DoQuietly(async (client, cancellation) =>
-        {
-            try
-            {
-                arrived = (item, await client.FetchLayoutAsync(item.Id, cancellation));
-                problem = null;
-            }
-            catch (Exception failure) when (failure is not OperationCanceledException)
-            {
-                problem = $"Couldn't fetch {item.Name}: {failure.Message}";
+                answered.Enqueue(() => problem = $"Couldn't fetch {item.Name}: {failure.Message}");
             }
             finally
             {
-                fetching = null;
+                fetching = false;
             }
         });
     }
@@ -178,7 +148,7 @@ internal sealed class WorkshopLayoutSharer(LanternLink lantern, string kind)
 
         if (shareable is { LeftOut: > 0 } leaving)
         {
-            Kit.MutedWrapped($"{Counted.Of(leaving.LeftOut, "item")} {Counted.WasOrWere(leaving.LeftOut)} made from the group's own pictures or models, so {(leaving.LeftOut == 1 ? "it's" : "they're")} shared plain or left out. Other venues can't see them.");
+            Kit.MutedWrapped($"{Counted.Of(leaving.LeftOut, "item")} with the group's own pictures or models: shared plain or left out.");
         }
 
         var chosenName = name.Trim().Length > 0 ? name.Trim() : suggestedName.Trim();

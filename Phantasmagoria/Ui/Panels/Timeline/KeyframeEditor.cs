@@ -3,17 +3,20 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using Phantasmagoria.Core.Cues;
+using Phantasmagoria.Core.Effects;
 using Phantasmagoria.Core.Environment;
+using Phantasmagoria.Core.Scenes;
 using Phantasmagoria.Core.Studio;
 using Phantasmagoria.Interop.Atmosphere;
 using Phantasmagoria.Net;
+using Phantasmagoria.Ui.Studio;
 using Phantasmagoria.Ui.Theme;
 using Phantasmagoria.Ui.Widgets;
 
 namespace Phantasmagoria.Ui.Panels.Timeline;
 
 // The chosen keyframe: when it falls, the value it brings, and how that value is approached.
-internal sealed class KeyframeEditor(CueDeck deck, CueWords words, SkyCatalogue skies, WeatherCatalogue weathers)
+internal sealed class KeyframeEditor(Workbench bench, CueDeck deck, CueWords words, SkyCatalogue skies, WeatherCatalogue weathers)
 {
     private const float SecondsPerHour = 3600f;
     private static readonly Easing[] Easings = Enum.GetValues<Easing>();
@@ -72,13 +75,15 @@ internal sealed class KeyframeEditor(CueDeck deck, CueWords words, SkyCatalogue 
         switch (target.ValueKind)
         {
             case CueValueKind.Colour:
-                return DrawColour(target, value);
+                return target.Kind == CueTargetKind.EffectTint ? DrawTint(value) : DrawColour(target, value);
             case CueValueKind.Shown:
-                return DrawShown(value);
+                return target.Kind == CueTargetKind.EffectFire ? DrawShot(value) : DrawShown(value);
             case CueValueKind.Choice:
                 return DrawChoice(target, value);
             case CueValueKind.State:
                 return DrawState(target, value);
+            case CueValueKind.Point:
+                return target.Kind == CueTargetKind.ZoneExtent ? DrawExtent(target, value) : DrawPlace(value);
             default:
                 return DrawNumber(target, value);
         }
@@ -87,7 +92,15 @@ internal sealed class KeyframeEditor(CueDeck deck, CueWords words, SkyCatalogue 
     private static CueValue DrawNumber(CueTarget target, CueValue value)
     {
         var number = value.AsNumber;
-        PropertyGrid.Row("Value");
+        if (target.Kind == CueTargetKind.ZoneStrength)
+        {
+            PropertyGrid.Row("Strength", "0 is off, 1 is full. Step easing switches instead of fading.");
+        }
+        else
+        {
+            PropertyGrid.Row("Value");
+        }
+
         if (target.Channel == EnvironmentChannel.DayTime)
         {
             var hour = number / SecondsPerHour;
@@ -112,6 +125,49 @@ internal sealed class KeyframeEditor(CueDeck deck, CueWords words, SkyCatalogue 
         return float.IsFinite(number) && number != value.AsNumber ? CueValue.Number(number) : value;
     }
 
+    private CueValue DrawPlace(CueValue value)
+    {
+        var place = value.AsPoint;
+        PropertyGrid.Row("Middle", "Glides here from the keyframe before.");
+        ImGui.DragFloat3("##value", ref place, 0.05f, -ZoneLimits.FarthestCoordinate, ZoneLimits.FarthestCoordinate, "%.2f");
+        PropertyGrid.Row(string.Empty);
+        if (Kit.IconTextButton(FontAwesomeIcon.Male, "Where you stand", "Move the middle to your feet.", bench.PlayerPosition is null ? "Can't see where you are." : null)
+            && bench.PlayerPosition is { } feet)
+        {
+            place = feet;
+        }
+
+        return IsFinite(place) && place != value.AsPoint ? CueValue.Point(place) : value;
+    }
+
+    // A sphere has one radius. A box is sized by its width, height and depth, as in the zone's own editor.
+    private CueValue DrawExtent(CueTarget target, CueValue value)
+    {
+        var extent = value.AsPoint;
+        if (bench.Scene.ZoneWith(target.Item) is not { Shape: ZoneShape.Box })
+        {
+            var radius = extent.X;
+            PropertyGrid.Row("Radius", "In yalms.");
+            if (ImGui.DragFloat("##value", ref radius, 0.05f, ZoneLimits.SmallestExtent, ZoneLimits.LargestExtent, "%.2f"))
+            {
+                extent = new Vector3(radius);
+            }
+        }
+        else
+        {
+            var size = extent * 2f;
+            PropertyGrid.Row("Size", "Width, height and depth, in yalms.");
+            if (ImGui.DragFloat3("##value", ref size, 0.1f, ZoneLimits.SmallestExtent * 2f, ZoneLimits.LargestExtent * 2f, "%.2f"))
+            {
+                extent = size / 2f;
+            }
+        }
+
+        return IsFinite(extent) && extent != value.AsPoint ? CueValue.Point(extent) : value;
+    }
+
+    private static bool IsFinite(Vector3 point) => float.IsFinite(point.X) && float.IsFinite(point.Y) && float.IsFinite(point.Z);
+
     private static CueValue DrawColour(CueTarget target, CueValue value)
     {
         PropertyGrid.Row("Colour");
@@ -126,6 +182,43 @@ internal sealed class KeyframeEditor(CueDeck deck, CueWords words, SkyCatalogue 
         var colour = value.Amount;
         ImGui.ColorEdit4("##value", ref colour);
         return colour != value.Amount ? CueValue.Colour(colour) : value;
+    }
+
+    // A tint multiplies the effect's own colours: white leaves them be, and above 1 brightens them, up to twice over.
+    private static CueValue DrawTint(CueValue value)
+    {
+        var tint = value.AsOpaqueColour;
+        var opacity = value.Amount.W;
+        var brightest = MathF.Max(tint.X, MathF.Max(tint.Y, tint.Z));
+        var hue = brightest > 1f ? tint / brightest : tint;
+        PropertyGrid.Row("Colour", "Multiplies the effect's colours. White leaves them as they are.");
+        if (ImGui.ColorEdit3("##value", ref hue, ImGuiColorEditFlags.Float))
+        {
+            tint = brightest > 1f ? hue * brightest : hue;
+        }
+
+        var brightness = MathF.Max(brightest, 1f);
+        PropertyGrid.Row("Brighter", "Up to twice as bright at 2.");
+        if (ImGui.SliderFloat("##brighter", ref brightness, 1f, EffectLook.BrightestTint, "%.2f"))
+        {
+            var top = MathF.Max(hue.X, MathF.Max(hue.Y, hue.Z));
+            tint = top > 0f ? hue / top * brightness : new Vector3(brightness);
+        }
+
+        PropertyGrid.Row("Opacity", null);
+        ImGui.SliderFloat("##opacity", ref opacity, 0f, 1f, "%.2f");
+
+        var colour = Vector4.Clamp(new Vector4(tint, opacity), Vector4.Zero, new Vector4(EffectLook.BrightestTint, EffectLook.BrightestTint, EffectLook.BrightestTint, 1f));
+        return colour != value.Amount && float.IsFinite(colour.X + colour.Y + colour.Z + colour.W) ? CueValue.Colour(colour) : value;
+    }
+
+    private static CueValue DrawShot(CueValue value)
+    {
+        PropertyGrid.Row("Here");
+        ImGui.AlignTextToFramePadding();
+        Kit.Muted("Plays from its start");
+        Kit.Tip("Each keyframe on a fire row is one shot.");
+        return value.IsShown ? value : CueValue.Shown(true);
     }
 
     private static CueValue DrawShown(CueValue value)
@@ -150,7 +243,7 @@ internal sealed class KeyframeEditor(CueDeck deck, CueWords words, SkyCatalogue 
     {
         var states = words.StatesOf(target.Item);
         var chosen = value.AsState;
-        PropertyGrid.Row("State", "The state the furnishing is switched to at this keyframe. It stays in it until the next keyframe, or until the cue is stopped.");
+        PropertyGrid.Row("State", "Holds until the next keyframe or the cue stops.");
         using var combo = ImRaii.Combo("##value", states.NameOf(chosen));
         if (combo)
         {
@@ -223,6 +316,11 @@ internal sealed class KeyframeEditor(CueDeck deck, CueWords words, SkyCatalogue 
 
     private static Easing DrawEasing(CueTarget target, Easing easing)
     {
+        if (target.Kind == CueTargetKind.EffectFire)
+        {
+            return easing;
+        }
+
         if (target.Switches)
         {
             PropertyGrid.Row("Change");

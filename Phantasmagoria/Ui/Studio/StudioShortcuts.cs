@@ -1,5 +1,6 @@
 using Dalamud.Bindings.ImGui;
 using Dalamud.Plugin.Services;
+using FFXIVClientStructs.FFXIV.Client.System.Framework;
 using Phantasmagoria.Core.Studio;
 using Phantasmagoria.Ui.Widgets;
 
@@ -10,12 +11,19 @@ internal sealed class StudioShortcuts(IKeyState keys, Workbench bench)
 {
     private readonly ShortcutListener listener = new();
 
-    public void Listen(bool studioHasFocus)
+    // A bare key, like Delete, may be held to a stricter rule than a Ctrl chord.
+    public void Listen(bool hearsChords, bool hearsBareKeys)
     {
-        var listening = studioHasFocus && !ImGui.GetIO().WantTextInput && !Kit.APopupIsOpen;
+        var listening = hearsChords && !ImGui.GetIO().WantTextInput && !Kit.APopupIsOpen;
         var mayEdit = bench.Stage is not null && !bench.IsClosed;
         foreach (var command in listener.Heard(IsDown, listening))
         {
+            var bareKeyIsHeard = command == StudioCommand.Focus ? FocusMode.HearsTheKey(bench.IsFocused, hearsBareKeys) : hearsBareKeys;
+            if (!FocusMode.Hears(command, bench.IsFocused) || (Shortcuts.IsABareKey(command) && !bareKeyIsHeard))
+            {
+                continue;
+            }
+
             if (!RunAnywhere(command) && mayEdit && Shortcuts.WorksIn(bench.Workspace, command))
             {
                 Run(command);
@@ -30,8 +38,15 @@ internal sealed class StudioShortcuts(IKeyState keys, Workbench bench)
         Shortcuts.ControlKey => ImGui.GetIO().KeyCtrl,
         Shortcuts.ShiftKey => ImGui.GetIO().KeyShift,
         Shortcuts.AltKey => ImGui.GetIO().KeyAlt,
-        _ => keys.IsVirtualKeyValid(key) && keys[key],
+        _ => keys.IsVirtualKeyValid(key) ? keys[key] : TheGameIsInFront() && SystemKeys.IsDown(key),
     };
+
+    // A key the game keeps no state for is read from the system, and only while the game is the window in front.
+    private static unsafe bool TheGameIsInFront()
+    {
+        var framework = Framework.Instance();
+        return framework != null && !framework->WindowInactive;
+    }
 
     // The commands that work without a stage to edit.
     private bool RunAnywhere(StudioCommand command)
@@ -49,6 +64,12 @@ internal sealed class StudioShortcuts(IKeyState keys, Workbench bench)
                 return true;
             case StudioCommand.PerformWorkspace:
                 bench.Show(Workspace.Perform);
+                return true;
+            case StudioCommand.SwapLayout:
+                bench.SwapLayout();
+                return true;
+            case StudioCommand.Focus:
+                bench.FocusOrNot();
                 return true;
             default:
                 return false;
@@ -82,6 +103,9 @@ internal sealed class StudioShortcuts(IKeyState keys, Workbench bench)
                 break;
             case StudioCommand.PlaceAgain:
                 bench.PlaceAgain();
+                break;
+            case StudioCommand.FrameSelection:
+                bench.FrameSelection();
                 break;
         }
     }

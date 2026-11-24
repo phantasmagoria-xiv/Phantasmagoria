@@ -62,6 +62,11 @@ internal sealed class CueWords(Workbench bench, WeatherCatalogue weathers, Furni
         CueTargetKind.LightColour => FontAwesomeIcon.Palette,
         CueTargetKind.HouseLights => FontAwesomeIcon.Home,
         CueTargetKind.FurnishingState => FontAwesomeIcon.ToggleOn,
+        CueTargetKind.ZoneEnvironment or CueTargetKind.ZoneStrength => FontAwesomeIcon.Bullseye,
+        CueTargetKind.ZoneCentre => FontAwesomeIcon.ArrowsAlt,
+        CueTargetKind.ZoneExtent => FontAwesomeIcon.ExpandArrowsAlt,
+        CueTargetKind.EffectTint => FontAwesomeIcon.FillDrip,
+        CueTargetKind.EffectFire => FontAwesomeIcon.Bolt,
         _ => FontAwesomeIcon.Eye,
     };
 }

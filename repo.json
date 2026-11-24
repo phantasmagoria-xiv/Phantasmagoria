@@ -1,0 +1,27 @@
+[
+  {
+    "Author": "Kaliya",
+    "Name": "Phantasmagoria",
+    "InternalName": "Phantasmagoria",
+    "AssemblyVersion": "0.11.0.0",
+    "Description": "It's like Moon, but your house gets the glow-up.",
+    "Punchline": "It's like Moon, but your house gets the glow-up.",
+    "ApplicableVersion": "any",
+    "RepoUrl": "https://github.com/phantasmagoria-xiv/Phantasmagoria",
+    "IconUrl": "https://raw.githubusercontent.com/phantasmagoria-xiv/Phantasmagoria/main/Phantasmagoria/images/icon.png",
+    "Tags": [
+      "housing",
+      "environment",
+      "roleplay",
+      "venue"
+    ],
+    "DalamudApiLevel": 15,
+    "IsHide": false,
+    "IsTestingExclusive": false,
+    "LastUpdate": 1795552800,
+    "Changelog": "Beta. What changed is in the plugin's release notes.",
+    "DownloadLinkInstall": "https://github.com/phantasmagoria-xiv/Phantasmagoria/releases/download/v0.11.0/Phantasmagoria.zip",
+    "DownloadLinkUpdate": "https://github.com/phantasmagoria-xiv/Phantasmagoria/releases/download/v0.11.0/Phantasmagoria.zip",
+    "DownloadLinkTesting": "https://github.com/phantasmagoria-xiv/Phantasmagoria/releases/download/v0.11.0/Phantasmagoria.zip"
+  }
+]

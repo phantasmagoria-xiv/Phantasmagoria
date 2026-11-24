@@ -1,0 +1,159 @@
+{
+  "id": "phantasmagoria.studio",
+  "title": "The Studio at a glance",
+  "plugin": "Phantasmagoria",
+  "order": 2,
+  "description": "The workspaces, the three main panels, the tools, the command box and Publish.",
+  "steps": [
+    {
+      "title": "Open the Studio",
+      "body": "Type /phantasm studio in chat, or press Open the Studio in Settings. The Studio works in a house or its yard.",
+      "target": {
+        "kind": "mark",
+        "mark": "Build"
+      },
+      "ifMissing": "The Studio isn't open. Type /phantasm studio in chat. It opens when you're in a house or its yard.",
+      "advance": {
+        "on": "found"
+      }
+    },
+    {
+      "title": "Three workspaces",
+      "body": "Build, Light and Perform each show the panels for one job. Build is for placing things, Light is for lights and the environment, Perform is for running a show. Ctrl+1, Ctrl+2 and Ctrl+3 switch as well.",
+      "target": {
+        "kind": "mark",
+        "mark": "Build"
+      },
+      "ifMissing": "The Studio isn't open. Type /phantasm studio in chat. It opens when you're in a house or its yard."
+    },
+    {
+      "title": "The Outliner",
+      "body": "The Outliner lists everything in the scene, in folders if you make them. Click an item to select it. The box at the top filters by name, folder or note.",
+      "target": {
+        "kind": "window",
+        "window": "##phantasmagoria-drawer-Outliner",
+        "or": {
+          "kind": "window",
+          "window": "###phantasmagoria-studio",
+          "child": "contents-Outliner",
+          "or": {
+            "kind": "window",
+            "window": "###phantasmagoria-panel-Outliner",
+            "or": {
+              "kind": "mark",
+              "mark": "Outliner",
+              "note": "The Outliner panel is closed. Click this icon to open it.",
+              "or": {
+                "kind": "tab",
+                "window": "###phantasmagoria-studio",
+                "tab": "Outliner",
+                "note": "The Outliner panel is behind this tab. Click the tab to bring it forward."
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "The Outliner panel isn't on screen. Click Build at the top of the Studio. In the world-first layout, then click the panel's icon on the left edge of the screen."
+    },
+    {
+      "title": "The Library",
+      "body": "The Library holds everything you can place: furnishings, scenery, text, pictures, models, lights, effects, zones and prefabs. Click a shelf on its left, then click an entry to pick it up.",
+      "target": {
+        "kind": "window",
+        "window": "##phantasmagoria-drawer-Library",
+        "or": {
+          "kind": "window",
+          "window": "###phantasmagoria-studio",
+          "child": "contents-Library",
+          "or": {
+            "kind": "window",
+            "window": "###phantasmagoria-panel-Library",
+            "or": {
+              "kind": "mark",
+              "mark": "Library",
+              "note": "The Library panel is closed. Click this icon to open it."
+            }
+          }
+        }
+      },
+      "ifMissing": "The Library panel isn't on screen. Click Build at the top of the Studio. In the world-first layout, then click the panel's icon on the left edge of the screen."
+    },
+    {
+      "title": "The Inspector",
+      "body": "The Inspector shows the properties of whatever is selected. With nothing selected it shows the scene's own settings and its environment.",
+      "target": {
+        "kind": "window",
+        "window": "##phantasmagoria-drawer-Inspector",
+        "or": {
+          "kind": "window",
+          "window": "###phantasmagoria-studio",
+          "child": "contents-Inspector",
+          "or": {
+            "kind": "window",
+            "window": "###phantasmagoria-panel-Inspector",
+            "or": {
+              "kind": "mark",
+              "mark": "Inspector",
+              "note": "The Inspector panel is closed. Click this icon to open it.",
+              "or": {
+                "kind": "tab",
+                "window": "###phantasmagoria-studio",
+                "tab": "Inspector",
+                "note": "The Inspector panel is behind this tab. Click the tab to bring it forward."
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "The Inspector panel isn't on screen. Click Build at the top of the Studio. In the world-first layout, then click the panel's icon on the right edge of the screen."
+    },
+    {
+      "title": "Handles",
+      "body": "These choose the handle that shows on the selection in the world: none, move, turn or scale. Drag the handle to change the item. Undo and Redo sit beside them: Ctrl+Z and Ctrl+Y.",
+      "target": {
+        "kind": "mark",
+        "mark": "Move handle"
+      },
+      "ifMissing": "The handle tools are hidden in the Perform workspace. Click Build to see them."
+    },
+    {
+      "title": "The command box",
+      "body": "Ctrl+K opens the command box. Type what you want: place something by name, fire a cue, find an item, change workspace or open a window.",
+      "target": {
+        "kind": "mark",
+        "mark": "Command box",
+        "or": {
+          "kind": "mark",
+          "mark": "Do anything (Ctrl+K)"
+        }
+      },
+      "ifMissing": "The Studio isn't open. Type /phantasm studio in chat. It opens when you're in a house or its yard."
+    },
+    {
+      "title": "Publish",
+      "body": "Only you see what you build, until you publish. Publish sends the scene to everyone in the venue. It works once the house is a venue of one of your groups.",
+      "target": {
+        "kind": "mark",
+        "mark": "Publish",
+        "or": {
+          "kind": "mark",
+          "mark": "Publishing, the scene's look, snapshots, the layout, and closing the Studio"
+        }
+      },
+      "ifMissing": "Publish isn't on screen. In the world-first layout it is in the menu behind the small arrow at the top left."
+    },
+    {
+      "title": "Hide all",
+      "body": "Hide all turns off everything Phantasmagoria shows you, at once. Your scene is kept. /phantasm off does the same from chat.",
+      "target": {
+        "kind": "mark",
+        "mark": "Hide all",
+        "or": {
+          "kind": "mark",
+          "mark": "Allow scenes"
+        }
+      },
+      "ifMissing": "The Studio isn't open. Type /phantasm studio in chat. It opens when you're in a house or its yard."
+    }
+  ]
+}

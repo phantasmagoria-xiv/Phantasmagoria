@@ -1,16 +1,24 @@
+using System.Collections.Immutable;
+using Phantasmagoria.Core.Lights;
+
 namespace Phantasmagoria.Core.Scenes;
 
 public static class SceneBudget
 {
-    public const int Furnishings = 1000;
+    public const int Furnishings = 512;
     public const int Lights = 64;
     public const int Effects = 128;
     public const int Zones = Environment.ZoneLimits.Zones;
-    public const string OverTheLimit = "Not done: that would be more than a scene can hold.";
+
+    // Each light that casts shadows draws the room again from where it stands, every frame, for every guest.
+    public const int ShadowedLights = 4;
+    public static readonly string NoRoomForFurnishings = $"Not added: a scene holds at most {Furnishings} furnishings, counting text, pictures, models and scenery.";
+    public const string OverTheLimit = "Not done: the scene would be too full.";
 
     public static bool Admits(Scene scene) =>
         scene.Furnishings.Count <= Furnishings
         && scene.Lights.Count <= Lights
+        && scene.LightsCastingShadows() <= ShadowedLights
         && scene.Effects.Count <= Effects
         && scene.Zones.Count <= Zones
         && scene.MovingFurnishings() <= Motion.MostMovingFurnishings
@@ -22,9 +30,19 @@ public static class SceneBudget
         : scene.Furnishings.Count > Furnishings ? AtMost(Furnishings, "furnishings")
         : scene.Lights.Count > Lights ? AtMost(Lights, "lights")
         : scene.Effects.Count > Effects ? AtMost(Effects, "effects")
+        : scene.LightsCastingShadows() > ShadowedLights ? $"Not done: at most {ShadowedLights} lights in a scene can cast shadows."
         : scene.Zones.Count > Zones ? AtMost(Zones, "zones")
         : scene.MovingFurnishings() > Motion.MostMovingFurnishings ? $"Not done: at most {Motion.MostMovingFurnishings} furnishings can move in one scene."
         : Cues.CueLimits.WhyNotAdmitted(scene.Cues) ?? OverTheLimit;
+
+    public static int LightsCastingShadows(this Scene scene) => scene.Lights.Count(light => light.Shadows != LightShadows.None);
+
+    // The first lights that ask for shadows keep them. Any past the budget shine without.
+    public static ImmutableList<SceneLight> ShadowsTrimmed(ImmutableList<SceneLight> lights)
+    {
+        var casting = 0;
+        return lights.ConvertAll(light => light.Shadows == LightShadows.None || ++casting <= ShadowedLights ? light : light with { Shadows = LightShadows.None });
+    }
 
     private static string AtMost(int most, string kind) => $"Not done: a scene holds at most {most} {kind}.";
 

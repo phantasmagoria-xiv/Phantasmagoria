@@ -24,10 +24,10 @@ public static class VouchingPhrases
     {
         "claimed" => "Yours: you can open a venue here to everyone",
         "renewed" => "Still yours: renewed",
-        "taken_over" => "Yours now: passed to you from the last holder",
-        "held_by_another" => "Someone else who shares this house already holds the claim",
-        "over_the_limit" => "Not added: your account already has the most houses allowed",
-        "blocked" => "Not added: an operator has stopped this account claiming this house",
-        _ => "Lantern sent a status this version of the plugin doesn't know",
+        "taken_over" => "Yours now: the last holder's claim passed to you",
+        "held_by_another" => "Someone else who shares this house holds the claim",
+        "over_the_limit" => "Not added: your account has the most houses allowed",
+        "blocked" => "Not added: an operator blocked this account from claiming this house",
+        _ => "Unknown status: check for a plugin update",
     };
 }

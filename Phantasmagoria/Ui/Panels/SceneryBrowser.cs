@@ -37,7 +37,7 @@ internal sealed class SceneryBrowser : IStudioPanel, IPlaceableSource
     {
         this.bench = bench;
         this.catalogue = catalogue;
-        placer = new Placer(bench, this, "models", LargestBatch, 0.5f, 6f, 2f, whyNoRoom: WhyNoRoom);
+        placer = new Placer(bench, this, "scenery pieces", LargestBatch, 0.5f, 6f, 2f, whyNoRoom: WhyNoRoom);
         drawRow = DrawRow;
     }
 
@@ -62,7 +62,7 @@ internal sealed class SceneryBrowser : IStudioPanel, IPlaceableSource
         if (!catalogue.IsReady)
         {
             _ = catalogue.All;
-            Kit.EmptyState(FontAwesomeIcon.Hourglass, "Reading the game's zones", "The first time takes about a minute while Phantasmagoria lists every zone's scenery. It's kept for next time.");
+            Kit.EmptyState(FontAwesomeIcon.Hourglass, "Reading the game's zones", "About a minute, first time only.");
             return;
         }
 
@@ -88,8 +88,7 @@ internal sealed class SceneryBrowser : IStudioPanel, IPlaceableSource
 
     private void DrawFilters()
     {
-        var zoneWidth = Kit.Scaled(190f);
-        ImGui.SetNextItemWidth(zoneWidth);
+        ImGui.SetNextItemWidth(Kit.Room(Kit.Scaled(190f)));
         using (var combo = ImRaii.Combo("##zone", zone ?? "Every zone", ImGuiComboFlags.HeightLarge))
         {
             if (combo)
@@ -109,8 +108,8 @@ internal sealed class SceneryBrowser : IStudioPanel, IPlaceableSource
             }
         }
 
-        ImGui.SameLine();
-        ImGui.SetNextItemWidth(Kit.Scaled(150f));
+        Kit.NextInRow(Kit.Scaled(150f));
+        ImGui.SetNextItemWidth(Kit.Room(Kit.Scaled(150f)));
         var sizeIndex = (int)size;
         if (ImGui.Combo("##size", ref sizeIndex, SizeNames, SizeNames.Length))
         {
@@ -119,11 +118,13 @@ internal sealed class SceneryBrowser : IStudioPanel, IPlaceableSource
 
         if (size != ScenerySize.Any && catalogue.Measured < 1f)
         {
-            Kit.Tip($"Measuring the models: {catalogue.Measured:P0} so far. Any that aren't measured yet are left out.");
+            Kit.Tip($"Measuring: {catalogue.Measured:P0}. Unmeasured models aren't listed.");
         }
 
-        ImGui.SameLine();
-        Kit.Search("##scenery-search", "Search by name, such as rock, tree or lamp", ref search, ImGui.GetContentRegionAvail().X - Kit.Scaled(110f));
+        var count = found.Length >= MostListed ? $"{MostListed}+ found" : $"{found.Length} found";
+        var countWidth = ImGui.CalcTextSize(count).X + ImGui.GetStyle().ItemSpacing.X;
+        Kit.NextInRow(Kit.Scaled(160f) + countWidth);
+        Kit.Search("##scenery-search", "Search: rock, tree, lamp", ref search, ImGui.GetContentRegionAvail().X - countWidth);
         var measured = size == ScenerySize.Any ? 0 : (int)(catalogue.Measured * 50);
         var asked = (search.Trim(), zone, size, measured, catalogue.IsReady);
         if (asked != searched)
@@ -134,7 +135,7 @@ internal sealed class SceneryBrowser : IStudioPanel, IPlaceableSource
 
         ImGui.SameLine();
         ImGui.AlignTextToFramePadding();
-        Kit.Muted(found.Length >= MostListed ? $"{MostListed}+ found" : $"{found.Length} found");
+        ImGui.TextColored(Palette.Muted, count);
         Kit.Tip($"{catalogue.All.Count} models from {catalogue.Zones.Count} zones");
     }
 
@@ -182,23 +183,23 @@ internal sealed class SceneryBrowser : IStudioPanel, IPlaceableSource
     {
         if (chosen is null)
         {
-            Kit.MutedWrapped("Click a model to pick it up, then click in the world to place it. Models from the game's zones don't have collision.");
+            Kit.MutedWrapped("Click a model, then click in the world. No collision.");
             return;
         }
 
-        ImGui.TextUnformatted(chosen.Name);
+        ImGui.TextWrapped(chosen.Name);
         Kit.Muted(chosen.Zone);
         if (catalogue.SizeOf(chosen.Path) is { } size)
         {
             Kit.Muted(Describe(size));
             if (MathF.Max(size.X, MathF.Max(size.Y, size.Z)) > SceneryCatalogue.LargeYalms)
             {
-                Kit.MutedWrapped("This is a big piece, made for a whole zone. Shrink it after you place it, or put it somewhere away from guests.");
+                Kit.MutedWrapped("Zone-sized. Shrink it after placing.");
             }
         }
 
-        ImGui.Checkbox("Scatter as a patch", ref scattered);
-        Kit.Tip("Each copy is nudged off the grid, turned its own way and sized a little differently, for rocks, flowers or rubble.");
+        ImGui.Checkbox("Scatter", ref scattered);
+        Kit.Tip("Varies each copy's spot, angle and size.");
     }
 
     private static string Describe(Vector3 size) => $"About {size.X:0.#} × {size.Z:0.#} yalms, {size.Y:0.#} tall";
@@ -224,7 +225,7 @@ internal sealed class SceneryBrowser : IStudioPanel, IPlaceableSource
         }
         else
         {
-            bench.Say($"Not added: a scene holds at most {SceneBudget.Furnishings} furnishings and models.", isBad: true);
+            bench.Say(SceneBudget.NoRoomForFurnishings, isBad: true);
         }
     }
 }

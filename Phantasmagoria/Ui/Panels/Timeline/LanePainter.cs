@@ -79,6 +79,12 @@ internal static class LanePainter
 
     public static void Curve(ImDrawListPtr canvas, Vector2 corner, Vector2 size, TimeScale scale, CueTrack track, LaneCurve curve, int durationMs, Func<CueValue, string> describe)
     {
+        if (track.Target.Kind == CueTargetKind.EffectFire)
+        {
+            Shots(canvas, corner, size, scale, track);
+            return;
+        }
+
         switch (track.Target.ValueKind)
         {
             case CueValueKind.Colour:
@@ -167,6 +173,21 @@ internal static class LanePainter
 
             var (starting, ending) = (Packed(from), Packed(to));
             canvas.AddRectFilledMultiColor(new Vector2(fromX, corner.Y + inset), new Vector2(toX, corner.Y + size.Y - inset), starting, ending, ending, starting);
+        }
+    }
+
+    // A shot is an instant, so each is a line across the row rather than a block that holds.
+    private static void Shots(ImDrawListPtr canvas, Vector2 corner, Vector2 size, TimeScale scale, CueTrack track)
+    {
+        var line = Palette.Packed(Palette.Faded(Palette.Accent, 0.7f));
+        var inset = Kit.Scaled(3f);
+        foreach (var keyframe in track.Keyframes)
+        {
+            var x = MathF.Round(corner.X + scale.XOf(keyframe.AtMs));
+            if (x >= corner.X && x <= corner.X + size.X)
+            {
+                canvas.AddLine(new Vector2(x, corner.Y + inset), new Vector2(x, corner.Y + size.Y - inset), line, MathF.Max(2f, Kit.Scaled(2f)));
+            }
         }
     }
 

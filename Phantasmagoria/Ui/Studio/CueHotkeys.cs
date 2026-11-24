@@ -1,6 +1,5 @@
 using Dalamud.Bindings.ImGui;
 using Dalamud.Plugin.Services;
-using FFXIVClientStructs.FFXIV.Client.UI;
 using Phantasmagoria.Core.Studio;
 using Phantasmagoria.Net;
 using Phantasmagoria.Storage;
@@ -21,16 +20,16 @@ internal sealed class CueHotkeys(CueDeck deck, IKeyState keys, StudioLayoutStore
 
     public bool IsPaused => ImGui.GetFrameCount() - pausedInFrame <= 1;
 
-    public void Hear(bool studioHasFocus)
+    public void Hear(bool studioIsEngaged)
     {
         var chosen = layouts.Layout.KeysForCues;
         var io = ImGui.GetIO();
         var listening = !IsPaused
             && deck.CanFire
-            && (studioHasFocus || chosen.EvenWhenTheStudioIsNotFocused)
+            && (studioIsEngaged || chosen.EvenWhenTheStudioIsNotFocused)
             && !io.WantTextInput
             && !Kit.APopupIsOpen
-            && !TheGameIsBeingTypedInto();
+            && !StudioEngagement.TheGameIsBeingTypedInto();
         var cues = deck.Cues;
         foreach (var pad in listener.Heard(IsDown, listening, chosen, io.KeyCtrl, io.KeyShift, io.KeyAlt))
         {
@@ -42,10 +41,4 @@ internal sealed class CueHotkeys(CueDeck deck, IKeyState keys, StudioLayoutStore
     }
 
     public bool IsDown(int key) => keys.IsVirtualKeyValid(key) && keys[key];
-
-    private static unsafe bool TheGameIsBeingTypedInto()
-    {
-        var module = RaptureAtkModule.Instance();
-        return module != null && module->AtkModule.IsTextInputActive();
-    }
 }

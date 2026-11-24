@@ -1,7 +1,6 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
-using Phantasmagoria.Core.Lights;
 using Phantasmagoria.Core.Scenes;
 using Phantasmagoria.Core.Studio;
 using Phantasmagoria.Ui.Panels.Inspector;
@@ -18,16 +17,16 @@ internal sealed class InspectorPanel(
     GroupingEditor grouping,
     ArrayEditor array,
     EnvironmentEditor environment,
-    ReachEditor reach,
+    YardLandEditor yardLand,
     StateEditor states,
     ZoneEditor zones,
-    GoboPicker gobos,
-    CoverEditor cover) : IStudioPanel
+    LightEditor lights,
+    CoverEditor cover,
+    SignEditor sign,
+    FurnishingEditor furnishings,
+    EffectEditor effects) : IStudioPanel
 {
     private readonly LabelEditor labels = new(bench);
-    private (Scene? Scene, int Changes) lightsFor;
-    private HashSet<Guid> chosenLights = [];
-    private SceneLight? firstChosenLight;
     private Brush? lookedPast;
     private const int NameLength = 64;
 
@@ -66,7 +65,7 @@ internal sealed class InspectorPanel(
 
         if (facts.Furnishings > 0 && ImGui.CollapsingHeader(facts.Furnishings == 1 ? "Furnishing" : $"Furnishings ({facts.Furnishings})###furnishings", ImGuiTreeNodeFlags.DefaultOpen))
         {
-            DrawFurnishings();
+            furnishings.Draw();
         }
 
         if (cover.Takes(facts) && ImGui.CollapsingHeader("Picture", ImGuiTreeNodeFlags.DefaultOpen))
@@ -74,14 +73,19 @@ internal sealed class InspectorPanel(
             cover.Draw();
         }
 
-        if (facts.Lights > 0 && ImGui.CollapsingHeader(facts.Lights == 1 ? "Light" : $"Lights ({facts.Lights})###lights", ImGuiTreeNodeFlags.DefaultOpen))
+        if (sign.Takes(facts) && ImGui.CollapsingHeader("Text", ImGuiTreeNodeFlags.DefaultOpen))
         {
-            DrawLights();
+            sign.Draw();
         }
 
-        if (facts is { IsSingle: true, Effects: 1 } && ImGui.CollapsingHeader("Effect", ImGuiTreeNodeFlags.DefaultOpen))
+        if (facts.Lights > 0 && ImGui.CollapsingHeader(facts.Lights == 1 ? "Light" : $"Lights ({facts.Lights})###lights", ImGuiTreeNodeFlags.DefaultOpen))
         {
-            DrawEffect();
+            lights.Draw();
+        }
+
+        if (facts.Effects > 0 && ImGui.CollapsingHeader(facts.Effects == 1 ? "Effect" : $"Effects ({facts.Effects})###effects", ImGuiTreeNodeFlags.DefaultOpen))
+        {
+            effects.Draw();
         }
 
         if (facts is { IsSingle: true, Zones: 1 })
@@ -119,8 +123,8 @@ internal sealed class InspectorPanel(
         Kit.Icon(FontAwesomeIcon.Crosshairs, Palette.Accent);
         ImGui.SameLine();
         ImGui.TextWrapped($"Next: {brush.Label}");
-        Kit.MutedWrapped("Set it up here, then click in the world. Everything you place from now on comes out like this.");
-        if (Kit.Button("Show the selection", "Look at what's selected instead. Picking something new to place brings this back."))
+        Kit.MutedWrapped("Set it up, then click in the world.");
+        if (Kit.Button("Show the selection", "Picking something new to place brings this back."))
         {
             lookedPast = brush;
         }
@@ -131,7 +135,7 @@ internal sealed class InspectorPanel(
             using var grid = new PropertyGrid("next");
             if (grid.Shown)
             {
-                draft = DrawDraft(brush.Drafts, draft);
+                draft = DrawDraft(brush.Drafts, brush.CanBeSolid, draft);
             }
         }
 
@@ -140,29 +144,29 @@ internal sealed class InspectorPanel(
             bench.Draft = draft;
         }
 
-        if (brush.Settings is { } settings && ImGui.CollapsingHeader("Light", ImGuiTreeNodeFlags.DefaultOpen))
+        if (brush.Settings is { } settings && ImGui.CollapsingHeader(brush.SettingsTitle, ImGuiTreeNodeFlags.DefaultOpen))
         {
             settings();
         }
 
-        if (!draft.IsPlain && Kit.Button("Reset", "Put these settings back how they started."))
+        if (!draft.IsPlain && Kit.Button("Reset"))
         {
             bench.Draft = PlacingDraft.Plain;
         }
     }
 
-    private static PlacingDraft DrawDraft(Drafted drafts, PlacingDraft draft)
+    private static PlacingDraft DrawDraft(Drafted drafts, bool canBeSolid, PlacingDraft draft)
     {
         if (drafts >= Drafted.NameAndLift)
         {
             var name = draft.Name;
-            PropertyGrid.Row("Name", "What it's called in the outliner. Leave it empty to use the usual name.");
+            PropertyGrid.Row("Name", "Its name in the outliner.");
             ImGui.InputTextWithHint("##name", "The usual name", ref name, NameLength);
             draft = draft with { Name = name };
         }
 
         var lift = draft.Lift;
-        PropertyGrid.Row("Height", "How far above the spot you click it goes, in metres.");
+        PropertyGrid.Row("Height", "Metres above the clicked spot.");
         ImGui.DragFloat("##lift", ref lift, 0.02f, -10f, 10f, "%.2f m");
         draft = draft with { Lift = lift };
         if (drafts < Drafted.Everything)
@@ -174,22 +178,31 @@ internal sealed class InspectorPanel(
         PropertyGrid.Row("Tilt and roll", "Degrees. Ctrl+scroll sets the facing.");
         ImGui.DragFloat2("##tilt", ref turn, 0.5f, -180f, 180f, "%.1f°");
         var scale = draft.Scale.X;
-        PropertyGrid.Row("Scale", "How big it is compared to normal. Once it's placed, you can stretch it one way in the Transform section.");
+        PropertyGrid.Row("Scale", "Stretch it one way later, in Transform.");
         ImGui.DragFloat("##scale", ref scale, 0.01f, 0.05f, 20f, "%.2f");
         var solid = draft.Solid;
-        PropertyGrid.Row("Solid", "On, it blocks movement for guests who allow it. Off, people walk through it.");
-        ImGui.Checkbox("##solid", ref solid);
+        if (canBeSolid)
+        {
+            PropertyGrid.Row("Solid", "Blocks movement for guests who allow it.");
+            ImGui.Checkbox("##solid", ref solid);
+        }
+
         return draft with { Tilt = turn.X, Roll = turn.Y, Scale = new Vector3(Math.Clamp(scale, 0.05f, 20f)), Solid = solid };
     }
 
     private void DrawSelectionHeading(SelectionFacts facts)
     {
-        var icon = facts.IsSingle
-            ? facts.Lights == 1 ? FontAwesomeIcon.Lightbulb : facts.Effects == 1 ? FontAwesomeIcon.Magic : facts.Zones == 1 ? FontAwesomeIcon.Bullseye : FontAwesomeIcon.Couch
-            : FontAwesomeIcon.ObjectGroup;
-        Kit.Icon(icon, Palette.Accent);
+        Kit.Icon(IconOf(facts, bench), Palette.Accent);
         ImGui.SameLine();
         ImGui.TextWrapped(facts.IsSingle && bench.Selection.Selected is { } id ? bench.LabelOf(id) : facts.Describe());
+    }
+
+    public static FontAwesomeIcon IconOf(SelectionFacts facts, Workbench bench)
+    {
+        var single = facts.IsSingle && bench.Selection.Selected is { } chosen ? bench.Scene.Furnishings.Find(item => item.Id == chosen) : null;
+        return facts.IsSingle
+            ? facts.Lights == 1 ? FontAwesomeIcon.Lightbulb : facts.Effects == 1 ? FontAwesomeIcon.Magic : facts.Zones == 1 ? FontAwesomeIcon.Bullseye : single is { } item ? OutlinerPanel.IconOf(item.Model) : FontAwesomeIcon.Couch
+            : FontAwesomeIcon.ObjectGroup;
     }
 
     private void DrawActions()
@@ -220,7 +233,7 @@ internal sealed class InspectorPanel(
         var allLocked = selection.All.All(selection.Locked.Contains);
         if (Kit.IconButton(
                 allLocked ? FontAwesomeIcon.Lock : FontAwesomeIcon.LockOpen,
-                allLocked ? "Unlock, so it can be moved, changed and deleted again" : "Lock: it can't be moved, changed or deleted until you unlock it",
+                allLocked ? "Unlock" : "Lock against moves, changes and deleting",
                 lit: allLocked))
         {
             bench.LockOrUnlock([.. selection.All]);
@@ -233,99 +246,9 @@ internal sealed class InspectorPanel(
         }
 
         ImGui.SameLine();
-        if (Kit.IconButton(FontAwesomeIcon.Times, "Clear the selection, to see the scene's own settings and environment"))
+        if (Kit.IconButton(FontAwesomeIcon.Times, "Clear the selection: show the scene's settings"))
         {
             selection.Select([]);
-        }
-    }
-
-    private void DrawLights()
-    {
-        var selection = bench.Selection;
-        if (!ReferenceEquals(lightsFor.Scene, bench.Scene) || lightsFor.Changes != selection.Changes)
-        {
-            lightsFor = (bench.Scene, selection.Changes);
-            chosenLights = bench.Scene.Lights.Where(light => selection.All.Contains(light.Id)).Select(light => light.Id).ToHashSet();
-            firstChosenLight = bench.Scene.Lights.Find(light => selection.All.Contains(light.Id));
-        }
-
-        if (firstChosenLight is not { } light)
-        {
-            return;
-        }
-
-        using var grid = new PropertyGrid("light");
-        if (!grid.Shown)
-        {
-            return;
-        }
-
-        var ids = chosenLights;
-        var shape = LightControls.Shape(light.Shape);
-        if (shape != light.Shape)
-        {
-            bench.Apply(scene => scene.Relit(ids, each => each with { Shape = shape }));
-        }
-
-        var look = LightControls.Look(light.Look);
-        if (look != light.Look)
-        {
-            bench.Apply(scene => scene.Relit(ids, each => each with { Look = each.Look.Carrying(light.Look, look) }), gesture: $"light look {selection.Changes}");
-        }
-
-        var animation = LightControls.Animation(light.Animation);
-        if (animation != light.Animation)
-        {
-            bench.Apply(scene => scene.Relit(ids, each => each with { Animation = each.Animation.Carrying(light.Animation, animation) }), gesture: $"light animation {selection.Changes}");
-        }
-
-        if (GoboCatalogue.Takes(light.Shape))
-        {
-            PropertyGrid.Row("Pattern", "A mask the light projects onto floors and walls, such as a stained glass window or dappled leaves, or a picture your group uploaded on the website. Spot and flat lights only.");
-            if (gobos.Draw(light.Gobo, light.Picture) is { } pattern)
-            {
-                bench.Apply(scene => scene.Relit(ids, each => GoboCatalogue.Takes(each.Shape) ? each with { Gobo = pattern.Gobo, Picture = pattern.Picture } : each));
-            }
-        }
-    }
-
-    private void DrawFurnishings()
-    {
-        var selection = bench.Selection;
-        if (bench.Scene.SolidityOf(selection.All) is not { } solidity)
-        {
-            return;
-        }
-
-        using var grid = new PropertyGrid("furnishing");
-        if (!grid.Shown)
-        {
-            return;
-        }
-
-        PropertyGrid.Row(
-            "Solid",
-            "Off, people walk through it. On, it blocks movement for guests who allow it. "
-            + "Only you and your guests see it, so other players may see someone standing on nothing.");
-        var solid = solidity == Solidity.All;
-        ImGuiP.PushItemFlag(ImGuiItemFlags.MixedValue, solidity == Solidity.Some);
-        var clicked = ImGui.Checkbox("##solid", ref solid);
-        ImGuiP.PopItemFlag();
-        if (clicked)
-        {
-            var ids = selection.All.ToHashSet();
-            bench.Apply(scene => scene.MadeSolid(ids, solid));
-        }
-    }
-
-    private void DrawEffect()
-    {
-        if (bench.Selection.Selected is { } id && bench.Scene.Effects.Find(effect => effect.Id == id) is { } effect)
-        {
-            ImGui.TextWrapped(bench.Effects?.NameOf(effect.Path) ?? effect.Path);
-            Kit.Tip("What this effect looks like and which abilities or statuses play it, as far as the game says.");
-            Kit.MutedWrapped(effect.Path);
-            Kit.Tip("The game file this effect plays. An effect only has a position. You can't turn or scale it.");
         }
     }
 
@@ -336,7 +259,7 @@ internal sealed class InspectorPanel(
         ImGui.TextWrapped(bench.Stage is { } stage ? StageTitle.Of(stage.Location) : "Not in a house");
         if (facts.IsEmpty)
         {
-            Kit.MutedWrapped("Nothing's selected, so these are the whole scene's settings. Select an item in the outliner to see its properties.");
+            Kit.MutedWrapped("Nothing selected: scene settings.");
         }
         else if (Kit.Button("Back to the selection", $"Show {facts.Describe()} again."))
         {
@@ -348,9 +271,17 @@ internal sealed class InspectorPanel(
             environment.Draw();
         }
 
-        if (ImGui.CollapsingHeader("Yard area"))
+        if (yardLand.Applies)
         {
-            reach.Draw();
+            if (yardLand.HasJustStrayed())
+            {
+                ImGui.SetNextItemOpen(true);
+            }
+
+            if (ImGui.CollapsingHeader("Yard area"))
+            {
+                yardLand.Draw();
+            }
         }
 
         if (ImGui.CollapsingHeader("Whole scene"))
@@ -359,7 +290,7 @@ internal sealed class InspectorPanel(
             Kit.Muted($"{Counted.Of(scene.Furnishings.Count, "furnishing")}, {Counted.Of(scene.Lights.Count, "light")}, {Counted.Of(scene.Effects.Count, "effect")}, {Counted.Of(scene.Zones.Count, "zone")}");
             if (Confirm.Button(
                     "Clear this scene",
-                    "This removes everything in the scene: furnishings, lights, effects, zones, the environment and the yard anchor. Its cues and tempo go too. Undo brings it back.",
+                    "Removes everything: furnishings, text, pictures, models, lights, effects, zones, the environment, cues and tempo.",
                     "Clear the scene",
                     whyNot: scene.IsEmpty ? "Already empty." : null))
             {

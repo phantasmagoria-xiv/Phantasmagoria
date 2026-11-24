@@ -14,7 +14,9 @@ internal sealed class LanternSettingsStore(string path, IPluginLog log)
     {
         try
         {
-            return File.Exists(path) ? JsonSerializer.Deserialize<LanternSettings>(File.ReadAllText(path)) ?? LanternSettings.Default : LanternSettings.Default;
+            var saved = File.Exists(path) ? JsonSerializer.Deserialize<LanternSettings>(File.ReadAllText(path)) ?? LanternSettings.Default : LanternSettings.Default;
+            // There is one Lantern. An address saved by an older version is not followed.
+            return saved with { ServerAddress = LanternSettings.Default.ServerAddress };
         }
         catch (Exception failure) when (failure is IOException or JsonException)
         {

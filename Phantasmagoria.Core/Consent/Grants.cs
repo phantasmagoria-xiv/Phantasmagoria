@@ -16,6 +16,7 @@ public enum SceneKind
     Pictures,
     Flashing,
     Models,
+    Text,
 }
 
 // What the player lets a troupe change for them. A kind that is not granted is never realised, whoever sends it.
@@ -24,7 +25,8 @@ public enum SceneKind
 // Pictures and Models, what a venue's hosts uploaded themselves, also wait until the player turns them on. Without
 // Pictures a light that would project one is still shown, plain or with its game pattern, a covered item stands plain
 // and a model is shown unpainted. Without Models a group's own models are left out. Adult content from the workshop
-// needs Adult as well, and is shown only to an account Lantern confirms as an adult, whatever this says.
+// needs Adult as well, and is shown only to an account Lantern confirms as an adult, whatever this says. Without Text,
+// the words hosts place as signs are left out.
 public sealed record Grants(
     bool Environment = true,
     bool TimeAndWeather = true,
@@ -35,14 +37,15 @@ public sealed record Grants(
     bool Blocking = true,
     bool Pictures = false,
     bool Adult = false,
-    bool Models = false)
+    bool Models = false,
+    bool Text = true)
 {
     public static readonly Grants Everything = new();
 
     private static readonly Grants AllButFlashing = new(Pictures: true, Models: true);
 
     public static readonly IReadOnlyList<SceneKind> Kinds =
-        [SceneKind.Environment, SceneKind.TimeAndWeather, SceneKind.Furnishings, SceneKind.Lights, SceneKind.Effects, SceneKind.Blocking, SceneKind.Pictures, SceneKind.Models, SceneKind.Flashing];
+        [SceneKind.Environment, SceneKind.TimeAndWeather, SceneKind.Furnishings, SceneKind.Lights, SceneKind.Effects, SceneKind.Blocking, SceneKind.Pictures, SceneKind.Models, SceneKind.Text, SceneKind.Flashing];
 
     public bool Allows(SceneKind kind) => kind switch
     {
@@ -54,6 +57,7 @@ public sealed record Grants(
         SceneKind.Blocking => Blocking,
         SceneKind.Pictures => Pictures,
         SceneKind.Models => Models,
+        SceneKind.Text => Text,
         SceneKind.Flashing => Flashing,
         _ => false,
     };
@@ -68,6 +72,7 @@ public sealed record Grants(
         SceneKind.Blocking => this with { Blocking = allowed },
         SceneKind.Pictures => this with { Pictures = allowed },
         SceneKind.Models => this with { Models = allowed },
+        SceneKind.Text => this with { Text = allowed },
         SceneKind.Flashing => this with { Flashing = allowed },
         _ => this,
     };
@@ -93,7 +98,6 @@ public sealed record Grants(
         return scene with
         {
             Environment = environment,
-            Reach = Environment ? scene.Reach : null,
             Furnishings = !Furnishings ? [] : Unpostered(Blocking ? scene.Furnishings : Walkable(scene.Furnishings)),
             Lights = !Lights ? [] : Pictures ? scene.Lights : Unpictured(scene.Lights),
             Effects = Effects ? scene.Effects : [],
@@ -120,6 +124,7 @@ public sealed record Grants(
 
     private static readonly ConditionalWeakTable<ImmutableList<SceneFurnishing>, ImmutableList<SceneFurnishing>> BareOfPictures = [];
     private static readonly ConditionalWeakTable<ImmutableList<SceneFurnishing>, ImmutableList<SceneFurnishing>> BareOfModels = [];
+    private static readonly ConditionalWeakTable<ImmutableList<SceneFurnishing>, ImmutableList<SceneFurnishing>> BareOfText = [];
 
     // Without leave for pictures, posters are not shown, covered housing items stand plain and models go unpainted;
     // without leave for models, the group's own models are not shown.
@@ -128,6 +133,11 @@ public sealed record Grants(
         if (!Models && furnishings.Exists(item => item.Model.IsMade))
         {
             furnishings = BareOfModels.GetValue(furnishings, held => held.RemoveAll(item => item.Model.IsMade));
+        }
+
+        if (!Text && furnishings.Exists(item => item.Model.IsText))
+        {
+            furnishings = BareOfText.GetValue(furnishings, held => held.RemoveAll(item => item.Model.IsText));
         }
 
         return Pictures || !furnishings.Exists(IsPictured)
@@ -155,7 +165,7 @@ public sealed record Grants(
 
     public static bool Uses(Scene scene, SceneKind kind) => CueConsent.CuesUse(scene, kind) || kind switch
     {
-        SceneKind.Environment => scene.Environment with { DayTimeSeconds = null, WeatherId = null } != Core.Environment.EnvironmentOverride.Nothing
+        SceneKind.Environment => !(scene.Environment with { DayTimeSeconds = null, WeatherId = null }).IsEmpty
             || scene.Zones.Exists(zone => !zone.Look.IsEmpty),
         SceneKind.TimeAndWeather => scene.Environment.DayTimeSeconds is not null || scene.Environment.WeatherId is not null
             || scene.Zones.Exists(zone => zone.Look.DayTimeSeconds is not null || zone.Look.WeatherId is not null),
@@ -165,6 +175,7 @@ public sealed record Grants(
         SceneKind.Blocking => scene.Furnishings.Exists(item => item.Collides),
         SceneKind.Pictures => HasPictures(scene),
         SceneKind.Models => HasModels(scene),
+        SceneKind.Text => scene.Furnishings.Exists(item => item.Model.IsText),
         SceneKind.Flashing => scene.UsesFlashing(),
         _ => false,
     };

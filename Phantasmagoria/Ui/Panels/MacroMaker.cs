@@ -21,7 +21,7 @@ internal sealed class MacroMaker(CueDeck deck, GameMacros macros, MacroIcons mac
     private const string ReplaceQuestion = "replace-macro";
     private const float Width = 380f;
     private const long RereadSlotsAfterMs = 1000;
-    private const string SlotChanged = "That slot changed while you were choosing. Look at it again before writing to it.";
+    private const string SlotChanged = "That slot just changed. Check it again.";
 
     // The middle of the Studio window, where the dialog opens.
     public Func<Vector2?> CentreOn { get; init; } = () => null;
@@ -107,9 +107,9 @@ internal sealed class MacroMaker(CueDeck deck, GameMacros macros, MacroIcons mac
                 DrawIcon();
                 if (held is not null)
                 {
-                    PropertyGrid.Row("Kept with", "Individual macros belong to this character. Shared macros belong to every character played on this computer.");
+                    PropertyGrid.Row("Kept with", "Individual: this character. Shared: every character on this computer.");
                     DrawSet();
-                    PropertyGrid.Row("Slot", "Where in the game's User Macros window it goes. Filled squares already hold a macro; hover one to see which.");
+                    PropertyGrid.Row("Slot", "Filled squares hold a macro. Hover to see it.");
                     DrawSlots(held);
                 }
             }
@@ -169,7 +169,7 @@ internal sealed class MacroMaker(CueDeck deck, GameMacros macros, MacroIcons mac
         }
 
         return ShowMacro.WhyNot(deed, label)
-            ?? (CueCommand.Named(deck.Cues, label)?.Id == id ? null : $"Another cue here answers to \"{label}\" first, so the macro would reach that one. Give this cue a name of its own.");
+            ?? (CueCommand.Named(deck.Cues, label)?.Id == id ? null : $"Another cue is also named \"{label}\". Rename this one.");
     }
 
     private void DrawFireOrStop()
@@ -323,7 +323,7 @@ internal sealed class MacroMaker(CueDeck deck, GameMacros macros, MacroIcons mac
         }
 
         ImGui.SameLine();
-        if (Kit.Button("Copy macro text", "Copies what is written above, to paste into a macro in the game yourself.", whyNotThisCue))
+        if (Kit.Button("Copy macro text", "To paste into a macro yourself.", whyNotThisCue))
         {
             ImGui.SetClipboardText(macro.Text);
             (outcome, outcomeIsBad) = (icon.IsShownByName

@@ -3,20 +3,29 @@ using Dalamud.Plugin.Services;
 using Phantasmagoria.Core.Capabilities;
 using Phantasmagoria.Core.Diagnostics;
 using Phantasmagoria.Core.Furnishings;
+using Phantasmagoria.Core.Safety;
 using Phantasmagoria.Core.Scenes;
+using Phantasmagoria.Core.Text;
+using Phantasmagoria.Interop.Cameras;
 using Phantasmagoria.Interop.Furnishing;
 using Phantasmagoria.Interop.Staging;
 using BgObject = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.BgObject;
 
 namespace Phantasmagoria.Interop.Assets;
 
-// The scene's posters: a picture on a plain panel, its scale the poster's width and height in yalms and its position
-// the middle of its foot. A poster waits until its files are made and served, and goes when the scene drops it.
-internal sealed unsafe class PosterStage(PosterAssets assets, MovingTextures moving, CapabilityRegistry capabilities, TransitionLog transitions, IPluginLog log) : ISceneStage
+// The scene's posters and signs: a picture on a plain panel, its position the middle of its foot. A poster's scale is
+// its width and height in yalms. A sign is sized by its words, and its scale stretches that. Each waits until its files
+// are made and served, and goes when the scene drops it. A sign may turn each frame to face whoever is looking.
+internal sealed unsafe class PosterStage(PosterAssets assets, SignPanels signs, MovingTextures moving, CapabilityRegistry capabilities, TransitionLog transitions, IPluginLog log) : ISceneStage
 {
-    private sealed record Placed(nint Address, SceneFurnishing Item);
+    // A sign whose letters light themselves has a second panel, of the letters alone, just in front of the first.
+    private sealed record Placed(nint Address, SceneFurnishing Item, nint Lit = 0);
+
+    // How far in front the letters' own panel stands, in yalms: enough that the two never flicker through each other.
+    private const float LitInFront = 0.004f;
 
     private readonly Dictionary<Guid, Placed> placed = [];
+    private readonly Holograms holograms = new();
     private List<SceneFurnishing> wanted = [];
     private bool visible = true;
     private float presence = 1f;
@@ -24,6 +33,8 @@ internal sealed unsafe class PosterStage(PosterAssets assets, MovingTextures mov
     public ShowTime Show { get; set; } = new();
 
     public Func<bool> FlashingGranted { get; set; } = () => false;
+
+    public Func<FlashLimit> FlashLimitChosen { get; set; } = () => default;
 
     public int LiveCount => placed.Count;
 
@@ -49,7 +60,7 @@ internal sealed unsafe class PosterStage(PosterAssets assets, MovingTextures mov
 
     public void Reconcile(IReadOnlyList<SceneFurnishing> furnishings)
     {
-        wanted = [.. furnishings.Where(item => item.Model.IsPoster)];
+        wanted = [.. furnishings.Where(item => item.Model.PanelDrawing is not null)];
         var wantedById = wanted.ToDictionary(item => item.Id);
         foreach (var (id, existing) in placed.ToArray())
         {
@@ -68,30 +79,42 @@ internal sealed unsafe class PosterStage(PosterAssets assets, MovingTextures mov
     // Each frame: the posters still to make are made once their files are served.
     public void Tend(TimeSpan elapsed)
     {
+        foreach (var poster in placed.Values)
+        {
+            holograms.Tend(poster.Item.Id, poster.Item.Hologram, Show.Seconds, [poster.Address, poster.Lit]);
+        }
+
         if (!capabilities.IsUsable(CapabilityId.Furnishing) || !CanCreate)
         {
             return;
         }
 
-        assets.Serve(wanted.Select(item => item.Model.Picture!).ToHashSet());
+        assets.Serve(wanted.SelectMany(Drawings).ToHashSet());
         foreach (var item in wanted.Where(item => !placed.ContainsKey(item.Id)))
         {
-            if (assets.ModelOf(item.Model.Picture!) is { } model && assets.Shape is { } shape)
+            if (item.Model.Text is { } sign && signs.YalmsOf(sign) is null)
             {
-                Create(item, model, shape);
+                continue;
+            }
+
+            var lit = item.Model.Text is { LightsItself: true } shining ? assets.ModelOf(shining.LitDrawing, shining.Shine) : null;
+            if (assets.ModelOf(item.Model.PanelDrawing!) is { } model && (lit is not null || item.Model.Text is not { LightsItself: true }) && assets.Shape is { } shape)
+            {
+                Create(item, model, lit, shape);
             }
         }
 
         var movingCount = 0;
+        var viewer = visible && placed.Values.Any(Turns) ? GameCamera.Position() : null;
         foreach (var poster in placed.Values)
         {
-            if (visible && poster.Item.Motion is { Moves: true } && movingCount++ < Motion.MostMovingFurnishings)
+            if ((visible && poster.Item.Motion is { Moves: true } && movingCount++ < Motion.MostMovingFurnishings) || (viewer is not null && Turns(poster)))
             {
-                Place(poster);
+                Place(poster, viewer);
             }
         }
 
-        moving.Play(placed.Values.Select(poster => (poster.Address, 1)), Show.Seconds, FlashingGranted());
+        moving.Play(placed.Values.Select(poster => (poster.Address, 1)), Show.Seconds, FlashingGranted(), FlashLimitChosen());
     }
 
     public void SetVisible(bool shouldBeVisible)
@@ -105,6 +128,10 @@ internal sealed unsafe class PosterStage(PosterAssets assets, MovingTextures mov
         foreach (var poster in placed.Values)
         {
             SceneryFunctions.SetVisible((BgObject*)poster.Address, shouldBeVisible);
+            if (poster.Lit != 0)
+            {
+                SceneryFunctions.SetVisible((BgObject*)poster.Lit, shouldBeVisible);
+            }
         }
     }
 
@@ -121,7 +148,7 @@ internal sealed unsafe class PosterStage(PosterAssets assets, MovingTextures mov
             }
         }
 
-        moving.Play([], Show.Seconds, false);
+        moving.Play([], Show.Seconds, false, FlashLimit.None);
         assets.Serve(new HashSet<string>());
         visible = true;
     }
@@ -129,12 +156,12 @@ internal sealed unsafe class PosterStage(PosterAssets assets, MovingTextures mov
     // The posters showing a picture that was taken down: they come down at once and are made again only if it returns.
     public void Unpicture(IReadOnlyCollection<string> gone)
     {
-        foreach (var (id, existing) in placed.Where(pair => gone.Contains(pair.Value.Item.Model.Picture!)).ToArray())
+        foreach (var (id, existing) in placed.Where(pair => pair.Value.Item.Model is { IsPoster: true, Picture: { } picture } && gone.Contains(picture)).ToArray())
         {
             Destroy(id, existing);
         }
 
-        moving.Play(placed.Values.Select(poster => (poster.Address, 1)), Show.Seconds, FlashingGranted());
+        moving.Play(placed.Values.Select(poster => (poster.Address, 1)), Show.Seconds, FlashingGranted(), FlashLimitChosen());
 
         foreach (var digest in gone)
         {
@@ -142,7 +169,10 @@ internal sealed unsafe class PosterStage(PosterAssets assets, MovingTextures mov
         }
     }
 
-    private void Create(SceneFurnishing item, string model, PosterAssets.Template shape)
+    private static IEnumerable<string> Drawings(SceneFurnishing item) =>
+        item.Model.Text is { LightsItself: true } sign ? [sign.Drawing, sign.LitDrawing] : [item.Model.PanelDrawing!];
+
+    private void Create(SceneFurnishing item, string model, string? litModel, PosterAssets.Template shape)
     {
         var created = SceneryFunctions.Create(model, Standing(item, shape), presence);
         if (created == null)
@@ -150,34 +180,57 @@ internal sealed unsafe class PosterStage(PosterAssets assets, MovingTextures mov
             return;
         }
 
-        if (!visible)
+        var lit = litModel is null ? null : SceneryFunctions.Create(litModel, Standing(item, shape, inFront: true), presence);
+        foreach (var made in new[] { (nint)created, (nint)lit }.Where(made => made != 0 && !visible))
         {
-            SceneryFunctions.SetVisible(created, false);
+            SceneryFunctions.SetVisible((BgObject*)made, false);
         }
 
-        placed[item.Id] = new Placed((nint)created, item);
+        placed[item.Id] = new Placed((nint)created, item, (nint)lit);
     }
 
-    private void Place(Placed poster)
+    private static bool Turns(Placed poster) => poster.Item.Model.Text is { FacesViewer: true };
+
+    private void Place(Placed poster, Vector3? viewer = null)
     {
         if (assets.Shape is { } shape)
         {
-            SceneryFunctions.Place((BgObject*)poster.Address, Standing(poster.Item, shape), presence);
+            SceneryFunctions.Place((BgObject*)poster.Address, Standing(poster.Item, shape, viewer), presence);
+            if (poster.Lit != 0)
+            {
+                SceneryFunctions.Place((BgObject*)poster.Lit, Standing(poster.Item, shape, viewer, inFront: true), presence);
+            }
         }
     }
 
-    // The panel is stretched to the poster's size and moved so the middle of its foot is where the poster stands.
-    private Placement Standing(SceneFurnishing item, PosterAssets.Template shape)
+    // The panel is stretched to the poster's size and moved so the middle of its foot is where the poster stands. A sign
+    // facing the viewer turns about its foot, upright, toward where the camera is.
+    private Placement Standing(SceneFurnishing item, PosterAssets.Template shape, Vector3? viewer = null, bool inFront = false)
     {
         var at = item.Motion is { Moves: true } motion ? motion.At(item.Placement, Show.Tempo, Show.Seconds) : item.Placement;
-        var stretch = new Vector3(at.Scale.X / shape.Size.X, at.Scale.Y / shape.Size.Y, 1f);
+        var size = item.Model.Text is { } sign ? (signs.YalmsOf(sign) ?? Vector2.One) * new Vector2(at.Scale.X, at.Scale.Y) : new Vector2(at.Scale.X, at.Scale.Y);
+        if (viewer is { } eye && item.Model.Text is { FacesViewer: true } && eye - at.Position is { } toward && (toward.X * toward.X) + (toward.Z * toward.Z) > 1e-4f)
+        {
+            at = at with { Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(toward.X, toward.Z) + FacingTurn) };
+        }
+
+        var stretch = new Vector3(size.X / shape.Size.X, size.Y / shape.Size.Y, 1f);
         var foot = new Vector3(shape.Centre.X, shape.Centre.Y - (shape.Size.Y / 2f), shape.Centre.Z) * stretch;
-        return new Placement(at.Position - Vector3.Transform(foot * MathF.Max(presence, 0.01f), at.Rotation), at.Rotation, stretch);
+        var forward = inFront ? Vector3.Transform(Vector3.UnitZ * LitInFront, at.Rotation) : Vector3.Zero;
+        return new Placement(at.Position + forward - Vector3.Transform(foot * MathF.Max(presence, 0.01f), at.Rotation), at.Rotation, stretch);
     }
+
+    // How far the panel must turn beyond pointing its front along the way to the viewer.
+    private const float FacingTurn = 0f;
 
     private void Destroy(Guid id, Placed existing)
     {
         SceneryFunctions.Destroy((BgObject*)existing.Address);
+        if (existing.Lit != 0)
+        {
+            SceneryFunctions.Destroy((BgObject*)existing.Lit);
+        }
+
         placed.Remove(id);
     }
 }

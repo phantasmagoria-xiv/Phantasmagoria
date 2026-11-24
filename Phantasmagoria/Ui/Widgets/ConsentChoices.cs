@@ -12,15 +12,14 @@ namespace Phantasmagoria.Ui.Widgets;
 internal static class ConsentChoices
 {
     public static readonly string FlashingWarning =
-        "Photosensitivity warning: flashing and strobing lights can trigger seizures in people with photosensitive epilepsy. "
-        + "Leave this off if that could be you or anyone who watches your screen. While it's off, strobes stay steady and hard-edged chases fade instead of snapping. "
-        + $"Even when it's on, Phantasmagoria always limits flashes to at most {FlashLimiter.MostFlashesPerSecond} a second. That limit can't be turned off.";
+        "Photosensitivity warning: flashing lights can trigger seizures in people with photosensitive epilepsy. "
+        + "Off: strobes stay steady and chases fade. On: no limit unless you turn on Limit flashing below.";
 
     private static readonly (Joining Choice, string Label, string Meaning)[] AtPublicVenues =
     [
-        (Joining.Ask, "Ask the first time at each venue (recommended)", "You're asked once at each venue. After you join one, it won't ask again."),
-        (Joining.Always, "Always join", "Every venue that's open to everyone shows you its scene without asking. It can still only change the kinds of things you allow above."),
-        (Joining.Never, "Never", "Venues that are open to everyone won't show you anything and won't ask. Venues run by groups you're in still ask."),
+        (Joining.Ask, "Ask once per venue (recommended)", "Asked once at each venue."),
+        (Joining.Always, "Always join", "Public venues show their scene without asking, within what you allow above."),
+        (Joining.Never, "Never", "Public venues show nothing. Your groups' venues still ask."),
     ];
 
     public static string NameOf(SceneKind kind) => kind switch
@@ -33,6 +32,7 @@ internal static class ConsentChoices
         SceneKind.Blocking => "Let scenes block where I can walk",
         SceneKind.Pictures => "Pictures the hosts uploaded",
         SceneKind.Models => "Models the hosts uploaded",
+        SceneKind.Text => "Text signs",
         SceneKind.Flashing => "Flashing and strobing lights",
         _ => kind.ToString(),
     };
@@ -64,22 +64,76 @@ internal static class ConsentChoices
 
             if (kind == SceneKind.Pictures)
             {
-                Kit.Tip("Images a venue's own hosts uploaded: posters, pictures on furnishings and models, and pictures their lights throw. When it's off, posters are left out, furnishings and models stand plain, and lights still shine, plain or with a pattern from the game itself.");
+                Kit.Tip("Posters, and pictures on furnishings, models and lights. Off: posters hidden, the rest plain.");
             }
 
             if (kind == SceneKind.Models)
             {
-                Kit.Tip("3D models a venue's own hosts uploaded. When it's off, they're left out of the scene.");
                 DrawAdult(consent, consent.Book.Grants.Pictures || allowed);
             }
 
             if (kind == SceneKind.Blocking)
             {
-                Kit.Tip("When this is on, furnishings their hosts made solid stop you like real ones would. When it's off, you walk through everything a scene places. Scenes you can edit always follow their own settings.");
+                Kit.Tip("Off: you walk through everything a scene places. Scenes you can edit use their own settings.");
             }
         }
 
         Kit.Notice(FontAwesomeIcon.ExclamationTriangle, FlashingWarning, Palette.Caution);
+        DrawFlashLimit(consent);
+    }
+
+    // A group's own grants stand in for the usual ones at its venues alone. Adult content stays the one choice for every group.
+    public static void DrawGroupGrants(ConsentGate consent, Guid troupeId)
+    {
+        var own = consent.Book.ChoiceAbout(troupeId).Grants;
+        var custom = own is not null;
+        if (ImGui.Checkbox("Choose for this group", ref custom))
+        {
+            consent.GrantFrom(troupeId, custom ? consent.Book.Grants with { Adult = false } : null);
+        }
+
+        Kit.Tip("On: only what you tick here, for this group's venues. Off: your usual choices.");
+        var grants = own ?? consent.Book.Grants;
+        using var disabled = ImRaii.Disabled(own is null);
+        foreach (var kind in Grants.Kinds)
+        {
+            var allowed = grants.Allows(kind);
+            if (ImGui.Checkbox(NameOf(kind), ref allowed))
+            {
+                consent.GrantFrom(troupeId, grants.With(kind, allowed));
+            }
+
+            if (kind == SceneKind.Flashing)
+            {
+                Kit.Tip(FlashingWarning);
+            }
+        }
+    }
+
+    // The player's own cap, for their view alone: nothing about it is sent to a venue.
+    private static void DrawFlashLimit(ConsentGate consent)
+    {
+        var limited = consent.Book.LimitsFlashing;
+        var most = consent.Book.FlashesPerSecond;
+        if (ImGui.Checkbox("Limit flashing", ref limited))
+        {
+            consent.LimitFlashing(limited, most);
+        }
+
+        Kit.Tip("Caps flashes a second in lights, effects, grades and moving pictures. Lightning is dropped under 3. Your view only.");
+        if (!limited)
+        {
+            return;
+        }
+
+        using var indent = ImRaii.PushIndent();
+        ImGui.SetNextItemWidth(Math.Min(ImGui.GetContentRegionAvail().X, 220f * Kit.Scale));
+        if (ImGui.SliderInt("##flashes-a-second", ref most, FlashLimit.Fewest, FlashLimit.Most, most == 1 ? "%d flash a second" : "%d flashes a second"))
+        {
+            consent.LimitFlashing(true, most);
+        }
+
+        Kit.Tip("3 is the usual guideline.");
     }
 
     // Adult content from the workshop is a choice of its own, under pictures and models. Lantern still keeps it from anyone not confirmed as an adult.
@@ -95,7 +149,7 @@ internal static class ConsentChoices
             }
         }
 
-        Kit.Tip("Pictures and models their creators marked as adult content. They're only shown if your Lantern account is confirmed as an adult, whatever this says. To get confirmed, ask an operator on the Discord server.");
+        Kit.Tip("Pictures and models marked adult. Needs an adult-confirmed account: get the adult role on the Discord server, then sign in on the website again.");
     }
 
     public static void DrawPublicVenues(ConsentGate consent)

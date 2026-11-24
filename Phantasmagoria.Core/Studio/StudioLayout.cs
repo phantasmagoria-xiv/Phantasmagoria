@@ -6,7 +6,8 @@ using Phantasmagoria.Core.Macros;
 namespace Phantasmagoria.Core.Studio;
 
 // How the player left the studio arranged: the workspace in use and where each workspace's dividers stand, which panels float
-// as windows of their own, the snapping steps, and what they keep to themselves about each stage's outline.
+// as windows of their own, the snapping steps, what they keep to themselves about each stage's outline, and which layout
+// the Studio wears: one for all of it, and any workspace may have its own. What World-first keeps for itself rides along.
 public sealed record StudioLayout(
     ImmutableSortedSet<string> Floating,
     Snapping Snapping,
@@ -14,7 +15,11 @@ public sealed record StudioLayout(
     Workspace Workspace = Workspace.Build,
     ImmutableSortedDictionary<string, WorkspaceSplits>? Splits = null,
     CueKeys? CueKeys = null,
-    ImmutableList<MacroIconPick>? RecentMacroIcons = null)
+    ImmutableList<MacroIconPick>? RecentMacroIcons = null,
+    Shell Shell = Shell.Classic,
+    ImmutableSortedDictionary<string, Shell>? ShellFor = null,
+    WorldShellLayout? World = null,
+    bool ShellPromptSeen = false)
 {
     public CueKeys KeysForCues => (CueKeys ?? Studio.CueKeys.Default).Sound();
 
@@ -33,6 +38,34 @@ public sealed record StudioLayout(
     {
         Splits = (Splits ?? ImmutableSortedDictionary.Create<string, WorkspaceSplits>(StringComparer.Ordinal)).SetItem(workspace.ToString(), splits),
     };
+
+    public Shell? OwnShellOf(Workspace workspace) =>
+        ShellFor is not null && ShellFor.TryGetValue(workspace.ToString(), out var own) ? own : null;
+
+    public Shell ShellIn(Workspace workspace) => OwnShellOf(workspace) ?? Shell;
+
+    [JsonIgnore]
+    public Shell ShellInView => ShellIn(Workspace);
+
+    // A workspace with no layout of its own follows the general one, and takes no room in the file.
+    public StudioLayout WithShellFor(Workspace workspace, Shell? own)
+    {
+        var kept = ShellFor ?? ImmutableSortedDictionary.Create<string, Shell>(StringComparer.Ordinal);
+        var changed = own is { } shell ? kept.SetItem(workspace.ToString(), shell) : kept.Remove(workspace.ToString());
+        return this with { ShellFor = changed.IsEmpty ? null : changed };
+    }
+
+    // Changes whichever setting decides the workspace in view: its own if it has one, the general one if not.
+    public StudioLayout Wearing(Shell shell) =>
+        OwnShellOf(Workspace) is null ? this with { Shell = shell } : WithShellFor(Workspace, shell);
+
+    public StudioLayout Swapped() => Wearing(ShellInView == Shell.World ? Shell.Classic : Shell.World);
+
+    [JsonIgnore]
+    public WorldShellLayout InTheWorld => World ?? WorldShellLayout.Default;
+
+    // A World-first left as it comes takes no room in the file.
+    public StudioLayout WithWorld(WorldShellLayout world) => this with { World = world == WorldShellLayout.Default ? null : world };
 
     public bool IsFloating(string panel) => Floating.Contains(panel);
 
@@ -72,6 +105,7 @@ public sealed record StudioLayout(
     }
 
     // A layout saved before there were workspaces has neither a workspace nor their splits, and opens in Build with the usual ones.
+    // One saved before there were two layouts names neither, and opens in the classic window.
     private StudioLayout Sound() => this with
     {
         Floating = (Floating ?? []).Where(panel => panel is not null).Select(panel => PanelsSinceRenamed.GetValueOrDefault(panel, panel)).ToImmutableSortedSet(),
@@ -82,7 +116,18 @@ public sealed record StudioLayout(
             .Where(pair => Enum.TryParse<Workspace>(pair.Key, out _))
             .ToImmutableSortedDictionary(pair => pair.Key, pair => pair.Value.Sound(Workspaces.Of(Enum.Parse<Workspace>(pair.Key)).Splits), StringComparer.Ordinal),
         RecentMacroIcons = RecentMacroIcons is null ? null : IconShelves.SoundRecents(RecentMacroIcons),
+        Shell = Enum.IsDefined(Shell) ? Shell : Shell.Classic,
+        ShellFor = SoundShells(ShellFor),
+        World = World?.Sound(),
     };
+
+    private static ImmutableSortedDictionary<string, Shell>? SoundShells(ImmutableSortedDictionary<string, Shell>? shells)
+    {
+        var sound = shells?
+            .Where(pair => Enum.TryParse<Workspace>(pair.Key, out _) && Enum.IsDefined(pair.Value))
+            .ToImmutableSortedDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
+        return sound is { IsEmpty: false } ? sound : null;
+    }
 
     [JsonIgnore]
     public ImmutableList<MacroIconPick> MacroIconsUsedLately => IconShelves.SoundRecents(RecentMacroIcons);

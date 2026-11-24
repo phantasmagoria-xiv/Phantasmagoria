@@ -4,6 +4,7 @@ package phantasmagoria.v1;
 
 import "phantasmagoria/v1/cues.proto";
 import "phantasmagoria/v1/scene.proto";
+import "phantasmagoria/v1/shows.proto";
 
 enum Capability {
   CAPABILITY_UNSPECIFIED = 0;
@@ -16,8 +17,9 @@ enum Capability {
 }
 
 message Envelope {
-  uint64 seq = 1;
-  uint64 ack = 2;
+  // Once a sequence and acknowledgement, never used: the socket keeps its own order.
+  reserved 1, 2;
+  reserved "seq", "ack";
   oneof body {
     Hello hello = 10;
     Welcome welcome = 11;
@@ -35,6 +37,9 @@ message Envelope {
     Audience audience = 24;
     SceneKinds withheld = 25;
     Playing playing = 26;
+    Automation automation = 36;
+    TakeOver take_over = 37;
+    HandBack hand_back = 38;
   }
 }
 
@@ -55,10 +60,13 @@ message Welcome {
 
 // Asks to watch one stage of a venue. A connection watches one stage at a time.
 // Without `granted` every kind is sent. Those who may edit a stage are always sent all of it.
+// `have` is the digest of a snapshot of this stage the sender kept from an earlier visit: while the
+// stage still matches it, the first snapshot comes without its tableau.
 message Attend {
   string venue_id = 1;
   string stage = 2;
   SceneKinds granted = 3;
+  string have = 4;
 }
 
 // As `grant`, the kinds the sender accepts from now on, answered with the stage again.
@@ -77,16 +85,19 @@ message Leave {}
 
 message Edit {
   repeated Op ops = 1;
+  // Counts up with each edit the sender makes, so a later `Saved` can say which of them are stored. Unset is never counted.
+  uint64 sequence = 2;
 }
 
 message Op {
+  // Once a yard's reach, set and cleared. Yards are now bounded by their plot's land.
+  reserved 4, 5;
+  reserved "set_reach", "clear_reach";
   oneof kind {
     Entity put_entity = 1;
     bytes remove_entity = 2;
     // Replaces the whole environment. An empty one restores the game's own.
     Environment set_environment = 3;
-    Reach set_reach = 4;
-    bool clear_reach = 5;
     Cue put_cue = 6;
     bytes remove_cue = 7;
     // A tempo of no beats per minute clears it.
@@ -104,6 +115,10 @@ message Snapshot {
   int64 revision = 3;
   Tableau tableau = 4;
   Playing playing = 5;
+  // The hex SHA-256 of the tableau as sent, to name it in a later `Attend.have`.
+  string digest = 6;
+  // The tableau is the one named by `Attend.have`, so it was left out.
+  bool unchanged = 7;
 }
 
 // Someone else's edit to the attended stage.
@@ -114,6 +129,8 @@ message Edited {
 // The attended stage as it stands has been stored under this revision.
 message Saved {
   int64 revision = 1;
+  // The `sequence` of the receiver's own last edit that this revision holds. Unset when it holds none of theirs.
+  uint64 edits_stored = 2;
 }
 
 // Sent with the first field set and answered with all three, so the sender can tell the server's clock from its own.

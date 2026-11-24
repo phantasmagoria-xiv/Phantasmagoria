@@ -13,7 +13,7 @@ internal sealed class PlaybillEntry : IDisposable
     private readonly IFramework framework;
     private readonly ConsentGate consent;
     private readonly IDtrBarEntry entry;
-    private Visit? described;
+    private (Visit? Visit, bool Shown) described;
 
     public PlaybillEntry(IDtrBar bar, IFramework framework, ConsentGate consent, Action openPlaybill)
     {
@@ -33,14 +33,14 @@ internal sealed class PlaybillEntry : IDisposable
 
     private void Describe(IFramework _)
     {
-        var visit = consent.Visit;
-        if (visit == described)
+        var (visit, shown) = (consent.Visit, consent.Book.InServerInfoBar);
+        if ((visit, shown) == described)
         {
             return;
         }
 
-        described = visit;
-        entry.Shown = visit is not null;
+        described = (visit, shown);
+        entry.Shown = shown && visit is not null;
         if (visit is null)
         {
             return;
@@ -50,6 +50,7 @@ internal sealed class PlaybillEntry : IDisposable
         {
             Attendance.Joined => visit.IsOnThePremises ? $"Watching: {visit.VenueName}" : $"Nearby: {visit.VenueName}",
             Attendance.Asked => $"Join {visit.VenueName}?",
+            Attendance.Paused => $"Paused: {visit.VenueName}",
             _ => $"Not watching: {visit.VenueName}",
         };
         entry.Tooltip = $"{PlaybillWindow.Introduce(visit)}. Click for the Playbill.";

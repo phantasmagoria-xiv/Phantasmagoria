@@ -31,7 +31,24 @@ message CueTarget {
     bool house_lights = 6;
     // A furnishing's own animation state: a lamp lit or dark, a lid open or closed. Counts as furnishings.
     bytes furnishing_state = 7;
+    // One channel of a zone's own environment. Counts as environment, or as time and weather for those two channels.
+    ZoneChannel zone_environment = 8;
+    // How strongly a zone is laid on, from 0 (off) to 1 (all of it). Counts as environment.
+    bytes zone_strength = 9;
+    // Where a zone's middle stands. Counts as environment.
+    bytes zone_centre = 10;
+    // How far a zone reaches from its middle along each side. A sphere reads x alone as its radius. Counts as environment.
+    bytes zone_extent = 11;
+    // A placed effect's tint and opacity, as a colour whose alpha is the opacity. Counts as effects.
+    bytes effect_tint = 12;
+    // Plays a placed effect from its start at each keyframe whose shown is true. Counts as effects.
+    bytes effect_fire = 13;
   }
+}
+
+message ZoneChannel {
+  bytes zone = 1;
+  EnvironmentChannel channel = 2;
 }
 
 message Keyframe {
@@ -46,6 +63,8 @@ message Keyframe {
     bool shown = 6;
     // Which of a furnishing's states holds from this keyframe, counted from 0. A furnishing has at most 16.
     uint32 state = 7;
+    // A zone's middle or its reach, in yalms, blended along the way like a number.
+    Vec3 point = 8;
   }
 }
 
@@ -102,6 +121,16 @@ enum EnvironmentChannel {
   ENVIRONMENT_CHANNEL_WIND_DIRECTION = 40;
   ENVIRONMENT_CHANNEL_WIND_ANGLE = 41;
   ENVIRONMENT_CHANNEL_WIND_SPEED = 42;
+  ENVIRONMENT_CHANNEL_GRADE_HUE = 43;
+  ENVIRONMENT_CHANNEL_GRADE_SATURATION = 44;
+  ENVIRONMENT_CHANNEL_GRADE_BRIGHTNESS = 45;
+  ENVIRONMENT_CHANNEL_GRADE_CONTRAST = 46;
+  ENVIRONMENT_CHANNEL_GRADE_TINT = 47;
+  ENVIRONMENT_CHANNEL_GRADE_TINT_STRENGTH = 48;
+  ENVIRONMENT_CHANNEL_GRADE_SEPIA = 49;
+  ENVIRONMENT_CHANNEL_GRADE_MONOCHROME = 50;
+  ENVIRONMENT_CHANNEL_GRADE_CRUSH = 51;
+  ENVIRONMENT_CHANNEL_GRADE_GAIN = 52;
 }
 
 // What is being performed on a stage, in the order it was fired. Sent whole whenever it changes.

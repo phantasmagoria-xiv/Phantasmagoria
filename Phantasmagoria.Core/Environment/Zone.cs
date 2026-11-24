@@ -45,6 +45,12 @@ public sealed record Zone(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Note { get; init; }
 
+    // How strongly the zone is laid on: its weight wherever anyone stands is scaled by it. At 0 it is off.
+    public float Strength { get; init; } = 1f;
+
+    [JsonIgnore]
+    public bool IsFelt => Strength > 0f && !Look.IsEmpty;
+
     [JsonIgnore]
     public float Radius => Extent.X;
 
@@ -79,7 +85,7 @@ public sealed record Zone(
         var outside = DistanceOutside(position);
         if (outside <= 0f)
         {
-            return 1f;
+            return Strength;
         }
 
         if (!(outside < Falloff))
@@ -88,7 +94,7 @@ public sealed record Zone(
         }
 
         var remaining = 1f - outside / Falloff;
-        return remaining * remaining * (3f - 2f * remaining);
+        return remaining * remaining * (3f - 2f * remaining) * Strength;
     }
 
     // The zone as Lantern would accept it, or nothing when it stands nowhere a zone can.
@@ -107,7 +113,11 @@ public sealed record Zone(
         var extent = Shape == ZoneShape.Sphere ? new Vector3(Sized(Extent.X)) : new Vector3(Sized(Extent.X), Sized(Extent.Y), Sized(Extent.Z));
         var falloff = float.IsFinite(Falloff) ? Math.Clamp(Falloff, 0f, ZoneLimits.LongestFalloff) : UsualFalloff;
         var turn = float.IsFinite(TurnRadians) ? MathF.IEEERemainder(TurnRadians, MathF.Tau) : 0f;
-        return extent == Extent && falloff == Falloff && turn == TurnRadians ? this : this with { Extent = extent, Falloff = falloff, TurnRadians = turn };
+        var strength = float.IsFinite(Strength) ? Math.Clamp(Strength, 0f, 1f) : 1f;
+        var look = Look!.WithWeatherEffectsTidied();
+        return extent == Extent && falloff == Falloff && turn == TurnRadians && strength == Strength && ReferenceEquals(look, Look)
+            ? this
+            : this with { Extent = extent, Falloff = falloff, TurnRadians = turn, Strength = strength, Look = look };
     }
 
     private static float Sized(float extent) =>

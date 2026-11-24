@@ -70,12 +70,12 @@ internal sealed class PrefabBrowser(Workbench bench, FurnishingCatalogue catalog
     }
 
     // A prefab from the workshop joins this library under its own name, unless one of yours already has it.
-    private void TakeFromTheWorkshop(WorkshopLayout item, byte[] document)
+    public void TakeFromTheWorkshop(WorkshopListing item, byte[] document)
     {
         var taken = store.Library.Prefabs.Any(prefab => string.Equals(prefab.Name, item.Name, StringComparison.OrdinalIgnoreCase)) ? $"{item.Name} ({item.Creator})" : item.Name;
         if (WorkshopLayouts.PrefabFrom(taken, document) is not { } prefab)
         {
-            bench.Say($"{item.Name} couldn't be read. It might be from a newer version of the plugin.", isBad: true);
+            bench.Say($"{item.Name} couldn't be read. It may need a newer version.", isBad: true);
             return;
         }
 
@@ -89,7 +89,7 @@ internal sealed class PrefabBrowser(Workbench bench, FurnishingCatalogue catalog
     {
         if (store.Library.Prefabs.Count == 0)
         {
-            Kit.EmptyState(FontAwesomeIcon.Cubes, "No prefabs yet", "A prefab is a saved set of items you can place again. Select some items in the scene, type a name here and save them. Then click a prefab to pick it up and place it.");
+            Kit.EmptyState(FontAwesomeIcon.Cubes, "No prefabs yet", "Select items, name them and save to reuse them.");
             return;
         }
 
@@ -131,13 +131,13 @@ internal sealed class PrefabBrowser(Workbench bench, FurnishingCatalogue catalog
         var ids = bench.Selection.All;
         var groupSelected = bench.Facts.SharedGroup;
         var saveWidth = Kit.ButtonWidth("Save") + ImGui.GetStyle().ItemSpacing.X;
-        ImGui.SetNextItemWidth(MathF.Max(ImGui.GetContentRegionAvail().X - saveWidth, Kit.Scaled(80f)));
+        var beside = Kit.FieldBeside(saveWidth);
         ImGui.InputTextWithHint("##prefab-name", groupSelected ?? "a short name", ref name, NameBytes);
 
         var label = GroupName.Clean(name) ?? groupSelected;
         var whyNot = ids.Count == 0 ? "Select items first." : label is null ? "Name it first." : null;
-        ImGui.SameLine();
-        if (Kit.Button("Save", $"Saves the {Counted.Of(ids.Count, "selected item")} as a prefab. If a prefab already has that name, it gets replaced.", whyNot)
+        Kit.BesideOrBelow(beside);
+        if (Kit.Button("Save", $"Saves {Counted.Of(ids.Count, "item")}. Replaces a prefab of the same name.", whyNot)
             && label is not null
             && Prefab.Of(label, bench.Scene, ids.ToHashSet()) is { } prefab)
         {
@@ -157,10 +157,11 @@ internal sealed class PrefabBrowser(Workbench bench, FurnishingCatalogue catalog
             bench.Drafting(this, () => Stamp(chosen, feet, 0f));
         }
 
-        ImGui.SameLine();
+        Kit.NextInRow(Kit.ButtonWidth("Place in the world"));
         if (bench.Placement.IsArmedBy(this))
+
         {
-            if (Kit.Button("Stop placing", "Right-clicking in the world or pressing Esc stops it too."))
+            if (Kit.Button("Stop placing", "Or right-click, or press Esc."))
             {
                 bench.StopPlacing();
             }

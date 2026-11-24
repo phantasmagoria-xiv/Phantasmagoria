@@ -33,8 +33,8 @@ public sealed class Swing(float level)
         return within;
     }
 
-    public bool Refuses(float next, double now) =>
-        TurnTowards(next, FlashLimiter.HeldWithin) != 0 && TurnsWithin(now) >= FlashLimiter.MostLargeChangesPerSecond;
+    public bool Refuses(float next, double now, FlashLimit limit) =>
+        limit.IsOn && TurnTowards(next, FlashLimiter.HeldWithin) != 0 && TurnsWithin(now) >= limit.MostLargeChangesPerSecond;
 
     public bool Follow(float next, double now)
     {
@@ -75,15 +75,14 @@ public sealed class Swing(float level)
 //
 // Watched for every light, and for all lights added together: brightness (intensity times the colour's luminance)
 // and saturated red (intensity times red less green and blue). A flash is two opposing large changes in one of
-// them, and none may make more than six large changes, three flashes, in any second. A change that would be the
-// seventh is held just short of large until a second has passed since the oldest. A light asked to flash faster
-// is eased to its average level instead of being cut, and a light that appears or goes is faded in or out;
-// while two dozen are still fading out, a new light waits in the dark.
+// them. Under a limit none may make more flashes in any second than the limit says: a change that would be one too
+// many is held just short of large until a second has passed since the oldest, and a light asked to flash faster
+// is eased to its average level instead of being cut. With no limit, lights flash as they are asked to.
+// Limit or none, a light that appears or goes is faded in or out. While two dozen are still fading out, a new
+// light waits in the dark.
 // Without the viewer's leave for flashing, every change is also given a soft edge.
 public sealed class FlashLimiter
 {
-    public const int MostFlashesPerSecond = 3;
-    public const int MostLargeChangesPerSecond = 2 * MostFlashesPerSecond;
     public const double WindowSeconds = 1d;
     public const float LargeChange = 0.1f;
     public const float FaintestThatCounts = 1f;
@@ -98,7 +97,6 @@ public sealed class FlashLimiter
     private const double CalmsOverSeconds = 0.15;
     private const double QuietBeforeFollowingAgainSeconds = 1d;
     private const double FollowsAgainOverSeconds = 1d;
-    private const int LargeChangesThatAreTooMany = MostLargeChangesPerSecond + 2;
     private const float HeldSlack = 0.25f;
     private const float Dark = 0.001f;
     private const float BrightestPart = 200f;
@@ -133,9 +131,18 @@ public sealed class FlashLimiter
     private readonly Swing red = new(0f);
     private readonly Swing askedBrightness = new(0f);
     private readonly Swing askedRed = new(0f);
+    private FlashLimit limit;
     private double now;
 
     public FlashReport Report { get; private set; }
+
+    // Lightning is the game's own: it strikes at random, a few flickers to a strike, every so many seconds. Only that
+    // spacing can be held, so without leave it does not strike at all. A strike's own flickers cannot be slowed, so
+    // under a limit lower than the usual one it does not strike either.
+    public static float LightningSecondsBetweenStrikes(float asked, bool flashingGranted, FlashLimit limit) =>
+        flashingGranted && limit is not { IsOn: true, FlashesPerSecond: < FlashLimit.Usual } && asked > 0f && float.IsFinite(asked)
+            ? Math.Clamp(asked, Environment.WeatherEffectsLook.SoonestFlashSeconds, Environment.WeatherEffectsLook.LatestFlashSeconds)
+            : 0f;
 
     public static float BrightnessOf(Vector3 light) => Vector3.Dot(light, Luminance);
 
@@ -168,8 +175,9 @@ public sealed class FlashLimiter
     }
 
     // The answer holds every light asked for, in the order asked, and then any light no longer asked for that is still fading out.
-    public IReadOnlyList<LightFrame> Admit(IReadOnlyList<LightFrame> wanted, TimeSpan elapsed, bool flashingGranted)
+    public IReadOnlyList<LightFrame> Admit(IReadOnlyList<LightFrame> wanted, TimeSpan elapsed, bool flashingGranted, FlashLimit chosen)
     {
+        limit = chosen;
         var passed = Math.Max(0d, elapsed.TotalSeconds);
         var step = Math.Min(passed, LongestStepSeconds);
         now += double.IsFinite(passed) ? passed : 0d;
@@ -186,7 +194,7 @@ public sealed class FlashLimiter
 
         askedBrightness.Follow(BrightnessOf(askedLight), now);
         askedRed.Follow(askedRedness, now);
-        var allTooBusy = Math.Max(askedBrightness.TurnsWithin(now), askedRed.TurnsWithin(now)) >= LargeChangesThatAreTooMany;
+        var allTooBusy = IsTooBusy(askedBrightness, askedRed);
 
         foreach (var channel in showing)
         {
@@ -304,7 +312,7 @@ public sealed class FlashLimiter
             return channel.Asked;
         }
 
-        if (allTooBusy || Math.Max(channel.AskedBrightness.TurnsWithin(now), channel.AskedRed.TurnsWithin(now)) >= LargeChangesThatAreTooMany)
+        if (allTooBusy || IsTooBusy(channel.AskedBrightness, channel.AskedRed))
         {
             if (channel.Calm <= 0f)
             {
@@ -338,6 +346,9 @@ public sealed class FlashLimiter
         return Vector3.Lerp(channel.Asked, channel.Held, channel.Calm * channel.Calm * (3f - 2f * channel.Calm));
     }
 
+    private bool IsTooBusy(Swing asked, Swing askedForRed) =>
+        limit.IsOn && Math.Max(asked.TurnsWithin(now), askedForRed.TurnsWithin(now)) >= limit.MostLargeChangesPerSecond + 2;
+
     private static Vector3 SoftEdged(Vector3 shown, Vector3 wanted, double step)
     {
         var change = wanted - shown;
@@ -347,7 +358,7 @@ public sealed class FlashLimiter
     }
 
     private bool Refuses(Channel channel, Vector3 light) =>
-        channel.Brightness.Refuses(BrightnessOf(light), now) || channel.Red.Refuses(RedOf(light), now);
+        channel.Brightness.Refuses(BrightnessOf(light), now, limit) || channel.Red.Refuses(RedOf(light), now, limit);
 
     private bool RefusesAllAt(float share)
     {
@@ -359,7 +370,7 @@ public sealed class FlashLimiter
             redness += RedOf(part);
         }
 
-        return brightness.Refuses(BrightnessOf(light), now) || red.Refuses(redness, now);
+        return brightness.Refuses(BrightnessOf(light), now, limit) || red.Refuses(redness, now, limit);
     }
 
     // How far towards what is wanted one light, or all of them together, may go. Staying put is always allowed.

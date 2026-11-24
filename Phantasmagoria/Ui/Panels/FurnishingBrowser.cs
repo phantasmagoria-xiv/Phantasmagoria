@@ -80,20 +80,22 @@ internal sealed class FurnishingBrowser : IStudioPanel, IPlaceableSource
 
         using var options = ImRaii.Group();
         DrawChosen();
-        placer.Draw(chosen?.Name, whyNot, AddAround, scene => scene with { Furnishings = [] }, bench.Scene.Furnishings.Count);
+        placer.Draw(chosen?.Name, whyNot, AddAround, scene => scene with { Furnishings = scene.Furnishings.RemoveAll(item => item.Model.IsHousingItem) }, bench.Scene.Furnishings.Count(item => item.Model.IsHousingItem));
     }
 
     private void DrawSearch()
     {
-        var trailing = Kit.IconButtonWidth + Kit.Scaled(150f) + ImGui.GetStyle().ItemSpacing.X * 2f;
-        Kit.Search("##search", "Search furnishings by name", ref search, ImGui.GetContentRegionAvail().X - trailing);
+        var count = $"{found.Length} of {catalogue.AllowedCount}";
+        var trailing = Kit.IconButtonWidth + ImGui.CalcTextSize(count).X + ImGui.GetStyle().ItemSpacing.X * 2f;
+        var beside = Kit.FieldBeside(trailing);
+        ImGui.InputTextWithHint("##search", "Search furnishings", ref search, 64);
         if (search != searched)
         {
             searched = search;
             found = [.. catalogue.Search(search.Trim(), int.MaxValue)];
         }
 
-        ImGui.SameLine();
+        Kit.BesideOrBelow(beside);
         if (Kit.IconButton(asTiles ? FontAwesomeIcon.List : FontAwesomeIcon.Th, asTiles ? "Show as list" : "Show as tiles", lit: asTiles))
         {
             asTiles = !asTiles;
@@ -101,15 +103,16 @@ internal sealed class FurnishingBrowser : IStudioPanel, IPlaceableSource
 
         ImGui.SameLine();
         ImGui.AlignTextToFramePadding();
-        Kit.Muted($"{found.Length} of {catalogue.AllowedCount}");
-        Kit.Tip($"Only furnishings players can actually get in the game are listed. {catalogue.KeptOut.Count} others are left out.");
+        ImGui.TextColored(Palette.Muted, count);
+
+        Kit.Tip($"Obtainable furnishings only. {catalogue.KeptOut.Count} hidden.");
     }
 
     private void DrawCatalogue()
     {
         if (found.Length == 0)
         {
-            Kit.EmptyState(FontAwesomeIcon.Search, "Nothing matches", "Try fewer letters. Only furnishings players can actually get in the game are listed.");
+            Kit.EmptyState(FontAwesomeIcon.Search, "Nothing matches", "Try fewer letters.");
             return;
         }
 
@@ -197,14 +200,14 @@ internal sealed class FurnishingBrowser : IStudioPanel, IPlaceableSource
     {
         if (chosen is null)
         {
-            Kit.MutedWrapped("Click a furnishing to pick it up, then click in the world to place it.");
+            Kit.MutedWrapped("Click a furnishing, then click in the world.");
             return;
         }
 
         icons.Draw(chosen.IconId, Kit.Scaled(40f));
         ImGui.SameLine();
         using var name = ImRaii.Group();
-        ImGui.TextUnformatted(chosen.Name);
+        ImGui.TextWrapped(chosen.Name);
         Kit.Muted(chosen.Model.Kind == FurnishingKind.Outdoor ? $"Outdoor {chosen.Model.ModelKey}" : $"Indoor {chosen.Model.ModelKey}");
     }
 
@@ -227,7 +230,7 @@ internal sealed class FurnishingBrowser : IStudioPanel, IPlaceableSource
         }
         else
         {
-            bench.Say($"Not added: a scene holds at most {SceneBudget.Furnishings} furnishings.", isBad: true);
+            bench.Say(SceneBudget.NoRoomForFurnishings, isBad: true);
         }
     }
 }

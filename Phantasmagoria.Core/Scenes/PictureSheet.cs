@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Globalization;
 using System.Text;
+using Phantasmagoria.Core.Safety;
 
 namespace Phantasmagoria.Core.Scenes;
 
@@ -37,11 +38,9 @@ public sealed record PictureSheet(int Frames, int Columns, IReadOnlyList<int> De
         return Frames - 1;
     }
 
-    // Without leave to flash, a moving picture changes at most three times a second, the most that is safe to see.
-    public const double SafeChangesPerSecond = 3;
-
-    public int FrameAt(double seconds, bool mayFlash) =>
-        FrameAt(mayFlash ? seconds : Math.Floor(seconds * SafeChangesPerSecond) / SafeChangesPerSecond);
+    // Under a flash limit a moving picture changes at most that many times a second.
+    public int FrameAt(double seconds, bool mayFlash, FlashLimit limit) =>
+        limit is { IsOn: true, FlashesPerSecond: var most } ? FrameAt(Math.Floor(seconds * most) / most) : FrameAt(seconds);
 
     // The frame's corners in the sheet, as fractions of its width and height.
     public (float U0, float V0, float U1, float V1) Corners(int frame)

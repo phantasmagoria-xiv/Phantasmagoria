@@ -27,7 +27,7 @@ internal sealed class KeysPage(StudioLayoutStore layouts, CueHotkeys hotkeys, Cu
         StopWaitingIfThePageWasAway();
         var keys = layouts.Layout.KeysForCues;
         Kit.Heading("Cue pad");
-        Kit.MutedWrapped("Each of the first ten pads can have a key, alone or with Ctrl, Shift or Alt. Keys don't do anything while you're typing.");
+        Kit.MutedWrapped("Keys for the first ten pads, with or without Ctrl, Shift or Alt. Ignored while typing.");
 
         var enabled = keys.Enabled;
         if (ImGui.Checkbox("Keys fire cues", ref enabled))
@@ -41,10 +41,10 @@ internal sealed class KeysPage(StudioLayoutStore layouts, CueHotkeys hotkeys, Cu
             Change(held => held with { EvenWhenTheStudioIsNotFocused = everywhere });
         }
 
-        Kit.Tip("Off: keys only fire cues while the Studio window has focus. On: they fire whenever you're in a place you host, with the Studio open or closed.");
+        Kit.Tip("On: keys fire anywhere you host, Studio open or closed.");
         Kit.Notice(
             FontAwesomeIcon.InfoCircle,
-            "The game gets these keys too, so a key set here still does whatever it does in the game. Pick keys the game leaves free, or put a cue on a hotbar with a macro: /phantasm cue <name>",
+            "The game still acts on these keys. Pick unused ones, or use a hotbar macro: /phantasm cue <name>",
             Palette.Muted);
         ImGui.Spacing();
 
@@ -139,13 +139,13 @@ internal sealed class KeysPage(StudioLayoutStore layouts, CueHotkeys hotkeys, Cu
     {
         if (Shortcuts.TakenBy(binding) is { } command)
         {
-            saidAboutTheLastKey = $"{binding.Label} is the Studio's shortcut for {Shortcuts.NameOf(command)}, so pad {pad + 1} keeps the key it had. Pick another one.";
+            saidAboutTheLastKey = $"{binding.Label} is already {Shortcuts.NameOf(command)}. Pick another key.";
             return;
         }
 
         var hadIt = layouts.Layout.KeysForCues.Sound().PadWith(binding);
         saidAboutTheLastKey = hadIt is { } other && other != pad
-            ? $"{binding.Label} was the key of pad {other + 1}. It now fires pad {pad + 1}, and pad {other + 1} has no key."
+            ? $"{binding.Label} moved from pad {other + 1} to pad {pad + 1}."
             : null;
         Change(held => held.With(pad, binding));
     }

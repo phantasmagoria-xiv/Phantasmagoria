@@ -10,7 +10,9 @@ internal sealed class EnvironmentBoard(Workbench bench, EnvironmentDirector dire
 {
     public EnvironmentDesk Desk { get; } = new();
 
-    public bool IsHeldElsewhere => remote.Held is not null;
+    private const string HeldBy = "Environment held elsewhere.";
+
+    public string? WhyHeld => remote.Held is null ? null : HeldBy;
 
     public EnvironmentSample RealWorld => director.LastReal;
 
@@ -26,7 +28,7 @@ internal sealed class EnvironmentBoard(Workbench bench, EnvironmentDirector dire
 
     public void WriteChanges()
     {
-        if (bench.Stage is null || IsHeldElsewhere || Desk.ToWrite() is not { } edited)
+        if (bench.Stage is null || WhyHeld is not null || Desk.ToWrite() is not { } edited)
         {
             return;
         }

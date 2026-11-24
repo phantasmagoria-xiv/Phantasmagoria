@@ -10,9 +10,12 @@ public static class CueConsent
     // Nothing for a group, or an item the scene does not hold: showing or hiding reaches only what is there.
     public static SceneKind? KindOf(CueTarget target, Scene scene) => target.Kind switch
     {
-        CueTargetKind.Environment => EnvironmentChannels.IsTimeOrWeather(target.Channel) ? SceneKind.TimeAndWeather : SceneKind.Environment,
+        CueTargetKind.Environment or CueTargetKind.ZoneEnvironment =>
+            EnvironmentChannels.IsTimeOrWeather(target.Channel) ? SceneKind.TimeAndWeather : SceneKind.Environment,
+        CueTargetKind.ZoneStrength or CueTargetKind.ZoneCentre or CueTargetKind.ZoneExtent => SceneKind.Environment,
         CueTargetKind.LightIntensity or CueTargetKind.LightColour or CueTargetKind.HouseLights => SceneKind.Lights,
         CueTargetKind.FurnishingState => SceneKind.Furnishings,
+        CueTargetKind.EffectTint or CueTargetKind.EffectFire => SceneKind.Effects,
         CueTargetKind.ItemShown when scene.Furnishings.Any(item => item.Id == target.Item) => SceneKind.Furnishings,
         CueTargetKind.ItemShown when scene.Lights.Any(item => item.Id == target.Item) => SceneKind.Lights,
         CueTargetKind.ItemShown when scene.Effects.Any(item => item.Id == target.Item) => SceneKind.Effects,

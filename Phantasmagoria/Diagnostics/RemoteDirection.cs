@@ -2,13 +2,8 @@ using Phantasmagoria.Core.Environment;
 
 namespace Phantasmagoria.Diagnostics;
 
+// An environment set from outside the studio while developing. A release build never holds one.
 internal sealed class RemoteDirection
 {
-    private volatile EnvironmentOverride? held;
-
-    public EnvironmentOverride? Held
-    {
-        get => held;
-        set => held = value;
-    }
+    public EnvironmentOverride? Held => null;
 }

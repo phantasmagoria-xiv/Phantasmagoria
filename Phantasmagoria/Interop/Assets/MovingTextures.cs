@@ -1,4 +1,5 @@
 using System.Text;
+using Phantasmagoria.Core.Safety;
 using Phantasmagoria.Interop.Lighting;
 using BgObject = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.BgObject;
 using KernelTexture = FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.Texture;
@@ -31,7 +32,7 @@ internal sealed unsafe class MovingTextures(GoboProjector frames, PictureTexture
     public const byte Loaded = 7;
 
     // Each frame, with the objects showing pictures and how many materials each has.
-    public void Play(IEnumerable<(nint Object, int Materials)> objects, double seconds, bool mayFlash)
+    public void Play(IEnumerable<(nint Object, int Materials)> objects, double seconds, bool mayFlash, FlashLimit limit)
     {
         foreach (var each in held.Values)
         {
@@ -40,7 +41,7 @@ internal sealed unsafe class MovingTextures(GoboProjector frames, PictureTexture
 
         foreach (var (address, materials) in objects)
         {
-            Visit((BgObject*)address, materials, seconds, mayFlash);
+            Visit((BgObject*)address, materials, seconds, mayFlash, limit);
         }
 
         foreach (var gone in held.Values.Where(each => !each.Seen).ToArray())
@@ -57,7 +58,7 @@ internal sealed unsafe class MovingTextures(GoboProjector frames, PictureTexture
         }
     }
 
-    private void Visit(BgObject* bg, int materials, double seconds, bool mayFlash)
+    private void Visit(BgObject* bg, int materials, double seconds, bool mayFlash, FlashLimit limit)
     {
         var model = bg == null ? null : bg->ModelResourceHandle;
         if (model == null || model->LoadState != Loaded || model->MaterialResourceHandles == null)
@@ -78,13 +79,13 @@ internal sealed unsafe class MovingTextures(GoboProjector frames, PictureTexture
                 var texture = material->Textures[index].TextureResourceHandle;
                 if (texture != null && texture->LoadState == Loaded && texture->Texture != null)
                 {
-                    Show(texture, seconds, mayFlash);
+                    Show(texture, seconds, mayFlash, limit);
                 }
             }
         }
     }
 
-    private void Show(TextureHandle* texture, double seconds, bool mayFlash)
+    private void Show(TextureHandle* texture, double seconds, bool mayFlash, FlashLimit limit)
     {
         if (!held.TryGetValue((nint)texture, out var each))
         {
@@ -116,7 +117,7 @@ internal sealed unsafe class MovingTextures(GoboProjector frames, PictureTexture
             return;
         }
 
-        var frame = picture.Take(sheet.FrameAt(seconds, mayFlash));
+        var frame = picture.Take(sheet.FrameAt(seconds, mayFlash, limit));
         if ((nint)frame == each.Shown)
         {
             frame->DecRef();

@@ -1,10 +1,12 @@
 using System.Collections.Immutable;
 using System.Numerics;
 using Google.Protobuf;
+using Phantasmagoria.Core.Effects;
 using Phantasmagoria.Core.Environment;
 using Phantasmagoria.Core.Furnishings;
 using Phantasmagoria.Core.Lights;
 using Phantasmagoria.Core.Stages;
+using Phantasmagoria.Core.Text;
 using Wire = Phantasmagoria.V1;
 
 namespace Phantasmagoria.Core.Scenes;
@@ -41,11 +43,6 @@ public static class TableauWire
             tableau.Environment = ToWire(scene.Environment);
         }
 
-        if (scene.Reach is { } reach)
-        {
-            tableau.Reach = new Wire.Reach { Centre = ToWire(reach.Centre), FullRadius = reach.FullRadius, FadeDistance = reach.FadeDistance };
-        }
-
         tableau.Entities.AddRange(scene.Furnishings.Select(ToWire));
         tableau.Entities.AddRange(scene.Lights.Select(ToWire));
         tableau.Entities.AddRange(scene.Effects.Select(ToWire).OfType<Wire.Entity>());
@@ -66,11 +63,8 @@ public static class TableauWire
         return new Scene
         {
             Environment = tableau.Environment is { } environment ? FromWire(environment) : EnvironmentOverride.Nothing,
-            Reach = tableau.Reach is { Centre: { } centre } reach && IsFinite(centre)
-                ? new ProximityVolume(FromWire(centre), reach.FullRadius, reach.FadeDistance)
-                : null,
             Furnishings = entities.Select(FurnishingFrom).OfType<SceneFurnishing>().ToImmutableList(),
-            Lights = entities.Select(LightFrom).OfType<SceneLight>().ToImmutableList(),
+            Lights = SceneBudget.ShadowsTrimmed(entities.Select(LightFrom).OfType<SceneLight>().ToImmutableList()),
             Effects = entities.Select(EffectFrom).OfType<SceneEffect>().ToImmutableList(),
             Cues = Cues.CueWire.FromWire(tableau.Cues),
             Tempo = PerformanceWire.TempoFrom(tableau.Tempo),
@@ -109,6 +103,11 @@ public static class TableauWire
             written.Note = note;
         }
 
+        if (zone.Strength < 1f)
+        {
+            written.Strength = zone.Strength;
+        }
+
         return written;
     }
 
@@ -136,6 +135,7 @@ public static class TableauWire
             Name = zone.HasName ? ItemName.Clean(zone.Name) : null,
             Tag = zone.Tag <= ColourTag.Count ? (int)zone.Tag : ColourTag.None,
             Note = zone.HasNote ? ItemNote.Clean(zone.Note) : null,
+            Strength = zone.HasStrength ? zone.Strength : 1f,
         };
         return read.WithinLimits();
     }
@@ -157,8 +157,10 @@ public static class TableauWire
                 FurnishingKind.Scenery => Wire.FurnishingKind.Scenery,
                 FurnishingKind.Poster => Wire.FurnishingKind.Poster,
                 FurnishingKind.Model => Wire.FurnishingKind.Model,
+                FurnishingKind.Text => Wire.FurnishingKind.Text,
                 _ => Wire.FurnishingKind.Indoor,
             },
+            Text = furnishing.Model is { IsText: true, Text: { } sign } ? ToWire(sign) : null,
             Shape = PictureDigest.ToWire(furnishing.Model.Shape),
             Tint = furnishing.Model is { IsMade: true, Tint: { } tint } ? TintMark | (tint & 0xFFFFFF) : 0,
             ModelKey = furnishing.Model.ModelKey,
@@ -166,10 +168,90 @@ public static class TableauWire
             Picture = PictureDigest.ToWire(furnishing.Model.Picture),
             Surface = furnishing.Model.IsCovered ? (uint)furnishing.Model.Surface : 0,
             Collides = furnishing.Collides && furnishing.Model.CanCollide,
+            Hologram = furnishing.Hologram is { } hologram ? new Wire.Hologram { Opacity = hologram.Opacity, Flickers = hologram.Flickers } : null,
+            Dye = (uint)FurnishingDye.Clean(furnishing.Dye, furnishing.Model),
         },
     })));
 
     private const uint TintMark = 0x0100_0000;
+
+    private static Wire.TextSign ToWire(TextSign sign) => new()
+    {
+        Words = sign.Words,
+        Font = sign.Font switch
+        {
+            TextFont.Axis => Wire.TextFont.Axis,
+            TextFont.TrumpGothic => Wire.TextFont.TrumpGothic,
+            TextFont.Miedinger => Wire.TextFont.Miedinger,
+            _ => Wire.TextFont.Jupiter,
+        },
+        Align = sign.Align switch
+        {
+            TextAlign.Left => Wire.TextAlign.Left,
+            TextAlign.Right => Wire.TextAlign.Right,
+            _ => Wire.TextAlign.Centre,
+        },
+        Colour = sign.Colour,
+        FadeTo = sign.FadeTo,
+        OutlineColour = sign.OutlineColour,
+        Outline = sign.Outline,
+        ShadowColour = sign.ShadowColour,
+        Shadow = sign.Shadow,
+        GlowColour = sign.GlowColour,
+        Glow = sign.Glow,
+        BackingColour = sign.BackingColour,
+        LetterSpacing = sign.LetterSpacing,
+        LineSpacing = sign.LineSpacing == 1f ? 0f : sign.LineSpacing,
+        Bold = sign.Bold,
+        Italic = sign.Italic,
+        FacesViewer = sign.FacesViewer,
+        SelfLit = sign.SelfLit,
+    };
+
+    // A sign with no words, or in a font this plugin does not know, is no sign.
+    private static TextSign? SignFrom(Wire.TextSign? sign)
+    {
+        TextFont? font = sign?.Font switch
+        {
+            Wire.TextFont.Axis => TextFont.Axis,
+            Wire.TextFont.Jupiter => TextFont.Jupiter,
+            Wire.TextFont.TrumpGothic => TextFont.TrumpGothic,
+            Wire.TextFont.Miedinger => TextFont.Miedinger,
+            _ => null,
+        };
+        if (sign is null || font is null)
+        {
+            return null;
+        }
+
+        var read = new TextSign
+        {
+            Words = sign.Words,
+            Font = font.Value,
+            Align = sign.Align switch
+            {
+                Wire.TextAlign.Left => TextAlign.Left,
+                Wire.TextAlign.Right => TextAlign.Right,
+                _ => TextAlign.Centre,
+            },
+            Colour = sign.Colour,
+            FadeTo = sign.FadeTo,
+            OutlineColour = sign.OutlineColour,
+            Outline = sign.Outline,
+            ShadowColour = sign.ShadowColour,
+            Shadow = sign.Shadow,
+            GlowColour = sign.GlowColour,
+            Glow = sign.Glow,
+            BackingColour = sign.BackingColour,
+            LetterSpacing = sign.LetterSpacing,
+            LineSpacing = sign.LineSpacing,
+            Bold = sign.Bold,
+            Italic = sign.Italic,
+            FacesViewer = sign.FacesViewer,
+            SelfLit = sign.SelfLit,
+        }.Clean();
+        return read.HasWords ? read : null;
+    }
 
     // A picture that is no real digest, or a surface past any item's, leaves the item plain.
     private static FurnishingModel Covered(FurnishingModel item, Wire.Furnishing furnishing) =>
@@ -178,11 +260,12 @@ public static class TableauWire
     private static SceneFurnishing? FurnishingFrom(Wire.Entity entity)
     {
         if (entity.Furnishing is not { } furnishing
-            || furnishing.Kind is not (Wire.FurnishingKind.Indoor or Wire.FurnishingKind.Outdoor or Wire.FurnishingKind.Scenery or Wire.FurnishingKind.Poster or Wire.FurnishingKind.Model)
+            || furnishing.Kind is not (Wire.FurnishingKind.Indoor or Wire.FurnishingKind.Outdoor or Wire.FurnishingKind.Scenery or Wire.FurnishingKind.Poster or Wire.FurnishingKind.Model or Wire.FurnishingKind.Text)
             || furnishing.ModelKey > ushort.MaxValue
             || (furnishing.Kind == Wire.FurnishingKind.Scenery && !FurnishingModel.IsAScenePath(furnishing.ModelPath))
             || (furnishing.Kind == Wire.FurnishingKind.Poster && PictureDigest.FromWire(furnishing.Picture) is null)
-            || (furnishing.Kind == Wire.FurnishingKind.Model && PictureDigest.FromWire(furnishing.Shape) is null))
+            || (furnishing.Kind == Wire.FurnishingKind.Model && PictureDigest.FromWire(furnishing.Shape) is null)
+            || (furnishing.Kind == Wire.FurnishingKind.Text && SignFrom(furnishing.Text) is null))
         {
             return null;
         }
@@ -195,6 +278,7 @@ public static class TableauWire
                 PictureDigest.FromWire(furnishing.Shape)!,
                 PictureDigest.FromWire(furnishing.Picture),
                 (furnishing.Tint & TintMark) != 0 ? furnishing.Tint & 0xFFFFFF : null),
+            Wire.FurnishingKind.Text => FurnishingModel.Sign(SignFrom(furnishing.Text)!),
             Wire.FurnishingKind.Outdoor => Covered(new FurnishingModel(FurnishingKind.Outdoor, (ushort)furnishing.ModelKey), furnishing),
             _ => Covered(new FurnishingModel(FurnishingKind.Indoor, (ushort)furnishing.ModelKey), furnishing),
         };
@@ -211,6 +295,8 @@ public static class TableauWire
             Tag = TagOf(entity),
             Note = NoteOf(entity),
             Collides = furnishing.Collides && model.CanCollide,
+            Hologram = furnishing.Hologram is { } hologram ? Hologram.Of(hologram.Opacity, hologram.Flickers) : null,
+            Dye = furnishing.Dye <= FurnishingDye.Most ? FurnishingDye.Clean((int)furnishing.Dye, model) : FurnishingDye.None,
         };
     }
 
@@ -250,6 +336,12 @@ public static class TableauWire
                 AnimationDepth = light.Animation.Depth,
                 Gobo = (uint)light.Gobo,
                 Picture = PictureDigest.ToWire(light.Picture),
+                Shadows = light.Shadows switch
+                {
+                    LightShadows.People => Wire.LightShadows.People,
+                    LightShadows.Everything => Wire.LightShadows.Everything,
+                    _ => Wire.LightShadows.Unspecified,
+                },
             },
         });
         PerformanceWire.Write(light.Animation, entity.Light);
@@ -293,6 +385,12 @@ public static class TableauWire
             Note = NoteOf(entity),
             Gobo = GoboCatalogue.Known((int)Math.Min(light.Gobo, int.MaxValue)),
             Picture = PictureDigest.FromWire(light.Picture),
+            Shadows = light.Shadows switch
+            {
+                Wire.LightShadows.People => LightShadows.People,
+                Wire.LightShadows.Everything => LightShadows.Everything,
+                _ => LightShadows.None,
+            },
         };
     }
 
@@ -301,32 +399,109 @@ public static class TableauWire
             ? PerformanceWire.Moving(effect.Motion, Described(effect.Name, effect.Tag, effect.Note, Labelled(effect.Group, new Wire.Entity
             {
                 Id = ToWire(effect.Id),
-                Transform = new Wire.Transform { Position = ToWire(effect.Position) },
-                Effect = new Wire.Effect
+                Transform = TransformOf(effect),
+                Effect = Drawn(effect, new Wire.Effect
                 {
-                    Source = named.Family == EffectFamily.GroundMarker ? Wire.EffectSource.GroundMarker : Wire.EffectSource.Common,
+                    Source = SourceOf(named.Family),
                     Name = named.Name,
-                },
+                }),
             })))
             : null;
+
+    private static Wire.Transform TransformOf(SceneEffect effect)
+    {
+        var transform = new Wire.Transform { Position = ToWire(effect.Position) };
+        if (effect.Rotation is { } rotation)
+        {
+            transform.Rotation = ToWire(rotation);
+        }
+
+        if (effect.Drawn.Size != Vector3.One)
+        {
+            transform.Scale = ToWire(effect.Drawn.Size);
+        }
+
+        return transform;
+    }
+
+    // The size rides in the transform, so a look that only resizes sends no look of its own.
+    private static Wire.Effect Drawn(SceneEffect effect, Wire.Effect wire)
+    {
+        var look = effect.Drawn with { Size = Vector3.One };
+        if (!look.IsPlain)
+        {
+            wire.Look = new Wire.EffectLook
+            {
+                Tint = ColourOf(look.Colour),
+                Speed = look.Speed == 1f ? 0f : look.Speed,
+                Recolour = look.Recolour is { } colour ? ColourOf(colour) : null,
+            };
+        }
+
+        wire.Playback = effect.Playback switch
+        {
+            EffectPlayback.Hold => Wire.EffectPlayback.Hold,
+            EffectPlayback.OnCue => Wire.EffectPlayback.OnCue,
+            _ => Wire.EffectPlayback.Unspecified,
+        };
+        return wire;
+    }
 
     private static SceneEffect? EffectFrom(Wire.Entity entity)
     {
         if (entity.Effect is not { } effect
-            || effect.Source is not (Wire.EffectSource.Common or Wire.EffectSource.GroundMarker)
-            || !EffectName.IsPlain(effect.Name))
+            || FamilyOf(effect.Source) is not { } family
+            || !EffectName.IsPlain(family, effect.Name))
         {
             return null;
         }
 
-        var family = effect.Source == Wire.EffectSource.GroundMarker ? EffectFamily.GroundMarker : EffectFamily.Common;
         return new SceneEffect(GuidFrom(entity.Id), new EffectName(family, effect.Name).Path, FromWire(entity.Transform.Position), GroupOf(entity))
         {
+            Rotation = entity.Transform.Rotation is { } turn ? SceneEffects.UnitTurn(new Quaternion(turn.X, turn.Y, turn.Z, turn.W)) : null,
+            Look = LookOf(effect, entity.Transform.Scale),
+            Playback = effect.Playback switch
+            {
+                Wire.EffectPlayback.Hold => EffectPlayback.Hold,
+                Wire.EffectPlayback.OnCue => EffectPlayback.OnCue,
+                _ => EffectPlayback.Loop,
+            },
             Motion = PerformanceWire.MotionOf(entity),
             Name = NameOf(entity),
             Tag = TagOf(entity),
             Note = NoteOf(entity),
         };
+    }
+
+    private static Wire.EffectSource SourceOf(EffectFamily family) => family switch
+    {
+        EffectFamily.GroundMarker => Wire.EffectSource.GroundMarker,
+        EffectFamily.Zone => Wire.EffectSource.Zone,
+        _ => Wire.EffectSource.Common,
+    };
+
+    private static EffectFamily? FamilyOf(Wire.EffectSource source) => source switch
+    {
+        Wire.EffectSource.Common => EffectFamily.Common,
+        Wire.EffectSource.GroundMarker => EffectFamily.GroundMarker,
+        Wire.EffectSource.Zone => EffectFamily.Zone,
+        _ => null,
+    };
+
+    // Unset parts draw as the game does: white and opaque, at the usual speed and size.
+    private static EffectLook? LookOf(Wire.Effect effect, Wire.Vec3? scale)
+    {
+        static float OrOne(float value) => value == 0f ? 1f : value;
+        var tint = effect.Look?.Tint is { } colour ? FromWire(colour) : Vector4.One;
+        var look = new EffectLook
+        {
+            Tint = new Vector3(tint.X, tint.Y, tint.Z),
+            Recolour = effect.Look?.Recolour is { } recolour ? OpaqueFrom(recolour) : null,
+            Opacity = tint.W,
+            Size = scale is null ? Vector3.One : new Vector3(OrOne(scale.X), OrOne(scale.Y), OrOne(scale.Z)),
+            Speed = OrOne(effect.Look?.Speed ?? 0f),
+        }.Clamped();
+        return look.IsPlain ? null : look;
     }
 
     private static Wire.Environment ToWire(EnvironmentOverride look)
@@ -423,8 +598,82 @@ public static class TableauWire
             environment.Wind = new Wire.Wind { Direction = wind.Direction, Angle = wind.Angle, Speed = wind.Speed };
         }
 
+        if (look.Grade is { } grade)
+        {
+            environment.Grade = new Wire.Grade
+            {
+                Hue = grade.Hue,
+                Saturation = grade.Saturation,
+                Brightness = grade.Brightness,
+                Contrast = grade.Contrast,
+                Tint = ColourOf(grade.TintColor),
+                TintStrength = grade.TintStrength,
+                Sepia = grade.Sepia,
+                Monochrome = grade.Monochrome,
+                Crush = grade.Crush,
+                Gain = grade.Gain,
+            };
+        }
+
+        if (look.WeatherEffects?.Tidied() is { } effects)
+        {
+            environment.WeatherEffects = ToWire(effects);
+        }
+
+        if (look.Source?.Tidied() is { } source)
+        {
+            environment.Source = new Wire.LookSource { File = source.File, WeatherId = source.WeatherId };
+            if (source.Hour is { } hour)
+            {
+                environment.Source.Hour = hour;
+            }
+        }
+
         return environment;
     }
+
+    private static Wire.WeatherEffects ToWire(WeatherEffectsLook effects)
+    {
+        var written = new Wire.WeatherEffects
+        {
+            Near = effects.Near is { } near ? ToWire(near) : null,
+            Far = effects.Far is { } far ? ToWire(far) : null,
+            FadeSeconds = effects.FadeSeconds,
+            HiddenUnderRoofs = effects.HiddenUnderRoofs,
+            FlashRate = effects.FlashRate,
+        };
+        if (effects.FlashColour != Vector3.Zero)
+        {
+            written.FlashColor = ColourOf(effects.FlashColour);
+        }
+
+        return written;
+    }
+
+    private static Wire.WeatherEffectSlot ToWire(WeatherEffectSlot slot) => new()
+    {
+        Name = slot.Name,
+        Tint = ColourOf(new Vector4(slot.Tint, slot.Opacity)),
+        Size = slot.Size,
+    };
+
+    // Held to the same limits as when written, and a slot whose name could reach another file is no effect at all.
+    private static WeatherEffectsLook EffectsFrom(Wire.WeatherEffects effects) => new WeatherEffectsLook(SlotFrom(effects.Near), SlotFrom(effects.Far))
+    {
+        FadeSeconds = effects.FadeSeconds,
+        HiddenUnderRoofs = effects.HiddenUnderRoofs,
+        FlashColour = effects.FlashColor is { } flash ? OpaqueFrom(flash) : Vector3.Zero,
+        FlashRate = effects.FlashRate,
+    }.Tidied();
+
+    private static WeatherEffectSlot? SlotFrom(Wire.WeatherEffectSlot? slot) => slot is { Name.Length: > 0 }
+        ? new WeatherEffectSlot(slot.Name)
+        {
+            Tint = slot.Tint is { } tint ? OpaqueFrom(tint) : Vector3.One,
+            Opacity = slot.Tint?.A ?? 1f,
+            Size = slot.Size == 0f ? 1f : slot.Size,
+        }
+        : null;
 
     private static EnvironmentOverride FromWire(Wire.Environment environment) => new(
         Fog: environment.Fog is { Color: { } fogColor } fog
@@ -467,7 +716,23 @@ public static class TableauWire
                 particles.Spin,
                 particles.TextureId)
             : null,
-        Wind: environment.Wind is { } wind ? new WindLook(wind.Direction, wind.Angle, wind.Speed) : null);
+        Wind: environment.Wind is { } wind ? new WindLook(wind.Direction, wind.Angle, wind.Speed) : null,
+        Grade: environment.Grade is { } grade ? GradeFrom(grade) : null,
+        WeatherEffects: environment.WeatherEffects is { } effects ? EffectsFrom(effects) : null,
+        Source: environment.Source is { } source ? new LookSource(source.File, source.WeatherId, source.HasHour ? source.Hour : null).Tidied() : null);
+
+    // A grade that names no tint takes white. Past the limits it is held to them, as it would be when shown.
+    private static GradeLook GradeFrom(Wire.Grade grade) => GradeLimits.Enforce(new GradeLook(
+        grade.Hue,
+        grade.Saturation,
+        grade.Brightness,
+        grade.Contrast,
+        grade.Tint is { } tint ? OpaqueFrom(tint) : Vector3.One,
+        grade.TintStrength,
+        grade.Sepia,
+        grade.Monochrome,
+        grade.Crush,
+        grade.Gain));
 
     // An ungrouped item writes no label at all, so tableaux without groups keep the bytes they always had.
     private static Wire.Entity Labelled(string? group, Wire.Entity entity)

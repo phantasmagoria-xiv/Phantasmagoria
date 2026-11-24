@@ -1,4 +1,6 @@
-using System.Numerics;
+﻿using System.Numerics;
+using Phantasmagoria.Core.Studio;
+using GameCameraManager = FFXIVClientStructs.FFXIV.Client.Game.Control.CameraManager;
 using SceneCameraManager = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CameraManager;
 
 namespace Phantasmagoria.Interop.Cameras;
@@ -26,6 +28,32 @@ internal static unsafe class GameCamera
         }
 
         return new CameraMatrices(Affine(camera->ViewMatrix), Projection(camera->RenderCamera));
+    }
+
+    // Where the camera stands in the world, from the inverse of where it looks.
+    public static Vector3? Position() =>
+        Read() is { } camera && Matrix4x4.Invert(camera.View, out var world) ? world.Translation : null;
+
+    public static string Describe(Vector3 player)
+    {
+        var camera = GameCameraManager.Instance()->Camera;
+        return $"H {camera->DirH:F3} V {camera->DirV:F3} D {camera->Distance:F2} offset {(Position() ?? default) - player}";
+    }
+
+    // Outside group pose: the camera turns to the selection and pulls back until it fits.
+    public static bool Frame(Vector3 player, Vector3 centre, float radius)
+    {
+        var camera = GameCameraManager.Instance()->Camera;
+        if (camera == null || Position() is not { } at)
+        {
+            return false;
+        }
+
+        var current = new CameraAim(camera->DirH, camera->DirV, camera->Distance);
+        var reach = new CameraReach(camera->MinDistance, camera->MaxDistance, camera->DirVMin, camera->DirVMax, camera->FoV);
+        var aim = CameraFraming.Framing(CameraFraming.LookAt(at, player, current.Pitch), current, reach, centre, radius);
+        (camera->DirH, camera->DirV, camera->Distance) = (aim.Yaw, aim.Pitch, aim.Distance);
+        return true;
     }
 
     private static Matrix4x4 Affine(Matrix4x4 view)

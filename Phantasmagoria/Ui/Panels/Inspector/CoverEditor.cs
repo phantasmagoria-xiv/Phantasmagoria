@@ -25,7 +25,12 @@ internal sealed class CoverEditor(Workbench bench, ITextureProvider textures, Pi
 
     public bool Takes(SelectionFacts facts) => facts.IsSingle && Chosen() is { } item && (item.Model.IsHousingItem || item.Model.IsPoster || item.Model.IsMade);
 
-    public void Draw()
+    public void Draw() => Draw(pictureOnly: false);
+
+    // For the card of the selection: which picture it shows.
+    public void DrawShort() => Draw(pictureOnly: true);
+
+    private void Draw(bool pictureOnly)
     {
         if (Chosen() is not { } item)
         {
@@ -34,7 +39,7 @@ internal sealed class CoverEditor(Workbench bench, ITextureProvider textures, Pi
 
         if (troupeHere() is not { } troupe)
         {
-            Kit.MutedWrapped("Pictures belong to a group, so you can choose them once you're in one of its venues.");
+            Kit.MutedWrapped("Pictures belong to a group: choose them in its venues.");
             return;
         }
 
@@ -68,8 +73,13 @@ internal sealed class CoverEditor(Workbench bench, ITextureProvider textures, Pi
         Kit.Tip(item.Model.IsPoster
             ? null
             : item.Model.IsMade
-            ? "The picture painted over this model by its texture coordinates. With none, it's plain white, ready to tint."
-            : "A picture from your group's library over one surface of this item. Only you and guests who allow uploaded pictures see it; everyone else sees the item as it is.");
+            ? "Wrapped over the model. With none, it's plain white, ready to tint."
+            : "Seen only by you and guests who allow uploaded pictures.");
+        if (pictureOnly)
+        {
+            return;
+        }
+
         if (item.Model.IsCovered)
         {
             DrawSurfaces(item);
@@ -89,7 +99,7 @@ internal sealed class CoverEditor(Workbench bench, ITextureProvider textures, Pi
             Tinted(item, tinted ? 0xFFFFFFu : null);
         }
 
-        Kit.Tip("Multiplies the model's colours, as dye does: white leaves the picture as it is.");
+        Kit.Tip("Like dye. White leaves the picture as it is.");
         if (item.Model.Tint is not { } tint)
         {
             return;
@@ -129,7 +139,7 @@ internal sealed class CoverEditor(Workbench bench, ITextureProvider textures, Pi
         }
 
         Kit.Muted("Surface");
-        Kit.Tip("Each square is part of the item as the game paints it. The picture replaces the one you pick, stretched to the shape that part was painted for.");
+        Kit.Tip("Your picture replaces the part you pick, stretched to fit.");
         var side = Kit.Scaled(SurfaceSide);
         var perRow = Math.Max(1, (int)(ImGui.GetContentRegionAvail().X / (side + (ImGui.GetStyle().ItemSpacing.X * 2))));
         for (var index = 0; index < surfaces.Count; index++)

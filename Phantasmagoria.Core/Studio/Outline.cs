@@ -53,11 +53,12 @@ public sealed record OutlineRow(
 }
 
 // What the outliner is narrowed to. The words are looked for in an item's name, what it is, its folders and its note.
-public sealed record OutlineFilter(string? Words = null, OutlineKind? Kind = null, int? Tag = null)
+// Signs are furnishings, but are often looked for on their own.
+public sealed record OutlineFilter(string? Words = null, OutlineKind? Kind = null, int? Tag = null, bool OnlyText = false)
 {
     public static readonly OutlineFilter Nothing = new();
 
-    public bool IsOn => !string.IsNullOrWhiteSpace(Words) || Kind is not null || Tag is not null;
+    public bool IsOn => !string.IsNullOrWhiteSpace(Words) || Kind is not null || Tag is not null || OnlyText;
 
     public bool Admits(OutlineItem item)
     {
@@ -65,6 +66,7 @@ public sealed record OutlineFilter(string? Words = null, OutlineKind? Kind = nul
         bool Holds(string? text) => text?.Contains(wanted, StringComparison.OrdinalIgnoreCase) ?? false;
 
         return (Kind is null || item.Kind == Kind)
+            && (!OnlyText || item.Model is { IsText: true })
             && (Tag is null || item.Tag == Tag)
             && (wanted.Length == 0 || Holds(item.Name) || Holds(item.Label) || Holds(item.Group) || Holds(item.Note));
     }

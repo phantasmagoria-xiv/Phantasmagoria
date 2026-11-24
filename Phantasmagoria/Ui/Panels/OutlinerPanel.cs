@@ -2,9 +2,12 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
+using Phantasmagoria.Core.Effects;
+using Phantasmagoria.Core.Furnishings;
 using Phantasmagoria.Core.Scenes;
 using Phantasmagoria.Core.Studio;
 using Phantasmagoria.Interop.Furnishing;
+using Phantasmagoria.Ui.Panels.Inspector;
 using Phantasmagoria.Ui.Studio;
 using Phantasmagoria.Ui.Theme;
 using Phantasmagoria.Ui.Widgets;
@@ -26,6 +29,7 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
 
     private string words = string.Empty;
     private OutlineKind? kindShown;
+    private bool onlyText;
     private int? tagShown;
     private IReadOnlyList<OutlineRow> rows = [];
     private IReadOnlySet<string> folders = new HashSet<string>();
@@ -43,6 +47,7 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
     private Action<int>? drawRow;
     private (Scene? Scene, StageOutline? Kept) outOfPlayFor;
     private (int Hidden, int Locked) outOfPlay;
+    private (Scene? Scene, Dictionary<Guid, EffectLook> Looks) effectLooks = (null, []);
 
     public string Title => "Outliner";
 
@@ -89,7 +94,7 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
     private void FollowTheOutline()
     {
         var (items, kept) = (bench.Outline, bench.Kept);
-        filter = new OutlineFilter(words, kindShown, tagShown);
+        filter = new OutlineFilter(words, kindShown, tagShown, onlyText);
         if (ReferenceEquals(rowsFor.Items, items) && rowsFor.Filter == filter && ReferenceEquals(rowsFor.Kept, kept))
         {
             return;
@@ -121,7 +126,7 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
         DrawTagFilter();
 
         ImGui.SameLine();
-        if (Kit.IconButton(FontAwesomeIcon.FolderPlus, "New folder, inside the one you're on"))
+        if (Kit.IconButton(FontAwesomeIcon.FolderPlus, "New folder"))
         {
             NewFolder(FolderAtTheCursor(), null);
         }
@@ -143,8 +148,13 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
             bench.SelectEverything();
         }
 
-        DrawKindChip("All", null, "Show every kind of item");
-        DrawKindChip("Furnishings", OutlineKind.Furnishing, "Show only furnishings");
+        DrawKindChip("All", null, null);
+        DrawKindChip("Furnishings", OutlineKind.Furnishing, "Includes text, pictures and models");
+        if (bench.Scene.Furnishings.Exists(item => item.Model.IsText) || onlyText)
+        {
+            DrawKindChip("Text", OutlineKind.Furnishing, "Text signs only", text: true);
+        }
+
         DrawKindChip("Lights", OutlineKind.Light, null);
         DrawKindChip("Effects", OutlineKind.Effect, null);
         if (bench.Scene.Zones.Count > 0 || kindShown == OutlineKind.Zone)
@@ -153,20 +163,20 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
         }
     }
 
-    private void DrawKindChip(string label, OutlineKind? kind, string tip)
+    private void DrawKindChip(string label, OutlineKind? kind, string? tip, bool text = false)
     {
         if (kind is not null)
         {
             Kit.NextInRow(Kit.ButtonWidth(label));
         }
 
-        var lit = kindShown == kind;
+        var lit = kindShown == kind && onlyText == text;
         using var fill = ImRaii.PushColor(ImGuiCol.Button, lit ? Palette.Faded(Palette.Accent, 0.3f) : Palette.Lifted);
         using var ink = ImRaii.PushColor(ImGuiCol.Text, lit ? Palette.Accent : Palette.Muted);
         using var round = ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, ImGui.GetFrameHeight() / 2f);
         if (ImGui.Button(label))
         {
-            kindShown = kind;
+            (kindShown, onlyText) = (kind, text);
         }
 
         Kit.Tip(tip);
@@ -216,7 +226,7 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
     {
         if (bench.Outline.Count == 0 && rows.Count == 0)
         {
-            Kit.EmptyState(FontAwesomeIcon.Cubes, "Nothing placed yet", "Pick a furnishing, light or effect in its panel, then add it where you're standing, or click in the world to place it.");
+            Kit.EmptyState(FontAwesomeIcon.Cubes, "Nothing placed yet", "Place something from the Library.");
             return;
         }
 
@@ -454,6 +464,15 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
             x += iconSide + style.ItemInnerSpacing.X;
             if (withLabel)
             {
+                if (row.Kind == OutlineKind.Effect && LookOf(row.Id) is { } look)
+                {
+                    var side = ImGui.GetFontSize() * 0.75f;
+                    var top = new Vector2(x, corner.Y + (size.Y - side) / 2f);
+                    canvas.AddRectFilled(top, top + new Vector2(side), Palette.Packed(EffectEditor.Swatch(look)), Kit.Scaled(2f));
+                    canvas.AddRect(top, top + new Vector2(side), Palette.Packed(Palette.Border), Kit.Scaled(2f));
+                    x += side + style.ItemInnerSpacing.X * 2f;
+                }
+
                 canvas.AddText(new Vector2(x, textTop), Palette.Packed(ink), row.Label);
                 var after = x + ImGui.CalcTextSize(row.Label).X + style.ItemInnerSpacing.X * 2f;
                 canvas.AddText(new Vector2(after, textTop), Palette.Packed(Palette.Faded(Palette.Muted, 0.8f)), $"{row.Members.Count}");
@@ -468,7 +487,8 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
             }
             else
             {
-                DrawIcon(canvas, IconOf(row.Kind), new Vector2(x, textTop), outOfSight ? Palette.Faded(TintOf(row.Kind), 0.5f) : TintOf(row.Kind));
+                var icon = row.Model is { } placed ? IconOf(placed) : IconOf(row.Kind);
+                DrawIcon(canvas, icon, new Vector2(x, textTop), outOfSight ? Palette.Faded(TintOf(row.Kind), 0.5f) : TintOf(row.Kind));
             }
 
             x += iconSide + style.ItemInnerSpacing.X;
@@ -476,6 +496,15 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
             x += TagZone;
             if (withLabel)
             {
+                if (row.Kind == OutlineKind.Effect && LookOf(row.Id) is { } look)
+                {
+                    var side = ImGui.GetFontSize() * 0.75f;
+                    var top = new Vector2(x, corner.Y + (size.Y - side) / 2f);
+                    canvas.AddRectFilled(top, top + new Vector2(side), Palette.Packed(EffectEditor.Swatch(look)), Kit.Scaled(2f));
+                    canvas.AddRect(top, top + new Vector2(side), Palette.Packed(Palette.Border), Kit.Scaled(2f));
+                    x += side + style.ItemInnerSpacing.X * 2f;
+                }
+
                 canvas.AddText(new Vector2(x, textTop), Palette.Packed(ink), row.Label);
                 var after = x + ImGui.CalcTextSize(row.Label).X + style.ItemInnerSpacing.X * 2f;
                 if (row.Note is not null)
@@ -495,6 +524,17 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
         return x;
     }
 
+    // The look of an effect that is not drawn as the game draws it, for the swatch on its row.
+    private EffectLook? LookOf(Guid id)
+    {
+        if (!ReferenceEquals(effectLooks.Scene, bench.Scene))
+        {
+            effectLooks = (bench.Scene, bench.Scene.Effects.Where(effect => effect.Look is { IsPlain: false }).ToDictionary(effect => effect.Id, effect => effect.Drawn));
+        }
+
+        return effectLooks.Looks.GetValueOrDefault(id);
+    }
+
     private static void DrawIcon(ImDrawListPtr canvas, FontAwesomeIcon icon, Vector2 at, Vector4 colour)
     {
         using var font = ImRaii.PushFont(UiBuilder.IconFont);
@@ -508,6 +548,13 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
             canvas.AddCircleFilled(centre, Kit.Scaled(3.5f), Palette.Packed(new Vector4(colour, 1f)));
         }
     }
+
+    public static FontAwesomeIcon IconOf(FurnishingModel model) =>
+        model.IsText ? FontAwesomeIcon.Font
+        : model.IsPoster ? FontAwesomeIcon.Image
+        : model.IsMade ? FontAwesomeIcon.Cube
+        : model.IsScenery ? FontAwesomeIcon.Mountain
+        : FontAwesomeIcon.Couch;
 
     private static FontAwesomeIcon IconOf(OutlineKind kind) => kind switch
     {
@@ -616,7 +663,7 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
         }
 
         // A filter would hide a folder with nothing in it, and it is about to be named where it appears.
-        (words, kindShown, tagShown) = (string.Empty, null, null);
+        (words, kindShown, tagShown, onlyText) = (string.Empty, null, null, false);
         var gesture = Gesture.AcrossActions($"new folder {++foldersMade}");
         if (holding is { Folder: { } inner })
         {
@@ -1081,7 +1128,7 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
         ImGui.PushTextWrapPos(0f);
         Kit.Muted(summary);
         ImGui.PopTextWrapPos();
-        Kit.Tip("Click selects one; Ctrl-click adds or removes; Shift-click selects a range. Click a folder to select all in it. Double-click or F2 renames. Drag onto a folder to move. Arrow keys move through the list. Right-click for more.");
+        Kit.Tip("Ctrl-click adds or removes. Shift-click selects a range. Double-click or F2 renames. Drag onto a folder to move. Right-click for more.");
     }
 
     private string Summary()

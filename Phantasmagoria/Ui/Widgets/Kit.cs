@@ -17,6 +17,9 @@ internal static class Kit
 
     public static float Scaled(float pixels) => pixels * Scale;
 
+    // Told the name of each button as it is drawn, so a tutorial can point at the button by that name.
+    public static Action<string> Mark { get; set; } = _ => { };
+
     // A menu, a combo's list, a confirmation or any other popup, of any window.
     public static bool APopupIsOpen => ImGui.IsPopupOpen(string.Empty, ImGuiPopupFlags.AnyPopupId | ImGuiPopupFlags.AnyPopupLevel);
 
@@ -33,7 +36,8 @@ internal static class Kit
         ImGui.PopTextWrapPos();
     }
 
-    public static void Muted(string text) => ImGui.TextColored(Palette.Muted, text);
+    // Wraps at the edge of the room it has rather than running past it.
+    public static void Muted(string text) => MutedWrapped(text);
 
     public static void MutedWrapped(string text)
     {
@@ -43,7 +47,8 @@ internal static class Kit
 
     public static void Heading(string text)
     {
-        ImGui.TextColored(Palette.Accent, text.ToUpperInvariant());
+        using var colour = ImRaii.PushColor(ImGuiCol.Text, Palette.Accent);
+        ImGui.TextWrapped(text.ToUpperInvariant());
     }
 
     public static void Icon(FontAwesomeIcon icon, Vector4? colour = null)
@@ -70,6 +75,7 @@ internal static class Kit
         using (ImRaii.PushFont(UiBuilder.IconFont))
         {
             pressed = ImGui.Button(icon.ToIconString(), new Vector2(IconButtonWidth, ImGui.GetFrameHeight()));
+            Mark(tip);
         }
 
         Tip(enabled ? tip : $"{tip}\n{whyNot}");
@@ -89,6 +95,7 @@ internal static class Kit
         using (ImRaii.PushColor(ImGuiCol.Text, colour ?? Palette.Text))
         {
             pressed = ImGui.Button(label);
+            Mark(VisiblePart(label));
         }
 
         Tip(enabled ? tip : tip is null ? whyNot : $"{tip}\n{whyNot}");
@@ -108,6 +115,7 @@ internal static class Kit
         using (ImRaii.PushColor(ImGuiCol.ButtonActive, fill is { } held ? Palette.Faded(held, 0.7f) : Palette.Faded(Palette.Accent, 0.45f)))
         {
             pressed = ImGui.Button($"##{label}", size);
+            Mark(VisiblePart(label));
         }
 
         var padding = ImGui.GetStyle().FramePadding;
@@ -141,6 +149,7 @@ internal static class Kit
         using (ImRaii.PushFont(UiBuilder.IconFont))
         {
             pressed = ImGui.Button(icon.ToIconString(), new Vector2(IconButtonWidth, ImGui.GetFrameHeight()));
+            Mark(label);
         }
 
         Tip(enabled ? $"{label}\n{tip}" : $"{label}\n{tip}\n{whyNot}");
@@ -161,6 +170,7 @@ internal static class Kit
         using (ImRaii.PushColor(ImGuiCol.Text, ink))
         {
             pressed = ImGui.Button(text);
+            Mark(VisiblePart(text));
         }
 
         Tip(tip);
@@ -197,10 +207,38 @@ internal static class Kit
         }
     }
 
+    // A width asked for, or what is left of the line if that is less.
+    public static float Room(float width) => MathF.Max(1f, MathF.Min(width, ImGui.GetContentRegionAvail().X));
+
+    // A field takes what the controls after it leave of the line. Too little, and it takes the whole line and they go below.
+    public static bool FieldBeside(float trailing, float least = 120f)
+    {
+        var left = ImGui.GetContentRegionAvail().X - trailing;
+        var beside = left >= Scaled(least);
+        ImGui.SetNextItemWidth(beside ? left : -float.Epsilon);
+        return beside;
+    }
+
+    // After a field laid out by FieldBeside.
+    public static void BesideOrBelow(bool beside)
+    {
+        if (beside)
+        {
+            ImGui.SameLine();
+        }
+    }
+
     public static void RowDivider()
+
     {
         var width = ImGui.GetStyle().ItemSpacing.X;
         NextInRow(width + IconButtonWidth);
+        UprightLine();
+    }
+
+    // The line that stands between two groups of controls on one line.
+    public static void UprightLine()
+    {
         var top = ImGui.GetCursorScreenPos();
         ImGui.GetWindowDrawList().AddLine(top + new Vector2(0f, 2f * Scale), top + new Vector2(0f, ImGui.GetFrameHeight() - 2f * Scale), Palette.Packed(Palette.Border));
         ImGui.Dummy(new Vector2(1f, ImGui.GetFrameHeight()));
@@ -213,12 +251,13 @@ internal static class Kit
         ImGui.Dummy(new Vector2(0f, MathF.Max(0f, MathF.Min(available.Y * 0.2f, Scaled(40f)))));
         var indent = MathF.Max(0f, (available.X - wrapWidth) / 2f);
         using var group = ImRaii.PushIndent(indent, false);
+        ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + wrapWidth);
         Icon(icon, Palette.Accent);
         ImGui.SameLine();
-        ImGui.TextUnformatted(title);
-        ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + wrapWidth);
+        ImGui.TextWrapped(title);
         ImGui.TextColored(Palette.Muted, whatToDo);
         ImGui.PopTextWrapPos();
+
     }
 
     public static void Notice(FontAwesomeIcon icon, string text, Vector4 colour)
@@ -237,7 +276,7 @@ internal static class Kit
 
     public static bool Search(string id, string hint, ref string text, float width)
     {
-        ImGui.SetNextItemWidth(MathF.Max(width, Scaled(60f)));
+        ImGui.SetNextItemWidth(Room(MathF.Max(width, Scaled(60f))));
         return ImGui.InputTextWithHint(id, hint, ref text, 64);
     }
 

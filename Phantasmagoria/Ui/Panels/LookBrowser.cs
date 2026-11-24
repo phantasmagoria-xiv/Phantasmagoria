@@ -11,7 +11,8 @@ using Phantasmagoria.Ui.Widgets;
 
 namespace Phantasmagoria.Ui.Panels;
 
-// Whole environments to wear at once: the starters that come with the plugin, and the presets saved from the inspector.
+// Whole environments to wear at once: the starters that come with the plugin, and the looks saved from the inspector.
+// The inspector's weather list offers the same ones.
 internal sealed class LookBrowser(Workbench bench, EnvironmentBoard board, LookStore store) : IStudioPanel, IHearsItsTab
 {
     private const int LookNameLength = 48;
@@ -35,9 +36,9 @@ internal sealed class LookBrowser(Workbench bench, EnvironmentBoard board, LookS
 
     public void Draw()
     {
-        if (board.IsHeldElsewhere)
+        if (board.WhyHeld is { } held)
         {
-            Kit.Notice(FontAwesomeIcon.Lock, "The environment is held elsewhere right now.", Palette.Caution);
+            Kit.Notice(FontAwesomeIcon.Lock, held, Palette.Caution);
             return;
         }
 
@@ -91,10 +92,10 @@ internal sealed class LookBrowser(Workbench bench, EnvironmentBoard board, LookS
         }
 
         ImGui.Spacing();
-        Kit.Heading("Presets");
+        Kit.Heading("Your looks");
         if (store.Library.Looks.Count == 0)
         {
-            Kit.MutedWrapped("None yet. Set up the environment in the inspector, then save it here as a preset with a name.");
+            Kit.MutedWrapped("None yet.");
         }
 
         foreach (var look in store.Library.Looks)
@@ -115,8 +116,8 @@ internal sealed class LookBrowser(Workbench bench, EnvironmentBoard board, LookS
     {
         var chosenLook = ChosenLook;
         Kit.Heading(chosenStarter?.Name ?? chosenLook?.Name ?? "Nothing chosen");
-        var whyNotWear = whyNot ?? (chosenStarter is null && chosenLook is null ? "Choose a starter or preset first." : null);
-        if (Kit.Button("Use", "Uses this for the scene. A starter only changes its own groups. A preset changes all of them. You can also double-click one to use it.", whyNotWear))
+        var whyNotWear = whyNot ?? (chosenStarter is null && chosenLook is null ? "Choose a look first." : null);
+        if (Kit.Button("Use", "Starters change only their own layers. Your looks change every layer. Or double-click.", whyNotWear))
         {
             bench.LookAtTheWholeScene();
             if (chosenStarter is not null)
@@ -130,7 +131,7 @@ internal sealed class LookBrowser(Workbench bench, EnvironmentBoard board, LookS
         }
 
         ImGui.SameLine();
-        if (Confirm.Button("Delete preset", $"This deletes the preset {chosenLook?.Name}. You can't undo this. The scene keeps the look it has now.", "Delete it", whyNot: chosenLook is null ? "Choose a preset first. You can't delete the starters." : null)
+        if (Confirm.Button("Delete look", $"Delete your look {chosenLook?.Name} for good? The scene keeps its current look.", "Delete it", whyNot: chosenLook is null ? "Choose one of your looks." : null)
             && chosenLook is not null)
         {
             store.Library.Remove(chosenLook.Name);
@@ -138,14 +139,14 @@ internal sealed class LookBrowser(Workbench bench, EnvironmentBoard board, LookS
             chosenLookName = null;
         }
 
-        if (Kit.Button("Copy from the game", "Fills the inspector's environment with what the game is showing here right now. It doesn't switch anything on.", whyNot))
+        if (Kit.Button("Copy from the game", "Copies the game's current environment. Switches nothing on.", whyNot))
         {
             bench.LookAtTheWholeScene();
             board.CopyTheRealWorld();
         }
 
         Kit.NextInRow(Kit.ButtonWidth("All on"));
-        if (Kit.Button("All on", "Switch on every group.", whyNot))
+        if (Kit.Button("All on", "Every layer on.", whyNot))
         {
             bench.LookAtTheWholeScene();
             board.Desk.SwitchEveryLook(true);
@@ -162,34 +163,27 @@ internal sealed class LookBrowser(Workbench bench, EnvironmentBoard board, LookS
     private void DrawZones()
     {
         Kit.Heading("Zones");
-        Kit.MutedWrapped($"A zone is a part of the stage with its own environment. Each guest sees it based on where they're standing, and it fades in as they walk into it. {bench.Scene.Zones.Count} of {SceneBudget.Zones} used.");
-        var whyNot = bench.WhyNoZone;
-        if (Kit.IconTextButton(FontAwesomeIcon.StreetView, "Add at my feet", null, whyNot))
+        Kit.MutedWrapped("A zone gives part of the stage its own environment.");
+        if (Kit.IconTextButton(FontAwesomeIcon.Bullseye, "Zones"))
         {
-            bench.AddZoneAtMyFeet();
-        }
-
-        ImGui.SameLine();
-        if (Kit.IconTextButton(FontAwesomeIcon.MousePointer, "Place in the world", "Click in the world to put a zone there.", whyNot))
-        {
-            bench.PlaceAZone();
+            bench.ShowPanel("Zones");
         }
     }
 
     private void DrawSaving()
     {
-        Kit.Heading("Save the current environment as a preset");
+        Kit.Heading("Save as a look");
         var saveWidth = Kit.ButtonWidth("Save") + ImGui.GetStyle().ItemSpacing.X;
         ImGui.SetNextItemWidth(MathF.Max(ImGui.GetContentRegionAvail().X - saveWidth, Kit.Scaled(80f)));
         ImGui.InputTextWithHint("##look-name", "e.g. Blizzard", ref lookName, LookNameLength);
         ImGui.SameLine();
-        if (Kit.Button("Save", "Saves every group's values as a preset. If a preset already has that name, it gets replaced.", lookName.Trim().Length == 0 ? "Give the preset a name." : null))
+        if (Kit.Button("Save", "Replaces a look of the same name.", lookName.Trim().Length == 0 ? "Name it first." : null))
         {
             store.Library.Save(lookName, board.Desk.Draft);
             store.Persist();
             (chosenLookName, chosenStarter) = (lookName.Trim(), null);
             bench.LookAtTheWholeScene();
-            bench.Say($"Saved the preset {lookName.Trim()}.");
+            bench.Say($"Saved {lookName.Trim()}.");
         }
     }
 }

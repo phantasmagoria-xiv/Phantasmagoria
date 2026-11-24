@@ -20,7 +20,7 @@ internal sealed class ShowingPage(ShowingLimiter limiter, ShowingLimitsStore sto
         var changed = limits;
         var finished = false;
 
-        Kit.MutedWrapped("Draw less of the scenes you visit. When a scene has more than you allow, the items nearest you get drawn and the rest are skipped. Hosts aren't told. Nothing here changes what anyone else sees.");
+        Kit.MutedWrapped("Draw less of the scenes you visit. The nearest items are kept. Only affects you.");
         ImGui.Spacing();
         Kit.Heading("How many");
         using (var grid = new PropertyGrid("counts"))
@@ -28,8 +28,15 @@ internal sealed class ShowingPage(ShowingLimiter limiter, ShowingLimitsStore sto
             if (grid.Shown)
             {
                 changed = changed with { Furnishings = Count("Furnishings", "##furnishings", changed.Furnishings, SceneBudget.Furnishings, ref finished) };
-                changed = changed with { Lights = Count("Lights", "##lights", changed.Lights, SceneBudget.Lights, ref finished, "Lights cost the most to draw. Lowering this helps most on a slow computer.") };
+                changed = changed with { Lights = Count("Lights", "##lights", changed.Lights, SceneBudget.Lights, ref finished, "The costliest to draw. Lower this first.") };
                 changed = changed with { Effects = Count("Effects", "##effects", changed.Effects, SceneBudget.Effects, ref finished) };
+
+                PropertyGrid.Row("Light shadows", "Costly to draw. Off: lights still shine.");
+                var shadows = changed.Shadows;
+                if (ImGui.Checkbox("##shadows", ref shadows))
+                {
+                    (changed, finished) = (changed with { Shadows = shadows }, true);
+                }
             }
         }
 
@@ -74,7 +81,7 @@ internal sealed class ShowingPage(ShowingLimiter limiter, ShowingLimitsStore sto
 
                 finished |= ImGui.IsItemDeactivatedAfterEdit();
 
-                PropertyGrid.Row("Moving furnishings", "When off, furnishings, lights and effects that a host set moving stay where they were placed.");
+                PropertyGrid.Row("Moving furnishings", "Off: moving items stay put.");
                 var movement = changed.Movement;
                 if (ImGui.Checkbox("##movement", ref movement))
                 {
@@ -97,11 +104,11 @@ internal sealed class ShowingPage(ShowingLimiter limiter, ShowingLimitsStore sto
             (changed, finished) = (changed with { AlsoForMyOwnScenes = own }, true);
         }
 
-        Kit.Tip("When off, scenes you can edit are always drawn in full, so what you build is what you see.");
+        Kit.Tip("Off: scenes you can edit are drawn in full.");
 
         ImGui.Spacing();
         DrawWhatIsSkipped();
-        if (Kit.Button("Draw everything", "Puts every limit back to the most a scene can hold.", changed with { AlsoForMyOwnScenes = false } == ShowingLimits.Everything ? "Nothing's limited." : null))
+        if (Kit.Button("Draw everything", null,changed with { AlsoForMyOwnScenes = false } == ShowingLimits.Everything ? "Nothing's limited." : null))
         {
             (changed, finished) = (ShowingLimits.Everything with { AlsoForMyOwnScenes = changed.AlsoForMyOwnScenes }, true);
         }

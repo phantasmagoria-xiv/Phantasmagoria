@@ -85,6 +85,21 @@ public static class CueSheet
         return index < 0 ? cue : cue.WithoutKeyframe(target, fromMs).WithKeyframe(target, held[index] with { AtMs = toMs });
     }
 
+    // A shot at the start of the cue and then every so often until its end, in place of the track's own, as many as a track holds.
+    public static Cue FiringEvery(this Cue cue, CueTarget target, double everyMs)
+    {
+        if (target.Kind != CueTargetKind.EffectFire || !double.IsFinite(everyMs) || everyMs < 1d)
+        {
+            return cue;
+        }
+
+        var shots = Enumerable.Range(0, CueLimits.KeyframesInATrack)
+            .Select(shot => shot * everyMs)
+            .TakeWhile(atMs => atMs <= cue.DurationMs)
+            .Select(atMs => new Keyframe((int)Math.Round(atMs), CueValue.Shown(true)));
+        return cue.WithTrack(new CueTrack(target, [.. shots]));
+    }
+
     // Every item and cue is given a new id, and the cues are pointed at the new items.
     public static ImmutableList<Cue> Following(this ImmutableList<Cue> cues, IReadOnlyDictionary<Guid, Guid> renumbered, Func<Guid> newId) =>
         cues.ConvertAll(cue => cue with

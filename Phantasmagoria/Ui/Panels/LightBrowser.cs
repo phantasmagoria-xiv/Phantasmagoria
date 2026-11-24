@@ -36,7 +36,7 @@ internal sealed class LightBrowser : IStudioPanel, IPlaceableSource
     {
         this.bench = bench;
         this.store = store;
-        placer = new Placer(bench, this, "lights", SceneBudget.Lights, 0.5f, 6f, 2f, "Add above me", WhyNoRoom);
+        placer = new Placer(bench, this, "lights", SceneBudget.Lights, 0.5f, 6f, 2f, "Add above me", WhyNoRoom, BrushFor);
     }
 
     public string Title => "Lights";
@@ -77,8 +77,8 @@ internal sealed class LightBrowser : IStudioPanel, IPlaceableSource
         DrawTheNewLight();
         DrawSaving();
         placer.Draw("light", whyNot, AddAround, scene => scene with { Lights = [] }, bench.Scene.Lights.Count);
-        var none = bench.Scene.Lights.IsEmpty ? "There are no lights in this scene." : null;
-        if (Kit.Button("Give every light this look", "Gives every light in the scene this colour, strength and animation. To change only some of them, select them and use the inspector.", whyNot ?? none))
+        var none = bench.Scene.Lights.IsEmpty ? "No lights in the scene." : null;
+        if (Kit.Button("Give every light this look", "Colour, strength and animation.", whyNot ?? none))
         {
             var (givenLook, givenAnimation) = (look, animation);
             bench.Apply(scene => scene.RelitThroughout(light => light with { Look = givenLook, Animation = givenAnimation }));
@@ -100,7 +100,7 @@ internal sealed class LightBrowser : IStudioPanel, IPlaceableSource
         Kit.Heading("Presets");
         if (store.Library.Lights.Count == 0)
         {
-            Kit.MutedWrapped("None yet. Set up the next light, then save it here as a preset with a name.");
+            Kit.MutedWrapped("None yet.");
         }
 
         foreach (var saved in store.Library.Lights)
@@ -140,10 +140,11 @@ internal sealed class LightBrowser : IStudioPanel, IPlaceableSource
     {
         Kit.Heading("Save as preset");
         var saveWidth = Kit.ButtonWidth("Save") + ImGui.GetStyle().ItemSpacing.X;
-        ImGui.SetNextItemWidth(MathF.Max(ImGui.GetContentRegionAvail().X - saveWidth, Kit.Scaled(80f)));
+        var beside = Kit.FieldBeside(saveWidth);
         ImGui.InputTextWithHint("##preset-name", "e.g. Stage wash", ref presetName, PresetNameLength);
-        ImGui.SameLine();
-        if (Kit.Button("Save", "Saves the next light's shape, colour, strength and animation as a preset. If a preset already has that name, it gets replaced.", presetName.Trim().Length == 0 ? "Give the preset a name." : null))
+        Kit.BesideOrBelow(beside);
+
+        if (Kit.Button("Save", "Replaces a preset of the same name.", presetName.Trim().Length == 0 ? "Name it first." : null))
         {
             store.Library.Save(new SavedLight(presetName, shape, look, animation));
             store.Persist();
@@ -175,8 +176,10 @@ internal sealed class LightBrowser : IStudioPanel, IPlaceableSource
             return;
         }
 
-        bench.StartPlacing(new Brush(this, $"{name} light", AddAround, WhyNoRoom) { Settings = DrawTheNewLightSettings, Drafts = Drafted.NameAndLift });
+        bench.StartPlacing(BrushFor($"{name} light"));
     }
+
+    private Brush BrushFor(string label) => new(this, label, AddAround, WhyNoRoom) { Settings = DrawTheNewLightSettings, Drafts = Drafted.NameAndLift };
 
     private void DrawTheNewLight()
     {

@@ -3,6 +3,7 @@ using System.Numerics;
 using System.Text.Json.Serialization;
 using Phantasmagoria.Core.Beat;
 using Phantasmagoria.Core.Cues;
+using Phantasmagoria.Core.Effects;
 using Phantasmagoria.Core.Environment;
 using Phantasmagoria.Core.Furnishings;
 using Phantasmagoria.Core.Lights;
@@ -26,6 +27,13 @@ public sealed record SceneFurnishing(Guid Id, FurnishingModel Model, Placement P
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Collides { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Hologram? Hologram { get; init; }
+
+    // Only a dyeable housing item takes one. See FurnishingDye.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Dye { get; init; }
 
     // Set only while a cue holds the furnishing in one of its states. Never stored or sent.
     [JsonIgnore]
@@ -63,6 +71,9 @@ public sealed record SceneLight(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Picture { get; init; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public LightShadows Shadows { get; init; }
+
     [JsonIgnore]
     public Gobo? Pattern => GoboCatalogue.Takes(Shape) ? GoboCatalogue.Find(Gobo) : null;
 
@@ -72,6 +83,25 @@ public sealed record SceneLight(
 
 public sealed record SceneEffect(Guid Id, string Path, Vector3 Position, string? Group = null)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Quaternion? Rotation { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public EffectLook? Look { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public EffectPlayback Playback { get; init; }
+
+    // How many times cues have fired it so far in the show. Set only on the stage as cues run, never saved or sent.
+    [JsonIgnore]
+    public int Shots { get; init; }
+
+    [JsonIgnore]
+    public EffectLook Drawn => Look ?? EffectLook.Plain;
+
+    [JsonIgnore]
+    public Quaternion Turn => Rotation ?? Quaternion.Identity;
+
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Motion? Motion { get; init; }
 
@@ -91,8 +121,6 @@ public sealed record Scene
 
     public EnvironmentOverride Environment { get; init; } = EnvironmentOverride.Nothing;
 
-    public ProximityVolume? Reach { get; init; }
-
     public ImmutableList<SceneFurnishing> Furnishings { get; init; } = [];
 
     public ImmutableList<SceneLight> Lights { get; init; } = [];
@@ -108,5 +136,5 @@ public sealed record Scene
     public Tempo? Tempo { get; init; }
 
     public bool IsEmpty =>
-        Tempo is null && Environment.IsEmpty && Reach is null && Furnishings.IsEmpty && Lights.IsEmpty && Effects.IsEmpty && Cues.IsEmpty && Zones.IsEmpty;
+        Tempo is null && Environment.IsEmpty && Furnishings.IsEmpty && Lights.IsEmpty && Effects.IsEmpty && Cues.IsEmpty && Zones.IsEmpty;
 }

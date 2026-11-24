@@ -7,6 +7,8 @@ namespace Phantasmagoria.Core.Studio;
 public static class CueTargetNames
 {
     public const string HouseLights = "House lights";
+    private const string GoneZone = "A zone no longer here";
+    private const string GoneEffect = "An effect no longer here";
 
     // The channels of the environment as the inspector groups them.
     public static readonly IReadOnlyList<(string Group, IReadOnlyList<EnvironmentChannel> Channels)> EnvironmentGroups =
@@ -37,6 +39,12 @@ public static class CueTargetNames
             EnvironmentChannel.ParticleColor, EnvironmentChannel.ParticleGlow, EnvironmentChannel.ParticleSpin,
         ]),
         ("Wind", [EnvironmentChannel.WindDirection, EnvironmentChannel.WindAngle, EnvironmentChannel.WindSpeed]),
+        ("Colour grade",
+        [
+            EnvironmentChannel.GradeSaturation, EnvironmentChannel.GradeBrightness, EnvironmentChannel.GradeContrast,
+            EnvironmentChannel.GradeTint, EnvironmentChannel.GradeTintStrength, EnvironmentChannel.GradeSepia,
+            EnvironmentChannel.GradeMonochrome, EnvironmentChannel.GradeHue, EnvironmentChannel.GradeCrush, EnvironmentChannel.GradeGain,
+        ]),
         ("Time and weather", [EnvironmentChannel.DayTime, EnvironmentChannel.Weather]),
     ];
 
@@ -84,6 +92,16 @@ public static class CueTargetNames
         EnvironmentChannel.WindDirection => "Wind direction",
         EnvironmentChannel.WindAngle => "Wind angle",
         EnvironmentChannel.WindSpeed => "Wind speed",
+        EnvironmentChannel.GradeHue => "Grade hue",
+        EnvironmentChannel.GradeSaturation => "Grade saturation",
+        EnvironmentChannel.GradeBrightness => "Grade brightness",
+        EnvironmentChannel.GradeContrast => "Grade contrast",
+        EnvironmentChannel.GradeTint => "Grade tint",
+        EnvironmentChannel.GradeTintStrength => "Grade tint strength",
+        EnvironmentChannel.GradeSepia => "Grade sepia",
+        EnvironmentChannel.GradeMonochrome => "Grade monochrome",
+        EnvironmentChannel.GradeCrush => "Grade crushed blacks",
+        EnvironmentChannel.GradeGain => "Grade lifted whites",
         _ => "Unknown channel",
     };
 
@@ -97,6 +115,12 @@ public static class CueTargetNames
         CueTargetKind.GroupShown => $"Group {target.Group} · shown",
         CueTargetKind.HouseLights => HouseLights,
         CueTargetKind.FurnishingState => $"{labelOfItem(target.Item) ?? "A furnishing no longer here"} · state",
+        CueTargetKind.ZoneEnvironment => $"{labelOfItem(target.Item) ?? GoneZone} · {Of(target.Channel).ToLowerInvariant()}",
+        CueTargetKind.ZoneStrength => $"{labelOfItem(target.Item) ?? GoneZone} · strength",
+        CueTargetKind.ZoneCentre => $"{labelOfItem(target.Item) ?? GoneZone} · place",
+        CueTargetKind.ZoneExtent => $"{labelOfItem(target.Item) ?? GoneZone} · size",
+        CueTargetKind.EffectTint => $"{labelOfItem(target.Item) ?? GoneEffect} · tint",
+        CueTargetKind.EffectFire => $"{labelOfItem(target.Item) ?? GoneEffect} · fire",
         _ => "Unknown track",
     };
 
@@ -104,10 +128,10 @@ public static class CueTargetNames
     public static (float Low, float High)? RangeOf(CueTarget target) => target switch
     {
         { Kind: CueTargetKind.LightIntensity } => (0f, CueLimits.BrightestLight),
-        { Kind: CueTargetKind.HouseLights } => (0f, 1f),
-        { Kind: CueTargetKind.Environment, Channel: EnvironmentChannel.DayTime } => (0f, TimeOfDay.SecondsPerDay),
-        { Kind: CueTargetKind.Environment, Channel: EnvironmentChannel.FogOpacity } => (0f, 1f),
-        { Kind: CueTargetKind.Environment, Channel: EnvironmentChannel.WindDirection } => (-MathF.PI, MathF.PI),
+        { Kind: CueTargetKind.HouseLights or CueTargetKind.ZoneStrength } => (0f, 1f),
+        { Kind: CueTargetKind.Environment or CueTargetKind.ZoneEnvironment, Channel: EnvironmentChannel.DayTime } => (0f, TimeOfDay.SecondsPerDay),
+        { Kind: CueTargetKind.Environment or CueTargetKind.ZoneEnvironment, Channel: EnvironmentChannel.FogOpacity } => (0f, 1f),
+        { Kind: CueTargetKind.Environment or CueTargetKind.ZoneEnvironment, Channel: EnvironmentChannel.WindDirection } => (-MathF.PI, MathF.PI),
         _ => null,
     };
 
@@ -122,14 +146,22 @@ public static class CueTargetNames
 
     public static string Describe(CueTarget target, CueValue value) => target.ValueKind switch
     {
+        _ when target.Kind == CueTargetKind.EffectFire => "fire",
+        _ when target.Kind == CueTargetKind.EffectTint => $"{TintOf(value)} at {value.Amount.W * 100f:0}% opacity",
         CueValueKind.Shown => value.IsShown ? "shown" : "hidden",
         CueValueKind.Choice => $"number {value.Choice}",
         CueValueKind.State => $"State {value.AsState + 1}",
         CueValueKind.Colour => $"#{Byte(value.Amount.X):x2}{Byte(value.Amount.Y):x2}{Byte(value.Amount.Z):x2}",
+        CueValueKind.Point => $"{value.Amount.X:0.##}, {value.Amount.Y:0.##}, {value.Amount.Z:0.##}",
         _ when target.Channel == EnvironmentChannel.DayTime => StageTitle.ClockOf(value.AsNumber),
-        _ when target.Kind == CueTargetKind.HouseLights => $"{value.AsNumber * 100f:0}%",
+        _ when target.Kind is CueTargetKind.HouseLights or CueTargetKind.ZoneStrength => $"{value.AsNumber * 100f:0}%",
         _ => $"{value.AsNumber:0.##}",
     };
+
+    // A tint above 1 brightens, so it is given as numbers rather than as a colour that cannot show it.
+    private static string TintOf(CueValue value) => value.Amount.X > 1f || value.Amount.Y > 1f || value.Amount.Z > 1f
+        ? $"{value.Amount.X:0.##}, {value.Amount.Y:0.##}, {value.Amount.Z:0.##}"
+        : $"#{Byte(value.Amount.X):x2}{Byte(value.Amount.Y):x2}{Byte(value.Amount.Z):x2}";
 
     public static string Clock(double ms) => ms < 60_000d ? $"{ms / 1000d:0.00} s" : $"{(int)(ms / 60_000d)}:{ms % 60_000d / 1000d:00.0}";
 

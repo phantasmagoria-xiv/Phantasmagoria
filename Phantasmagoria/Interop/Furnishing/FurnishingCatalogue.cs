@@ -1,3 +1,4 @@
+using System.Numerics;
 using Dalamud.Plugin.Services;
 using Lumina.Excel.Sheets;
 using Phantasmagoria.Core.Furnishings;
@@ -6,12 +7,16 @@ namespace Phantasmagoria.Interop.Furnishing;
 
 internal sealed record CatalogueEntry(string Name, FurnishingModel Model, uint IconId);
 
+internal sealed record GameDye(int Id, string Name, Vector4 Colour);
+
 internal sealed class FurnishingCatalogue
 {
     private readonly CatalogueEntry[] allowed;
     private readonly CatalogueEntry[] keptOut;
     private readonly Dictionary<FurnishingModel, CatalogueEntry> allowedByModel;
     private readonly Dictionary<FurnishingModel, FurnishingStates> statesByModel = [];
+    private readonly HashSet<FurnishingModel> dyeable;
+    private readonly Dictionary<int, GameDye> dyesById;
     private readonly IDataManager data;
 
     public FurnishingCatalogue(IDataManager data)
@@ -45,19 +50,64 @@ internal sealed class FurnishingCatalogue
         allowed = [.. known[true]];
         keptOut = [.. known[false]];
         allowedByModel = allowed.DistinctBy(entry => entry.Model).ToDictionary(entry => entry.Model);
+        dyeable = indoor.Concat(outdoor)
+            .Where(furnishing => furnishing.ValueNullable is { DyeCount: > 0 } && furnishing.Model.ModelKey > 0)
+            .Select(furnishing => furnishing.Model)
+            .ToHashSet();
+        Dyes = DyesFor(data);
+        dyesById = Dyes.ToDictionary(dye => dye.Id);
     }
+
+    // The dyes the game offers for housing items, in the order its dye list shows them.
+    public IReadOnlyList<GameDye> Dyes { get; }
+
+    public bool CanBeDyed(FurnishingModel model) => model.IsHousingItem && dyeable.Contains(model.Plain);
+
+    public GameDye? DyeOf(int id) => dyesById.GetValueOrDefault(id);
+
+    private static GameDye[] DyesFor(IDataManager data)
+    {
+        var named = data.GetExcelSheet<Stain>()
+            .Where(stain => stain.RowId is > FurnishingDye.None and <= FurnishingDye.Most && !stain.Name.IsEmpty)
+            .OrderBy(stain => stain.Shade)
+            .ThenBy(stain => stain.SubOrder)
+            .ToArray();
+        var forHousing = named.Where(stain => stain.IsHousingApplicable).ToArray();
+
+        // Should the sheet's housing column ever read as empty, every dye is offered and the game refuses any it won't take.
+        return [.. (forHousing.Length > 0 ? forHousing : named).Select(stain => new GameDye((int)stain.RowId, stain.Name.ExtractText(), ColourOf(stain.Color)))];
+    }
+
+    private static Vector4 ColourOf(uint rgb) => new(((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f, 1f);
 
     public int AllowedCount => allowed.Length;
 
     public IReadOnlyList<CatalogueEntry> KeptOut => keptOut;
 
-    public bool Allows(FurnishingModel model) => allowedByModel.ContainsKey(model.Plain);
+    // Signs are drawn from the game's own fonts, so any may be shown.
+    public bool Allows(FurnishingModel model) => model.IsText || allowedByModel.ContainsKey(model.Plain);
+
+    public Func<string, string?> PictureName { get; set; } = _ => null;
+
+    public Func<string, string?> ModelName { get; set; } = _ => null;
+
+    // Changes whenever pictures' and models' names may have, so the outline is named again.
+    public Func<object?> NamesKnown { get; set; } = () => null;
 
     public string NameOf(FurnishingModel model) =>
         model.IsScenery ? SceneryCatalogue.PrettyName(model.ScenePath ?? "scenery.mdl")
-        : model.IsPoster ? "Poster"
-        : model.IsMade ? "Model"
+        : model.IsPoster ? model.Picture is { } picture && PictureName(picture) is { } pictureName ? $"Poster “{pictureName}”" : "Poster"
+        : model.Text is { } sign ? SignName(sign.Words)
+        : model.IsMade ? model.Shape is { } shape && ModelName(shape) is { } modelName ? modelName : "Model"
         : allowedByModel.TryGetValue(model.Plain, out var entry) ? entry.Name : model.SharedGroupPath;
+
+    private static string SignName(string words)
+    {
+        const int Shortest = 24;
+        var first = words.Split('\n')[0].Trim();
+        var more = first.Length > Shortest || words.Contains('\n');
+        return $"Text \u201c{(first.Length > Shortest ? first[..Shortest] : first)}{(more ? "\u2026" : string.Empty)}\u201d";
+    }
 
     public uint? IconOf(FurnishingModel model) =>
         allowedByModel.TryGetValue(model.Plain, out var entry) ? entry.IconId : null;

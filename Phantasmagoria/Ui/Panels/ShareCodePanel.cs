@@ -53,9 +53,7 @@ internal sealed class ShareCodePanel(Workbench bench, FurnishingCatalogue catalo
         ImGui.Spacing();
         if (ImGui.CollapsingHeader("Scenes from the workshop"))
         {
-            workshop.Draw("Open", (item, document) => Take(TableauWire.FromBytes(document) is { } scene
-                ? new ShareCodeReading(scene, null)
-                : new ShareCodeReading(null, $"{item.Name} couldn't be read. It might be from a newer version of the plugin.")));
+            workshop.Draw("Open", OpenFromTheWorkshop);
         }
 
         if (ImGui.CollapsingHeader("Share this scene in the workshop"))
@@ -92,7 +90,7 @@ internal sealed class ShareCodePanel(Workbench bench, FurnishingCatalogue catalo
     private void DrawImport()
     {
         Kit.Heading("Import into this scene");
-        if (Kit.IconTextButton(FontAwesomeIcon.Paste, "Paste share code", "Reads a share code from the clipboard. Nothing changes until you decide what to do with it."))
+        if (Kit.IconTextButton(FontAwesomeIcon.Paste, "Paste share code"))
         {
             Take(ShareCode.Read(ImGui.GetClipboardText()));
         }
@@ -124,7 +122,7 @@ internal sealed class ShareCodePanel(Workbench bench, FurnishingCatalogue catalo
         }
 
         ImGui.SameLine();
-        if (Kit.Button("Load", "Reads the chosen file. Nothing changes until you decide what to do with it.", chosenFile is null ? "Choose a saved code first." : null) && chosenFile is not null)
+        if (Kit.Button("Load", null, chosenFile is null ? "Choose a saved code first." : null) && chosenFile is not null)
         {
             if (files.Load(chosenFile) is { } text)
             {
@@ -163,6 +161,11 @@ internal sealed class ShareCodePanel(Workbench bench, FurnishingCatalogue catalo
         }
     }
 
+    // A scene from the workshop waits under Import, like a pasted code, until the host chooses what to do with it.
+    public void OpenFromTheWorkshop(WorkshopListing item, byte[] document) => Take(TableauWire.FromBytes(document) is { } scene
+        ? new ShareCodeReading(scene, null)
+        : new ShareCodeReading(null, $"Couldn't read {item.Name}. It may need a newer version."));
+
     private void Take(ShareCodeReading reading)
     {
         arrived = reading.Scene;
@@ -177,12 +180,12 @@ internal sealed class ShareCodePanel(Workbench bench, FurnishingCatalogue catalo
         outcome = keptOut == 0 ? null : $"Left out {Counted.Of(keptOut, "unplaceable furnishing")}.";
     }
 
-    // The reach belongs to the plot the code came from, so the stage keeps its own; either way it is one step to undo.
+    // Either way it is one step to undo.
     private void Bring(Scene scene, bool replacing)
     {
         var fresh = scene.WithFreshIds(Guid.NewGuid);
         var brought = replacing
-            ? bench.Apply(current => fresh with { Reach = current.Reach })
+            ? bench.Apply(_ => fresh)
             : bench.Apply(current => current.Joined(fresh));
         if (!brought)
         {

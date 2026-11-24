@@ -37,6 +37,7 @@ internal sealed class TimelinePanel(
     private const float ClosestGridLines = 14f;
     private const int LabelBytes = CueLimits.LongestLabel * 4;
     private const string LaneMenu = "lane-menu";
+    private static readonly double[] ShotIntervals = [0.25, 0.5, 1, 2, 4];
 
     private sealed record Sampled(CueTrack Track, CueValue? Base, int FromMs, int ToMs, int Samples, LaneCurve? Curve);
 
@@ -78,7 +79,7 @@ internal sealed class TimelinePanel(
             Kit.EmptyState(
                 FontAwesomeIcon.Film,
                 "No cue to show",
-                "A cue is a timed change that plays for everyone here at once. Make one with the plus button above, then add tracks for the lights, furnishings and sky it should change.");
+                "A cue is a timed change everyone sees at once. Add one with the plus button.");
             return;
         }
 
@@ -114,7 +115,8 @@ internal sealed class TimelinePanel(
         }
     }
 
-    private Cue? FocusedCue()
+    // The cue the timeline shows: the one in focus, or the first when none is.
+    public Cue? FocusedCue()
     {
         if (focus.Cue is not { } id || deck.Find(id) is not { } cue)
         {
@@ -193,7 +195,7 @@ internal sealed class TimelinePanel(
             deck.SetDuration(cue.Id, (int)Math.Clamp(MathF.Round(durationDraft * 1000f), 0f, CueLimits.LongestMs));
         }
 
-        Kit.Tip(deck.WhyNotEdit ?? "How long the cue runs. After that it keeps its last values. If you shorten it, keyframes past the end move back to the end.");
+        Kit.Tip(deck.WhyNotEdit ?? "Length. The cue then holds its last values.");
     }
 
     private void DrawTransport(Cue cue)
@@ -206,7 +208,7 @@ internal sealed class TimelinePanel(
                 deck.EndRehearsal();
             }
         }
-        else if (Kit.IconButton(FontAwesomeIcon.Play, "Preview from the start: the cue plays for you only, on top of whatever is playing", deck.WhyNotEdit))
+        else if (Kit.IconButton(FontAwesomeIcon.Play, "Preview from the start, only for you", deck.WhyNotEdit))
         {
             deck.Rehearse(cue.Id);
         }
@@ -219,7 +221,7 @@ internal sealed class TimelinePanel(
 
         ImGui.SameLine();
         var isPerformed = deck.Playing.Any(playing => playing.CueId == cue.Id);
-        if (Kit.IconButton(FontAwesomeIcon.Stop, "Stop this cue: the scene goes straight back to what was showing under it", deck.WhyNotFire ?? (isPerformed ? null : "This cue isn't playing.")))
+        if (Kit.IconButton(FontAwesomeIcon.Stop, "Stop: the scene snaps back", deck.WhyNotFire ?? (isPerformed ? null : "Not playing.")))
         {
             deck.Stop(cue.Id);
         }
@@ -237,7 +239,7 @@ internal sealed class TimelinePanel(
         var whyNoBeat = club.Tempo is null ? "No tempo. Set one in the Beat panel." : null;
         if (Kit.IconButton(
                 FontAwesomeIcon.Music,
-                onTheBeat ? "The ruler shows beats, counted from the start of the cue, with bars drawn stronger. Click to show seconds." : "The ruler shows seconds. Click to show beats.",
+                onTheBeat ? "Ruler in beats. Click for seconds." : "Ruler in seconds. Click for beats.",
                 whyNoBeat,
                 lit: onTheBeat && whyNoBeat is null))
         {
@@ -371,7 +373,7 @@ internal sealed class TimelinePanel(
         }
         else if (ImGui.IsItemHovered())
         {
-            Kit.Tip(deck.WhyNotEdit ?? "Drag to move through the cue. Only you see it, as a preview.");
+            Kit.Tip(deck.WhyNotEdit ?? "Drag to preview. Only you see it.");
         }
 
         var canvas = ImGui.GetWindowDrawList();
@@ -416,7 +418,7 @@ internal sealed class TimelinePanel(
         if (cue.Tracks.Count == 0)
         {
             ImGui.Spacing();
-            Kit.MutedWrapped("This cue changes nothing yet. Add a track for each thing it should change: a light's intensity or colour, a furnishing or group to show or hide, the house lights, or a sky or weather setting.");
+            Kit.MutedWrapped("No tracks yet. Add one for each thing the cue changes.");
             return;
         }
 
@@ -482,9 +484,9 @@ internal sealed class TimelinePanel(
         ImGui.SameLine(0f, 0f);
         ImGui.SetCursorPosY(ImGui.GetCursorPosY() + (rowHeight - ImGui.GetFrameHeight()) / 2f);
         var whyNotCapture = deck.WhyNotEdit
-            ?? (track.Keyframes.Count >= CueLimits.KeyframesInATrack ? $"A track holds at most {CueLimits.KeyframesInATrack} keyframes." : null)
-            ?? (deck.BaseValueOf(target) is null ? "The scene has no value of its own here to capture." : null);
-        if (Kit.IconButton(FontAwesomeIcon.Camera, "Capture: add a keyframe at the playhead with the value the scene itself has here", whyNotCapture, bare: true))
+            ?? (track.Keyframes.Count >= CueLimits.KeyframesInATrack ? $"At most {CueLimits.KeyframesInATrack} keyframes." : null)
+            ?? (deck.BaseValueOf(target) is null ? "Nothing in the scene to capture." : null);
+        if (Kit.IconButton(FontAwesomeIcon.Camera, "Capture the scene's value at the playhead", whyNotCapture, bare: true))
         {
             Capture(cue, target, playheadMs);
         }
@@ -630,10 +632,44 @@ internal sealed class TimelinePanel(
             }
         }
 
+        if (target.Kind == CueTargetKind.EffectFire)
+        {
+            DrawShots(cue, target);
+        }
+
         ImGui.Separator();
         if (ImGui.MenuItem("Move playhead here"))
         {
             MovePlayhead(cue, menuAt.AtMs, scrubbing: false);
+        }
+    }
+
+    // Fills a fire row with evenly spaced shots from the start of the cue, in place of the ones it has.
+    private void DrawShots(Cue cue, CueTarget target)
+    {
+        ImGui.Separator();
+        var beatMs = club.Tempo is { } tempo ? tempo.SecondsPerBeat * 1000d : (double?)null;
+        if (ImGui.MenuItem("Fire on every beat", string.Empty, false, deck.CanEdit && beatMs is not null) && beatMs is { } every)
+        {
+            deck.Put(cue.FiringEvery(target, every));
+        }
+
+        Kit.Tip(beatMs is null
+            ? "No tempo. Set one in the Beat panel."
+            : $"Replaces this row's shots, up to {CueLimits.KeyframesInATrack}.");
+
+        using var interval = ImRaii.Menu("Fire at even intervals", deck.CanEdit);
+        if (!interval)
+        {
+            return;
+        }
+
+        foreach (var seconds in ShotIntervals)
+        {
+            if (ImGui.MenuItem($"Every {seconds:0.##} s"))
+            {
+                deck.Put(cue.FiringEvery(target, seconds * 1000d));
+            }
         }
     }
 
@@ -707,8 +743,8 @@ internal sealed class TimelinePanel(
             return;
         }
 
-        Kit.MutedWrapped("Double-click a row to add a keyframe. Click a keyframe to select it. Drag it along its row to move it: it snaps to the lines unless you hold Alt. Right-click a row for more.");
-        Kit.MutedWrapped("Drag the ruler to move through the cue, for yourself only. Ctrl+wheel zooms. Shift+wheel or a middle-button drag scrolls.");
+        Kit.MutedWrapped("Double-click a row to add a keyframe. Drag to move it (Alt: no snap). Right-click for more.");
+        Kit.MutedWrapped("Drag the ruler to preview. Ctrl+wheel zooms. Shift+wheel or middle-drag scrolls.");
     }
 
     // Where the cue is, when it is being rehearsed or is running for everyone. Otherwise where the playhead was last put.
@@ -754,6 +790,7 @@ internal sealed class TimelinePanel(
 
     // A new keyframe takes the value the lane already has there, so adding one changes nothing until it is edited.
     // On a visibility lane it takes the other, and on a furnishing's the next state, since a keyframe that repeats the one before it would never do anything.
+    // On a fire lane every keyframe is a shot.
     private void AddKeyframe(Cue cue, CueTrack track, int atMs)
     {
         if (!deck.CanEdit || track.Keyframes.Count >= CueLimits.KeyframesInATrack)
@@ -765,6 +802,7 @@ internal sealed class TimelinePanel(
         var standing = TrackPreview.Of(bench.Scene, track, Real)?.At(atMs) ?? deck.BaseValueOf(target);
         var value = target.ValueKind switch
         {
+            _ when target.Kind == CueTargetKind.EffectFire => CueValue.Shown(true),
             CueValueKind.Shown => CueValue.Shown(!(standing?.IsShown ?? true)),
             CueValueKind.State => CueValue.InState(words.StatesOf(target.Item).After(standing?.AsState)),
             CueValueKind.Colour => standing ?? CueValue.Colour(Vector3.One),
