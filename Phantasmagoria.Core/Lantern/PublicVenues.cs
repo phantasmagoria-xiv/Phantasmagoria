@@ -73,5 +73,8 @@ public sealed class PublicVenueCache(Func<DateTimeOffset> now)
 
     public void AskedInVain() => askedAt = now();
 
+    // Asked again at the next chance, keeping the list held until the answer comes.
+    public void AskAgainSoon() => askedAt = null;
+
     public void Forget() => (List, askedAt) = (PublicVenueList.Empty, null);
 }

@@ -80,15 +80,33 @@ public sealed record ConsentBook(Grants Grants, ImmutableDictionary<Guid, Joinin
     [JsonIgnore]
     public FlashLimit FlashLimit => LimitsFlashing ? FlashLimit.Of(FlashesPerSecond) : FlashLimit.None;
 
+    // Whether to be asked about public open-world stages at all. Asked, unless the player chooses never to be.
+    public Joining PublicSites { get; init; } = Joining.Ask;
+
+    // Whether a marker stands at the middle of each Projection Anchor nearby.
+    public bool ShowsAnchorMarkers { get; init; } = true;
+
     public Joining JoiningOf(SharedStage stage) => stage.Access == VenueAccess.Public
-        ? Venues.TryGetValue(stage.VenueId, out var chosen) ? chosen : PublicVenues
+        ? stage.IsSite ? JoiningOfAPublicSite(stage)
+            : Venues.TryGetValue(stage.VenueId, out var chosen) ? chosen
+            : PublicVenues
         : JoiningOf(stage.TroupeId, stage.IsOwnedByThePlayer);
+
+    // A public open-world stage stands where anyone walks, so it is never joined without asking. The player may refuse it,
+    // every stage of its troupe, or every public stage.
+    private Joining JoiningOfAPublicSite(SharedStage stage) =>
+        Venues.GetValueOrDefault(stage.VenueId) == Joining.Never
+        || Troupes.GetValueOrDefault(stage.TroupeId) == Joining.Never
+        || PublicSites == Joining.Never
+            ? Joining.Never
+            : Joining.Ask;
 
     public ConsentBook With(Visit visit, Joining joining) => visit.Access == VenueAccess.Public
         ? this with { Venues = Venues.SetItem(visit.ChoiceKey, joining) }
         : With(visit.ChoiceKey, joining);
 
-    // A public venue asks once: having joined it, the player is not asked there again.
+    // A public venue asks once: having joined it, the player is not asked there again. A public open-world stage asks on
+    // every visit unless the player says otherwise, since it stands where anyone walks.
     public ConsentBook AfterJoining(Visit visit) =>
-        visit.Access == VenueAccess.Public && !Venues.ContainsKey(visit.ChoiceKey) ? With(visit, Joining.Always) : this;
+        visit.Access == VenueAccess.Public && !visit.IsSite && !Venues.ContainsKey(visit.ChoiceKey) ? With(visit, Joining.Always) : this;
 }

@@ -21,7 +21,9 @@ public sealed record Visit(
     string TroupeName,
     Attendance Attendance,
     bool IsOnThePremises = true,
-    VenueAccess Access = VenueAccess.Member)
+    VenueAccess Access = VenueAccess.Member,
+    bool IsSite = false,
+    bool HoldsAdult = false)
 {
     public bool IsJoined => Attendance == Attendance.Joined;
 
@@ -64,5 +66,5 @@ public sealed record Visit(
     }
 
     private static Visit Arriving(SharedStage stage, Attendance attendance, bool isOnThePremises) =>
-        new(stage.VenueId, stage.TroupeId, stage.VenueName, stage.TroupeName, attendance, isOnThePremises, stage.Access);
+        new(stage.VenueId, stage.TroupeId, stage.VenueName, stage.TroupeName, attendance, isOnThePremises, stage.Access, stage.IsSite, stage.HoldsAdult);
 }
