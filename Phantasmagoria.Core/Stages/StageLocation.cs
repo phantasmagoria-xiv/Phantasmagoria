@@ -7,6 +7,7 @@ public enum StageKind
     Ward,
     Yard,
     Interior,
+    Site,
 }
 
 public readonly record struct StageLocation(
