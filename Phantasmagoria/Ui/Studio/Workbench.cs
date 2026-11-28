@@ -141,6 +141,18 @@ internal sealed class Workbench(
 
     public PlotLand? Land => realiser.Land;
 
+    // The Projection Anchor of the open-world stage the player stands on.
+    public SiteAnchor? Site => realiser.Site;
+
+    // What this stage may hold: an open-world stage as much as its size allows, any other as much as a scene may.
+    public AnchorBudget StageBudget => Room.Budget;
+
+    // The same, in the words the Studio uses when the stage is full.
+    public StageRoom Room => StageRoom.Of(Site);
+
+    // How many items the stage leaves out of what is shown and shared, being off its land or outline.
+    public int LeftOffTheStage => realiser.LeftOffTheStage(Scene);
+
     public int SceneryLoading => realiser.SceneryLoading;
 
     public bool HasUnsavedChanges => realiser.HasUnsavedChanges;
@@ -240,7 +252,9 @@ internal sealed class Workbench(
     {
         if (realiser.Stage is null)
         {
-            return "You're not in a house. You can only build scenes inside a house or in its yard.";
+            return realiser.IsInTheOpenWorld
+                ? "You're not on a Projection Anchor. Stand inside one of your group's anchors, or set one down, to build here."
+                : "You're not in a house. You can only build scenes inside a house or in its yard.";
         }
 
         if (objects.LocalPlayer is null)
@@ -477,7 +491,7 @@ internal sealed class Workbench(
         }
     }
 
-    public string? WhyNoZone => WhyNoEditing(CapabilityId.EnvironmentOverride) ?? SceneBudget.WhyNoRoomForAZone(Scene);
+    public string? WhyNoZone => WhyNoEditing(CapabilityId.EnvironmentOverride) ?? Room.WhyNoRoomForAZone(Scene);
 
     public void AddZoneAtMyFeet()
     {
@@ -487,7 +501,7 @@ internal sealed class Workbench(
         }
     }
 
-    public void PlaceAZone() => StartPlacing(new Brush(ZoneBrush, "a zone", (ground, _) => AddZoneOn(ground), SceneBudget.WhyNoRoomForAZone) { Drafts = Drafted.Nothing });
+    public void PlaceAZone() => StartPlacing(new Brush(ZoneBrush, "a zone", (ground, _) => AddZoneOn(ground), scene => Room.WhyNoRoomForAZone(scene)) { Drafts = Drafted.Nothing });
 
     // A new zone is a sphere with nothing switched on, selected so the inspector shows what it can change.
     private void AddZoneOn(Vector3 ground)

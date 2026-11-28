@@ -103,7 +103,28 @@ internal sealed class ConsentGate(ConsentStore store)
 
     public void NeverJoin() => Decide(Joining.Never, Attendance.Declined);
 
-    public void AskAgain() => Decide(Joining.Ask, Attendance.Asked);
+    // A public open-world stage refused for its whole troupe is asked about again only once the troupe is no longer refused.
+    public void AskAgain()
+    {
+        if (Visit is { IsSite: true, Access: VenueAccess.Public } site && Book.Troupes.GetValueOrDefault(site.TroupeId) == Joining.Never)
+        {
+            Remember(Book.With(site.TroupeId, Joining.Ask));
+        }
+
+        Decide(Joining.Ask, Attendance.Asked);
+    }
+
+    // From a public open-world stage: none of this troupe's stages, wherever they stand, shows the player anything.
+    public void NeverJoinTheTroupe()
+    {
+        if (Visit is { } visit)
+        {
+            Remember(Book.With(visit.TroupeId, Joining.Never));
+            Attend(Attendance.Declined);
+        }
+    }
+
+    public void AtPublicSites(Joining joining) => Remember(Book with { PublicSites = joining == Joining.Never ? Joining.Never : Joining.Ask });
 
     public void AskEachVisit()
     {
@@ -114,6 +135,8 @@ internal sealed class ConsentGate(ConsentStore store)
     }
 
     public void AtPublicVenues(Joining joining) => Remember(Book with { PublicVenues = joining });
+
+    public void ShowAnchorMarkers(bool shown) => Remember(Book with { ShowsAnchorMarkers = shown });
 
     public void ShowInServerInfoBar(bool shown) => Remember(Book with { InServerInfoBar = shown });
 

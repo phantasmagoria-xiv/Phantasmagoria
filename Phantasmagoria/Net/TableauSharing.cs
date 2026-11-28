@@ -70,6 +70,9 @@ internal sealed class TableauSharing : IDisposable
 
     public Func<bool> PreloadTheWard { get; set; } = () => true;
 
+    // The Projection Anchors around the player, as Lantern described them.
+    public Func<IReadOnlyList<AnchorSighting>> SitesHere { get; set; } = () => [];
+
     // How the last snapshot arrived, for the Diagnostics page.
     public string LastArrival { get; private set; } = "Nothing yet";
 
@@ -136,8 +139,15 @@ internal sealed class TableauSharing : IDisposable
             return;
         }
 
-        var scene = realiser.Land is { } land ? land.KeptTo(realiser.Editor.Current) : realiser.Editor.Current;
-        var leftOut = realiser.Land is { } yard ? yard.OffTheLand(realiser.Editor.Current).Count() : 0;
+        var scene = realiser.KeptToTheStage(realiser.Editor.Current);
+        var leftOut = realiser.LeftOffTheStage(realiser.Editor.Current);
+        if (realiser.Site?.WhyOverBudget(scene) is { } overBudget)
+        {
+            Notice = $"Not published: {overBudget}";
+            return;
+        }
+
+        var outside = realiser.Site is null ? "outside the plot" : "outside the anchor's outline or too near a place it keeps clear of";
         var basedOn = latestOnLantern;
         (IsBusy, publishing) = (true, scene);
         link.Do(async (lantern, cancellation) =>
@@ -149,7 +159,7 @@ internal sealed class TableauSharing : IDisposable
                 {
                     Remember(stage, revision, scene);
                     Notice = leftOut > 0
-                        ? $"Published as revision {revision}. Left out {leftOut} {(leftOut == 1 ? "thing" : "things")} outside the plot."
+                        ? $"Published as revision {revision}. Left out {leftOut} {(leftOut == 1 ? "thing" : "things")} {outside}."
                         : $"Published as revision {revision}.";
                 }));
             }
@@ -178,7 +188,7 @@ internal sealed class TableauSharing : IDisposable
             arrival();
         }
 
-        var venueHere = SharedStage.Of(realiser.Stage, link.Here, link.Me);
+        var venueHere = SharedStage.Of(realiser.Stage, link.Here, link.Me, SitesHere());
         consent.Notice(venueHere, realiser.IsOnThePremises);
         VenueHere = venueHere;
         var standingOn = consent.IsJoined ? venueHere : null;
@@ -681,7 +691,7 @@ internal sealed class TableauSharing : IDisposable
             return;
         }
 
-        var current = realiser.Land is { } land ? land.KeptTo(realiser.Editor.Current) : realiser.Editor.Current;
+        var current = realiser.KeptToTheStage(realiser.Editor.Current);
         var ops = SceneOps.Between(room, current);
         var part = SceneOps.FirstLiveEdit(ops);
         if (part.Count > 0)

@@ -36,13 +36,14 @@ internal sealed class BudgetGauges(Workbench bench)
             return [];
         }
 
-        var scene = bench.Scene;
+        // An open-world stage holds as much as its anchor's size allows.
+        var (scene, budget) = (bench.Scene, bench.StageBudget);
         return
         [
-            new(Budgets[0].Noun, Budgets[0].Icon, new BudgetGauge(scene.Furnishings.Count, SceneBudget.Furnishings)),
-            new(Budgets[1].Noun, Budgets[1].Icon, new BudgetGauge(scene.Lights.Count, SceneBudget.Lights)),
-            new(Budgets[2].Noun, Budgets[2].Icon, new BudgetGauge(scene.Effects.Count, SceneBudget.Effects)),
-            new(Budgets[3].Noun, Budgets[3].Icon, new BudgetGauge(scene.Zones.Count, SceneBudget.Zones)),
+            new(Budgets[0].Noun, Budgets[0].Icon, new BudgetGauge(scene.Furnishings.Count, budget.Furnishings)),
+            new(Budgets[1].Noun, Budgets[1].Icon, new BudgetGauge(scene.Lights.Count, budget.Lights)),
+            new(Budgets[2].Noun, Budgets[2].Icon, new BudgetGauge(scene.Effects.Count, budget.Effects)),
+            new(Budgets[3].Noun, Budgets[3].Icon, new BudgetGauge(scene.Zones.Count, budget.Zones)),
         ];
     }
 

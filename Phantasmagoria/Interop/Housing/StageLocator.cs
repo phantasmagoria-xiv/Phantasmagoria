@@ -16,6 +16,15 @@ internal sealed unsafe class StageLocator(IClientState clientState, IPlayerState
 
     public StageLocation Locate() => StageClassifier.Classify(Read());
 
+    // Which copy of a crowded area the player is in. 0 where the area has only one.
+    public int Instance => clientState.IsLoggedIn ? (int)clientState.Instance : 0;
+
+    // What the game means the territory for: a town, the open fields, a duty, an inn room and so on.
+    public uint? IntendedUse =>
+        clientState.IsLoggedIn && data.GetExcelSheet<TerritoryType>().GetRowOrDefault(clientState.TerritoryType) is { } zone
+            ? zone.TerritoryIntendedUse.RowId
+            : null;
+
     private HousingReading Read()
     {
         var housing = HousingManager.Instance();
