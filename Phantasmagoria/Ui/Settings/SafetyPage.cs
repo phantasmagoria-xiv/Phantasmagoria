@@ -1,5 +1,6 @@
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
+using Phantasmagoria.Core.Consent;
 using Phantasmagoria.Core.Safety;
 using Phantasmagoria.Net;
 using Phantasmagoria.Safety;
@@ -69,5 +70,22 @@ internal sealed class SafetyPage(LiveStateController liveState, PanicLatch panic
 
         Kit.Tip("Shows \"Watching: venue\" by the clock; click it for the Playbill.");
         Kit.MutedWrapped("Saved on this computer. For one venue, use the Playbill there.");
+
+        ImGui.Spacing();
+        Kit.Heading("Open world");
+        var asks = consent.Book.PublicSites != Joining.Never;
+        if (ImGui.Checkbox("Ask me about public Projection Anchors", ref asks))
+        {
+            consent.AtPublicSites(asks ? Joining.Ask : Joining.Never);
+        }
+
+        Kit.Tip("Off: public stages never ask or show. Your groups' stages still do.");
+        var markers = consent.Book.ShowsAnchorMarkers;
+        if (ImGui.Checkbox("Show Projection Anchor markers", ref markers))
+        {
+            consent.ShowAnchorMarkers(markers);
+        }
+
+        Kit.Tip("A silent lost soul over each nearby anchor. Needs Penumbra.");
     }
 }
