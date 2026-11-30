@@ -23,7 +23,7 @@ internal sealed class ZonesPanel(Workbench bench) : IStudioPanel, IPlaceableSour
     public void Draw()
     {
         var zones = bench.Scene.Zones;
-        Kit.MutedWrapped($"A zone is an area of the stage with its own fog, sky, light or weather. It fades in as each guest walks into it. {zones.Count} of {SceneBudget.Zones} used.");
+        Kit.MutedWrapped($"An area with its own fog, sky, light or weather. {zones.Count} of {bench.Room.Zones} used.");
         var whyNot = bench.WhyNoZone;
         if (Kit.IconTextButton(FontAwesomeIcon.StreetView, "Add at my feet", null, whyNot))
         {

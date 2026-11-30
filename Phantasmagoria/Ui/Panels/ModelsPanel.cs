@@ -49,7 +49,7 @@ internal sealed class ModelsPanel : IStudioPanel, IPlaceableSource
         this.whyNoModels = whyNoModels;
         this.uploader = uploader;
         this.picturesChanged = picturesChanged;
-        placer = new Placer(bench, this, "models", 9, 0.5f, 10f, 2f, whyNoRoom: scene => SceneBudget.WhyNoRoomFor(scene, furnishings: placer!.Count));
+        placer = new Placer(bench, this, "models", 9, 0.5f, 10f, 2f, whyNoRoom: scene => bench.Room.WhyNoRoomFor(scene, furnishings: placer!.Count));
     }
 
     public string Title => "Models";
@@ -233,7 +233,7 @@ internal sealed class ModelsPanel : IStudioPanel, IPlaceableSource
             return;
         }
 
-        bench.StartPlacing(new Brush(this, model.Name, AddAround, scene => SceneBudget.WhyNoRoomFor(scene, furnishings: 1)));
+        bench.StartPlacing(new Brush(this, model.Name, AddAround, scene => bench.Room.WhyNoRoomFor(scene, furnishings: 1)));
     }
 
     private void AddAround(Vector3 ground, float headingDegrees)
@@ -259,7 +259,7 @@ internal sealed class ModelsPanel : IStudioPanel, IPlaceableSource
         }
         else
         {
-            bench.Say(SceneBudget.NoRoomForFurnishings, isBad: true);
+            bench.Say(bench.Room.NoRoomForFurnishings, isBad: true);
         }
     }
 }

@@ -53,7 +53,7 @@ internal sealed class SignEditor(Workbench bench)
             }
         }
 
-        if (withALight && Kit.Button("Add a matching light", "Adds a point light in front of the sign, in the letters' colour, so it lights up what's around it.", SceneBudget.WhyNoRoomFor(bench.Scene, lights: 1)))
+        if (withALight && Kit.Button("Add a matching light", "A point light in front, in the letters' colour.", bench.Room.WhyNoRoomFor(bench.Scene, lights: 1)))
         {
             AddLight(item, current);
         }

@@ -255,7 +255,7 @@ internal sealed class PicturesPanel : IStudioPanel, IPlaceableSource
         bench.StartPlacing(new Brush(this, picture.Name, AddAround, WhyNoRoom));
     }
 
-    private string? WhyNoRoom(Scene scene) => use == PictureUse.Poster ? SceneBudget.WhyNoRoomFor(scene, furnishings: 1) : SceneBudget.WhyNoRoomFor(scene, lights: 1);
+    private string? WhyNoRoom(Scene scene) => use == PictureUse.Poster ? bench.Room.WhyNoRoomFor(scene, furnishings: 1) : bench.Room.WhyNoRoomFor(scene, lights: 1);
 
     private void AddAround(Vector3 ground, float headingDegrees)
     {
@@ -269,14 +269,14 @@ internal sealed class PicturesPanel : IStudioPanel, IPlaceableSource
             var aspect = chosen.Height / (float)Math.Max(1, chosen.Width);
             var standing = new Placement(ground, new Orientation(headingDegrees, 0f, 0f).ToQuaternion(), new Vector3(size, size * aspect, 1f));
             var poster = new SceneFurnishing(Guid.NewGuid(), FurnishingModel.Poster(chosen.Digest), standing) { Name = chosen.Name };
-            Added(bench.Apply(scene => scene with { Furnishings = scene.Furnishings.Add(poster) }), poster.Id, $"a scene holds at most {SceneBudget.Furnishings} furnishings, counting text, pictures, models and scenery");
+            Added(bench.Apply(scene => scene with { Furnishings = scene.Furnishings.Add(poster) }), poster.Id, $"{bench.Room.Holder} holds at most {bench.Room.Furnishings} furnishings, pictures and models included");
             return;
         }
 
         var height = size / 2f / MathF.Tan(ProjectorCone * MathF.PI / 360f);
         var look = new LightLook(Vector3.One, Intensity: 30f, Range: height * 1.6f, FalloffFactor: 1f, ConeAngleDegrees: ProjectorCone);
         var light = new SceneLight(Guid.NewGuid(), LightShape.Spot, look, ground + new Vector3(0f, height, 0f)) { Picture = chosen.Digest, Name = chosen.Name };
-        Added(bench.Apply(scene => scene with { Lights = scene.Lights.Add(light) }), light.Id, $"a scene holds at most {SceneBudget.Lights} lights");
+        Added(bench.Apply(scene => scene with { Lights = scene.Lights.Add(light) }), light.Id, $"{bench.Room.Holder} holds at most {bench.Room.Lights} lights");
     }
 
     private void Added(bool applied, Guid id, string limit)
