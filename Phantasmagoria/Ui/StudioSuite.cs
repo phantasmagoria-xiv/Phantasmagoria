@@ -53,6 +53,7 @@ internal sealed class StudioSuite
     private readonly PlacementTool placement;
     private readonly GizmoOverlay gizmo;
     private readonly SelectionMarkers markers;
+    private readonly AnchorOutline outlines;
     private readonly WorldPicker picker;
     private readonly ActionWheel wheel;
     private readonly LayoutPrompt layoutPrompt;
@@ -109,7 +110,8 @@ internal sealed class StudioSuite
         SignPanels signs,
         CacheFolder cache,
         VenueCache venues,
-        WorkshopCache workshop)
+        WorkshopCache workshop,
+        ProjectionAnchors anchors)
     {
         this.log = log;
         this.ui = ui;
@@ -149,6 +151,8 @@ internal sealed class StudioSuite
             CentreOn = () => Shells?.Centre,
         };
         PanelHost? host = null;
+        var anchorEditor = new AnchorEditor(bench, anchors, lantern, liveState);
+        anchors.BeingWorkedOn = () => anchorEditor.WorkingOn;
 
         // What can be placed goes on the library's shelves, each in its group: a new asset panel is one more line there.
         var furnishingBrowser = new FurnishingBrowser(bench, furnishingCatalogue, icons);
@@ -228,6 +232,7 @@ internal sealed class StudioSuite
                 new ArrayEditor(bench, gameGui),
                 new EnvironmentEditor(bench, board, skies, weathers, timeAndWeather, borrowed, weatherIcons, looks),
                 new YardLandEditor(bench, liveState),
+                anchorEditor,
                 cardEditors.States,
                 cardEditors.Zones,
                 cardEditors.Lights,
@@ -267,7 +272,7 @@ internal sealed class StudioSuite
             new KeysPage(layouts, cueHotkeys, cueDeck, new RememberedIconList(MacroIconKeeper, icons)),
             new StoragePage(cache, venues, sharing, realiser),
             new DiagnosticsPage(capabilities, liveState, realiser, objects, furnishingCatalogue, furnishings, lights, effects, transitions) { HasPenumbra = () => whyNoPosters() is null });
-        Playbill = new PlaybillWindow(consent, realiser, lantern, Setup, log, () => Settings.Bring()) { HasPenumbra = () => whyNoPosters() is null };
+        Playbill = new PlaybillWindow(consent, realiser, lantern, Setup, log, () => Settings.Bring(), anchors) { HasPenumbra = () => whyNoPosters() is null };
 
         host = new PanelHost(panels, bench, layouts, log);
         library.Host = host;
@@ -291,7 +296,7 @@ internal sealed class StudioSuite
         var sceneMenu = new SceneMenu(bench, sharingControls, shelf, snapshots);
         var standing = new StandingLine(bench, sharing, liveState);
         var budgets = new BudgetGauges(bench);
-        var notices = new StageNotices(bench, openSettings, openPlaybill);
+        var notices = new StageNotices(bench, openSettings, openPlaybill, anchorEditor);
         banner = new PlacingBanner(bench);
         Studio = new StudioWindow(
             bench,
@@ -323,6 +328,7 @@ internal sealed class StudioSuite
         Shells = new StudioShells(bench, host, Studio, world, log);
 
         markers = new SelectionMarkers(bench, gameGui);
+        outlines = new AnchorOutline(bench, anchors, anchorEditor, gameGui);
         layoutPrompt = new LayoutPrompt(
             bench,
             () => cueDeck.Playing.Count > 0,
@@ -448,6 +454,7 @@ internal sealed class StudioSuite
                 }
 
                 banner.Draw();
+                outlines.Draw();
                 placement.Draw(bench.Layouts.Layout.Snapping.TurnDegrees);
                 if (showsTheSelection)
                 {

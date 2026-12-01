@@ -52,6 +52,8 @@ public sealed class Plugin : IDalamudPlugin
     private readonly SceneRealiser realiser;
     private readonly PlacementTool placement;
     private readonly LanternLink lantern;
+    private readonly ProjectionAnchors anchors;
+    private readonly AnchorMarkers markers;
     private static readonly TimeSpan EstateReadingInterval = TimeSpan.FromSeconds(30);
     private readonly IPlayerState playerState;
     private readonly IObjectTable objects;
@@ -158,8 +160,9 @@ public sealed class Plugin : IDalamudPlugin
         };
         var lights = new LightStage(new LightFunctions(scanner, capabilities), gobos, capabilities, transitions, log);
         effectDetacher = new CharacterEffectDetacher(scanner, interop, capabilities, log);
-        var effects = new EffectStage(scanner, capabilities, transitions, data, effectDetacher, new EffectRecolours(cache.PathOf(AssetFolderName), data, penumbra, log), log);
+        var effects = new EffectStage(scanner, capabilities, transitions, data, effectDetacher, new EffectRecolours(cache.PathOf(AssetFolderName), data, penumbra, log), new QuietEffects(cache.PathOf(AssetFolderName), data, penumbra, log), log);
 
+        var locator = new StageLocator(clientState, playerState, data);
         liveState = new LiveStateController(
             framework,
             clientState,
@@ -168,8 +171,9 @@ public sealed class Plugin : IDalamudPlugin
             crashMarker,
             director,
             [furnishings, scenery, posters, models, lights, effects],
-            new StageLocator(clientState, playerState, data),
+            locator,
             objects);
+        anchors = new ProjectionAnchors(lantern, locator, new ExclusionReader(data, log), objects);
         weatherEffects = new WeatherEffectsStage(scanner, framework, objects, director, capabilities, log);
         environmentHook = new EnvironmentStateHook(scanner, interop, capabilities, director, weatherEffects, log);
         timeAndWeatherHooks = new TimeAndWeatherHooks(scanner, interop, capabilities, director, log);
@@ -192,10 +196,14 @@ public sealed class Plugin : IDalamudPlugin
             lights,
             effects);
 
+        realiser.SiteHere = () => anchors.Here;
+        realiser.KeptClearOf = () => anchors.KeptClearHere;
         placement = new PlacementTool(gameGui);
 
         liveLink = new LiveLink(lantern, log);
         var consent = new ConsentGate(new ConsentStore(Path.Combine(pluginInterface.ConfigDirectory.FullName, ConsentFileName), log));
+        markers = new AnchorMarkers(anchors, consent, penumbra);
+        realiser.Markers = () => markers.Shown;
         workshop = new WorkshopCache(lantern, () => sharing?.VenueHere is { Access: VenueAccess.Member, TroupeId: var troupe } && troupe != Guid.Empty ? troupe : null);
         pictures.Workshop = groupModels.Workshop = workshop;
         consent.AdultChosen += lantern.ShowAdult;
@@ -211,6 +219,7 @@ public sealed class Plugin : IDalamudPlugin
             consent,
             venues);
         sharing.PreloadTheWard = () => cache.Choices.PreloadTheWard;
+        sharing.SitesHere = () => anchors.Lantern.Sites;
         reporter = new ClientReporter(framework, lantern, sharing, consent, realiser, capabilities);
         groupChoices = new GroupChoiceSync(framework, lantern, consent);
         cueDeck = new CueDeck(realiser, sharing, director) { RestingStateOf = model => furnishingCatalogue.StatesOf(model).Resting };
@@ -268,7 +277,8 @@ public sealed class Plugin : IDalamudPlugin
             signs,
             cache,
             venues,
-            workshop);
+            workshop,
+            anchors);
         framework.Update += TellLanternWhereWeAre;
         playbillEntry = new PlaybillEntry(dtrBar, framework, consent, suite.Playbill.Toggle);
         command = new PhantasmCommand(
@@ -368,6 +378,8 @@ public sealed class Plugin : IDalamudPlugin
     {
         using var timed = FrameClock.Measure("Lantern");
         lantern.Notice(liveState.Location, playerState.ContentId, LocalAccount.Of(objects));
+        anchors.Follow(liveState.Location);
+        markers.Follow();
         lantern.KeepAnnouncementsCurrent(announcement => chat.Print(AnnouncementBanner.ChatLine(announcement)));
         VouchForTheHousesOfThisCharacter();
         suite.Setup.OfferOnFirstRun();
