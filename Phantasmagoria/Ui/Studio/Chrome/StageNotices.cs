@@ -3,13 +3,15 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Phantasmagoria.Core.Lantern;
 using Phantasmagoria.Core.Studio;
+using Phantasmagoria.Ui.Panels.Inspector;
 using Phantasmagoria.Ui.Theme;
 using Phantasmagoria.Ui.Widgets;
 
 namespace Phantasmagoria.Ui.Studio.Chrome;
 
 // What stands where the panels would when there is no stage to work on: not in a house, or a venue's stage closed to the player.
-internal sealed class StageNotices(Workbench bench, Action openSettings, Action openPlaybill)
+// In the open world, where a Projection Anchor can be set down, the way to set one down stands there instead.
+internal sealed class StageNotices(Workbench bench, Action openSettings, Action openPlaybill, AnchorEditor anchors)
 {
     private const string NotInAHouse = "Scenes are built inside a house or its yard. Go in and the Studio opens it.";
 
@@ -17,6 +19,15 @@ internal sealed class StageNotices(Workbench bench, Action openSettings, Action 
     // in a piece of World-first it is as small as its words.
     public bool Draw(bool inAPiece = false)
     {
+        if (bench.Stage is null && anchors.Applies)
+        {
+            Kit.Icon(FontAwesomeIcon.MapMarkerAlt, Palette.Accent);
+            ImGui.SameLine();
+            ImGui.TextUnformatted("Not on a Projection Anchor");
+            anchors.DrawSetDown();
+            return true;
+        }
+
         if (bench.Stage is null)
         {
             if (inAPiece)

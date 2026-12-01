@@ -205,7 +205,7 @@ internal sealed class LightBrowser : IStudioPanel, IPlaceableSource
         animation = LightControls.Animation(animation);
     }
 
-    private static string? WhyNoRoom(Scene scene) => SceneBudget.WhyNoRoomFor(scene, lights: 1);
+    private string? WhyNoRoom(Scene scene) => bench.Room.WhyNoRoomFor(scene, lights: 1);
 
     private void AddAround(Vector3 ground, float headingDegrees)
     {
@@ -219,7 +219,7 @@ internal sealed class LightBrowser : IStudioPanel, IPlaceableSource
         }
         else
         {
-            bench.Say($"Not added: a scene holds at most {SceneBudget.Lights} lights.", isBad: true);
+            bench.Say(bench.Room.NoRoomFor("lights"), isBad: true);
         }
     }
 }

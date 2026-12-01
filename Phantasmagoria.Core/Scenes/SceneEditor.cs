@@ -36,6 +36,9 @@ public sealed class SceneEditor
     // How many locked items the last edit would have changed, had they not been locked.
     public int LockedLeftAlone { get; private set; }
 
+    // The stage's own limits on an edit, past the budget every scene keeps: an open-world stage holds as much as its size allows.
+    public Func<Scene, Scene, bool> StageAdmits { get; set; } = (_, _) => true;
+
     public bool Apply(Func<Scene, Scene> change, string? gesture = null)
     {
         (var changed, LockedLeftAlone) = Current.KeepingLocked(change(Current), Locked());
@@ -44,7 +47,7 @@ public sealed class SceneEditor
             return true;
         }
 
-        if (!SceneBudget.Admits(changed))
+        if (!SceneBudget.Admits(changed) || !StageAdmits(Current, changed))
         {
             return false;
         }

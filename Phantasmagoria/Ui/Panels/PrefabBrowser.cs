@@ -123,7 +123,7 @@ internal sealed class PrefabBrowser(Workbench bench, FurnishingCatalogue catalog
         this,
         prefab.Name,
         (spot, headingDegrees) => Stamp(prefab, spot, headingDegrees),
-        scene => SceneBudget.WhyNoRoomFor(scene, prefab.Furnishings.Count, prefab.Lights.Count, prefab.Effects.Count)) { Drafts = Drafted.Lift };
+        scene => bench.Room.WhyNoRoomFor(scene, prefab.Furnishings.Count, prefab.Lights.Count, prefab.Effects.Count)) { Drafts = Drafted.Lift };
 
     private void DrawSaving()
     {

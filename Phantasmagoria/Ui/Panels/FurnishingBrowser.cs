@@ -211,7 +211,7 @@ internal sealed class FurnishingBrowser : IStudioPanel, IPlaceableSource
         Kit.Muted(chosen.Model.Kind == FurnishingKind.Outdoor ? $"Outdoor {chosen.Model.ModelKey}" : $"Indoor {chosen.Model.ModelKey}");
     }
 
-    private static string? WhyNoRoom(Scene scene) => SceneBudget.WhyNoRoomFor(scene, furnishings: 1);
+    private string? WhyNoRoom(Scene scene) => bench.Room.WhyNoRoomFor(scene, furnishings: 1);
 
     private void AddAround(Vector3 centre, float headingDegrees)
     {
@@ -230,7 +230,7 @@ internal sealed class FurnishingBrowser : IStudioPanel, IPlaceableSource
         }
         else
         {
-            bench.Say(SceneBudget.NoRoomForFurnishings, isBad: true);
+            bench.Say(bench.Room.NoRoomForFurnishings, isBad: true);
         }
     }
 }

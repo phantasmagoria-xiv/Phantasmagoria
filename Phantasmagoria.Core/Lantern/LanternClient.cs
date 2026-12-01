@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Phantasmagoria.Core.Consent;
+using Phantasmagoria.Core.Stages;
 
 namespace Phantasmagoria.Core.Lantern;
 
@@ -162,10 +163,60 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now, Htt
     public Task<IReadOnlyList<VenueSighting>> LookUpAsync(string hash, CancellationToken cancellation) =>
         SendAsync<IReadOnlyList<VenueSighting>>(HttpMethod.Post, "venues/lookup", new { hash }, Speaking.AsTheCharacter, cancellation);
 
+    public Task<GroupAnchors> ListAnchorsAsync(Guid troupeId, CancellationToken cancellation) =>
+        SendAsync<GroupAnchors>(HttpMethod.Get, $"troupes/{troupeId}/anchors", null, Speaking.AsTheCharacter, cancellation);
+
+    public Task<AnchorView> SetDownAnchorAsync(Guid troupeId, string name, AnchorGround ground, AnchorFootprint footprint, string visibility, CancellationToken cancellation) =>
+        SendAsync<AnchorView>(
+            HttpMethod.Post,
+            $"troupes/{troupeId}/anchors",
+            new
+            {
+                name,
+                worldId = ground.WorldId,
+                territoryType = ground.TerritoryType,
+                territoryUse = ground.TerritoryUse,
+                instance = ground.Instance,
+                anchor = ground.Anchor,
+                shape = AnchorView.NameOf(footprint.Shape),
+                size = AnchorView.NameOf(footprint.Size),
+                rotation = footprint.Rotation,
+                visibility,
+            },
+            Speaking.AsTheCharacter,
+            cancellation);
+
+    public Task<AnchorView> MoveAnchorAsync(Guid anchorId, AnchorGround ground, CancellationToken cancellation) =>
+        SendAsync<AnchorView>(HttpMethod.Put, $"anchors/{anchorId}/place", ground, Speaking.AsTheCharacter, cancellation);
+
+    public Task<AnchorView> TurnAnchorAsync(Guid anchorId, int rotation, CancellationToken cancellation) =>
+        SendAsync<AnchorView>(HttpMethod.Put, $"anchors/{anchorId}/turn", new { rotation }, Speaking.AsTheCharacter, cancellation);
+
+    public Task<AnchorView> ReshapeAnchorAsync(Guid anchorId, AnchorShape shape, AnchorSize size, CancellationToken cancellation) =>
+        SendAsync<AnchorView>(HttpMethod.Put, $"anchors/{anchorId}/footprint", new { shape = AnchorView.NameOf(shape), size = AnchorView.NameOf(size) }, Speaking.AsTheCharacter, cancellation);
+
+    public Task<AnchorView> ShowAnchorToAsync(Guid anchorId, string visibility, CancellationToken cancellation) =>
+        SendAsync<AnchorView>(HttpMethod.Put, $"anchors/{anchorId}/visibility", new { visibility }, Speaking.AsTheCharacter, cancellation);
+
+    public Task<AnchorView> RenewAnchorAsync(Guid anchorId, CancellationToken cancellation) =>
+        SendAsync<AnchorView>(HttpMethod.Post, $"anchors/{anchorId}/renew", null, Speaking.AsTheCharacter, cancellation);
+
+    public Task RemoveAnchorAsync(Guid anchorId, CancellationToken cancellation) => RemoveAsync($"anchors/{anchorId}", cancellation);
+
+    public Task<IReadOnlyList<AnchorSighting>> LookUpAnchorsAsync(string hash, CancellationToken cancellation) =>
+        SendAsync<IReadOnlyList<AnchorSighting>>(HttpMethod.Post, "anchors/lookup", new { hash }, Speaking.AsTheCharacter, cancellation);
+
+    // The cells that hold an anchor this player may see, as fingerprints like the public venue list's. Null when the list held is current.
+    public Task<PublicVenueList?> FetchAnchorCellsAsync(string? heldVersion, CancellationToken cancellation) =>
+        FetchFingerprintsAsync("anchors/cells", "anchor cells", heldVersion, cancellation);
+
     // Null when the list already held, named by its version, is still the current one.
-    public async Task<PublicVenueList?> FetchPublicVenuesAsync(string? heldVersion, CancellationToken cancellation)
+    public Task<PublicVenueList?> FetchPublicVenuesAsync(string? heldVersion, CancellationToken cancellation) =>
+        FetchFingerprintsAsync("venues/public", "public venues", heldVersion, cancellation);
+
+    private async Task<PublicVenueList?> FetchFingerprintsAsync(string path, string what, string? heldVersion, CancellationToken cancellation)
     {
-        using var response = await SendWithACurrentTokenAsync(HttpMethod.Get, "venues/public", () => null, Speaking.AsTheCharacter, cancellation, heldVersion);
+        using var response = await SendWithACurrentTokenAsync(HttpMethod.Get, path, () => null, Speaking.AsTheCharacter, cancellation, heldVersion);
         switch (response.StatusCode)
         {
             case HttpStatusCode.Unauthorized:
@@ -177,7 +228,7 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now, Htt
         await ThrowIfRefusedAsync(response, cancellation);
         var version = response.Headers.TryGetValues("ETag", out var versions) ? versions.FirstOrDefault() : null;
         return PublicVenueList.Parse(await response.Content.ReadAsStringAsync(cancellation), version)
-            ?? throw new LanternException("Lantern sent a list of public venues that couldn't be read.");
+            ?? throw new LanternException($"Lantern sent a list of {what} that couldn't be read.");
     }
 
     public async Task<byte[]> FetchPictureAsync(Guid venueId, string digest, CancellationToken cancellation)

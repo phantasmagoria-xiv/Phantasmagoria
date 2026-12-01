@@ -143,7 +143,7 @@ internal sealed class EffectBrowser : IStudioPanel, IPlaceableSource
         _ => FontAwesomeIcon.Magic,
     };
 
-    private static string? WhyNoRoom(Scene scene) => SceneBudget.WhyNoRoomFor(scene, effects: 1);
+    private string? WhyNoRoom(Scene scene) => bench.Room.WhyNoRoomFor(scene, effects: 1);
 
     private string ViewName(int view) => view switch
     {
@@ -400,7 +400,7 @@ internal sealed class EffectBrowser : IStudioPanel, IPlaceableSource
         }
         else
         {
-            bench.Say($"Not added: a scene holds at most {SceneBudget.Effects} effects.", isBad: true);
+            bench.Say(bench.Room.NoRoomFor("effects"), isBad: true);
         }
     }
 }
