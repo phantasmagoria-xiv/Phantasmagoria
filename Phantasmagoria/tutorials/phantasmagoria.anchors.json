@@ -1,0 +1,116 @@
+{
+  "id": "phantasmagoria.anchors",
+  "title": "Projection Anchors",
+  "plugin": "Phantasmagoria",
+  "order": 13,
+  "description": "Make a stage outside a house: set an anchor down, choose who sees it, and change it later.",
+  "steps": [
+    {
+      "title": "What an anchor is",
+      "body": "A Projection Anchor is a stage outside a house: in a town, the open fields or on a housing street. It can be yours or a group's, and private or public."
+    },
+    {
+      "title": "Open the Studio",
+      "body": "Type /phantasm studio in chat, or press Open the Studio in Settings. Stand where the anchor should go.",
+      "target": {
+        "kind": "mark",
+        "mark": "Build"
+      },
+      "ifMissing": "The Studio isn't open. Stand where the anchor should go and type /phantasm studio in chat.",
+      "advance": {
+        "on": "found"
+      }
+    },
+    {
+      "title": "Set one down",
+      "body": "Press Set down a Projection Anchor. Its outline shows around you while you choose.",
+      "target": {
+        "kind": "mark",
+        "mark": "Set down a Projection Anchor"
+      },
+      "ifMissing": "This shows in a town, the open fields or on a housing street, when you're not on an anchor. On your yard's street, use the switch beside the stage's name to let go of the yard first.",
+      "advance": {
+        "on": "click"
+      }
+    },
+    {
+      "title": "Whose it is",
+      "body": "Personal: you and your pairs build on it. Group: its owners and projectionists. Then name it and pick a shape and a size.",
+      "target": {
+        "kind": "window",
+        "window": "##phantasmagoria-stage-notice",
+        "or": {
+          "kind": "window",
+          "window": "###phantasmagoria-studio",
+          "child": "body"
+        }
+      },
+      "ifMissing": "Press Set down a Projection Anchor first."
+    },
+    {
+      "title": "Private or public",
+      "body": "Private shows it only to you and your pairs, or to the group. Public lists it for everyone nearby at once. Guests are asked before they see it.",
+      "target": {
+        "kind": "window",
+        "window": "##phantasmagoria-stage-notice",
+        "or": {
+          "kind": "window",
+          "window": "###phantasmagoria-studio",
+          "child": "body"
+        }
+      },
+      "ifMissing": "Press Set down a Projection Anchor first."
+    },
+    {
+      "title": "Set it down",
+      "body": "It can't reach a house plot, cover a place kept clear or overlap another anchor, and public anchors stand 50 yalms apart. If it can't go here, the button says why.",
+      "target": {
+        "kind": "mark",
+        "mark": "Set it down here"
+      },
+      "ifMissing": "Press Set down a Projection Anchor first."
+    },
+    {
+      "title": "Change it later",
+      "body": "Standing on it with nothing selected, the Inspector's Projection Anchor section changes its shape and size, turns it, moves it to where you stand, makes it private or public, or removes it.",
+      "target": {
+        "kind": "window",
+        "window": "##phantasmagoria-drawer-Inspector",
+        "or": {
+          "kind": "window",
+          "window": "###phantasmagoria-studio",
+          "child": "contents-Inspector",
+          "or": {
+            "kind": "window",
+            "window": "###phantasmagoria-panel-Inspector",
+            "or": {
+              "kind": "mark",
+              "mark": "Inspector",
+              "note": "The Inspector panel is closed. Click this icon to open it.",
+              "or": {
+                "kind": "tab",
+                "window": "###phantasmagoria-studio",
+                "tab": "Inspector",
+                "note": "The Inspector panel is behind this tab. Click the tab to bring it forward."
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "The Inspector panel isn't on screen. Click Build at the top of the Studio. In the world-first layout, then click the panel's icon on the right edge of the screen."
+    },
+    {
+      "title": "Switching stage",
+      "body": "On your yard's street the Studio keeps working on the yard. This switch lets go of it, so you can build on an anchor or set one down.",
+      "target": {
+        "kind": "mark",
+        "mark": "Which stage you're working on"
+      },
+      "ifMissing": "This shows only on your yard's street while the Studio holds the yard."
+    },
+    {
+      "title": "Markers",
+      "body": "A marker shows where an anchor stands. Settings > Safety turns markers and the questions about public anchors off."
+    }
+  ]
+}
