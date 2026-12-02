@@ -137,7 +137,7 @@
         "mark": "Publish",
         "or": {
           "kind": "mark",
-          "mark": "Publishing, the scene's look, snapshots, the layout, and closing the Studio"
+          "mark": "Scene, layout and close"
         }
       },
       "ifMissing": "Publish isn't on screen. In the world-first layout it is in the menu behind the small arrow at the top left."
