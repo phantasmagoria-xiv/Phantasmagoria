@@ -15,7 +15,10 @@ internal sealed class ProjectionAnchors(LanternLink link, StageLocator locator, 
 
     public SiteAnchor? Here => Tracker.Active;
 
-    public int Instance => locator.Instance;
+    private StageLocation here;
+
+    // On a housing street, the ward.
+    public int Instance => here.InstanceWith(locator.Instance);
 
     public uint? IntendedUse => locator.IntendedUse;
 
@@ -30,9 +33,10 @@ internal sealed class ProjectionAnchors(LanternLink link, StageLocator locator, 
     // Cheap to call every frame, on the framework thread.
     public void Follow(StageLocation location)
     {
+        here = location;
         var feet = Feet;
         Lantern.Follow(location, Instance, feet);
-        if (location.Kind is StageKind.OpenWorld or StageKind.Site)
+        if (location.TakesAnchors)
         {
             Tracker.Follow(Lantern.Known, location, Instance, feet);
             Standing = [.. Lantern.Known.Where(site => site.StandsIn(location, Instance))];

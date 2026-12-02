@@ -145,7 +145,7 @@ internal sealed class Workbench(
     public SiteAnchor? Site => realiser.Site;
 
     public const string StreetNotice =
-        "You're out on the street. Go onto a plot or into a house to build there. Projection Anchors stand in towns and the open fields, not in housing wards.";
+        "On the street. Go onto a plot, into a house or onto an anchor to build.";
 
     public bool IsInTheOpenWorld => realiser.IsInTheOpenWorld;
 
@@ -158,7 +158,7 @@ internal sealed class Workbench(
     public void LetGoOfTheYard()
     {
         realiser.LetGoOfTheYard();
-        Say("Let go of the yard. Go back onto its plot, or take it up again from here, to work on it.");
+        Say("Let go of the yard.");
     }
 
     public void TakeUpTheYard() => realiser.TakeUpTheYard();
@@ -271,8 +271,8 @@ internal sealed class Workbench(
     {
         if (realiser.Stage is null)
         {
-            return realiser.IsInTheOpenWorld ? "You're not on a Projection Anchor. Stand inside one of your group's anchors, or set one down, to build here."
-                : realiser.IsOnTheStreet ? StreetNotice
+            return realiser.IsOnTheStreet ? StreetNotice
+                : realiser.IsInTheOpenWorld ? "You're not on a Projection Anchor. Stand inside one of your group's anchors, or set one down, to build here."
                 : "You're not in a house. You can only build scenes inside a house or in its yard.";
         }
 

@@ -32,7 +32,7 @@ internal sealed class AnchorEditor(Workbench bench, ProjectionAnchors anchors, L
     private bool isSettingDown;
     private (AnchorShape Shape, AnchorSize Size)? reshaping;
 
-    public bool Applies => liveState.Location.Kind is StageKind.OpenWorld or StageKind.Site;
+    public bool Applies => liveState.Location.TakesAnchors;
 
     // The footprint being set down, drawn where the player stands until it is.
     public (AnchorFootprint Footprint, Vector3 At)? Draft =>
@@ -49,7 +49,7 @@ internal sealed class AnchorEditor(Workbench bench, ProjectionAnchors anchors, L
     // Where the panels would be, in the open world with no stage underfoot.
     public void DrawSetDown()
     {
-        Kit.MutedWrapped("A Projection Anchor makes a stage here in the open world, for one of your groups. Set one down where you stand, then build inside its outline.");
+        Kit.MutedWrapped("A Projection Anchor makes a stage for one of your groups where you stand, in the open world or on a housing street. Build inside its outline.");
         if (WhyNotAtAll() is { } whyNot)
         {
             Kit.Notice(FontAwesomeIcon.InfoCircle, whyNot, Palette.Muted);
@@ -336,13 +336,17 @@ internal sealed class AnchorEditor(Workbench bench, ProjectionAnchors anchors, L
             return "Link this device and add this character first (Settings, Lantern).";
         }
 
-        if (anchors.IntendedUse is { } use && !OpenWorldGround.Allows(use))
+        if (!GroundTakesAnchors)
         {
-            return "Projection Anchors stand only in towns and the open fields: never in duties, housing, inn rooms or private areas.";
+            return "Projection Anchors stand only in towns, the open fields and housing streets.";
         }
 
         return GroupsThatMaySetDown().Count == 0 ? "Only a group's owners and projectionists can set down its anchors." : null;
     }
+
+    // Towns and the open fields, read from what the game says the territory is for, and a housing ward's streets.
+    private bool GroundTakesAnchors =>
+        liveState.Location.Kind == StageKind.Ward || anchors.IntendedUse is not { } use || OpenWorldGround.Allows(use);
 
     private string? WhyBusy() => anchors.Lantern.IsBusy ? "Waiting for Lantern." : null;
 
@@ -355,12 +359,16 @@ internal sealed class AnchorEditor(Workbench bench, ProjectionAnchors anchors, L
             return "Log in to a character first.";
         }
 
-        if (checksTheGround && anchors.IntendedUse is { } use && !OpenWorldGround.Allows(use))
+        if (checksTheGround && !GroundTakesAnchors)
         {
-            return "Projection Anchors stand only in towns and the open fields.";
+            return "Only in towns, open fields and housing streets.";
         }
 
         var location = liveState.Location;
+        if (location.Kind == StageKind.Ward && PlotLand.CoveredBy(location.TerritoryType, footprint, anchor) is { } plot)
+        {
+            return $"Reaches plot {plot.Plot + 1}. Move further onto the street.";
+        }
         if (anchors.KeptClearIn(location.TerritoryType) is not { } zones)
         {
             return "Reading which places must stay clear…";
