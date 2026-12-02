@@ -22,7 +22,7 @@ public sealed record SiteAnchor(Guid Id, uint WorldId, uint TerritoryType, int I
 
     // Any instance, or the one the player is in, of the same territory on the world they are on.
     public bool StandsIn(StageLocation location, int instance) =>
-        location.Kind is StageKind.OpenWorld or StageKind.Site
+        location.TakesAnchors
         && location.WorldId == WorldId
         && location.TerritoryType == TerritoryType
         && (Instance == 0 || Instance == instance);

@@ -13,5 +13,5 @@ public sealed record YardAnchor(StageLocation Yard, PlotLand? Land, SiteAnchor? 
         : current.Kind == StageKind.Yard && current.Plot == Yard.Plot ? 1f : 0f;
 
     private static bool IsOnTheSameGround(StageLocation current, SiteAnchor site) =>
-        current.Kind is StageKind.OpenWorld or StageKind.Site && current.WorldId == site.WorldId && current.TerritoryType == site.TerritoryType;
+        current.TakesAnchors && current.WorldId == site.WorldId && current.TerritoryType == site.TerritoryType;
 }

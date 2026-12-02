@@ -58,7 +58,7 @@ public sealed class StageFollower
             return Active?.Key == key ? Active : new ActiveStage(key, location);
         }
 
-        if (site is not null && location.Kind == StageKind.OpenWorld)
+        if (site is not null && location.Kind is StageKind.OpenWorld or StageKind.Ward)
         {
             return new ActiveStage(site.StageKey, location with { Kind = StageKind.Site }, site);
         }

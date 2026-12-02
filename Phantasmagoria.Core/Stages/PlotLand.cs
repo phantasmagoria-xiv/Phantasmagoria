@@ -50,6 +50,37 @@ public readonly record struct PlotLand(int Territory, int Plot, Vector2 Middle, 
         return remaining * remaining * (3f - 2f * remaining);
     }
 
+    // A Projection Anchor on a housing street keeps this far clear of every plot's land, as Lantern holds it to.
+    public const float ClearOfAnAnchor = 2f;
+
+    // The first plot of the territory an anchor of this footprint would come too close to, on a housing street.
+    public static PlotLand? CoveredBy(uint territory, AnchorFootprint footprint, Vector3 anchor) =>
+        PlotTable.Plots.Where(land => land.Territory == territory && land.IsCoveredBy(footprint, anchor)).Cast<PlotLand?>().FirstOrDefault();
+
+    // Whether an anchor's outline comes within the clearance of this land: a circle by distance, a box by separating axes.
+    public bool IsCoveredBy(AnchorFootprint footprint, Vector3 anchor)
+    {
+        var half = Half + new Vector2(ClearOfAnAnchor);
+        if (footprint.Shape == AnchorShape.Circle)
+        {
+            return Vector2.Max(Vector2.Abs(Local(anchor)) - half, Vector2.Zero).Length() < footprint.Half.X;
+        }
+
+        var (sin, cos) = MathF.SinCos(Turn);
+        var middle = Middle;
+        Vector2 World(float across, float along) => new(middle.X + cos * across + sin * along, middle.Y - sin * across + cos * along);
+        Vector2[] land = [World(half.X, half.Y), World(-half.X, half.Y), World(-half.X, -half.Y), World(half.X, -half.Y)];
+        Vector2[] outline = [.. footprint.OutlinePoints(anchor).Select(point => new Vector2(point.X, point.Z))];
+        var (footSin, footCos) = MathF.SinCos(footprint.Turn);
+        Vector2[] axes = [new(cos, -sin), new(sin, cos), new(footCos, -footSin), new(footSin, footCos)];
+        return axes.All(axis =>
+        {
+            var (landFrom, landTo) = (land.Min(point => Vector2.Dot(point, axis)), land.Max(point => Vector2.Dot(point, axis)));
+            var (footFrom, footTo) = (outline.Min(point => Vector2.Dot(point, axis)), outline.Max(point => Vector2.Dot(point, axis)));
+            return landFrom < footTo && footFrom < landTo;
+        });
+    }
+
     // A circle about the land, for the venue directory.
     public float Radius => Half.Length() + Margin;
 
