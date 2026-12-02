@@ -1,0 +1,89 @@
+{
+  "id": "phantasmagoria.guest",
+  "title": "Visiting a venue",
+  "plugin": "Phantasmagoria",
+  "order": 14,
+  "description": "The Playbill, joining a venue's scene, and choosing what each group may change for you.",
+  "steps": [
+    {
+      "title": "Open the Playbill",
+      "body": "Type /phantasm playbill in chat. It shows the venue you're at and what it's showing.",
+      "target": {
+        "kind": "window",
+        "window": "###phantasmagoria-playbill"
+      },
+      "advance": {
+        "on": "windowOpens"
+      }
+    },
+    {
+      "title": "Being asked",
+      "body": "A venue asks before it shows you anything. Join this visit joins once, Always join trusts the group from now on, and Never keeps it away.",
+      "target": {
+        "kind": "window",
+        "window": "###phantasmagoria-playbill"
+      }
+    },
+    {
+      "title": "While you watch",
+      "body": "Leave stops showing the venue's scene. Pause stops the whole group until you resume it.",
+      "target": {
+        "kind": "mark",
+        "mark": "Leave",
+        "window": "###phantasmagoria-playbill"
+      },
+      "ifMissing": "You're not watching a venue just now. Press Next."
+    },
+    {
+      "title": "Report",
+      "body": "Report this venue tells the moderators about something wrong here.",
+      "target": {
+        "kind": "mark",
+        "mark": "Report this venue",
+        "window": "###phantasmagoria-playbill"
+      },
+      "ifMissing": "This shows while you're at a venue. Press Next."
+    },
+    {
+      "title": "Your choices",
+      "body": "Open Settings with /phantasm settings.",
+      "target": {
+        "kind": "window",
+        "window": "###phantasmagoria-settings"
+      },
+      "advance": {
+        "on": "windowOpens"
+      }
+    },
+    {
+      "title": "The Safety tab",
+      "body": "Click the Safety tab. It holds what any venue may change for you, flashing and adult content included, and the questions about public anchors.",
+      "target": {
+        "kind": "tab",
+        "window": "###phantasmagoria-settings",
+        "bar": "pages",
+        "tab": "Safety"
+      },
+      "advance": {
+        "on": "tabSelected"
+      }
+    },
+    {
+      "title": "Each group",
+      "body": "Click the Lantern tab. Beside each of your groups, the pause button stops its venues, and the other chooses what that group may change for you.",
+      "target": {
+        "kind": "tab",
+        "window": "###phantasmagoria-settings",
+        "bar": "pages",
+        "tab": "Lantern"
+      },
+      "advance": {
+        "on": "tabSelected"
+      }
+    },
+    {
+      "title": "Hide everything",
+      "body": "/phantasm off hides everything Phantasmagoria shows you, wherever you are. /phantasm on allows scenes again."
+    }
+  ]
+}

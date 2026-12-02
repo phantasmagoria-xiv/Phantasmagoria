@@ -1,0 +1,251 @@
+{
+  "id": "phantasmagoria.cues",
+  "title": "Build a cue",
+  "plugin": "Phantasmagoria",
+  "order": 15,
+  "description": "Make a cue from nothing: tracks, keyframes, easing, previewing, keys and macros.",
+  "steps": [
+    {
+      "title": "Open the Studio",
+      "body": "Type /phantasm studio in chat, or press Open the Studio in Settings. The Studio works in a house or its yard.",
+      "target": {
+        "kind": "mark",
+        "mark": "Build"
+      },
+      "ifMissing": "The Studio isn't open. Type /phantasm studio in chat. It opens when you're in a house or its yard.",
+      "advance": {
+        "on": "found"
+      }
+    },
+    {
+      "title": "The Light workspace",
+      "body": "Click Light. Cues are built here.",
+      "target": {
+        "kind": "mark",
+        "mark": "Light"
+      },
+      "ifMissing": "The Studio isn't open. Type /phantasm studio in chat. It opens when you're in a house or its yard.",
+      "advance": {
+        "on": "click"
+      }
+    },
+    {
+      "title": "A new cue",
+      "body": "New cue adds an empty cue and opens it in the timeline.",
+      "target": {
+        "kind": "mark",
+        "mark": "New cue",
+        "or": {
+          "kind": "mark",
+          "mark": "Cues",
+          "note": "Cues raises the cue pad."
+        }
+      },
+      "ifMissing": "The Cue pad isn't on screen. Click Light, or in the world-first layout press Cues on the dock."
+    },
+    {
+      "title": "Name and length",
+      "body": "Name the cue at the top of the timeline, and set its length in seconds.",
+      "target": {
+        "kind": "window",
+        "window": "##phantasmagoria-console",
+        "child": "timeline",
+        "or": {
+          "kind": "window",
+          "window": "###phantasmagoria-studio",
+          "child": "contents-Timeline",
+          "or": {
+            "kind": "window",
+            "window": "###phantasmagoria-panel-Timeline",
+            "or": {
+              "kind": "tab",
+              "window": "###phantasmagoria-studio",
+              "tab": "Timeline",
+              "or": {
+                "kind": "window",
+                "window": "##phantasmagoria-console"
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "The Timeline isn't on screen. Click Light. In the world-first layout, press Cues on the dock, then open the strip above the pads."
+    },
+    {
+      "title": "Add a track",
+      "body": "The plus under the tracks chooses what the cue changes: house lights, the environment, a zone, a light's intensity or colour, an effect, a furnishing, or whether something shows. Select items first to find them under From the selection.",
+      "target": {
+        "kind": "window",
+        "window": "##phantasmagoria-console",
+        "child": "timeline",
+        "or": {
+          "kind": "window",
+          "window": "###phantasmagoria-studio",
+          "child": "contents-Timeline",
+          "or": {
+            "kind": "window",
+            "window": "###phantasmagoria-panel-Timeline",
+            "or": {
+              "kind": "tab",
+              "window": "###phantasmagoria-studio",
+              "tab": "Timeline",
+              "or": {
+                "kind": "window",
+                "window": "##phantasmagoria-console"
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "The Timeline isn't on screen. Click Light. In the world-first layout, press Cues on the dock, then open the strip above the pads."
+    },
+    {
+      "title": "Keyframes",
+      "body": "Double-click a lane to add a keyframe, and drag one to move it. Hold Alt to move it off the lines. The capture button adds one at the playhead with the scene as it is.",
+      "target": {
+        "kind": "window",
+        "window": "##phantasmagoria-console",
+        "child": "timeline",
+        "or": {
+          "kind": "window",
+          "window": "###phantasmagoria-studio",
+          "child": "contents-Timeline",
+          "or": {
+            "kind": "window",
+            "window": "###phantasmagoria-panel-Timeline",
+            "or": {
+              "kind": "tab",
+              "window": "###phantasmagoria-studio",
+              "tab": "Timeline",
+              "or": {
+                "kind": "window",
+                "window": "##phantasmagoria-console"
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "The Timeline isn't on screen. Click Light. In the world-first layout, press Cues on the dock, then open the strip above the pads."
+    },
+    {
+      "title": "Change a keyframe",
+      "body": "Click a keyframe to set its time, its value and its easing beside the lanes. Right-click it for more.",
+      "target": {
+        "kind": "window",
+        "window": "##phantasmagoria-console",
+        "child": "timeline",
+        "or": {
+          "kind": "window",
+          "window": "###phantasmagoria-studio",
+          "child": "contents-Timeline",
+          "or": {
+            "kind": "window",
+            "window": "###phantasmagoria-panel-Timeline",
+            "or": {
+              "kind": "tab",
+              "window": "###phantasmagoria-studio",
+              "tab": "Timeline",
+              "or": {
+                "kind": "window",
+                "window": "##phantasmagoria-console"
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "The Timeline isn't on screen. Click Light. In the world-first layout, press Cues on the dock, then open the strip above the pads."
+    },
+    {
+      "title": "Try it",
+      "body": "Preview plays the cue for you alone. Drag along the ruler to scrub. Fire for everyone plays it for everyone here.",
+      "target": {
+        "kind": "mark",
+        "mark": "Preview from the start, only for you",
+        "or": {
+          "kind": "window",
+          "window": "##phantasmagoria-console",
+          "child": "timeline",
+          "or": {
+            "kind": "window",
+            "window": "###phantasmagoria-studio",
+            "child": "contents-Timeline",
+            "or": {
+              "kind": "window",
+              "window": "###phantasmagoria-panel-Timeline",
+              "or": {
+                "kind": "tab",
+                "window": "###phantasmagoria-studio",
+                "tab": "Timeline",
+                "or": {
+                  "kind": "window",
+                  "window": "##phantasmagoria-console"
+                }
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "The Timeline isn't on screen. Click Light. In the world-first layout, press Cues on the dock, then open the strip above the pads."
+    },
+    {
+      "title": "Keys",
+      "body": "1 to 9 and 0 fire the first ten pads while the Studio is open. Change the keys or turn them off here.",
+      "target": {
+        "kind": "mark",
+        "mark": "Keys fire the first ten pads",
+        "or": {
+          "kind": "mark",
+          "mark": "Pad keys are off",
+          "or": {
+            "kind": "window",
+            "window": "##phantasmagoria-console",
+            "child": "pads",
+            "or": {
+              "kind": "window",
+              "window": "###phantasmagoria-studio",
+              "child": "contents-Cue pad",
+              "or": {
+                "kind": "window",
+                "window": "###phantasmagoria-panel-Cue pad",
+                "or": {
+                  "kind": "tab",
+                  "window": "###phantasmagoria-studio",
+                  "tab": "Cue pad"
+                }
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "The Cue pad isn't on screen. Click Light, or in the world-first layout press Cues on the dock."
+    },
+    {
+      "title": "Macros",
+      "body": "Makes a hotbar macro for Blackout, Stop all or Reset to base. Right-click a pad for one that fires its cue.",
+      "target": {
+        "kind": "mark",
+        "mark": "Hotbar macros for Blackout, Stop all and Reset to base",
+        "or": {
+          "kind": "window",
+          "window": "##phantasmagoria-console",
+          "child": "pads",
+          "or": {
+            "kind": "window",
+            "window": "###phantasmagoria-studio",
+            "child": "contents-Cue pad",
+            "or": {
+              "kind": "window",
+              "window": "###phantasmagoria-panel-Cue pad",
+              "or": {
+                "kind": "tab",
+                "window": "###phantasmagoria-studio",
+                "tab": "Cue pad"
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "The Cue pad isn't on screen. Click Light, or in the world-first layout press Cues on the dock."
+    }
+  ]
+}

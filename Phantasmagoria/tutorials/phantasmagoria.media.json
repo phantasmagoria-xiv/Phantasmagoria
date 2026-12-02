@@ -1,0 +1,168 @@
+{
+  "id": "phantasmagoria.media",
+  "title": "Text, pictures and models",
+  "plugin": "Phantasmagoria",
+  "order": 9,
+  "description": "Signs, your group's pictures and models, and uploading your own.",
+  "steps": [
+    {
+      "title": "Open the Studio",
+      "body": "Type /phantasm studio in chat, or press Open the Studio in Settings. The Studio works in a house or its yard.",
+      "target": {
+        "kind": "mark",
+        "mark": "Build"
+      },
+      "ifMissing": "The Studio isn't open. Type /phantasm studio in chat. It opens when you're in a house or its yard.",
+      "advance": {
+        "on": "found"
+      }
+    },
+    {
+      "title": "Text",
+      "body": "Click Text under Set dressing in the Library. Each starter picks up a sign. Click in the world to set it down.",
+      "target": {
+        "kind": "mark",
+        "mark": "Neon",
+        "or": {
+          "kind": "window",
+          "window": "###phantasmagoria-panel-Text",
+          "or": {
+            "kind": "window",
+            "window": "##phantasmagoria-drawer-Library",
+            "or": {
+              "kind": "window",
+              "window": "###phantasmagoria-studio",
+              "child": "contents-Library",
+              "or": {
+                "kind": "window",
+                "window": "###phantasmagoria-panel-Library",
+                "or": {
+                  "kind": "mark",
+                  "mark": "Library",
+                  "note": "The Library panel is closed. Click this icon to open it."
+                }
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "The Library isn't on screen. Click Build, then click Text under Set dressing in the Library."
+    },
+    {
+      "title": "The next sign",
+      "body": "The settings below the starters are for the next sign: words, colour, glow, font and more. To change a sign you've placed, select it and use the Inspector.",
+      "target": {
+        "kind": "window",
+        "window": "###phantasmagoria-panel-Text",
+        "or": {
+          "kind": "window",
+          "window": "##phantasmagoria-drawer-Library",
+          "or": {
+            "kind": "window",
+            "window": "###phantasmagoria-studio",
+            "child": "contents-Library",
+            "or": {
+              "kind": "window",
+              "window": "###phantasmagoria-panel-Library",
+              "or": {
+                "kind": "mark",
+                "mark": "Library",
+                "note": "The Library panel is closed. Click this icon to open it."
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "The Library isn't on screen. Click Build, then click Text under Set dressing in the Library."
+    },
+    {
+      "title": "Pictures",
+      "body": "Click Pictures under From your group. Group's own holds the group's uploads. The two shelves hold what you saved from the Workshop. Choose a picture and a size, then place it.",
+      "target": {
+        "kind": "window",
+        "window": "###phantasmagoria-panel-Pictures",
+        "or": {
+          "kind": "window",
+          "window": "##phantasmagoria-drawer-Library",
+          "or": {
+            "kind": "window",
+            "window": "###phantasmagoria-studio",
+            "child": "contents-Library",
+            "or": {
+              "kind": "window",
+              "window": "###phantasmagoria-panel-Library",
+              "or": {
+                "kind": "mark",
+                "mark": "Library",
+                "note": "The Library panel is closed. Click this icon to open it."
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "The Library isn't on screen. Click Build, then click Pictures under From your group in the Library."
+    },
+    {
+      "title": "Upload a picture",
+      "body": "On the Group's own tab, in one of your group's venues, open Upload a picture. PNG, JPEG, WebP or GIF up to 8 MB. Name it, tick that you may use it, and press Upload.",
+      "target": {
+        "kind": "mark",
+        "mark": "Choose a file…",
+        "or": {
+          "kind": "window",
+          "window": "###phantasmagoria-panel-Pictures",
+          "or": {
+            "kind": "window",
+            "window": "##phantasmagoria-drawer-Library",
+            "or": {
+              "kind": "window",
+              "window": "###phantasmagoria-studio",
+              "child": "contents-Library",
+              "or": {
+                "kind": "window",
+                "window": "###phantasmagoria-panel-Library",
+                "or": {
+                  "kind": "mark",
+                  "mark": "Library",
+                  "note": "The Library panel is closed. Click this icon to open it."
+                }
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "Uploading shows on the Group's own tab while you're in one of your group's venues."
+    },
+    {
+      "title": "Models",
+      "body": "Models work the same way, under Models. Upload a binary glTF (.glb) file up to 16 MB and 20,000 triangles. Count and Spacing place several in a row.",
+      "target": {
+        "kind": "window",
+        "window": "###phantasmagoria-panel-Models",
+        "or": {
+          "kind": "window",
+          "window": "##phantasmagoria-drawer-Library",
+          "or": {
+            "kind": "window",
+            "window": "###phantasmagoria-studio",
+            "child": "contents-Library",
+            "or": {
+              "kind": "window",
+              "window": "###phantasmagoria-panel-Library",
+              "or": {
+                "kind": "mark",
+                "mark": "Library",
+                "note": "The Library panel is closed. Click this icon to open it."
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "The Library isn't on screen. Click Build, then click Models under From your group in the Library."
+    },
+    {
+      "title": "Who can upload",
+      "body": "A group's owner and editors upload. Manage on the website lists, renames and removes the group's pictures and models."
+    }
+  ]
+}
