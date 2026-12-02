@@ -42,9 +42,9 @@ internal sealed class AnchorLink(LanternLink link)
             arrival();
         }
 
-        if (link.State != LinkState.Linked || link.CharacterIsAdded != true || location.Kind is not (StageKind.OpenWorld or StageKind.Site) || position is not { } at)
+        if (link.State != LinkState.Linked || link.CharacterIsAdded != true || !location.TakesAnchors || position is not { } at)
         {
-            if (location.Kind is not (StageKind.OpenWorld or StageKind.Site))
+            if (!location.TakesAnchors)
             {
                 Forget();
             }

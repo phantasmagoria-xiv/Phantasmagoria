@@ -138,7 +138,8 @@ internal sealed class SceneRealiser : IDisposable
 
     public SiteAnchor? Site => follower.Active?.Site;
 
-    public bool IsInTheOpenWorld => liveState.Location.Kind is StageKind.OpenWorld or StageKind.Site;
+    // Where Projection Anchors stand: the open world, and a housing ward's streets.
+    public bool IsInTheOpenWorld => liveState.Location.TakesAnchors;
 
     // Out on a housing ward's street, off every plot.
     public bool IsOnTheStreet => liveState.Location.Kind == StageKind.Ward;

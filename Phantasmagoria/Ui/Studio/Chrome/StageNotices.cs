@@ -21,16 +21,11 @@ internal sealed class StageNotices(Workbench bench, Action openSettings, Action 
     {
         if (bench.Stage is null && anchors.Applies)
         {
-            Kit.Icon(FontAwesomeIcon.MapMarkerAlt, Palette.Accent);
+            Kit.Icon(bench.IsOnTheStreet ? FontAwesomeIcon.Road : FontAwesomeIcon.MapMarkerAlt, Palette.Accent);
             ImGui.SameLine();
-            ImGui.TextUnformatted("Not on a Projection Anchor");
+            ImGui.TextUnformatted(bench.IsOnTheStreet ? "On the street" : "Not on a Projection Anchor");
+            DrawTakingUpTheYard();
             anchors.DrawSetDown();
-            return true;
-        }
-
-        if (bench.Stage is null && bench.IsOnTheStreet)
-        {
-            DrawOnTheStreet(inAPiece);
             return true;
         }
 
@@ -69,22 +64,10 @@ internal sealed class StageNotices(Workbench bench, Action openSettings, Action 
         return true;
     }
 
-    // Out on a ward's street there is nothing to build on, except the yard let go of here, which can be taken up again.
-    private void DrawOnTheStreet(bool inAPiece)
+    // The yard let go of from its street can be taken up again from here.
+    private void DrawTakingUpTheYard()
     {
-        if (inAPiece)
-        {
-            Kit.Icon(FontAwesomeIcon.Road, Palette.Accent);
-            ImGui.SameLine();
-            ImGui.TextUnformatted("On the street");
-            Kit.MutedWrapped(Workbench.StreetNotice);
-        }
-        else
-        {
-            Kit.EmptyState(FontAwesomeIcon.Road, "On the street", Workbench.StreetNotice);
-        }
-
-        if (bench.YardLetGo is { } yard && Kit.IconTextButton(FontAwesomeIcon.Home, $"Work on {StageTitle.Of(yard.Location)} again", "Take the yard up again from here. It stays your stage anywhere in its ward."))
+        if (bench.YardLetGo is { } yard && Kit.IconTextButton(FontAwesomeIcon.Home, $"Work on {StageTitle.Of(yard.Location)} again", "Your stage anywhere in its ward."))
         {
             bench.TakeUpTheYard();
         }

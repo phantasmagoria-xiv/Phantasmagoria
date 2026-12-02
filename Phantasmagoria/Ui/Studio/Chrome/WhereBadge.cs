@@ -22,8 +22,8 @@ internal sealed class WhereBadge(Workbench bench, TableauSharing sharing, Sharin
         {
             if (bench.Stage is not { } stage)
             {
-                return bench.IsInTheOpenWorld ? "Not on a Projection Anchor"
-                    : bench.IsOnTheStreet ? "On the street"
+                return bench.IsOnTheStreet ? "On the street"
+                    : bench.IsInTheOpenWorld ? "Not on a Projection Anchor"
                     : "Not in a house";
             }
 
@@ -85,13 +85,19 @@ internal sealed class WhereBadge(Workbench bench, TableauSharing sharing, Sharin
         if (holding && bench.Stage is { } stage)
         {
             ImGui.TextUnformatted(StageTitle.Of(stage.Location));
-            Kit.MutedWrapped("You're on the street. The yard stays your stage anywhere in its ward, so you can dress it from here.");
+            Kit.MutedWrapped("Your stage anywhere in its ward.");
             if (ImGui.MenuItem("Let go of the yard"))
             {
                 bench.LetGoOfTheYard();
             }
 
-            Kit.Tip("Stop working on the yard while you're out here. Going back onto its plot takes it up again.");
+            Kit.Tip("Stepping back onto the plot takes it up again.");
+            if (ImGui.MenuItem("Set down a Projection Anchor here"))
+            {
+                bench.LetGoOfTheYard();
+            }
+
+            Kit.Tip("Lets go of the yard first.");
         }
         else if (bench.YardLetGo is { } yard)
         {

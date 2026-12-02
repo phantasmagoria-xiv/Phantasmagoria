@@ -41,8 +41,8 @@ public sealed record ExclusionZones(uint TerritoryType, IReadOnlyList<ExclusionZ
     public Scene KeptClear(Scene scene) => Inside(scene).ToList() is { Count: > 0 } inside ? inside.Aggregate(scene, (kept, id) => kept.Without(id)) : scene;
 }
 
-// Open-world stages stand only in towns and the open fields, read from the territory's intended use: never in duties,
-// housing, inn rooms, instanced or private areas.
+// Open-world stages stand in towns and the open fields, read from the territory's intended use: never in duties, inn rooms,
+// instanced or private areas. A housing ward's streets take them too, known from where the player stands rather than from this.
 public static class OpenWorldGround
 {
     public const uint Town = 0;
