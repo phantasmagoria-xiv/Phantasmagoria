@@ -28,6 +28,12 @@ internal sealed class StageNotices(Workbench bench, Action openSettings, Action 
             return true;
         }
 
+        if (bench.Stage is null && bench.IsOnTheStreet)
+        {
+            DrawOnTheStreet(inAPiece);
+            return true;
+        }
+
         if (bench.Stage is null)
         {
             if (inAPiece)
@@ -61,6 +67,27 @@ internal sealed class StageNotices(Workbench bench, Action openSettings, Action 
         }
 
         return true;
+    }
+
+    // Out on a ward's street there is nothing to build on, except the yard let go of here, which can be taken up again.
+    private void DrawOnTheStreet(bool inAPiece)
+    {
+        if (inAPiece)
+        {
+            Kit.Icon(FontAwesomeIcon.Road, Palette.Accent);
+            ImGui.SameLine();
+            ImGui.TextUnformatted("On the street");
+            Kit.MutedWrapped(Workbench.StreetNotice);
+        }
+        else
+        {
+            Kit.EmptyState(FontAwesomeIcon.Road, "On the street", Workbench.StreetNotice);
+        }
+
+        if (bench.YardLetGo is { } yard && Kit.IconTextButton(FontAwesomeIcon.Home, $"Work on {StageTitle.Of(yard.Location)} again", "Take the yard up again from here. It stays your stage anywhere in its ward."))
+        {
+            bench.TakeUpTheYard();
+        }
     }
 
     public static void DrawEveryPanelIsFloating() =>

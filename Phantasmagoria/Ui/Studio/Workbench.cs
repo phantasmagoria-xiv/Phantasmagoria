@@ -144,6 +144,25 @@ internal sealed class Workbench(
     // The Projection Anchor of the open-world stage the player stands on.
     public SiteAnchor? Site => realiser.Site;
 
+    public const string StreetNotice =
+        "You're out on the street. Go onto a plot or into a house to build there. Projection Anchors stand in towns and the open fields, not in housing wards.";
+
+    public bool IsInTheOpenWorld => realiser.IsInTheOpenWorld;
+
+    public bool IsOnTheStreet => realiser.IsOnTheStreet;
+
+    public bool HoldsTheYardFromTheStreet => realiser.HoldsTheYardFromTheStreet;
+
+    public ActiveStage? YardLetGo => realiser.YardLetGo;
+
+    public void LetGoOfTheYard()
+    {
+        realiser.LetGoOfTheYard();
+        Say("Let go of the yard. Go back onto its plot, or take it up again from here, to work on it.");
+    }
+
+    public void TakeUpTheYard() => realiser.TakeUpTheYard();
+
     // What this stage may hold: an open-world stage as much as its size allows, any other as much as a scene may.
     public AnchorBudget StageBudget => Room.Budget;
 
@@ -252,8 +271,8 @@ internal sealed class Workbench(
     {
         if (realiser.Stage is null)
         {
-            return realiser.IsInTheOpenWorld
-                ? "You're not on a Projection Anchor. Stand inside one of your group's anchors, or set one down, to build here."
+            return realiser.IsInTheOpenWorld ? "You're not on a Projection Anchor. Stand inside one of your group's anchors, or set one down, to build here."
+                : realiser.IsOnTheStreet ? StreetNotice
                 : "You're not in a house. You can only build scenes inside a house or in its yard.";
         }
 

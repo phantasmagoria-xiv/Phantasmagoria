@@ -140,6 +140,20 @@ internal sealed class SceneRealiser : IDisposable
 
     public bool IsInTheOpenWorld => liveState.Location.Kind is StageKind.OpenWorld or StageKind.Site;
 
+    // Out on a housing ward's street, off every plot.
+    public bool IsOnTheStreet => liveState.Location.Kind == StageKind.Ward;
+
+    // The yard is the stage while the player stands on its street rather than its plot.
+    public bool HoldsTheYardFromTheStreet => follower.Active is { Location.Kind: StageKind.Yard } && IsOnTheStreet;
+
+    // The yard let go of from its street, still to be taken up again from here.
+    public ActiveStage? YardLetGo => follower.LetGoOf;
+
+    // The stage changes at the next frame, saved and reopened as any change of stage is.
+    public void LetGoOfTheYard() => follower.LetGo();
+
+    public void TakeUpTheYard() => follower.TakeUp();
+
     // An open-world stage is held from stepping inside its outline until the player is well past its fade.
     public bool IsOnThePremises => follower.Active is { } active && (active.Site is not null || StageKey.For(liveState.Location) == active.Key);
 
