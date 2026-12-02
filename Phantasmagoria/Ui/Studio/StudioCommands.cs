@@ -178,7 +178,7 @@ internal sealed class StudioCommands(
 
     private IEnumerable<StudioAction> Snapshots() =>
         snapshots.Library.Snapshots.Select(snapshot =>
-            new StudioAction($"Restore snapshot: {snapshot.Name}", "whole scene", () => snapshots.Restore(snapshot), WhyNot: snapshots.WhyNot));
+            new StudioAction($"Open saved stage: {snapshot.Name}", "saved stage", () => snapshots.Open(snapshot), WhyNot: snapshots.WhyNot));
 
     private IEnumerable<StudioAction> Panels() =>
         panels.Select(panel => new StudioAction($"Show the {panel.Title} panel", "panel", () => bench.ShowPanel(panel.Title)));

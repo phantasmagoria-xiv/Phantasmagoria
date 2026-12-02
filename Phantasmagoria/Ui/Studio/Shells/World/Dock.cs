@@ -91,7 +91,7 @@ internal sealed class Dock(
         {
             room.Divider();
             ImGui.SameLine();
-            scene.DrawLook(roomy: false);
+            scene.DrawEnvironmentLook();
             ImGui.SameLine();
             DrawCues(roomy);
         }

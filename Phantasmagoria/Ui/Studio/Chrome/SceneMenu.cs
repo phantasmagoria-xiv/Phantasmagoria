@@ -7,12 +7,14 @@ using Phantasmagoria.Ui.Widgets;
 
 namespace Phantasmagoria.Ui.Studio.Chrome;
 
-// What is done to the scene as a whole: editing live and publishing, the look it wears, and its snapshots.
+// What is done to the stage as a whole: editing live and publishing, taking a snapshot of it, and opening a saved one.
+// The dock's lighting tools keep a picker of environment looks of their own.
 internal sealed class SceneMenu(Workbench bench, SharingControls sharing, LookShelf looks, SnapshotShelf snapshots)
 {
     private const string SnapshotMenu = "snapshot";
-    private const float LookPickerWidth = 180f;
-    private const float NarrowLookPickerWidth = 110f;
+    private const string Saved = "Saved";
+    private const float SavedPickerWidth = 180f;
+    private const float NarrowPickerWidth = 110f;
 
     private string snapshotName = string.Empty;
 
@@ -23,18 +25,18 @@ internal sealed class SceneMenu(Workbench bench, SharingControls sharing, LookSh
         return roomy
             ? shared
                 + Kit.IconTextButtonWidth(FontAwesomeIcon.CloudUploadAlt, "Publish") + spacing
-                + ImGui.CalcTextSize("Look").X + spacing + Kit.Scaled(LookPickerWidth) + spacing
+                + ImGui.CalcTextSize(Saved).X + spacing + Kit.Scaled(SavedPickerWidth) + spacing
                 + Kit.IconTextButtonWidth(FontAwesomeIcon.Camera, "Snapshot")
-            : shared + Kit.IconButtonWidth + spacing + Kit.Scaled(NarrowLookPickerWidth) + spacing + Kit.IconButtonWidth;
+            : shared + Kit.IconButtonWidth + spacing + Kit.Scaled(NarrowPickerWidth) + spacing + Kit.IconButtonWidth;
     }
 
     public void Draw(bool roomy)
     {
         DrawSharing(roomy);
         ImGui.SameLine();
-        DrawLook(roomy);
+        DrawSaved(roomy);
         ImGui.SameLine();
-        DrawSnapshots(roomy);
+        DrawSnapshot(roomy);
     }
 
     public void DrawSharing(bool roomy)
@@ -44,18 +46,51 @@ internal sealed class SceneMenu(Workbench bench, SharingControls sharing, LookSh
         sharing.DrawPublish(roomy);
     }
 
-    public void DrawLook(bool roomy)
+    // The saved stages of this house or anchor. Choosing one opens it.
+    public void DrawSaved(bool roomy)
     {
-        var whyNot = looks.WhyNot;
+        var whyNot = snapshots.WhyNot;
         if (roomy)
         {
             ImGui.AlignTextToFramePadding();
-            Kit.Muted("Look");
+            Kit.Muted(Saved);
             ImGui.SameLine();
         }
 
+        var worn = snapshots.WornName;
+        var shown = worn ?? (bench.IsClosed ? "Closed" : bench.Scene.ItemCount() == 0 && bench.Scene.Environment.IsEmpty ? "Empty stage" : "Not saved");
+        ImGui.SetNextItemWidth(Kit.Scaled(roomy ? SavedPickerWidth : NarrowPickerWidth));
+        using (ImRaii.Disabled(whyNot is not null))
+        using (var picker = ImRaii.Combo("##saved", shown, ImGuiComboFlags.HeightLarge))
+        {
+            if (picker)
+            {
+                DrawSavedStages(worn);
+            }
+        }
+
+        Kit.Tip(whyNot ?? (bench.Site is null
+            ? "Stages saved in this house. Choose one to open it."
+            : "Stages saved on this anchor. Choose one to open it."));
+    }
+
+    public void DrawSnapshot(bool roomy)
+    {
+        if (Kit.IconTextOrIconButton(roomy, FontAwesomeIcon.Camera, "Snapshot", "Save this stage, to open later from Saved.", snapshots.WhyNot))
+        {
+            snapshotName = snapshots.WornName ?? snapshots.Library.NextName();
+            ImGui.OpenPopup(SnapshotMenu);
+        }
+
+        DrawSnapshotMenu();
+    }
+
+    // The environment looks alone, for the dock's lighting tools: a starter or one of the host's own.
+    public void DrawEnvironmentLook()
+    {
+        var whyNot = looks.WhyNot;
         var worn = looks.WornName;
-        ImGui.SetNextItemWidth(Kit.Scaled(roomy ? LookPickerWidth : NarrowLookPickerWidth));
+        ImGui.SetNextItemWidth(Kit.Scaled(NarrowPickerWidth));
         using (ImRaii.Disabled(whyNot is not null))
         using (var picker = ImRaii.Combo("##look", worn ?? (bench.IsClosed ? "Closed" : bench.Scene.Environment.IsEmpty ? "Game default" : "Your own"), ImGuiComboFlags.HeightLarge))
         {
@@ -65,23 +100,46 @@ internal sealed class SceneMenu(Workbench bench, SharingControls sharing, LookSh
             }
         }
 
-        Kit.Tip(whyNot ?? "The scene's look: fog, sky, light and weather. Choose one of your looks or a starter to use it.");
+        Kit.Tip(whyNot ?? "Environment look: fog, sky, light and weather.");
     }
 
-    public void DrawSnapshots(bool roomy)
+    private void DrawSavedStages(string? worn)
     {
-        if (Kit.IconTextOrIconButton(roomy, FontAwesomeIcon.Camera, "Snapshot", "Save the whole scene to come back to later, or restore a saved one. One of your environment looks keeps only the environment.", snapshots.WhyNot))
+        var library = snapshots.Library;
+        if (library.Snapshots.Count == 0)
         {
-            snapshotName = snapshots.Library.NextName();
-            ImGui.OpenPopup(SnapshotMenu);
+            Kit.Muted("None saved here yet.");
+            return;
         }
 
-        DrawSnapshotMenu();
+        foreach (var snapshot in library.Snapshots.ToArray())
+        {
+            using var id = ImRaii.PushId(snapshot.Name);
+            if (Confirm.IconButton(FontAwesomeIcon.Trash, "Delete this saved stage", $"Delete {snapshot.Name} for good? The stage itself stays.", "Delete it"))
+            {
+                snapshots.Delete(snapshot);
+            }
+
+            ImGui.SameLine();
+            if (ImGui.Selectable(snapshot.Name, snapshot.Name == worn))
+            {
+                snapshots.Open(snapshot);
+            }
+
+            Kit.Tip(TipFor(snapshot));
+        }
+    }
+
+    private string TipFor(SceneSnapshot snapshot)
+    {
+        var off = snapshot.LeftOffBy(bench.Site);
+        var leftOff = off > 0 ? $" {off} off this anchor would be left out." : string.Empty;
+        return $"Replaces what's here: {snapshot.Scene.ItemCount()} items, {snapshot.Scene.Cues.Count} cues.{leftOff}";
     }
 
     private void DrawLookChoices(string? worn)
     {
-        Kit.Heading("Your looks: environment only");
+        Kit.Heading("Your looks");
         if (looks.Saved.Count == 0)
         {
             Kit.Muted("None yet. Save one in the Environment panel.");
@@ -115,7 +173,7 @@ internal sealed class SceneMenu(Workbench bench, SharingControls sharing, LookSh
         }
 
         var library = snapshots.Library;
-        Kit.Heading("Save a snapshot of the whole scene");
+        Kit.Heading("Save this stage");
         if (ImGui.IsWindowAppearing())
         {
             ImGui.SetKeyboardFocusHere();
@@ -128,36 +186,12 @@ internal sealed class SceneMenu(Workbench bench, SharingControls sharing, LookSh
         ImGui.SameLine();
         var saved = Kit.Button(replaces ? "Replace" : "Save", whyNot: whyNotSaved);
         Kit.Muted(replaces
-            ? "There's already a snapshot with this name. Saving replaces it."
-            : "Keeps everything: items, lights, effects, environment, cues and tempo.");
+            ? "Replaces the saved stage of this name."
+            : "Keeps everything, cues and folders included.");
         if ((saved || entered) && whyNotSaved is null)
         {
             snapshots.Save(snapshotName);
             ImGui.CloseCurrentPopup();
-        }
-
-        ImGui.Spacing();
-        Kit.Heading("Restore a snapshot");
-        if (library.Snapshots.Count == 0)
-        {
-            Kit.Muted("None saved for this scene yet.");
-        }
-
-        foreach (var snapshot in library.Snapshots.ToArray())
-        {
-            using var id = ImRaii.PushId(snapshot.Name);
-            if (Confirm.IconButton(FontAwesomeIcon.Trash, "Delete this snapshot", $"This deletes the snapshot {snapshot.Name}. You can't undo this. The scene itself stays as it is.", "Delete it"))
-            {
-                snapshots.Delete(snapshot);
-            }
-
-            ImGui.SameLine();
-            if (ImGui.Selectable(snapshot.Name))
-            {
-                snapshots.Restore(snapshot);
-            }
-
-            Kit.Tip($"Replace the scene with this snapshot: {snapshot.Scene.ItemCount()} items and {snapshot.Scene.Cues.Count} cues. Undo brings back what's here now.");
         }
     }
 }

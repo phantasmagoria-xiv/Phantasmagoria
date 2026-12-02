@@ -3,7 +3,7 @@ using Phantasmagoria.Core.Scenes;
 
 namespace Phantasmagoria.Storage;
 
-// Each stage's snapshots in a file of their own, read when the stage is first asked for.
+// Each stage's saved stages in a file of their own, read when the stage is first asked for.
 internal sealed class SnapshotStore(string folder, IPluginLog log)
 {
     private (string Stage, SnapshotLibrary Library)? open;
@@ -35,7 +35,7 @@ internal sealed class SnapshotStore(string folder, IPluginLog log)
         }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
         {
-            log.Warning(failure, "Could not save the snapshots of {Stage}", stageKey);
+            log.Warning(failure, "Could not keep the saved stages of {Stage}", stageKey);
             return false;
         }
     }
@@ -48,7 +48,7 @@ internal sealed class SnapshotStore(string folder, IPluginLog log)
         }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
         {
-            log.Warning(failure, "Could not read the snapshots of {Stage}", stageKey);
+            log.Warning(failure, "Could not read the saved stages of {Stage}", stageKey);
             return new SnapshotLibrary();
         }
     }

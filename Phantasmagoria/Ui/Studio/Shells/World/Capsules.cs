@@ -79,7 +79,7 @@ internal sealed class Capsules(
         ImGui.SameLine();
         standing.Draw(brief: true);
         ImGui.SameLine();
-        if (Kit.IconButton(FontAwesomeIcon.CaretDown, "Publishing, the scene's look, snapshots, the layout, and closing the Studio", bare: true))
+        if (Kit.IconButton(FontAwesomeIcon.CaretDown, "Scene, layout and close", bare: true))
         {
             ImGui.OpenPopup(Menu);
         }
@@ -95,8 +95,8 @@ internal sealed class Capsules(
             Kit.Heading("This scene");
             scene.DrawSharing(roomy: true);
             ImGui.SameLine();
-            scene.DrawSnapshots(roomy: true);
-            scene.DrawLook(roomy: true);
+            scene.DrawSnapshot(roomy: true);
+            scene.DrawSaved(roomy: true);
             ImGui.Separator();
         }
 
