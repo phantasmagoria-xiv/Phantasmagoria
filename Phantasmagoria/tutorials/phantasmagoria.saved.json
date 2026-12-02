@@ -1,0 +1,119 @@
+{
+  "id": "phantasmagoria.saved",
+  "title": "Saved stages and share codes",
+  "plugin": "Phantasmagoria",
+  "order": 12,
+  "description": "Keep a stage to open again, and pass a scene to someone else as a code.",
+  "steps": [
+    {
+      "title": "Open the Studio",
+      "body": "Type /phantasm studio in chat, or press Open the Studio in Settings. The Studio works in a house or its yard.",
+      "target": {
+        "kind": "mark",
+        "mark": "Build"
+      },
+      "ifMissing": "The Studio isn't open. Type /phantasm studio in chat. It opens when you're in a house or its yard.",
+      "advance": {
+        "on": "found"
+      }
+    },
+    {
+      "title": "Snapshot",
+      "body": "Snapshot saves everything on this stage under a name: items, cues, the environment and the Outliner's folders. Each house and anchor keeps its own.",
+      "target": {
+        "kind": "mark",
+        "mark": "Snapshot",
+        "or": {
+          "kind": "mark",
+          "mark": "Scene, layout and close",
+          "note": "Snapshot is in this menu."
+        }
+      },
+      "ifMissing": "The Studio isn't open. Type /phantasm studio in chat. It opens when you're in a house or its yard."
+    },
+    {
+      "title": "Saved",
+      "body": "Saved, beside it, lists the stages saved here. Choose one to open it in place of what's here. The bin deletes one.",
+      "target": {
+        "kind": "mark",
+        "mark": "Snapshot",
+        "or": {
+          "kind": "mark",
+          "mark": "Scene, layout and close",
+          "note": "Saved is in this menu."
+        }
+      },
+      "ifMissing": "The Studio isn't open. Type /phantasm studio in chat. It opens when you're in a house or its yard."
+    },
+    {
+      "title": "On an anchor",
+      "body": "Opened on a Projection Anchor, anything that would stand outside it is left out."
+    },
+    {
+      "title": "Share codes",
+      "body": "A share code is the whole scene as text. Open Share codes under Saved in the Library. Copy share code puts it on the clipboard. Save to file keeps it.",
+      "target": {
+        "kind": "mark",
+        "mark": "Copy share code",
+        "or": {
+          "kind": "window",
+          "window": "###phantasmagoria-panel-Share codes",
+          "or": {
+            "kind": "window",
+            "window": "##phantasmagoria-drawer-Library",
+            "or": {
+              "kind": "window",
+              "window": "###phantasmagoria-studio",
+              "child": "contents-Library",
+              "or": {
+                "kind": "window",
+                "window": "###phantasmagoria-panel-Library",
+                "or": {
+                  "kind": "mark",
+                  "mark": "Library",
+                  "note": "The Library panel is closed. Click this icon to open it."
+                }
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "The Library isn't on screen. Click Build, then click Share codes under Saved in the Library."
+    },
+    {
+      "title": "Read one",
+      "body": "Paste share code reads one from the clipboard, and Load opens one you saved. Then choose Replace this scene or Add to this scene.",
+      "target": {
+        "kind": "mark",
+        "mark": "Paste share code",
+        "or": {
+          "kind": "window",
+          "window": "###phantasmagoria-panel-Share codes",
+          "or": {
+            "kind": "window",
+            "window": "##phantasmagoria-drawer-Library",
+            "or": {
+              "kind": "window",
+              "window": "###phantasmagoria-studio",
+              "child": "contents-Library",
+              "or": {
+                "kind": "window",
+                "window": "###phantasmagoria-panel-Library",
+                "or": {
+                  "kind": "mark",
+                  "mark": "Library",
+                  "note": "The Library panel is closed. Click this icon to open it."
+                }
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "The Library isn't on screen. Click Build, then click Share codes under Saved in the Library."
+    },
+    {
+      "title": "From the Workshop",
+      "body": "Scenes from the workshop, lower down, reads a shared scene the same way. Share this scene in the workshop shares yours."
+    }
+  ]
+}

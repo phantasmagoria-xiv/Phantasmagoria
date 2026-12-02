@@ -1,0 +1,146 @@
+{
+  "id": "phantasmagoria.workshop",
+  "title": "The Workshop",
+  "plugin": "Phantasmagoria",
+  "order": 10,
+  "description": "Find pictures, models, prefabs and scenes others have shared, and keep them.",
+  "steps": [
+    {
+      "title": "Open the Studio",
+      "body": "Type /phantasm studio in chat, or press Open the Studio in Settings. The Studio works in a house or its yard.",
+      "target": {
+        "kind": "mark",
+        "mark": "Build"
+      },
+      "ifMissing": "The Studio isn't open. Type /phantasm studio in chat. It opens when you're in a house or its yard.",
+      "advance": {
+        "on": "found"
+      }
+    },
+    {
+      "title": "The Workshop",
+      "body": "Click Workshop under From your group in the Library. It lists what others have shared. It needs this device linked.",
+      "target": {
+        "kind": "window",
+        "window": "###phantasmagoria-panel-Workshop",
+        "or": {
+          "kind": "window",
+          "window": "##phantasmagoria-drawer-Library",
+          "or": {
+            "kind": "window",
+            "window": "###phantasmagoria-studio",
+            "child": "contents-Library",
+            "or": {
+              "kind": "window",
+              "window": "###phantasmagoria-panel-Library",
+              "or": {
+                "kind": "mark",
+                "mark": "Library",
+                "note": "The Library panel is closed. Click this icon to open it."
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "The Library isn't on screen. Click Build, then click Workshop under From your group in the Library."
+    },
+    {
+      "title": "Find something",
+      "body": "Search by name, sort the list and choose a kind. Click a tag to see only things with it.",
+      "target": {
+        "kind": "window",
+        "window": "###phantasmagoria-panel-Workshop",
+        "or": {
+          "kind": "window",
+          "window": "##phantasmagoria-drawer-Library",
+          "or": {
+            "kind": "window",
+            "window": "###phantasmagoria-studio",
+            "child": "contents-Library",
+            "or": {
+              "kind": "window",
+              "window": "###phantasmagoria-panel-Library",
+              "or": {
+                "kind": "mark",
+                "mark": "Library",
+                "note": "The Library panel is closed. Click this icon to open it."
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "The Library isn't on screen. Click Build, then click Workshop under From your group in the Library."
+    },
+    {
+      "title": "Keep it",
+      "body": "Save to my shelf keeps a picture or model for you. Save to the group's shelf keeps it for everyone who builds in your group's venues. Place saves it to your shelf and picks it up.",
+      "target": {
+        "kind": "mark",
+        "mark": "Save to my shelf",
+        "or": {
+          "kind": "window",
+          "window": "###phantasmagoria-panel-Workshop",
+          "or": {
+            "kind": "window",
+            "window": "##phantasmagoria-drawer-Library",
+            "or": {
+              "kind": "window",
+              "window": "###phantasmagoria-studio",
+              "child": "contents-Library",
+              "or": {
+                "kind": "window",
+                "window": "###phantasmagoria-panel-Library",
+                "or": {
+                  "kind": "mark",
+                  "mark": "Library",
+                  "note": "The Library panel is closed. Click this icon to open it."
+                }
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "Nothing is listed. Clear the search or choose Everything."
+    },
+    {
+      "title": "Prefabs and scenes",
+      "body": "A prefab has Add to my prefabs. A scene has Open, which reads it into Share codes, where you choose to replace or add to your scene."
+    },
+    {
+      "title": "Your shelves",
+      "body": "The Shelves tab lists what you've kept. Take it off removes something.",
+      "target": {
+        "kind": "window",
+        "window": "###phantasmagoria-panel-Workshop",
+        "or": {
+          "kind": "window",
+          "window": "##phantasmagoria-drawer-Library",
+          "or": {
+            "kind": "window",
+            "window": "###phantasmagoria-studio",
+            "child": "contents-Library",
+            "or": {
+              "kind": "window",
+              "window": "###phantasmagoria-panel-Library",
+              "or": {
+                "kind": "mark",
+                "mark": "Library",
+                "note": "The Library panel is closed. Click this icon to open it."
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "The Library isn't on screen. Click Build, then click Workshop under From your group in the Library."
+    },
+    {
+      "title": "Share your own",
+      "body": "Pictures and models are shared from the website. Prefabs and scenes are shared from Prefabs and Share codes.",
+      "target": {
+        "kind": "mark",
+        "mark": "Share your own on the website"
+      },
+      "ifMissing": "This shows at the bottom of the Browse tab."
+    }
+  ]
+}
