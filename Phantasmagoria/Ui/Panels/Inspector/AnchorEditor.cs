@@ -15,7 +15,7 @@ using Phantasmagoria.Ui.Widgets;
 namespace Phantasmagoria.Ui.Panels.Inspector;
 
 // A Projection Anchor makes a stage of a patch of the open world: set down where the player stands, in one of a few shapes
-// and sizes, for one of their groups. Its outline is drawn in the world while it is being set down and while its stage is
+// and sizes, for themselves or one of their groups. Its outline is drawn in the world while it is being set down and while its stage is
 // open here. What stands outside the outline is never shown, nothing on it is solid, and it keeps clear of aetherytes,
 // shards and the NPCs who serve players.
 internal sealed class AnchorEditor(Workbench bench, ProjectionAnchors anchors, LanternLink lantern, LiveStateController liveState)
@@ -24,6 +24,7 @@ internal sealed class AnchorEditor(Workbench bench, ProjectionAnchors anchors, L
 
     private readonly HashSet<Guid> groupsAsked = [];
     private Guid? troupeId;
+    private bool forAGroup;
     private string name = string.Empty;
     private AnchorShape shape = AnchorShape.Circle;
     private AnchorSize size = AnchorSize.Small;
@@ -49,7 +50,7 @@ internal sealed class AnchorEditor(Workbench bench, ProjectionAnchors anchors, L
     // Where the panels would be, in the open world with no stage underfoot.
     public void DrawSetDown()
     {
-        Kit.MutedWrapped("A Projection Anchor makes a stage for one of your groups where you stand, in the open world or on a housing street. Build inside its outline.");
+        Kit.MutedWrapped("A Projection Anchor makes a stage where you stand, in the open world or on a housing street. Build inside its outline.");
         if (WhyNotAtAll() is { } whyNot)
         {
             Kit.Notice(FontAwesomeIcon.InfoCircle, whyNot, Palette.Muted);
@@ -59,7 +60,7 @@ internal sealed class AnchorEditor(Workbench bench, ProjectionAnchors anchors, L
 
         if (!isSettingDown)
         {
-            if (Kit.IconTextButton(FontAwesomeIcon.MapMarkerAlt, "Set down a Projection Anchor", "Choose its group, shape and size. Its outline shows around you while you choose.", colour: Palette.Base, fill: Palette.Accent))
+            if (Kit.IconTextButton(FontAwesomeIcon.MapMarkerAlt, "Set down a Projection Anchor", "Its outline shows around you while you choose.", colour: Palette.Base, fill: Palette.Accent))
             {
                 isSettingDown = true;
             }
@@ -68,24 +69,52 @@ internal sealed class AnchorEditor(Workbench bench, ProjectionAnchors anchors, L
         }
 
         var groups = GroupsThatMaySetDown();
-        if (troupeId is not { } chosen || groups.All(group => group.TroupeId != chosen))
+        forAGroup &= groups.Count > 0;
+        if (forAGroup && (troupeId is not { } picked || groups.All(group => group.TroupeId != picked)))
         {
-            troupeId = chosen = groups[0].TroupeId;
+            troupeId = groups[0].TroupeId;
         }
 
-        AskForTheGroup(chosen);
+        // A personal anchor's group may not exist yet. Lantern makes it, and its slots are all free until then.
+        var chosen = forAGroup ? troupeId : OwnGroup;
+        if (chosen is { } asked)
+        {
+            AskForTheGroup(asked);
+        }
+
         using (var grid = new PropertyGrid("set-down"))
         {
             if (grid.Shown)
             {
-                PropertyGrid.Row("Group", "The group whose stage this is. Its owners and projectionists can build on it.");
-                using (var picker = ImRaii.Combo("##group", groups.First(group => group.TroupeId == chosen).Name))
+                PropertyGrid.Row("Whose", "Personal: you and your pairs build on it. Group: its owners and projectionists.");
+                if (ImGui.RadioButton("Personal", !forAGroup))
                 {
+                    forAGroup = false;
+                }
+
+                ImGui.SameLine();
+                using (ImRaii.Disabled(groups.Count == 0))
+                {
+                    if (ImGui.RadioButton("A group", forAGroup))
+                    {
+                        forAGroup = true;
+                    }
+                }
+
+                if (groups.Count == 0)
+                {
+                    Kit.Tip("Not an owner or projectionist of any group.");
+                }
+
+                if (forAGroup && troupeId is { } current)
+                {
+                    PropertyGrid.Row("Group");
+                    using var picker = ImRaii.Combo("##group", groups.First(group => group.TroupeId == current).Name);
                     if (picker)
                     {
                         foreach (var group in groups)
                         {
-                            if (ImGui.Selectable(group.Name, group.TroupeId == chosen))
+                            if (ImGui.Selectable(group.Name, group.TroupeId == current))
                             {
                                 troupeId = group.TroupeId;
                             }
@@ -102,14 +131,14 @@ internal sealed class AnchorEditor(Workbench bench, ProjectionAnchors anchors, L
                     DrawTurn(ref rotation);
                 }
 
-                PropertyGrid.Row("Shown to", "Your group only, or everyone who has the plugin. Public anchors are looked at before they are listed, and stand at least 50 yalms apart.");
-                if (ImGui.RadioButton("My group", !showsToEveryone))
+                PropertyGrid.Row("Shown to", "Private: you and your pairs, or the group. Public: everyone with the plugin is asked to join. 50 yalms from other public anchors.");
+                if (ImGui.RadioButton("Private", !showsToEveryone))
                 {
                     showsToEveryone = false;
                 }
 
                 ImGui.SameLine();
-                if (ImGui.RadioButton("Everyone", showsToEveryone))
+                if (ImGui.RadioButton("Public", showsToEveryone))
                 {
                     showsToEveryone = true;
                 }
@@ -118,11 +147,20 @@ internal sealed class AnchorEditor(Workbench bench, ProjectionAnchors anchors, L
 
         var footprint = AnchorFootprint.Of(shape, size, shape == AnchorShape.Circle ? 0 : rotation)!.Value;
         Kit.MutedWrapped($"{Describe(footprint)}. It holds {Holds(footprint.Size)}. The look fades in over its last {footprint.Fade:0} yalms.");
-        var whyNotHere = WhyNotHere(footprint, bench.PlayerPosition, null) ?? WhyNoSlot(chosen, size, showsToEveryone) ?? (string.IsNullOrWhiteSpace(name) ? "Give it a name first." : null);
+        var whyNotHere = WhyNotHere(footprint, bench.PlayerPosition, null) ?? (chosen is { } slotsOf ? WhyNoSlot(slotsOf, size, showsToEveryone) : null) ?? (string.IsNullOrWhiteSpace(name) ? "Give it a name first." : null);
         if (Kit.IconTextButton(FontAwesomeIcon.Check, "Set it down here", null, whyNotHere ?? WhyBusy(), colour: Palette.Base, fill: Palette.Accent)
             && Ground(bench.PlayerPosition) is { } ground)
         {
-            anchors.Lantern.SetDown(chosen, name.Trim(), ground, footprint, showsToEveryone ? AnchorView.Public : AnchorView.Troupe);
+            var visibility = showsToEveryone ? AnchorView.Public : AnchorView.Troupe;
+            if (forAGroup && chosen is { } group)
+            {
+                anchors.Lantern.SetDown(group, name.Trim(), ground, footprint, visibility);
+            }
+            else
+            {
+                anchors.Lantern.SetDownPersonal(name.Trim(), ground, footprint, visibility);
+            }
+
             isSettingDown = false;
             name = string.Empty;
         }
@@ -148,7 +186,7 @@ internal sealed class AnchorEditor(Workbench bench, ProjectionAnchors anchors, L
         Kit.MutedWrapped($"{Describe(site.Footprint)}, holding {Holds(site.Footprint.Size)}. The look fades in over its last {site.Footprint.Fade:0} yalms inside the outline.");
         if (view is not null)
         {
-            Kit.Muted(view.IsPublic ? $"Shown to everyone{ReviewOf(view)}." : $"Shown to {view.TroupeName} only.");
+            Kit.Muted(view.IsPublic ? $"Public{ReviewOf(view)}." : view.TroupeId == OwnGroup ? "Private: only you and your pairs see it." : $"Private: only {view.TroupeName} sees it.");
             if (view.ExpiresAtMs is { } expires)
             {
                 var left = DateTimeOffset.FromUnixTimeMilliseconds(expires) - DateTimeOffset.UtcNow;
@@ -166,7 +204,7 @@ internal sealed class AnchorEditor(Workbench bench, ProjectionAnchors anchors, L
         ImGui.Spacing();
         DrawReshape(site, view);
         DrawTurnAndMove(site, view);
-        if (Kit.Button(view.IsPublic ? "Show to my group only" : "Show to everyone", view.IsPublic ? "Only your group sees it." : "Everyone with the plugin is asked whether to join it. It's looked at before it's listed.", WhyBusy()))
+        if (Kit.Button(view.IsPublic ? "Make it private" : "Make it public", view.IsPublic ? (view.TroupeId == OwnGroup ? "Only you and your pairs see it." : "Only the group sees it.") : "Everyone with the plugin is asked whether to join it. It's looked at before it's listed.", WhyBusy()))
         {
             anchors.Lantern.ShowTo(view, view.IsPublic ? AnchorView.Troupe : AnchorView.Public);
         }
@@ -327,7 +365,9 @@ internal sealed class AnchorEditor(Workbench bench, ProjectionAnchors anchors, L
         }
     }
 
-    private List<TroupeMembership> GroupsThatMaySetDown() => [.. lantern.Me?.Troupes.Where(troupe => troupe.MayRegisterVenues) ?? []];
+    private List<TroupeMembership> GroupsThatMaySetDown() => [.. lantern.Me?.Troupes.Where(troupe => troupe.MayRegisterVenues && !troupe.Personal) ?? []];
+
+    private Guid? OwnGroup => lantern.Me?.Troupes.FirstOrDefault(troupe => troupe.IsOwnHouse)?.TroupeId;
 
     private string? WhyNotAtAll()
     {
@@ -338,10 +378,10 @@ internal sealed class AnchorEditor(Workbench bench, ProjectionAnchors anchors, L
 
         if (!GroundTakesAnchors)
         {
-            return "Projection Anchors stand only in towns, the open fields and housing streets.";
+            return "Only in towns, open fields and housing streets.";
         }
 
-        return GroupsThatMaySetDown().Count == 0 ? "Only a group's owners and projectionists can set down its anchors." : null;
+        return null;
     }
 
     // Towns and the open fields, read from what the game says the territory is for, and a housing ward's streets.
@@ -406,7 +446,7 @@ internal sealed class AnchorEditor(Workbench bench, ProjectionAnchors anchors, L
 
         var slots = group.Slots;
         var fits = isPublic ? slots.PublicGroup.CanTake(wanted) && slots.PublicYours.CanTake(wanted) : slots.GroupOnly.CanTake(wanted);
-        return fits ? null : $"There's no {AnchorView.NameOf(wanted)} {(isPublic ? "public" : "group")} anchor left to set down. Remove one, or choose a smaller size.";
+        return fits ? null : $"No {AnchorView.NameOf(wanted)} {(isPublic ? "public" : "private")} slot left. Remove an anchor or pick a smaller size.";
     }
 
     private string? Strays(SiteAnchor moved)

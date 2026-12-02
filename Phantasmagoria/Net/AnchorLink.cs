@@ -92,22 +92,26 @@ internal sealed class AnchorLink(LanternLink link)
     public void ListGroup(Guid troupeId) => link.Do(async (lantern, cancellation) => groups[troupeId] = await lantern.ListAnchorsAsync(troupeId, cancellation));
 
     public void SetDown(Guid troupeId, string name, AnchorGround ground, AnchorFootprint footprint, string visibility) =>
-        Change(troupeId, "Set down.", (lantern, cancellation) => lantern.SetDownAnchorAsync(troupeId, name, ground, footprint, visibility, cancellation));
+        Change("Set down.", (lantern, cancellation) => lantern.SetDownAnchorAsync(troupeId, name, ground, footprint, visibility, cancellation));
+
+    // The account is asked for again after, as its personal group may be new.
+    public void SetDownPersonal(string name, AnchorGround ground, AnchorFootprint footprint, string visibility) =>
+        Change("Set down.", (lantern, cancellation) => lantern.SetDownPersonalAnchorAsync(name, ground, footprint, visibility, cancellation), link.Refresh);
 
     public void Move(AnchorView anchor, AnchorGround ground) =>
-        Change(anchor.TroupeId, "Moved here.", (lantern, cancellation) => lantern.MoveAnchorAsync(anchor.Id, ground, cancellation));
+        Change("Moved here.", (lantern, cancellation) => lantern.MoveAnchorAsync(anchor.Id, ground, cancellation));
 
     public void Turn(AnchorView anchor, int rotation) =>
-        Change(anchor.TroupeId, null, (lantern, cancellation) => lantern.TurnAnchorAsync(anchor.Id, rotation, cancellation));
+        Change(null, (lantern, cancellation) => lantern.TurnAnchorAsync(anchor.Id, rotation, cancellation));
 
     public void Reshape(AnchorView anchor, AnchorShape shape, AnchorSize size) =>
-        Change(anchor.TroupeId, "Changed.", (lantern, cancellation) => lantern.ReshapeAnchorAsync(anchor.Id, shape, size, cancellation));
+        Change("Changed.", (lantern, cancellation) => lantern.ReshapeAnchorAsync(anchor.Id, shape, size, cancellation));
 
     public void ShowTo(AnchorView anchor, string visibility) =>
-        Change(anchor.TroupeId, visibility == AnchorView.Public ? "Asked to show it to everyone." : "Shown to your group only.", (lantern, cancellation) => lantern.ShowAnchorToAsync(anchor.Id, visibility, cancellation));
+        Change(visibility == AnchorView.Public ? "Asked to make it public." : "Made private.", (lantern, cancellation) => lantern.ShowAnchorToAsync(anchor.Id, visibility, cancellation));
 
     public void Renew(AnchorView anchor) =>
-        Change(anchor.TroupeId, "Renewed.", (lantern, cancellation) => lantern.RenewAnchorAsync(anchor.Id, cancellation));
+        Change("Renewed.", (lantern, cancellation) => lantern.RenewAnchorAsync(anchor.Id, cancellation));
 
     public void Remove(AnchorView anchor)
     {
@@ -138,7 +142,7 @@ internal sealed class AnchorLink(LanternLink link)
     }
 
     // What Lantern answers takes the anchor's place at once, so its outline follows before the squares are asked again.
-    private void Change(Guid troupeId, string? done, Func<LanternClient, CancellationToken, Task<AnchorView>> asking)
+    private void Change(string? done, Func<LanternClient, CancellationToken, Task<AnchorView>> asking, Action? after = null)
     {
         (IsBusy, Notice) = (true, null);
         link.Do(async (lantern, cancellation) =>
@@ -151,8 +155,9 @@ internal sealed class AnchorLink(LanternLink link)
                     Take(answered);
                     AskAgain();
                     Notice = done;
+                    after?.Invoke();
                 });
-                groups[troupeId] = await lantern.ListAnchorsAsync(troupeId, cancellation);
+                groups[answered.TroupeId] = await lantern.ListAnchorsAsync(answered.TroupeId, cancellation);
             }
             finally
             {
