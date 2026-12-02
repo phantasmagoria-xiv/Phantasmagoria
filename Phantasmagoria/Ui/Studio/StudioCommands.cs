@@ -29,7 +29,7 @@ internal sealed class StudioCommands(
 {
     public IReadOnlyList<StudioAction> All()
     {
-        List<StudioAction> all = [.. Windows()];
+        List<StudioAction> all = [.. Windows(), .. Stages()];
         if (bench.Stage is null || bench.IsClosed)
         {
             return all;
@@ -44,6 +44,19 @@ internal sealed class StudioCommands(
         all.AddRange(OnStage());
         all.AddRange(Placeables());
         return all;
+    }
+
+    // From a yard's street: let go of the yard, or take it up again.
+    private IEnumerable<StudioAction> Stages()
+    {
+        if (bench.HoldsTheYardFromTheStreet)
+        {
+            yield return new StudioAction("Let go of the yard", "stage", bench.LetGoOfTheYard);
+        }
+        else if (bench.YardLetGo is not null)
+        {
+            yield return new StudioAction("Work on the yard again", "stage", bench.TakeUpTheYard);
+        }
     }
 
     private IEnumerable<StudioAction> Windows()
