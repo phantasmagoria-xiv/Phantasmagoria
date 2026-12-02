@@ -167,24 +167,26 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now, Htt
         SendAsync<GroupAnchors>(HttpMethod.Get, $"troupes/{troupeId}/anchors", null, Speaking.AsTheCharacter, cancellation);
 
     public Task<AnchorView> SetDownAnchorAsync(Guid troupeId, string name, AnchorGround ground, AnchorFootprint footprint, string visibility, CancellationToken cancellation) =>
-        SendAsync<AnchorView>(
-            HttpMethod.Post,
-            $"troupes/{troupeId}/anchors",
-            new
-            {
-                name,
-                worldId = ground.WorldId,
-                territoryType = ground.TerritoryType,
-                territoryUse = ground.TerritoryUse,
-                instance = ground.Instance,
-                anchor = ground.Anchor,
-                shape = AnchorView.NameOf(footprint.Shape),
-                size = AnchorView.NameOf(footprint.Size),
-                rotation = footprint.Rotation,
-                visibility,
-            },
-            Speaking.AsTheCharacter,
-            cancellation);
+        SendAsync<AnchorView>(HttpMethod.Post, $"troupes/{troupeId}/anchors", SettingDown(name, ground, footprint, visibility), Speaking.AsTheCharacter, cancellation);
+
+    // One of the player's own, held by their personal group, which Lantern makes if they have none yet.
+    public Task<AnchorView> SetDownPersonalAnchorAsync(string name, AnchorGround ground, AnchorFootprint footprint, string visibility, CancellationToken cancellation) =>
+        SendAsync<AnchorView>(HttpMethod.Post, "anchors/personal", SettingDown(name, ground, footprint, visibility), Speaking.AsTheCharacter, cancellation);
+
+    private static object SettingDown(string name, AnchorGround ground, AnchorFootprint footprint, string visibility) =>
+        new
+        {
+            name,
+            worldId = ground.WorldId,
+            territoryType = ground.TerritoryType,
+            territoryUse = ground.TerritoryUse,
+            instance = ground.Instance,
+            anchor = ground.Anchor,
+            shape = AnchorView.NameOf(footprint.Shape),
+            size = AnchorView.NameOf(footprint.Size),
+            rotation = footprint.Rotation,
+            visibility,
+        };
 
     public Task<AnchorView> MoveAnchorAsync(Guid anchorId, AnchorGround ground, CancellationToken cancellation) =>
         SendAsync<AnchorView>(HttpMethod.Put, $"anchors/{anchorId}/place", ground, Speaking.AsTheCharacter, cancellation);

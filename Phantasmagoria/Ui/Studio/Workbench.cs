@@ -272,8 +272,8 @@ internal sealed class Workbench(
         if (realiser.Stage is null)
         {
             return realiser.IsOnTheStreet ? StreetNotice
-                : realiser.IsInTheOpenWorld ? "You're not on a Projection Anchor. Stand inside one of your group's anchors, or set one down, to build here."
-                : "You're not in a house. You can only build scenes inside a house or in its yard.";
+                : realiser.IsInTheOpenWorld ? "Not on a Projection Anchor. Stand on one of yours, or set one down."
+                : "Not in a house. Build inside a house or its yard.";
         }
 
         if (objects.LocalPlayer is null)
