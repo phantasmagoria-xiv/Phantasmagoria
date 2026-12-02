@@ -205,8 +205,8 @@ internal sealed class Rail(RailSide side, Workbench bench, PanelHost host, Drawe
         ImGui.SetCursorPosX(ImGui.GetCursorPosX() + MathF.Max(0f, ImGui.GetContentRegionAvail().X - buttons));
         var pinned = bench.Layouts.Layout.InTheWorld.IsPinned(side);
         var pinTip = pinned
-            ? "Pinned open. Click to let this drawer close when the world is clicked or something is picked up to place."
-            : "Keep this drawer open when the world is clicked or something is picked up to place";
+            ? "Pinned open. Click to let Esc close this drawer."
+            : "Keep this drawer open when Esc is pressed";
         if (Kit.IconButton(pinned ? FontAwesomeIcon.MapPin : FontAwesomeIcon.Thumbtack, pinTip, lit: pinned, bare: true))
         {
             bench.Layouts.Change(layout => layout.WithWorld(layout.InTheWorld.WithPin(side, !pinned)));
