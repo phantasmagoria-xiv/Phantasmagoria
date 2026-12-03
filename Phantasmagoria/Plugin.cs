@@ -22,6 +22,7 @@ using Phantasmagoria.Ui.Widgets;
 using Phantasmagoria.Safety;
 using Phantasmagoria.Storage;
 using Phantasmagoria.Ui;
+using Phantasmagoria.Ui.Settings;
 using Usher;
 
 namespace Phantasmagoria;
@@ -51,6 +52,8 @@ public sealed class Plugin : IDalamudPlugin
     private readonly SceneRealiser realiser;
     private readonly PlacementTool placement;
     private readonly LanternLink lantern;
+    private readonly ProjectionAnchors anchors;
+    private readonly AnchorMarkers markers;
     private static readonly TimeSpan EstateReadingInterval = TimeSpan.FromSeconds(30);
     private readonly IPlayerState playerState;
     private readonly IObjectTable objects;
@@ -62,6 +65,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly CueDeck cueDeck;
     private readonly ClubKit clubKit;
     private readonly PlaybillEntry playbillEntry;
+    private readonly GroupChoiceSync groupChoices;
     private readonly LiveLink liveLink;
     private readonly IFramework framework;
     private readonly IChatGui chat;
@@ -156,8 +160,9 @@ public sealed class Plugin : IDalamudPlugin
         };
         var lights = new LightStage(new LightFunctions(scanner, capabilities), gobos, capabilities, transitions, log);
         effectDetacher = new CharacterEffectDetacher(scanner, interop, capabilities, log);
-        var effects = new EffectStage(scanner, capabilities, transitions, data, effectDetacher, new EffectRecolours(cache.PathOf(AssetFolderName), data, penumbra, log), log);
+        var effects = new EffectStage(scanner, capabilities, transitions, data, effectDetacher, new EffectRecolours(cache.PathOf(AssetFolderName), data, penumbra, log), new QuietEffects(cache.PathOf(AssetFolderName), data, penumbra, log), log);
 
+        var locator = new StageLocator(clientState, playerState, data);
         liveState = new LiveStateController(
             framework,
             clientState,
@@ -166,8 +171,9 @@ public sealed class Plugin : IDalamudPlugin
             crashMarker,
             director,
             [furnishings, scenery, posters, models, lights, effects],
-            new StageLocator(clientState, playerState, data),
+            locator,
             objects);
+        anchors = new ProjectionAnchors(lantern, locator, new ExclusionReader(data, log), objects);
         weatherEffects = new WeatherEffectsStage(scanner, framework, objects, director, capabilities, log);
         environmentHook = new EnvironmentStateHook(scanner, interop, capabilities, director, weatherEffects, log);
         timeAndWeatherHooks = new TimeAndWeatherHooks(scanner, interop, capabilities, director, log);
@@ -190,14 +196,18 @@ public sealed class Plugin : IDalamudPlugin
             lights,
             effects);
 
+        realiser.SiteHere = () => anchors.Here;
+        realiser.KeptClearOf = () => anchors.KeptClearHere;
         placement = new PlacementTool(gameGui);
 
         liveLink = new LiveLink(lantern, log);
         var consent = new ConsentGate(new ConsentStore(Path.Combine(pluginInterface.ConfigDirectory.FullName, ConsentFileName), log));
-        workshop = new WorkshopCache(lantern, () => sharing?.VenueHere?.VenueId);
-        pictures.FromTheWorkshop = () => workshop.Pictures;
-        groupModels.FromTheWorkshop = () => workshop.Models;
-        realiser.Admit = scene => workshop.Shelf.Applied(consent.Admit(scene), consent.Book.Grants.Adult && lantern.Me?.IsAdult == true).Without(selection.Hidden);
+        markers = new AnchorMarkers(anchors, consent, penumbra);
+        realiser.Markers = () => markers.Shown;
+        workshop = new WorkshopCache(lantern, () => sharing?.VenueHere is { Access: VenueAccess.Member, TroupeId: var troupe } && troupe != Guid.Empty ? troupe : null);
+        pictures.Workshop = groupModels.Workshop = workshop;
+        consent.AdultChosen += lantern.ShowAdult;
+        realiser.Admit = scene => workshop.Applied(consent.Admit(scene), consent.Book.Grants.Adult && lantern.Me?.IsAdult == true).Without(selection.Hidden);
         realiser.ObjectsPerFrame = () => cache.Choices.ObjectsPerFrame;
         var venues = new VenueCache(cache.PathOf(VenueFolderName), log) { Warm = scene => WarmUp(scene, sceneryCatalogue, groupModels) };
         sharing = new TableauSharing(
@@ -209,14 +219,16 @@ public sealed class Plugin : IDalamudPlugin
             consent,
             venues);
         sharing.PreloadTheWard = () => cache.Choices.PreloadTheWard;
+        sharing.SitesHere = () => anchors.Lantern.Sites;
         reporter = new ClientReporter(framework, lantern, sharing, consent, realiser, capabilities);
+        groupChoices = new GroupChoiceSync(framework, lantern, consent);
         cueDeck = new CueDeck(realiser, sharing, director) { RestingStateOf = model => furnishingCatalogue.StatesOf(model).Resting };
         realiser.Perform = cueDeck.Perform;
         realiser.Performed = () => cueDeck.PerformedLook;
         var showTime = new ShowTime { ServerMs = () => sharing.ServerTimeMs };
         furnishings.Show = scenery.Show = posters.Show = models.Show = lights.Show = effects.Show = showTime;
-        lights.FlashingGranted = furnishings.FlashingGranted = posters.FlashingGranted = models.FlashingGranted = () => consent.Book.Grants.Flashing;
-        environmentHook.FlashingGranted = realiser.FlashingGranted = weatherEffects.FlashingGranted = () => consent.Book.Grants.Flashing;
+        lights.FlashingGranted = furnishings.FlashingGranted = posters.FlashingGranted = models.FlashingGranted = () => consent.Granted.Flashing;
+        environmentHook.FlashingGranted = realiser.FlashingGranted = weatherEffects.FlashingGranted = () => consent.Granted.Flashing;
         lights.FlashLimitChosen = furnishings.FlashLimitChosen = posters.FlashLimitChosen = models.FlashLimitChosen = environmentHook.FlashLimitChosen = realiser.FlashLimitChosen = weatherEffects.FlashLimitChosen = () => consent.Book.FlashLimit;
         weatherEffects.Land = () => realiser.Land;
         clubKit = new ClubKit(realiser, sharing, consent, showTime, lights, effects);
@@ -264,7 +276,9 @@ public sealed class Plugin : IDalamudPlugin
             () => modelAssets.WhyNot,
             signs,
             cache,
-            venues);
+            venues,
+            workshop,
+            anchors);
         framework.Update += TellLanternWhereWeAre;
         playbillEntry = new PlaybillEntry(dtrBar, framework, consent, suite.Playbill.Toggle);
         command = new PhantasmCommand(
@@ -274,12 +288,14 @@ public sealed class Plugin : IDalamudPlugin
             new PhantasmWindows(suite.ToggleTheRightWindow, suite.Shells.Toggle, suite.Playbill.Toggle, suite.Settings.Toggle, suite.Setup.Toggle, suite.UseLayout),
             consent.Leave,
             ShowForMacros(),
-            chat);
+            chat,
+            AskToPair);
 
         var releaseNotes = new ReleaseNotesWindow(Path.Combine(pluginInterface.ConfigDirectory.FullName, ReleaseNotesSeenFileName), log);
         windows.AddWindow(releaseNotes);
         suite.Settings.ShowReleaseNotes = releaseNotes.Bring;
         suite.Settings.OpenDiscord = () => lantern.OpenLightbox(DiscordInvitePage);
+        suite.Setup.OpenDiscord = suite.Settings.OpenDiscord;
         // The tutorials that ship with the plugin, and any dropped into the config folder.
         usher = new TutorialGuide(new GuideOptions
         {
@@ -297,6 +313,30 @@ public sealed class Plugin : IDalamudPlugin
         pluginInterface.UiBuilder.Draw += suite.DrawInTheWorld;
         pluginInterface.UiBuilder.OpenMainUi += suite.ToggleTheRightWindow;
         pluginInterface.UiBuilder.OpenConfigUi += suite.Settings.Toggle;
+    }
+
+    // From chat, a handle is asked for as from the Pairs tab, which opens to show how it went.
+    private string? AskToPair(string typed)
+    {
+        var handle = Pair.Tidied(typed);
+        if (lantern.State != LinkState.Linked)
+        {
+            return "link this device first: /phantasm setup";
+        }
+
+        if (!Pair.LooksLikeAHandle(handle))
+        {
+            return "a handle looks like PHM-ABC234.";
+        }
+
+        if (handle == lantern.Me?.Account.Handle)
+        {
+            return "that's your own handle.";
+        }
+
+        lantern.AskToPair(handle);
+        suite.Settings.Show<PairsPage>();
+        return null;
     }
 
     private PhantasmShow ShowForMacros()
@@ -338,6 +378,8 @@ public sealed class Plugin : IDalamudPlugin
     {
         using var timed = FrameClock.Measure("Lantern");
         lantern.Notice(liveState.Location, playerState.ContentId, LocalAccount.Of(objects));
+        anchors.Follow(liveState.Location);
+        markers.Follow();
         lantern.KeepAnnouncementsCurrent(announcement => chat.Print(AnnouncementBanner.ChatLine(announcement)));
         VouchForTheHousesOfThisCharacter();
         suite.Setup.OfferOnFirstRun();
@@ -405,6 +447,7 @@ public sealed class Plugin : IDalamudPlugin
 
         framework.Update -= TellLanternWhereWeAre;
         playbillEntry.Dispose();
+        groupChoices.Dispose();
         reporter.Dispose();
         sharing.Dispose();
         liveLink.Dispose();

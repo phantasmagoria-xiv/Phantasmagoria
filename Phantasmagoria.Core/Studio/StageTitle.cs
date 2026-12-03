@@ -10,6 +10,7 @@ public static class StageTitle
         StageKind.Interior when location.Room > 0 => $"Room {location.Room}, plot {location.Plot + 1}, ward {location.Ward + 1}",
         StageKind.Interior => $"House on plot {location.Plot + 1}, ward {location.Ward + 1}",
         StageKind.Ward => $"Ward {location.Ward + 1}",
+        StageKind.Site => "Projection Anchor",
         StageKind.OpenWorld => "Open world",
         _ => "Nowhere",
     };

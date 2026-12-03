@@ -23,12 +23,15 @@ internal sealed class PlaybillWindow : ThemedWindow
     private readonly SetupWindow setup;
     private readonly LanternLink lantern;
 
-    public PlaybillWindow(ConsentGate consent, SceneRealiser realiser, LanternLink link, SetupWindow setup, IPluginLog log, Action openSettings)
+    private readonly ProjectionAnchors anchors;
+
+    public PlaybillWindow(ConsentGate consent, SceneRealiser realiser, LanternLink link, SetupWindow setup, IPluginLog log, Action openSettings, ProjectionAnchors anchors)
         : base("Phantasmagoria — playbill###phantasmagoria-playbill", log)
     {
         this.consent = consent;
         this.realiser = realiser;
         this.setup = setup;
+        this.anchors = anchors;
         lantern = link;
         report = new VenueReport(link);
         Size = new Vector2(440f, 420f);
@@ -43,9 +46,14 @@ internal sealed class PlaybillWindow : ThemedWindow
     }
 
     public static string Introduce(Visit visit) =>
-        visit.VenueName == visit.TroupeName ? $"{visit.VenueName}, a Phantasmagoria venue" : $"{visit.VenueName}, a venue of {visit.TroupeName}";
+        visit.IsSite ? $"{visit.VenueName}, a Projection Anchor of {visit.TroupeName}"
+        : visit.VenueName == visit.TroupeName ? $"{visit.VenueName}, a Phantasmagoria venue"
+        : $"{visit.VenueName}, a venue of {visit.TroupeName}";
 
     private static bool IsOpenToEveryone(Visit visit) => visit.Access == VenueAccess.Public;
+
+    // What a venue's hosts change: a house and its yard, or the ground inside an anchor's outline.
+    private static string WhereOf(Visit visit) => visit.IsSite ? "inside its outline" : "of this house and yard";
 
     protected override void DrawContents()
     {
@@ -73,9 +81,30 @@ internal sealed class PlaybillWindow : ThemedWindow
                 }
 
                 break;
+            case { Attendance: Attendance.Paused } visit:
+                DrawHeading(visit, FontAwesomeIcon.Pause, Palette.Muted, "Paused");
+                ImGui.TextWrapped(IsOpenToEveryone(visit)
+                    ? $"This is {Introduce(visit)}. {visit.TroupeName} is paused: its venues stay hidden until you resume."
+                    : $"This is {Introduce(visit)}. {visit.TroupeName} is paused: its venues stay hidden until you resume. You stay in the group.");
+                if (Kit.IconTextButton(FontAwesomeIcon.Play, $"Resume {visit.TroupeName}", "Applies on all your devices."))
+                {
+                    consent.Pause(visit.TroupeId, false);
+                }
+
+                break;
+            case { IsSite: true, Access: VenueAccess.Public } visit when consent.Book.PublicSites == Joining.Never:
+                DrawHeading(visit, FontAwesomeIcon.Ban, Palette.Muted, "Never joining");
+                ImGui.TextWrapped($"This is {Introduce(visit)}, open to everyone. You turned off asking about public Projection Anchors.");
+                if (ImGui.Button("Ask me about them again"))
+                {
+                    consent.AtPublicSites(Joining.Ask);
+                }
+
+                break;
             case { } visit:
                 DrawHeading(visit, FontAwesomeIcon.Ban, Palette.Muted, "Never joining");
-                ImGui.TextWrapped(IsOpenToEveryone(visit)
+                var refusesTheTroupe = consent.Book.Troupes.GetValueOrDefault(visit.TroupeId) == Joining.Never;
+                ImGui.TextWrapped(IsOpenToEveryone(visit) && !refusesTheTroupe
                     ? $"This is {Introduce(visit)}. You chose never to join here."
                     : $"This is {Introduce(visit)}. You chose never to join {visit.TroupeName}.");
                 if (ImGui.Button("Ask me again"))
@@ -85,6 +114,8 @@ internal sealed class PlaybillWindow : ThemedWindow
 
                 break;
         }
+
+        DrawNearby();
 
         ImGui.Spacing();
         ImGui.Separator();
@@ -109,14 +140,20 @@ internal sealed class PlaybillWindow : ThemedWindow
 
     private void DrawTheQuestion(Visit visit)
     {
-        DrawHeading(visit, FontAwesomeIcon.QuestionCircle, Palette.Caution, "Join this venue?");
+        DrawHeading(visit, FontAwesomeIcon.QuestionCircle, Palette.Caution, visit.IsSite ? "Join this stage?" : "Join this venue?");
+        if (visit is { IsSite: true, Access: VenueAccess.Public })
+        {
+            DrawThePublicSiteQuestion(visit);
+            return;
+        }
+
         if (IsOpenToEveryone(visit))
         {
             DrawThePublicQuestion(visit);
             return;
         }
 
-        ImGui.TextWrapped($"This is {Introduce(visit)}. Its hosts want to change the furnishings, lights, effects, sky and weather of this house and yard. This only changes what you see, and only while you're here.");
+        ImGui.TextWrapped($"This is {Introduce(visit)}. Its hosts want to change the furnishings, lights, effects, sky and weather {WhereOf(visit)}, only for you and only while you're here.");
         ImGui.Spacing();
         if (Kit.IconTextButton(FontAwesomeIcon.Play, "Join this visit", "Asks again next time.", colour: Palette.Base, fill: Palette.Accent))
         {
@@ -156,7 +193,7 @@ internal sealed class PlaybillWindow : ThemedWindow
         }
 
         ImGui.SameLine();
-        if (Kit.Button("Not now", "Asks again next time."))
+        if (Kit.Button("Not now", "See this place as it normally looks. You'll be asked again next time."))
         {
             consent.Leave();
         }
@@ -168,10 +205,47 @@ internal sealed class PlaybillWindow : ThemedWindow
         }
     }
 
+    // A public open-world stage stands where anyone walks, so it asks on every visit and never joins by itself. The player
+    // may refuse it, every stage of its group, or every public stage.
+    private void DrawThePublicSiteQuestion(Visit visit)
+    {
+        ImGui.TextWrapped($"{visit.VenueName} is a public stage of {visit.TroupeName}. Join to see its furnishings, lights, effects, sky and weather inside its outline, only for you and only while you're here. Nothing on it is solid.");
+        if (visit.HoldsAdult)
+        {
+            Kit.Notice(FontAwesomeIcon.ExclamationTriangle, "Marked as adult content. Shown only if you allow it below and your account is confirmed adult.", Palette.Caution);
+        }
+
+        Kit.MutedWrapped("Asks on every visit.");
+        ImGui.Spacing();
+        if (Kit.IconTextButton(FontAwesomeIcon.Play, "Join", "Asks again next time.", colour: Palette.Base, fill: Palette.Accent))
+        {
+            consent.JoinThisVisit();
+        }
+
+        ImGui.SameLine();
+        if (Kit.Button("Not now", "See this place as it normally looks. You'll be asked again next time."))
+        {
+            consent.Leave();
+        }
+
+        if (Kit.Button("Never here", "Hides this stage and stops asking. Undo here.", colour: Palette.Bad))
+        {
+            consent.NeverJoin();
+        }
+
+        ImGui.SameLine();
+        if (Kit.Button($"Never from {visit.TroupeName}", "Hides all this group's stages and stops asking. Undo here.", colour: Palette.Bad))
+        {
+            consent.NeverJoinTheTroupe();
+        }
+    }
+
     private void DrawTheShow(Visit visit)
     {
         DrawHeading(visit, FontAwesomeIcon.Eye, Palette.Good, "Watching");
-        ImGui.TextWrapped(visit.IsOnThePremises
+        ImGui.TextWrapped(visit.IsSite
+            ? $"You're at {Introduce(visit)}."
+            : visit.IsOnThePremises
             ? $"You're at {Introduce(visit)}."
             : $"{Introduce(visit)} is in this ward. Its yard changes when you're near.");
 
@@ -195,6 +269,18 @@ internal sealed class PlaybillWindow : ThemedWindow
         if (Kit.IconTextButton(FontAwesomeIcon.SignOutAlt, "Leave", "For this visit. Also: /phantasm leave"))
         {
             consent.Leave();
+        }
+
+        // A public open-world stage is never joined without asking.
+        if (visit is { IsSite: true, Access: VenueAccess.Public })
+        {
+            return;
+        }
+
+        ImGui.SameLine();
+        if (Kit.IconTextButton(FontAwesomeIcon.Pause, $"Pause {visit.TroupeName}", "Hides this group's venues until you resume, on all your devices."))
+        {
+            consent.Pause(visit.TroupeId, true);
         }
 
         ImGui.SameLine();
@@ -260,11 +346,48 @@ internal sealed class PlaybillWindow : ThemedWindow
         }
     }
 
+    // The Projection Anchors around the player in the open world: noticed a little way outside their outlines, joined only
+    // on stepping inside one.
+    private void DrawNearby()
+    {
+        if (!realiser.IsInTheOpenWorld || anchors.Feet is not { } feet)
+        {
+            return;
+        }
+
+        var nearby = anchors.Tracker.Nearby;
+        ImGui.Spacing();
+        Kit.Heading("Projection Anchors nearby");
+        if (nearby.Count == 0)
+        {
+            Kit.Muted("None here.");
+        }
+
+        foreach (var site in nearby)
+        {
+            var anchor = anchors.Lantern.SightingOf(site.Id)?.Anchor;
+            var inside = site.InsideBy(feet);
+            Kit.Icon(FontAwesomeIcon.MapMarkerAlt, site.Id == anchors.Here?.Id ? Palette.Accent : Palette.Muted);
+            ImGui.SameLine();
+            ImGui.TextUnformatted(anchor?.Name ?? "A stage");
+            ImGui.SameLine();
+            Kit.Muted(inside >= 0f ? "· you're on it" : $"· {-inside:0} yalms away{(anchor is null ? string.Empty : $", of {anchor.TroupeName}")}");
+        }
+
+        var asks = consent.Book.PublicSites != Joining.Never;
+        if (ImGui.Checkbox("Ask me about public anchors", ref asks))
+        {
+            consent.AtPublicSites(asks ? Joining.Ask : Joining.Never);
+        }
+
+        Kit.Tip("Off: public stages never ask or show. Your groups' stages still do.");
+    }
+
     private void DrawGrants()
     {
         Kit.Heading("What venues you join may change for you");
         ConsentChoices.DrawGrants(consent);
-        Kit.MutedWrapped("These choices stay on this computer and apply to every venue.");
+        Kit.MutedWrapped("Saved on this computer, for every venue. Set a group's own on the Lantern tab in Settings.");
     }
 
     private static string Describe(SceneKind kind, Scene scene) => kind switch

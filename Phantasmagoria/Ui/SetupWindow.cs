@@ -17,7 +17,7 @@ using Phantasmagoria.Ui.Widgets;
 
 namespace Phantasmagoria.Ui;
 
-// The first-run walk through linking this device, adding the character and the standing choices. A step moves on by itself once it is done.
+// The first-run walk through joining the Discord server, linking this device, adding the character and the standing choices. A step moves on by itself once it is done.
 internal sealed class SetupWindow : ThemedWindow
 {
     private const int NameLength = 32;
@@ -55,7 +55,10 @@ internal sealed class SetupWindow : ThemedWindow
         SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(520f, 400f) };
     }
 
-    private SetupFacts Facts => new(link.State == LinkState.Linked, link.CharacterIsAdded);
+    private SetupFacts Facts => new(link.State == LinkState.Linked, link.CharacterIsAdded, store.Record.JoinedDiscord);
+
+    // Opens the invite to the service's own Discord server.
+    public Action OpenDiscord { get; set; } = () => { };
 
     // Called every frame until it is settled, once for each time the plugin loads.
     public void OfferOnFirstRun()
@@ -136,6 +139,7 @@ internal sealed class SetupWindow : ThemedWindow
 
     private static string TitleOf(SetupStep step) => step switch
     {
+        SetupStep.Discord => "Join the Discord",
         SetupStep.Link => "Link this device",
         SetupStep.Character => "This character",
         SetupStep.Choices => "Your choices",
@@ -152,7 +156,7 @@ internal sealed class SetupWindow : ThemedWindow
         var canvas = ImGui.GetWindowDrawList();
         foreach (var shown in SetupGuide.Steps)
         {
-            if (shown != SetupStep.Link)
+            if (shown != SetupGuide.Steps[0])
             {
                 ImGui.SameLine();
             }
@@ -191,6 +195,9 @@ internal sealed class SetupWindow : ThemedWindow
         ImGui.Spacing();
         switch (step)
         {
+            case SetupStep.Discord:
+                DrawDiscord(facts);
+                break;
             case SetupStep.Link:
                 DrawLinking();
                 break;
@@ -236,7 +243,7 @@ internal sealed class SetupWindow : ThemedWindow
             ImGui.SameLine(right);
         }
 
-        if (Kit.Button("Back", whyNot: step == SetupStep.Link ? "This is the first step." : null))
+        if (Kit.Button("Back", whyNot: step == SetupGuide.Steps[0] ? "First step." : null))
         {
             step = SetupGuide.Before(step);
         }
@@ -255,6 +262,33 @@ internal sealed class SetupWindow : ThemedWindow
         {
             step = SetupGuide.After(step, facts);
         }
+    }
+
+    private void DrawDiscord(SetupFacts facts)
+    {
+        ImGui.TextWrapped("Venue hosts change how their house and yard look, for guests who opt in. \"/phantasm off\" hides it all at once.");
+        ImGui.Spacing();
+        ImGui.TextWrapped("First, join the Discord server: only members can make an account.");
+        ImGui.Spacing();
+        if (facts.IsLinked)
+        {
+            Row(true, "Linked, so you're in.");
+            return;
+        }
+
+        if (Kit.IconTextButton(FontAwesomeIcon.Users, "Join the Discord server", colour: Palette.Base, fill: Palette.Accent))
+        {
+            OpenDiscord();
+            store.Keep(store.Record with { JoinedDiscord = true });
+        }
+
+        ImGui.SameLine();
+        if (Kit.Button("I'm in it already"))
+        {
+            store.Keep(store.Record with { JoinedDiscord = true });
+        }
+
+        Kit.MutedWrapped("Got here through a partner server? Press \"I'm in it already\".");
     }
 
     private void DrawLinking()
@@ -277,9 +311,7 @@ internal sealed class SetupWindow : ThemedWindow
 
     private void DrawTheWayToLink()
     {
-        ImGui.TextWrapped("Venue hosts change how their house and yard look, for guests who opt in. \"/phantasm off\" hides it all at once.");
-        ImGui.Spacing();
-        ImGui.TextWrapped("First, link this device to your Lantern account. Lantern is the Phantasmagoria server. The button opens the Phantasmagoria website in your browser. Sign in with Discord and press Link. You never type a password into the game.");
+        ImGui.TextWrapped("Link this device to your Lantern account: the button opens the website. Sign in with Discord and press Link. No password in the game.");
         Kit.MutedWrapped(link.IsPlayingACharacter
             ? "Your current character is added as you link. Very new Discord accounts also need a Lodestone check."
             : "Log in to a character first. It's added as you link.");

@@ -4,6 +4,7 @@ using Dalamud.Interface.Utility.Raii;
 using Phantasmagoria.Core.Lantern;
 using Phantasmagoria.Core.Stages;
 using Phantasmagoria.Core.Studio;
+using Phantasmagoria.Interop.Housing;
 using Phantasmagoria.Interop.Staging;
 using Phantasmagoria.Net;
 using Phantasmagoria.Safety;
@@ -12,17 +13,21 @@ using Phantasmagoria.Ui.Widgets;
 
 namespace Phantasmagoria.Ui.Settings;
 
-// The Lantern account: linking this device, adding the character, groups, vouching for houses, and registering the house as a venue.
-internal sealed class LanternPage(LanternLink link, TableauSharing sharing, LiveStateController liveState, SceneRealiser realiser, HouseVouching vouching) : ISettingsPage
+// The Lantern account: linking this device, adding the character, groups and what each may show, vouching for houses, and
+// registering the house as a venue.
+internal sealed class LanternPage(LanternLink link, TableauSharing sharing, LiveStateController liveState, SceneRealiser realiser, HouseVouching vouching, ConsentGate consent) : ISettingsPage
 {
     private const float LargestYardRadius = 30f;
     private const int NameLength = 32;
+    private static readonly TimeSpan OwnedReadingInterval = TimeSpan.FromSeconds(5);
 
     private string inviteCode = string.Empty;
     private string deviceName = string.Empty;
     private string characterNickname = string.Empty;
     private string venueName = string.Empty;
     private int troupeIndex;
+    private IReadOnlyList<OwnedEstate> owned = [];
+    private DateTime ownedReadAt = DateTime.MinValue;
 
     public string Title => "Lantern";
 
@@ -120,6 +125,12 @@ internal sealed class LanternPage(LanternLink link, TableauSharing sharing, Live
         }
 
         ImGui.TextUnformatted($"Linked as {me.Account.DisplayName} ({me.Account.Handle})");
+        ImGui.SameLine();
+        if (Kit.IconButton(FontAwesomeIcon.Copy, "Copy your handle"))
+        {
+            ImGui.SetClipboardText(me.Account.Handle);
+        }
+
         DrawRefreshAndUnlink();
         ImGui.Spacing();
         Kit.Heading("This character");
@@ -191,21 +202,34 @@ internal sealed class LanternPage(LanternLink link, TableauSharing sharing, Live
         }
         else
         {
-            using var table = ImRaii.Table("troupes", 2, ImGuiTableFlags.RowBg | ImGuiTableFlags.NoSavedSettings);
+            using var table = ImRaii.Table("troupes", 3, ImGuiTableFlags.RowBg | ImGuiTableFlags.NoSavedSettings);
             if (table)
             {
                 ImGui.TableSetupColumn("Group", ImGuiTableColumnFlags.WidthStretch);
                 ImGui.TableSetupColumn("Your role", ImGuiTableColumnFlags.WidthFixed, Kit.Scaled(120f));
+                ImGui.TableSetupColumn("What it shows you", ImGuiTableColumnFlags.WidthFixed, Kit.Scaled(150f));
                 ImGui.TableHeadersRow();
                 foreach (var troupe in me.Troupes)
                 {
+                    using var id = ImRaii.PushId(troupe.TroupeId.ToString());
                     ImGui.TableNextRow();
                     ImGui.TableNextColumn();
-                    ImGui.TextUnformatted(troupe.Name);
+                    ImGui.TextUnformatted(SharingPhrases.GroupName(troupe));
                     ImGui.TableNextColumn();
-                    ImGui.TextColored(troupe.MayRegisterVenues ? Palette.Accent : Palette.Muted, SharingPhrases.RoleName(troupe.Role));
+                    if (!troupe.Personal)
+                    {
+                        ImGui.TextColored(troupe.MayRegisterVenues ? Palette.Accent : Palette.Muted, SharingPhrases.RoleName(troupe.Role));
+                    }
+
+                    ImGui.TableNextColumn();
+                    if (!troupe.IsOwnHouse)
+                    {
+                        DrawWhatTheGroupShows(troupe);
+                    }
                 }
             }
+
+            Kit.MutedWrapped("Pausing hides a group's venues without leaving it. Pauses and grants follow your account.");
         }
 
         ImGui.SetNextItemWidth(Kit.Scaled(200f));
@@ -215,6 +239,43 @@ internal sealed class LanternPage(LanternLink link, TableauSharing sharing, Live
         {
             link.RedeemTroupeInvite(inviteCode);
             inviteCode = string.Empty;
+        }
+    }
+
+    // Pause takes effect at once, here and at the group's venue the player may be standing in.
+    private void DrawWhatTheGroupShows(TroupeMembership troupe)
+    {
+        var choice = consent.Book.ChoiceAbout(troupe.TroupeId);
+        if (choice.Paused)
+        {
+            if (Kit.IconButton(FontAwesomeIcon.Play, $"Resume {troupe.Name}", colour: Palette.Caution))
+            {
+                consent.Pause(troupe.TroupeId, false);
+            }
+
+            ImGui.SameLine();
+            Kit.Muted("Paused");
+            return;
+        }
+
+        if (Kit.IconButton(FontAwesomeIcon.Pause, $"Pause {troupe.Name}: hides its venues"))
+        {
+            consent.Pause(troupe.TroupeId, true);
+        }
+
+        ImGui.SameLine();
+        if (Kit.IconButton(FontAwesomeIcon.SlidersH, $"What {troupe.Name} may change for you", lit: choice.Grants is not null))
+        {
+            ImGui.OpenPopup("group-grants");
+        }
+
+        ImGui.SameLine();
+        Kit.Muted(choice.Grants is null ? "Usual" : "Own grants");
+        using var popup = ImRaii.Popup("group-grants");
+        if (popup)
+        {
+            Kit.Heading($"What {troupe.Name} may change for you");
+            ConsentChoices.DrawGroupGrants(consent, troupe.TroupeId);
         }
     }
 
@@ -263,36 +324,74 @@ internal sealed class LanternPage(LanternLink link, TableauSharing sharing, Live
     {
         var hosting = me.Troupes.Where(troupe => troupe.MayRegisterVenues).ToArray();
         var location = liveState.Location;
-        if (hosting.Length == 0 || location.Kind is not (StageKind.Interior or StageKind.Yard))
+        if (location.Kind is not (StageKind.Interior or StageKind.Yard))
         {
             return;
         }
 
         var house = new HouseAddress((int)location.WorldId, (int)location.TerritoryType, location.Ward, location.Plot);
-        if (link.Here.Any(sighting => sighting.House == house))
+        var ownsIt = OwnsTheHouse(house);
+        if ((hosting.Length == 0 && !ownsIt) || link.Here.Any(sighting => sighting.House == house))
         {
             return;
         }
 
         ImGui.Spacing();
         Kit.Heading("Register this house as a venue");
-        Kit.MutedWrapped($"Ward {location.Ward + 1}, plot {location.Plot + 1}. Once it's registered, group members who visit are asked if they want to see your changes.");
-        troupeIndex = Math.Clamp(troupeIndex, 0, hosting.Length - 1);
+        Kit.MutedWrapped(hosting.Length > 0
+            ? $"Ward {location.Ward + 1}, plot {location.Plot + 1}. Visiting members are asked to see your changes."
+            : $"Ward {location.Ward + 1}, plot {location.Plot + 1}. As your own house, visiting pairs are asked to see your changes.");
+        troupeIndex = Math.Clamp(troupeIndex, 0, Math.Max(0, hosting.Length - 1));
         using (var grid = new PropertyGrid("venue"))
         {
             if (grid.Shown)
             {
-                PropertyGrid.Row("Group");
-                ImGui.Combo("##troupe", ref troupeIndex, hosting.Select(troupe => troupe.Name).ToArray(), hosting.Length);
+                if (hosting.Length > 0)
+                {
+                    PropertyGrid.Row("Group");
+                    ImGui.Combo("##troupe", ref troupeIndex, hosting.Select(SharingPhrases.GroupName).ToArray(), hosting.Length);
+                }
+
                 PropertyGrid.Row("Venue name");
                 ImGui.InputTextWithHint("##venue-name", "venue name", ref venueName, 64);
             }
         }
 
-        if (Kit.Button("Register venue", whyNot: venueName.Trim().Length > 0 ? null : "Give the venue a name."))
+        if (hosting.Length > 0 && Kit.Button("Register venue", whyNot: venueName.Trim().Length > 0 ? null : "Name the venue."))
         {
             link.RegisterVenue(hosting[troupeIndex].TroupeId, venueName, house, YardOfTheOpenStage());
         }
+
+        if (ownsIt)
+        {
+            DrawOwnHouseOffer(me, house, besideAnother: hosting.Length > 0);
+        }
+    }
+
+    // Your own house is the one your pairs see. Registering it there needs no pair yet, and no name unless you want one.
+    private void DrawOwnHouseOffer(Me me, HouseAddress house, bool besideAnother)
+    {
+        if (besideAnother)
+        {
+            ImGui.SameLine();
+        }
+
+        var name = venueName.Trim().Length > 0 ? venueName : $"{me.Account.DisplayName}'s house";
+        if (Kit.IconTextButton(FontAwesomeIcon.Home, "Register as my own house", $"Named \"{name}\". Only your pairs are asked to see it. Add them on the Pairs tab.", colour: Palette.Accent))
+        {
+            link.RegisterAsOwnHouse(name, house, YardOfTheOpenStage());
+        }
+    }
+
+    // Read from the game every few seconds rather than every frame. It has the estates only some time after login.
+    private bool OwnsTheHouse(HouseAddress house)
+    {
+        if (DateTime.UtcNow - ownedReadAt > OwnedReadingInterval)
+        {
+            (owned, ownedReadAt) = (OwnedEstates.ToVouchFor(EstateReader.Read()), DateTime.UtcNow);
+        }
+
+        return owned.Any(estate => estate.House == house && estate.Kind is EstateKind.Personal or EstateKind.Shared);
     }
 
     private VenueYard? YardOfTheOpenStage() =>

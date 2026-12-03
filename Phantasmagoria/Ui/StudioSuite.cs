@@ -6,6 +6,7 @@ using Dalamud.Plugin.Services;
 using Phantasmagoria.Core.Capabilities;
 using Phantasmagoria.Core.Diagnostics;
 using Phantasmagoria.Core.Environment;
+using Phantasmagoria.Core.Lantern;
 using Phantasmagoria.Core.Safety;
 using Phantasmagoria.Core.Studio;
 using Phantasmagoria.Diagnostics;
@@ -44,6 +45,7 @@ internal sealed class StudioSuite
     private const string SetupFileName = "setup.json";
     private const string MacroIconsFileName = "macro-icons.json";
     private const string ShowingLimitsFileName = "showing.json";
+    private const string WorkshopPreviewFolderName = "workshop-previews";
 
     private readonly IPluginLog log;
     private readonly LanternLink lantern;
@@ -51,6 +53,7 @@ internal sealed class StudioSuite
     private readonly PlacementTool placement;
     private readonly GizmoOverlay gizmo;
     private readonly SelectionMarkers markers;
+    private readonly AnchorOutline outlines;
     private readonly WorldPicker picker;
     private readonly ActionWheel wheel;
     private readonly LayoutPrompt layoutPrompt;
@@ -106,7 +109,9 @@ internal sealed class StudioSuite
         Func<string?> whyNoModels,
         SignPanels signs,
         CacheFolder cache,
-        VenueCache venues)
+        VenueCache venues,
+        WorkshopCache workshop,
+        ProjectionAnchors anchors)
     {
         this.log = log;
         this.ui = ui;
@@ -146,13 +151,15 @@ internal sealed class StudioSuite
             CentreOn = () => Shells?.Centre,
         };
         PanelHost? host = null;
+        var anchorEditor = new AnchorEditor(bench, anchors, lantern, liveState);
+        anchors.BeingWorkedOn = () => anchorEditor.WorkingOn;
 
         // What can be placed goes on the library's shelves, each in its group: a new asset panel is one more line there.
         var furnishingBrowser = new FurnishingBrowser(bench, furnishingCatalogue, icons);
         var sceneryBrowser = new SceneryBrowser(bench, sceneryCatalogue);
-        var picturesPanel = new PicturesPanel(bench, textures, pictures, TroupeHere, page => lantern.OpenLightbox(page), whyNoPosters);
+        var picturesPanel = new PicturesPanel(bench, textures, pictures, workshop, TroupeHere, page => lantern.OpenLightbox(page), whyNoPosters, new AssetUploader(lantern, UploadKind.Picture));
         var textPanel = new TextPanel(bench, signs, textures, () => whyNoPosters() is null ? null : "Text signs need the Penumbra plugin.");
-        var modelsPanel = new ModelsPanel(bench, models, portraits, TroupeHere, page => lantern.OpenLightbox(page), whyNoModels);
+        var modelsPanel = new ModelsPanel(bench, models, workshop, portraits, TroupeHere, page => lantern.OpenLightbox(page), whyNoModels, new AssetUploader(lantern, UploadKind.Model), pictures.Refresh);
         var lightBrowser = new LightBrowser(bench, new LightPresetStore(Path.Combine(configDirectory, LightPresetFileName), log));
         var lookBrowser = new LookBrowser(bench, board, looks);
         var libraryMarks = new LibraryMarkStore(Path.Combine(configDirectory, LibraryMarksFileName), log);
@@ -160,6 +167,31 @@ internal sealed class StudioSuite
         var zonesPanel = new ZonesPanel(bench);
         var prefabBrowser = new PrefabBrowser(bench, furnishingCatalogue, new PrefabStore(Path.Combine(configDirectory, PrefabLibraryFileName), log), lantern);
         var shareCodePanel = new ShareCodePanel(bench, furnishingCatalogue, new ShareFileStore(Path.Combine(configDirectory, ShareCodeFolderName), log), lantern);
+        var workshopPanel = new WorkshopPanel(
+            lantern,
+            workshop,
+            new WorkshopPreviews(cache.PathOf(WorkshopPreviewFolderName), lantern, textures),
+            () => sharing.VenueHere,
+            () => consent.Book.Grants.Adult,
+            prefabBrowser.TakeFromTheWorkshop,
+            (item, document) =>
+            {
+                shareCodePanel.OpenFromTheWorkshop(item, document);
+                host!.BringForward(shareCodePanel);
+            },
+            item =>
+            {
+                if (item.IsModel)
+                {
+                    modelsPanel.Take(WorkshopCache.ModelOf(item));
+                    host!.BringForward(modelsPanel);
+                    return;
+                }
+
+                picturesPanel.Take(WorkshopCache.PictureOf(item));
+                host!.BringForward(picturesPanel);
+            },
+            page => lantern.OpenLightbox(page));
         var library = new LibraryPanel(
             bench,
             libraryMarks,
@@ -169,6 +201,7 @@ internal sealed class StudioSuite
                 new LibraryShelf(textPanel, ShelfGroup.SetDressing, scene => scene.Furnishings.Count(item => item.Model.IsText)),
                 new LibraryShelf(picturesPanel, ShelfGroup.FromYourGroup, scene => scene.Furnishings.Count(item => item.Model.IsPoster) + scene.Lights.Count(light => light.Picture is not null)),
                 new LibraryShelf(modelsPanel, ShelfGroup.FromYourGroup, scene => scene.Furnishings.Count(item => item.Model.IsMade)),
+                new LibraryShelf(workshopPanel, ShelfGroup.FromYourGroup),
                 new LibraryShelf(lightBrowser, ShelfGroup.Lighting, scene => scene.Lights.Count),
                 new LibraryShelf(lookBrowser, ShelfGroup.Atmosphere),
                 new LibraryShelf(zonesPanel, ShelfGroup.Atmosphere, scene => scene.Zones.Count),
@@ -199,6 +232,7 @@ internal sealed class StudioSuite
                 new ArrayEditor(bench, gameGui),
                 new EnvironmentEditor(bench, board, skies, weathers, timeAndWeather, borrowed, weatherIcons, looks),
                 new YardLandEditor(bench, liveState),
+                anchorEditor,
                 cardEditors.States,
                 cardEditors.Zones,
                 cardEditors.Lights,
@@ -212,6 +246,7 @@ internal sealed class StudioSuite
             textPanel,
             picturesPanel,
             modelsPanel,
+            workshopPanel,
             lightBrowser,
             lookBrowser,
             effectBrowser,
@@ -230,13 +265,14 @@ internal sealed class StudioSuite
             () => Shells!.IsOpen = true,
             Setup,
             new StudioPage(layouts, () => Shells!.WorldIsFaulted),
-            new LanternPage(lantern, sharing, liveState, realiser, vouching),
+            new LanternPage(lantern, sharing, liveState, realiser, vouching, consent),
+            new PairsPage(lantern),
             new SafetyPage(liveState, panic, crashMarker, consent),
             new ShowingPage(realiser.Limiter, showingLimits),
             new KeysPage(layouts, cueHotkeys, cueDeck, new RememberedIconList(MacroIconKeeper, icons)),
             new StoragePage(cache, venues, sharing, realiser),
             new DiagnosticsPage(capabilities, liveState, realiser, objects, furnishingCatalogue, furnishings, lights, effects, transitions) { HasPenumbra = () => whyNoPosters() is null });
-        Playbill = new PlaybillWindow(consent, realiser, lantern, Setup, log, () => Settings.Bring()) { HasPenumbra = () => whyNoPosters() is null };
+        Playbill = new PlaybillWindow(consent, realiser, lantern, Setup, log, () => Settings.Bring(), anchors) { HasPenumbra = () => whyNoPosters() is null };
 
         host = new PanelHost(panels, bench, layouts, log);
         library.Host = host;
@@ -260,7 +296,7 @@ internal sealed class StudioSuite
         var sceneMenu = new SceneMenu(bench, sharingControls, shelf, snapshots);
         var standing = new StandingLine(bench, sharing, liveState);
         var budgets = new BudgetGauges(bench);
-        var notices = new StageNotices(bench, openSettings, openPlaybill);
+        var notices = new StageNotices(bench, openSettings, openPlaybill, anchorEditor);
         banner = new PlacingBanner(bench);
         Studio = new StudioWindow(
             bench,
@@ -292,6 +328,7 @@ internal sealed class StudioSuite
         Shells = new StudioShells(bench, host, Studio, world, log);
 
         markers = new SelectionMarkers(bench, gameGui);
+        outlines = new AnchorOutline(bench, anchors, anchorEditor, gameGui);
         layoutPrompt = new LayoutPrompt(
             bench,
             () => cueDeck.Playing.Count > 0,
@@ -417,6 +454,7 @@ internal sealed class StudioSuite
                 }
 
                 banner.Draw();
+                outlines.Draw();
                 placement.Draw(bench.Layouts.Layout.Snapping.TurnDegrees);
                 if (showsTheSelection)
                 {

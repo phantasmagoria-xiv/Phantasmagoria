@@ -6,7 +6,7 @@ using Phantasmagoria.Storage;
 namespace Phantasmagoria.Ui.Studio;
 
 // The looks a stage can wear, for the tool row and the command box: the starters and the saved ones.
-// A look is an environment only; a whole scene is kept as a snapshot.
+// A look is an environment only. Everything on a stage is kept as a saved stage.
 internal sealed class LookShelf(Workbench bench, EnvironmentBoard board, LookStore store)
 {
     public IReadOnlyList<SavedLook> Saved => store.Library.Looks;

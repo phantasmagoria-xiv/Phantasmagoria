@@ -70,7 +70,7 @@ internal sealed class PrefabBrowser(Workbench bench, FurnishingCatalogue catalog
     }
 
     // A prefab from the workshop joins this library under its own name, unless one of yours already has it.
-    private void TakeFromTheWorkshop(WorkshopLayout item, byte[] document)
+    public void TakeFromTheWorkshop(WorkshopListing item, byte[] document)
     {
         var taken = store.Library.Prefabs.Any(prefab => string.Equals(prefab.Name, item.Name, StringComparison.OrdinalIgnoreCase)) ? $"{item.Name} ({item.Creator})" : item.Name;
         if (WorkshopLayouts.PrefabFrom(taken, document) is not { } prefab)
@@ -123,7 +123,7 @@ internal sealed class PrefabBrowser(Workbench bench, FurnishingCatalogue catalog
         this,
         prefab.Name,
         (spot, headingDegrees) => Stamp(prefab, spot, headingDegrees),
-        scene => SceneBudget.WhyNoRoomFor(scene, prefab.Furnishings.Count, prefab.Lights.Count, prefab.Effects.Count)) { Drafts = Drafted.Lift };
+        scene => bench.Room.WhyNoRoomFor(scene, prefab.Furnishings.Count, prefab.Lights.Count, prefab.Effects.Count)) { Drafts = Drafted.Lift };
 
     private void DrawSaving()
     {

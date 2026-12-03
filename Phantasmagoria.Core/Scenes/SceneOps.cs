@@ -52,6 +52,13 @@ public static class SceneOps
             .Concat(to.Zones.Where(zone => !held.TryGetValue(zone.Id, out var earlier) || !earlier.Equals(zone)).Select(zone => new Wire.Op { PutZone = zone }));
     }
 
+    // Changes too many for one live edit go a part at a time, what is taken away first, so the stage never holds more on the way.
+    public static IReadOnlyList<Wire.Op> FirstLiveEdit(IReadOnlyList<Wire.Op> ops) =>
+        ops.Count <= MostInOneLiveEdit ? ops : [.. ops.Where(IsRemoval).Concat(ops.Where(op => !IsRemoval(op))).Take(MostInOneLiveEdit)];
+
+    private static bool IsRemoval(Wire.Op op) =>
+        op.KindCase is Wire.Op.KindOneofCase.RemoveEntity or Wire.Op.KindOneofCase.RemoveCue or Wire.Op.KindOneofCase.RemoveZone;
+
     public static Scene Apply(Scene scene, IEnumerable<Wire.Op> ops) => ops.Aggregate(scene, Apply);
 
     private static Scene Apply(Scene scene, Wire.Op op)

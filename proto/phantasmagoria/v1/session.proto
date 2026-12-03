@@ -85,6 +85,8 @@ message Leave {}
 
 message Edit {
   repeated Op ops = 1;
+  // Counts up with each edit the sender makes, so a later `Saved` can say which of them are stored. Unset is never counted.
+  uint64 sequence = 2;
 }
 
 message Op {
@@ -127,6 +129,8 @@ message Edited {
 // The attended stage as it stands has been stored under this revision.
 message Saved {
   int64 revision = 1;
+  // The `sequence` of the receiver's own last edit that this revision holds. Unset when it holds none of theirs.
+  uint64 edits_stored = 2;
 }
 
 // Sent with the first field set and answered with all three, so the sender can tell the server's clock from its own.

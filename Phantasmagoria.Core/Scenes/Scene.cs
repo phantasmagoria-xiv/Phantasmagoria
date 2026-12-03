@@ -96,6 +96,10 @@ public sealed record SceneEffect(Guid Id, string Path, Vector3 Position, string?
     [JsonIgnore]
     public int Shots { get; init; }
 
+    // Played from a copy that makes no sound. Set only for what the plugin itself puts on the stage, never saved or sent.
+    [JsonIgnore]
+    public bool Silenced { get; init; }
+
     [JsonIgnore]
     public EffectLook Drawn => Look ?? EffectLook.Plain;
 

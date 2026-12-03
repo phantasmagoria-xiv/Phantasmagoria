@@ -53,7 +53,7 @@ internal sealed class ClientReporter : IDisposable
             gameVersion,
             consent.IsJoined,
             whole,
-            consent.Book.Grants,
+            consent.Granted,
             capabilities.All,
             realiser.Limiter.Skipped,
             realiser.Limiter.SkippedForDistance);

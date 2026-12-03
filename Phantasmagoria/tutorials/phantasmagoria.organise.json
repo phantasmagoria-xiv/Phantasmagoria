@@ -1,0 +1,194 @@
+{
+  "id": "phantasmagoria.organise",
+  "title": "Organise a scene",
+  "plugin": "Phantasmagoria",
+  "order": 8,
+  "description": "Folders, colour tags, locking and hiding, lining things up, snapping and prefabs.",
+  "steps": [
+    {
+      "title": "Open the Studio",
+      "body": "Type /phantasm studio in chat, or press Open the Studio in Settings. The Studio works in a house or its yard.",
+      "target": {
+        "kind": "mark",
+        "mark": "Build"
+      },
+      "ifMissing": "The Studio isn't open. Type /phantasm studio in chat. It opens when you're in a house or its yard.",
+      "advance": {
+        "on": "found"
+      }
+    },
+    {
+      "title": "Folders",
+      "body": "New folder makes a folder and lets you name it. Enter keeps the name. Right-click a selection and choose New folder from selection to put it straight in one.",
+      "target": {
+        "kind": "mark",
+        "mark": "New folder",
+        "or": {
+          "kind": "window",
+          "window": "##phantasmagoria-drawer-Outliner",
+          "or": {
+            "kind": "window",
+            "window": "###phantasmagoria-studio",
+            "child": "contents-Outliner",
+            "or": {
+              "kind": "window",
+              "window": "###phantasmagoria-panel-Outliner",
+              "or": {
+                "kind": "mark",
+                "mark": "Outliner",
+                "note": "The Outliner panel is closed. Click this icon to open it.",
+                "or": {
+                  "kind": "tab",
+                  "window": "###phantasmagoria-studio",
+                  "tab": "Outliner",
+                  "note": "The Outliner panel is behind this tab. Click the tab to bring it forward."
+                }
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "The Outliner panel isn't on screen. Click Build at the top of the Studio. In the world-first layout, then click the panel's icon on the left edge of the screen."
+    },
+    {
+      "title": "Move things in",
+      "body": "Drag items onto a folder to move them in, or onto the empty space below the list to take them out. Right-click > Move to folder does the same. F2 renames.",
+      "target": {
+        "kind": "window",
+        "window": "##phantasmagoria-drawer-Outliner",
+        "or": {
+          "kind": "window",
+          "window": "###phantasmagoria-studio",
+          "child": "contents-Outliner",
+          "or": {
+            "kind": "window",
+            "window": "###phantasmagoria-panel-Outliner",
+            "or": {
+              "kind": "mark",
+              "mark": "Outliner",
+              "note": "The Outliner panel is closed. Click this icon to open it.",
+              "or": {
+                "kind": "tab",
+                "window": "###phantasmagoria-studio",
+                "tab": "Outliner",
+                "note": "The Outliner panel is behind this tab. Click the tab to bring it forward."
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "The Outliner panel isn't on screen. Click Build at the top of the Studio. In the world-first layout, then click the panel's icon on the left edge of the screen."
+    },
+    {
+      "title": "Lock, hide and solo",
+      "body": "Point at a row to see its buttons. Lock stops it being moved, changed or deleted. Hide and Solo change only what you see while you work. Guests still see everything.",
+      "target": {
+        "kind": "window",
+        "window": "##phantasmagoria-drawer-Outliner",
+        "or": {
+          "kind": "window",
+          "window": "###phantasmagoria-studio",
+          "child": "contents-Outliner",
+          "or": {
+            "kind": "window",
+            "window": "###phantasmagoria-panel-Outliner",
+            "or": {
+              "kind": "mark",
+              "mark": "Outliner",
+              "note": "The Outliner panel is closed. Click this icon to open it.",
+              "or": {
+                "kind": "tab",
+                "window": "###phantasmagoria-studio",
+                "tab": "Outliner",
+                "note": "The Outliner panel is behind this tab. Click the tab to bring it forward."
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "The Outliner panel isn't on screen. Click Build at the top of the Studio. In the world-first layout, then click the panel's icon on the left edge of the screen."
+    },
+    {
+      "title": "Colour tags",
+      "body": "Right-click > Colour tag marks items with a colour. This button shows one colour at a time.",
+      "target": {
+        "kind": "mark",
+        "mark": "Filter by colour tag",
+        "or": {
+          "kind": "window",
+          "window": "##phantasmagoria-drawer-Outliner",
+          "or": {
+            "kind": "window",
+            "window": "###phantasmagoria-studio",
+            "child": "contents-Outliner",
+            "or": {
+              "kind": "window",
+              "window": "###phantasmagoria-panel-Outliner",
+              "or": {
+                "kind": "mark",
+                "mark": "Outliner",
+                "note": "The Outliner panel is closed. Click this icon to open it.",
+                "or": {
+                  "kind": "tab",
+                  "window": "###phantasmagoria-studio",
+                  "tab": "Outliner",
+                  "note": "The Outliner panel is behind this tab. Click the tab to bring it forward."
+                }
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "The Outliner panel isn't on screen. Click Build at the top of the Studio. In the world-first layout, then click the panel's icon on the left edge of the screen."
+    },
+    {
+      "title": "Line things up",
+      "body": "With two or more items selected, Align on X or Z lines them up with the first one you selected. Distribute spaces three or more evenly, and Drop to the floor sets each on the ground.",
+      "target": {
+        "kind": "mark",
+        "mark": "Align on X to the first selected"
+      },
+      "ifMissing": "In the world-first layout these show on the dock while something is selected. Select two items, then press Next."
+    },
+    {
+      "title": "Snapping",
+      "body": "The magnet turns snapping on and off. This button sets how far each move, turn and scale step goes.",
+      "target": {
+        "kind": "mark",
+        "mark": "Snapping steps (the turn step also sets Ctrl+scroll)"
+      },
+      "ifMissing": "The handle tools are hidden in the Perform workspace. Click Build to see them."
+    },
+    {
+      "title": "Prefabs",
+      "body": "A prefab keeps a group of items to place again. Select them, open Prefabs under Saved in the Library, name it and press Save. Click a prefab to pick the whole group up.",
+      "target": {
+        "kind": "window",
+        "window": "###phantasmagoria-panel-Prefabs",
+        "or": {
+          "kind": "window",
+          "window": "##phantasmagoria-drawer-Library",
+          "or": {
+            "kind": "window",
+            "window": "###phantasmagoria-studio",
+            "child": "contents-Library",
+            "or": {
+              "kind": "window",
+              "window": "###phantasmagoria-panel-Library",
+              "or": {
+                "kind": "mark",
+                "mark": "Library",
+                "note": "The Library panel is closed. Click this icon to open it."
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "The Library isn't on screen. Click Build, then click Prefabs under Saved in the Library."
+    },
+    {
+      "title": "Shortcuts",
+      "body": "Ctrl+D duplicates, Ctrl+H hides, Delete deletes, Ctrl+A selects everything and Ctrl+F frames the selection. Ctrl+P places the last thing again."
+    }
+  ]
+}

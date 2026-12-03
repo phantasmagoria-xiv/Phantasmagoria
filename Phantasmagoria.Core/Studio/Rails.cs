@@ -154,7 +154,7 @@ public sealed class Drawers
 
     public bool WouldLetGo(WorldShellLayout pins) => Rails.Sides.Any(side => OpenOn(side).Count > 0 && !pins.IsPinned(side));
 
-    // The world was clicked, something was picked up to place, or Esc was pressed: every drawer not pinned closes.
+    // Esc was pressed: every drawer not pinned closes.
     public void LetGo(WorldShellLayout pins)
     {
         foreach (var side in Rails.Sides)

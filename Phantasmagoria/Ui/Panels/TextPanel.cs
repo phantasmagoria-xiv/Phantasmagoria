@@ -141,7 +141,7 @@ internal sealed class TextPanel : IStudioPanel, IPlaceableSource, IDisposable
 
     private Brush BrushFor(string label) => new(this, label, AddAround, WhyNoRoom) { Settings = DrawSettings, SettingsTitle = "Text", CanBeSolid = false };
 
-    private static string? WhyNoRoom(Scene scene) => SceneBudget.WhyNoRoomFor(scene, furnishings: 1);
+    private string? WhyNoRoom(Scene scene) => bench.Room.WhyNoRoomFor(scene, furnishings: 1);
 
     private void AddAround(Vector3 ground, float headingDegrees)
     {
@@ -159,7 +159,7 @@ internal sealed class TextPanel : IStudioPanel, IPlaceableSource, IDisposable
         }
         else
         {
-            bench.Say(SceneBudget.NoRoomForFurnishings, isBad: true);
+            bench.Say(bench.Room.NoRoomForFurnishings, isBad: true);
         }
     }
 }

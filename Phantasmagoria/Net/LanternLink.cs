@@ -15,6 +15,7 @@ internal sealed class LanternLink : IDisposable
 {
     private static readonly TimeSpan ClaimInterval = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan UploadTimeout = TimeSpan.FromMinutes(2);
 
     private readonly LanternSettingsStore store;
     private readonly IPluginLog log;
@@ -26,6 +27,7 @@ internal sealed class LanternLink : IDisposable
     private volatile bool isAskingForAnnouncements;
     private IReadOnlyList<Announcement>? answered;
     private HttpClient http;
+    private HttpClient uploads;
     private LanternClient client;
     private CancellationTokenSource? linking;
     private string? reportedKey;
@@ -35,6 +37,7 @@ internal sealed class LanternLink : IDisposable
     private string? character;
     private ulong playingOn;
     private string? gameAccount;
+    private bool pairsAreDue = true;
 
     public LanternLink(LanternSettingsStore store, Action<string> openInBrowser, IPluginLog log)
     {
@@ -42,7 +45,7 @@ internal sealed class LanternLink : IDisposable
         this.openInBrowser = openInBrowser;
         this.log = log;
         Settings = store.Load();
-        (http, client) = ConnectTo(Settings);
+        (http, uploads, client) = ConnectTo(Settings);
         if (Settings.RefreshSecret is not null)
         {
             State = LinkState.Linked;
@@ -73,6 +76,11 @@ internal sealed class LanternLink : IDisposable
     public string? LastProblem { get; private set; }
 
     public IReadOnlyList<AttestedEstate> Vouched { get; private set; } = [];
+
+    // Null until Lantern has answered.
+    public IReadOnlyList<Pair>? Pairs { get; private set; }
+
+    public string? PairsNotice { get; private set; }
 
     public bool HasAPublicVenueAt(StageLocation location) => publicVenues.Lists(location);
 
@@ -164,6 +172,25 @@ internal sealed class LanternLink : IDisposable
         Run(async () => Vouched = await client.AttestEstatesAsync(estates, disposal.Token));
     }
 
+    // Whether the workshop shows the account adult content, as the website's Privacy and security page sets it. Only an
+    // account confirmed as an adult can be shown it, so for anyone else there is nothing to change.
+    public void ShowAdult(bool shows)
+    {
+        if (State != LinkState.Linked || Me is not { IsAdult: true, Adulthood: { } adulthood } || adulthood.ShowsAdult == shows)
+        {
+            return;
+        }
+
+        Run(async () =>
+        {
+            await client.ShowAdultAsync(shows, disposal.Token);
+            if (Me is { Adulthood: { } current } me)
+            {
+                Me = me with { Adulthood = current with { ShowsAdult = shows } };
+            }
+        });
+    }
+
     public void UseServer(string address)
     {
         if (State != LinkState.Unlinked || !Uri.TryCreate(address, UriKind.Absolute, out _))
@@ -173,7 +200,8 @@ internal sealed class LanternLink : IDisposable
 
         Remember(Settings with { ServerAddress = address });
         http.Dispose();
-        (http, client) = ConnectTo(Settings);
+        uploads.Dispose();
+        (http, uploads, client) = ConnectTo(Settings);
         announcements.Forget();
     }
 
@@ -213,6 +241,7 @@ internal sealed class LanternLink : IDisposable
         WaitsForTheLodestone = false;
         publicVenues.Forget();
         Vouched = [];
+        (Pairs, PairsNotice, pairsAreDue) = (null, null, true);
     }
 
     public void OpenApprovalPage()
@@ -262,6 +291,49 @@ internal sealed class LanternLink : IDisposable
     public void RegisterVenue(Guid troupeId, string name, HouseAddress house, VenueYard? yard) => Run(async () =>
     {
         await client.RegisterVenueAsync(troupeId, name, house, yard, disposal.Token);
+        await RefreshAsync();
+    });
+
+    // Cheap to call every frame: Lantern is asked once per link, and again after each change or refresh.
+    public void KeepPairsCurrent()
+    {
+        if (State == LinkState.Linked && pairsAreDue)
+        {
+            pairsAreDue = false;
+            RefreshPairs();
+        }
+    }
+
+    public void RefreshPairs() => Run(async () => Pairs = await client.ListPairsAsync(disposal.Token));
+
+    // Lantern answers the same whether or not anyone holds the handle, and so does this.
+    public void AskToPair(string handle) => Run(async () =>
+    {
+        PairsNotice = null;
+        await client.AskToPairAsync(handle, disposal.Token);
+        PairsNotice = "Added. You're paired once they add your handle too.";
+        await RefreshPairsAndMeAsync();
+    });
+
+    public void Unpair(Pair pair) => Run(async () =>
+    {
+        PairsNotice = null;
+        await client.UnpairAsync(pair.Handle, disposal.Token);
+        PairsNotice = pair.IsPaired ? "Unpaired." : "Request withdrawn.";
+        await RefreshPairsAndMeAsync();
+    });
+
+    private async Task RefreshPairsAndMeAsync()
+    {
+        Pairs = await client.ListPairsAsync(disposal.Token);
+        await RefreshAsync();
+    }
+
+    // One step for the player: their own house is made first if no pair has made it yet.
+    public void RegisterAsOwnHouse(string name, HouseAddress house, VenueYard? yard) => Run(async () =>
+    {
+        var own = Me?.Troupes.FirstOrDefault(troupe => troupe.IsOwnHouse) ?? await client.MakeOwnHouseGroupAsync(disposal.Token);
+        await client.RegisterVenueAsync(own.TroupeId, name, house, yard, disposal.Token);
         await RefreshAsync();
     });
 
@@ -354,12 +426,16 @@ internal sealed class LanternLink : IDisposable
     {
         disposal.Cancel();
         http.Dispose();
+        uploads.Dispose();
     }
 
-    private (HttpClient, LanternClient) ConnectTo(LanternSettings settings)
+    // Uploads have a connection of their own: a large file on a slow line takes longer than anything else is given.
+    private (HttpClient, HttpClient, LanternClient) ConnectTo(LanternSettings settings)
     {
-        var connection = new HttpClient { BaseAddress = new Uri(settings.ServerAddress.TrimEnd('/') + "/"), Timeout = RequestTimeout };
-        return (connection, new LanternClient(connection, () => DateTimeOffset.UtcNow) { RefreshSecret = settings.RefreshSecret, Character = character, GameAccount = gameAccount });
+        var address = new Uri(settings.ServerAddress.TrimEnd('/') + "/");
+        var connection = new HttpClient { BaseAddress = address, Timeout = RequestTimeout };
+        var uploading = new HttpClient { BaseAddress = address, Timeout = UploadTimeout };
+        return (connection, uploading, new LanternClient(connection, () => DateTimeOffset.UtcNow, uploading) { RefreshSecret = settings.RefreshSecret, Character = character, GameAccount = gameAccount });
     }
 
     private async Task LinkAsync(string name, string nickname, CancellationToken cancellation)

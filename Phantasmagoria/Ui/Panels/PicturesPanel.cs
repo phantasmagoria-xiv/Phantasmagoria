@@ -22,7 +22,8 @@ internal enum PictureUse
     Projected,
 }
 
-// The group's own pictures, uploaded on the website: hung as posters and signs, or thrown onto the floor by a spot light.
+// The group's own pictures, uploaded here or on the website, and those kept on the group's shelf and the player's own
+// from the workshop: hung as posters and signs, or thrown onto the floor by a spot light.
 internal sealed class PicturesPanel : IStudioPanel, IPlaceableSource
 {
     private const float TileSide = 84f;
@@ -31,23 +32,29 @@ internal sealed class PicturesPanel : IStudioPanel, IPlaceableSource
     private readonly Workbench bench;
     private readonly ITextureProvider textures;
     private readonly PictureCache pictures;
+    private readonly WorkshopCache workshop;
     private readonly Func<Guid?> troupeHere;
     private readonly Action<string> openOnTheWebsite;
     private readonly Func<string?> whyNoPosters;
+    private readonly AssetUploader uploader;
     private readonly Placer placer;
+    private readonly LibrarySources sources = new("picture-sources", "pictures");
 
     private GroupPicture? chosen;
     private PictureUse use = PictureUse.Poster;
     private float size = 2f;
+    private string? arriving;
 
-    public PicturesPanel(Workbench bench, ITextureProvider textures, PictureCache pictures, Func<Guid?> troupeHere, Action<string> openOnTheWebsite, Func<string?> whyNoPosters)
+    public PicturesPanel(Workbench bench, ITextureProvider textures, PictureCache pictures, WorkshopCache workshop, Func<Guid?> troupeHere, Action<string> openOnTheWebsite, Func<string?> whyNoPosters, AssetUploader uploader)
     {
         this.bench = bench;
         this.textures = textures;
         this.pictures = pictures;
+        this.workshop = workshop;
         this.troupeHere = troupeHere;
         this.openOnTheWebsite = openOnTheWebsite;
         this.whyNoPosters = whyNoPosters;
+        this.uploader = uploader;
         placer = new Placer(bench, this, "pictures", 1, 0.5f, 6f, 2f, whyNoRoom: WhyNoRoom);
     }
 
@@ -59,26 +66,42 @@ internal sealed class PicturesPanel : IStudioPanel, IPlaceableSource
 
     public string Noun => "picture";
 
-    public IEnumerable<Placeable> Placeables => troupeHere() is { } troupe ? pictures.LibraryOf(troupe).Select(each => new Placeable(each.Name, () => Choose(each))) : [];
+    public IEnumerable<Placeable> Placeables =>
+        (troupeHere() is { } troupe ? pictures.LibraryOf(troupe) : workshop.MyPictures).Select(each => new Placeable(each.Name, () => Choose(each)));
+
+    // A picture from the workshop, chosen to place as soon as it is picked in the Workshop panel.
+    public void Take(GroupPicture picture)
+    {
+        sources.Show(LibrarySource.MyShelf);
+        Choose(picture);
+    }
 
     public void Draw()
     {
-        if (troupeHere() is not { } troupe)
+        uploader.DrawEveryFrame();
+        sources.Draw();
+        var troupe = troupeHere();
+        var library = sources.Chosen switch
         {
-            Kit.EmptyState(FontAwesomeIcon.MapMarkerAlt, "Stand in one of your group's venues", "Pictures belong to a group. They show up here when you're in one of its venues.");
+            LibrarySource.MyShelf => workshop.MyPictures,
+            LibrarySource.GroupShelf when troupe is not null => workshop.GroupPictures,
+            LibrarySource.TheGroups when troupe is { } group => pictures.OwnOf(group),
+            _ => [],
+        };
+        if (sources.DrawWhyNothing(troupe, library.Count))
+        {
             return;
         }
 
-        var library = pictures.LibraryOf(troupe);
-        if (ImGui.Button("Upload on the website"))
+        if (arriving is { } digest && library.FirstOrDefault(each => each.Digest == digest) is { } uploaded)
         {
-            openOnTheWebsite($"groups/{troupe}/pictures");
+            (chosen, arriving) = (uploaded, null);
         }
 
-        Kit.Tip("You upload and remove pictures on the group's Pictures page. They show up here within a minute.");
-        if (library.Count == 0)
+        if (library.Count == 0 && troupe is { } empty)
         {
-            Kit.EmptyState(FontAwesomeIcon.Images, "No pictures yet", "Upload a PNG, JPEG, WebP or GIF on the group's Pictures page.");
+            Kit.EmptyState(FontAwesomeIcon.Images, "No pictures yet", "Upload a PNG, JPEG, WebP or GIF below.");
+            DrawUploading(empty, ImGuiTreeNodeFlags.DefaultOpen);
             return;
         }
 
@@ -98,6 +121,49 @@ internal sealed class PicturesPanel : IStudioPanel, IPlaceableSource
 
         using var options = ImRaii.Group();
         DrawChosen();
+        if (troupe is not { } owner || sources.Chosen != LibrarySource.TheGroups)
+        {
+            return;
+        }
+
+        if (chosen is { } shown && pictures.IsTheGroupsOwn(shown.Digest))
+        {
+            uploader.DrawRemove(owner, shown.Digest, shown.Name, () => Removed(owner, shown));
+        }
+
+        ImGui.Spacing();
+        DrawUploading(owner, ImGuiTreeNodeFlags.None);
+    }
+
+    private void DrawUploading(Guid troupe, ImGuiTreeNodeFlags open)
+    {
+        if (ImGui.CollapsingHeader("Upload a picture", open))
+        {
+            uploader.Draw(troupe, pictures.CountOf(troupe), kept => Uploaded(troupe, kept));
+        }
+
+        if (Kit.IconTextButton(FontAwesomeIcon.ExternalLinkAlt, "Manage on the website", "Also shares pictures in the workshop."))
+        {
+            openOnTheWebsite($"groups/{troupe}/pictures");
+        }
+    }
+
+    // Picked once it shows up in the list, which Lantern is asked for again now.
+    private void Uploaded(Guid troupe, UploadedAsset kept)
+    {
+        arriving = kept.Digest;
+        pictures.Refresh(troupe);
+    }
+
+    private void Removed(Guid troupe, GroupPicture picture)
+    {
+        if (chosen == picture)
+        {
+            chosen = null;
+        }
+
+        pictures.Refresh(troupe);
+        bench.Say($"Removed {picture.Name} from the group.");
     }
 
     private void DrawTiles(IReadOnlyList<GroupPicture> library)
@@ -189,7 +255,7 @@ internal sealed class PicturesPanel : IStudioPanel, IPlaceableSource
         bench.StartPlacing(new Brush(this, picture.Name, AddAround, WhyNoRoom));
     }
 
-    private string? WhyNoRoom(Scene scene) => use == PictureUse.Poster ? SceneBudget.WhyNoRoomFor(scene, furnishings: 1) : SceneBudget.WhyNoRoomFor(scene, lights: 1);
+    private string? WhyNoRoom(Scene scene) => use == PictureUse.Poster ? bench.Room.WhyNoRoomFor(scene, furnishings: 1) : bench.Room.WhyNoRoomFor(scene, lights: 1);
 
     private void AddAround(Vector3 ground, float headingDegrees)
     {
@@ -203,14 +269,14 @@ internal sealed class PicturesPanel : IStudioPanel, IPlaceableSource
             var aspect = chosen.Height / (float)Math.Max(1, chosen.Width);
             var standing = new Placement(ground, new Orientation(headingDegrees, 0f, 0f).ToQuaternion(), new Vector3(size, size * aspect, 1f));
             var poster = new SceneFurnishing(Guid.NewGuid(), FurnishingModel.Poster(chosen.Digest), standing) { Name = chosen.Name };
-            Added(bench.Apply(scene => scene with { Furnishings = scene.Furnishings.Add(poster) }), poster.Id, $"a scene holds at most {SceneBudget.Furnishings} furnishings, counting text, pictures, models and scenery");
+            Added(bench.Apply(scene => scene with { Furnishings = scene.Furnishings.Add(poster) }), poster.Id, $"{bench.Room.Holder} holds at most {bench.Room.Furnishings} furnishings, pictures and models included");
             return;
         }
 
         var height = size / 2f / MathF.Tan(ProjectorCone * MathF.PI / 360f);
         var look = new LightLook(Vector3.One, Intensity: 30f, Range: height * 1.6f, FalloffFactor: 1f, ConeAngleDegrees: ProjectorCone);
         var light = new SceneLight(Guid.NewGuid(), LightShape.Spot, look, ground + new Vector3(0f, height, 0f)) { Picture = chosen.Digest, Name = chosen.Name };
-        Added(bench.Apply(scene => scene with { Lights = scene.Lights.Add(light) }), light.Id, $"a scene holds at most {SceneBudget.Lights} lights");
+        Added(bench.Apply(scene => scene with { Lights = scene.Lights.Add(light) }), light.Id, $"{bench.Room.Holder} holds at most {bench.Room.Lights} lights");
     }
 
     private void Added(bool applied, Guid id, string limit)

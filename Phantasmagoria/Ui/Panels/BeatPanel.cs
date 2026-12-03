@@ -236,7 +236,7 @@ internal sealed class BeatPanel(Workbench bench, ClubKit club, AnimatorEditor an
         var hung = club.StampDiscoBall(centre, spots);
         if (hung.Count == 0)
         {
-            bench.Say($"Not added: a scene holds at most {SceneBudget.Lights} lights.", isBad: true);
+            bench.Say(bench.Room.NoRoomFor("lights"), isBad: true);
             return;
         }
 

@@ -33,7 +33,7 @@ internal sealed unsafe class EffectStage : ISceneStage
         // When a dragged size or speed last changed, so the effect plays again once, after the slider rests.
         public long? RestartAfterMs { get; set; }
 
-        // Asked to play while its recoloured copy is still being made; it starts once the copy is served.
+        // Asked to play while its recoloured or silenced copy is still being made. It starts once the copy is served.
         public bool Waiting { get; set; }
     }
 
@@ -42,6 +42,7 @@ internal sealed unsafe class EffectStage : ISceneStage
     private readonly IDataManager data;
     private readonly CharacterEffectDetacher detacher;
     private readonly EffectRecolours recolours;
+    private readonly QuietEffects quiet;
     private readonly IPluginLog log;
     private readonly delegate* unmanaged<VfxObject*, float, uint, VfxObject*> play;
     private readonly Dictionary<Guid, Playing> effects = [];
@@ -51,13 +52,14 @@ internal sealed unsafe class EffectStage : ISceneStage
     private IReadOnlyList<SceneEffect> lastSeen = [];
     private bool visible = true;
 
-    public EffectStage(ISigScanner scanner, CapabilityRegistry capabilities, TransitionLog transitions, IDataManager data, CharacterEffectDetacher detacher, EffectRecolours recolours, IPluginLog log)
+    public EffectStage(ISigScanner scanner, CapabilityRegistry capabilities, TransitionLog transitions, IDataManager data, CharacterEffectDetacher detacher, EffectRecolours recolours, QuietEffects quiet, IPluginLog log)
     {
         this.capabilities = capabilities;
         this.transitions = transitions;
         this.data = data;
         this.detacher = detacher;
         this.recolours = recolours;
+        this.quiet = quiet;
         this.log = log;
         if (!scanner.TryScanText(Signatures.StaticEffectPlay, out var address))
         {
@@ -150,6 +152,7 @@ internal sealed unsafe class EffectStage : ISceneStage
     public void Tend(TimeSpan elapsed)
     {
         recolours.Serve(effects.Values.Select(playing => playing.Effect));
+        quiet.Serve(effects.Values.Select(playing => playing.Effect));
         if (!visible || effects.Count == 0 || !IsUsable)
         {
             return;
@@ -346,7 +349,9 @@ internal sealed unsafe class EffectStage : ISceneStage
             return;
         }
 
-        string?[] paths = playing.Effect.Drawn.Recolour is { } colour ? [recolours.PathOf(playing.Effect.Path, colour)] : [playing.Effect.Path];
+        string?[] paths = playing.Effect.Silenced ? [quiet.PathOf(playing.Effect.Path)]
+            : playing.Effect.Drawn.Recolour is { } colour ? [recolours.PathOf(playing.Effect.Path, colour)]
+            : [playing.Effect.Path];
         playing.Waiting = paths.Any(path => path is null);
         if (playing.Waiting)
         {

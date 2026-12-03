@@ -53,9 +53,7 @@ internal sealed class ShareCodePanel(Workbench bench, FurnishingCatalogue catalo
         ImGui.Spacing();
         if (ImGui.CollapsingHeader("Scenes from the workshop"))
         {
-            workshop.Draw("Open", (item, document) => Take(TableauWire.FromBytes(document) is { } scene
-                ? new ShareCodeReading(scene, null)
-                : new ShareCodeReading(null, $"{item.Name} couldn't be read. It might be from a newer version of Phantasmagoria.")));
+            workshop.Draw("Open", OpenFromTheWorkshop);
         }
 
         if (ImGui.CollapsingHeader("Share this scene in the workshop"))
@@ -162,6 +160,11 @@ internal sealed class ShareCodePanel(Workbench bench, FurnishingCatalogue catalo
             arrived = null;
         }
     }
+
+    // A scene from the workshop waits under Import, like a pasted code, until the host chooses what to do with it.
+    public void OpenFromTheWorkshop(WorkshopListing item, byte[] document) => Take(TableauWire.FromBytes(document) is { } scene
+        ? new ShareCodeReading(scene, null)
+        : new ShareCodeReading(null, $"Couldn't read {item.Name}. It may need a newer version."));
 
     private void Take(ShareCodeReading reading)
     {

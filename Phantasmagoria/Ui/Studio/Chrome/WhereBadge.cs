@@ -1,5 +1,6 @@
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
+using Dalamud.Interface.Utility.Raii;
 using Phantasmagoria.Core.Studio;
 using Phantasmagoria.Net;
 using Phantasmagoria.Ui.Theme;
@@ -7,9 +8,12 @@ using Phantasmagoria.Ui.Widgets;
 
 namespace Phantasmagoria.Ui.Studio.Chrome;
 
-// Where you are and who is watching: the venue and the place, and the sharing pill.
+// Where you are and who is watching: the stage being worked on and the place, the sharing pill, and from a yard's street,
+// the way to let go of the yard or take it up again.
 internal sealed class WhereBadge(Workbench bench, TableauSharing sharing, SharingControls sharingControls)
 {
+    private const string StageMenu = "stage";
+
     public static float IconWidth => Kit.IconWidth(FontAwesomeIcon.TheaterMasks) + ImGui.GetStyle().ItemSpacing.X;
 
     public string Name
@@ -18,13 +22,21 @@ internal sealed class WhereBadge(Workbench bench, TableauSharing sharing, Sharin
         {
             if (bench.Stage is not { } stage)
             {
-                return "Not in a house";
+                return bench.IsOnTheStreet ? "On the street"
+                    : bench.IsInTheOpenWorld ? "Not on a Projection Anchor"
+                    : "Not in a house";
             }
 
             var where = StageTitle.Of(stage.Location);
-            return sharing.Stage is { } shared ? $"{shared.VenueName} · {where}" : where;
+            var named = sharing.Stage is { } shared ? $"{shared.VenueName} · {where}" : where;
+            return bench.HoldsTheYardFromTheStreet ? $"{named}, from the street" : named;
         }
     }
+
+    // The switch beside the name, when there is one, and the gap before it.
+    public float SwitchWidth => Offers ? Kit.IconButtonWidth + ImGui.GetStyle().ItemSpacing.X : 0f;
+
+    private bool Offers => bench.HoldsTheYardFromTheStreet || bench.YardLetGo is not null;
 
     public float PillWidth(bool brief) => Kit.PillWidth(brief ? sharingControls.ShortPillText : sharingControls.PillText);
 
@@ -42,7 +54,58 @@ internal sealed class WhereBadge(Workbench bench, TableauSharing sharing, Sharin
             Kit.Tip(shown == name ? null : name);
         }
 
+        DrawSwitch();
         ImGui.SameLine();
         sharingControls.DrawPill(briefPill);
+    }
+
+    // Only offered where there is a choice: on a yard's street, the yard or nothing.
+    private void DrawSwitch()
+    {
+        if (!Offers)
+        {
+            return;
+        }
+
+        var holding = bench.HoldsTheYardFromTheStreet;
+
+        ImGui.SameLine();
+        if (Kit.IconButton(FontAwesomeIcon.ExchangeAlt, "Which stage you're working on", bare: true))
+        {
+            ImGui.OpenPopup(StageMenu);
+        }
+
+        using var menu = ImRaii.Popup(StageMenu);
+        if (!menu)
+        {
+            return;
+        }
+
+        Kit.Heading("Working on");
+        if (holding && bench.Stage is { } stage)
+        {
+            ImGui.TextUnformatted(StageTitle.Of(stage.Location));
+            Kit.MutedWrapped("Your stage anywhere in its ward.");
+            if (ImGui.MenuItem("Let go of the yard"))
+            {
+                bench.LetGoOfTheYard();
+            }
+
+            Kit.Tip("Stepping back onto the plot takes it up again.");
+            if (ImGui.MenuItem("Set down a Projection Anchor here"))
+            {
+                bench.LetGoOfTheYard();
+            }
+
+            Kit.Tip("Lets go of the yard first.");
+        }
+        else if (bench.YardLetGo is { } yard)
+        {
+            Kit.Muted("Nothing: you're on the street.");
+            if (ImGui.MenuItem($"Work on {StageTitle.Of(yard.Location)} again"))
+            {
+                bench.TakeUpTheYard();
+            }
+        }
     }
 }

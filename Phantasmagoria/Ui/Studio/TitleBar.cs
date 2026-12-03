@@ -20,7 +20,7 @@ internal sealed class TitleBar(WhereBadge where, WorkspaceSwitch workspaceSwitch
         var workspaces = WorkspaceSwitch.Width;
         var roomyButtons = waysOut.Width(roomy: true);
         var tightButtons = waysOut.Width(roomy: false);
-        var icon = WhereBadge.IconWidth;
+        var icon = WhereBadge.IconWidth + where.SwitchWidth;
         var roomyPill = where.PillWidth(brief: false);
 
         var fixedWhenRoomy = icon + roomyPill + workspaces + roomyButtons + spacing * 4f;

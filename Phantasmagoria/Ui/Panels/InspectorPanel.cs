@@ -18,6 +18,7 @@ internal sealed class InspectorPanel(
     ArrayEditor array,
     EnvironmentEditor environment,
     YardLandEditor yardLand,
+    AnchorEditor anchor,
     StateEditor states,
     ZoneEditor zones,
     LightEditor lights,
@@ -282,6 +283,11 @@ internal sealed class InspectorPanel(
             {
                 yardLand.Draw();
             }
+        }
+
+        if (bench.Site is not null && ImGui.CollapsingHeader("Projection Anchor", ImGuiTreeNodeFlags.DefaultOpen))
+        {
+            anchor.DrawManage();
         }
 
         if (ImGui.CollapsingHeader("Whole scene"))

@@ -21,26 +21,25 @@ internal sealed class PictureCache(string folder, LanternLink lantern, Func<Guid
     private Shelf shelf = new(default, default, []);
     private DateTimeOffset refusalsChecked;
 
-    private sealed record Shelf(Guid Troupe, DateTimeOffset At, IReadOnlyList<GroupPicture> Images);
+    private sealed record Shelf(Guid Troupe, DateTimeOffset At, IReadOnlyList<GroupPicture> Images, int Most = 40);
 
     private readonly ConcurrentDictionary<string, PictureSheet?> sheets = new();
 
-    // The group's own list, asked for again now and then while someone is looking at it.
-    public Func<IReadOnlyList<GroupPicture>> FromTheWorkshop { get; set; } = () => [];
+    // The workshop's shelves and what a scene places from it, beside the group's own list.
+    public WorkshopCache? Workshop { get; set; }
 
     private (IReadOnlyList<GroupPicture> Own, IReadOnlyList<GroupPicture> Shared, IReadOnlyList<GroupPicture> Both) merged = ([], [], []);
 
     // Changes whenever the names known here may have.
-    public object NamesKnown => (shelf, FromTheWorkshop());
+    public object NamesKnown => (shelf, Workshop?.Shelf);
 
     // A name for something a scene shows, from the group's list or the workshop's, once either has been asked for.
-    public string? NameOf(string digest) =>
-        (shelf.Images.FirstOrDefault(each => each.Digest == digest) ?? FromTheWorkshop().FirstOrDefault(each => each.Digest == digest))?.Name;
+    public string? NameOf(string digest) => shelf.Images.FirstOrDefault(each => each.Digest == digest)?.Name ?? Workshop?.NameOf(digest);
 
-    // The group's own, then what the venue here subscribes to in the workshop.
+    // The group's own, then what the group's shelf and the player's own shelf hold.
     public IReadOnlyList<GroupPicture> LibraryOf(Guid troupe)
     {
-        var (own, shared) = (OwnLibraryOf(troupe), FromTheWorkshop());
+        var (own, shared) = (OwnOf(troupe), Workshop?.Pictures ?? []);
         if (!ReferenceEquals(own, merged.Own) || !ReferenceEquals(shared, merged.Shared))
         {
             merged = (own, shared, [.. own, .. shared.Where(each => !own.Any(mine => mine.Digest == each.Digest))]);
@@ -49,7 +48,8 @@ internal sealed class PictureCache(string folder, LanternLink lantern, Func<Guid
         return merged.Both;
     }
 
-    private IReadOnlyList<GroupPicture> OwnLibraryOf(Guid troupe)
+    // What the group uploaded itself, asked for again now and then while someone is looking at it.
+    public IReadOnlyList<GroupPicture> OwnOf(Guid troupe)
     {
         var now = DateTimeOffset.UtcNow;
         var current = shelf;
@@ -61,13 +61,28 @@ internal sealed class PictureCache(string folder, LanternLink lantern, Func<Guid
                 var library = await client.ListPicturesAsync(troupe, cancellation);
                 if (shelf.Troupe == troupe)
                 {
-                    shelf = shelf with { Images = library };
+                    shelf = shelf with { Images = library.Images, Most = library.Most };
                 }
             });
         }
 
         return current.Images;
     }
+
+    // Asked for again on the next look, after the player uploaded or removed one here.
+    public void Refresh(Guid troupe)
+    {
+        if (shelf.Troupe == troupe)
+        {
+            shelf = shelf with { At = default };
+        }
+    }
+
+    // How many the group holds of the most it may, as last asked.
+    public (int Held, int Most) CountOf(Guid troupe) => shelf.Troupe == troupe ? (shelf.Images.Count, shelf.Most) : (0, shelf.Most);
+
+    // The group's own, which an editor may remove. Not one from the workshop.
+    public bool IsTheGroupsOwn(string digest) => shelf.Images.Any(each => each.Digest == digest);
 
     // Pictures an operator took down since they were saved here are deleted, and named once so their textures can go too.
     public IReadOnlyList<string> DropTakenDown()
@@ -153,15 +168,19 @@ internal sealed class PictureCache(string folder, LanternLink lantern, Func<Guid
     private void Fetch(string digest, string path)
     {
         var now = DateTimeOffset.UtcNow;
-        if (venueHere() is not { } venue || (asked.TryGetValue(digest, out var when) && now - when < AskAgainAfter))
+        if (asked.TryGetValue(digest, out var when) && now - when < AskAgainAfter)
         {
             return;
         }
 
+        // The group's own come through the venue here, which passes on the workshop's too. The workshop's come straight
+        // from it wherever the player is.
+        var venue = Workshop?.Knows(digest) == true ? null : venueHere();
+
         asked[digest] = now;
         lantern.DoQuietly(async (client, cancellation) =>
         {
-            var png = await client.FetchPictureAsync(venue, digest, cancellation);
+            var png = venue is { } through ? await client.FetchPictureAsync(through, digest, cancellation) : await client.FetchWorkshopPictureAsync(digest, cancellation);
             if (!Convert.ToHexStringLower(SHA256.HashData(png)).Equals(digest, StringComparison.Ordinal))
             {
                 log.Warning("A picture from Lantern did not match its name {Digest} and was not kept", digest);

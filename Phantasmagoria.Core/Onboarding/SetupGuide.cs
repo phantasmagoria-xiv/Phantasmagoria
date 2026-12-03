@@ -2,6 +2,7 @@ namespace Phantasmagoria.Core.Onboarding;
 
 public enum SetupStep
 {
+    Discord,
     Link,
     Character,
     Choices,
@@ -27,23 +28,25 @@ public enum SetupOffer
 
 // What setup can see of the player's standing with Lantern. Null is what Lantern has not answered yet.
 // A linked device says the account is verified: a link is approved only with the character being played, or for an account verified on the Lodestone.
-public sealed record SetupFacts(bool IsLinked, bool? CharacterIsAdded)
+// Signing in needs a Discord server the service lists, so a linked device is taken to be in one.
+public sealed record SetupFacts(bool IsLinked, bool? CharacterIsAdded, bool HasJoinedDiscord = false)
 {
     public static readonly SetupFacts Unlinked = new(false, null);
 
     public bool HasTheEssentials => IsLinked && CharacterIsAdded == true;
 }
 
-// Kept on this computer: whether setup was finished, and the game session it was last put off in.
-public sealed record SetupRecord(bool IsFinished = false, string? PutOffDuring = null);
+// Kept on this computer: whether setup was finished, the game session it was last put off in, and whether the Discord step was dealt with.
+public sealed record SetupRecord(bool IsFinished = false, string? PutOffDuring = null, bool JoinedDiscord = false);
 
-// Only linking and the character can be left undone: the choices already have a safe answer.
+// Only Discord, linking and the character can be left undone: the choices already have a safe answer.
 public static class SetupGuide
 {
     public static readonly IReadOnlyList<SetupStep> Steps = Enum.GetValues<SetupStep>();
 
     public static bool IsComplete(SetupStep step, SetupFacts facts) => step switch
     {
+        SetupStep.Discord => facts.HasJoinedDiscord || facts.IsLinked,
         SetupStep.Link => facts.IsLinked,
         SetupStep.Character => facts.HasTheEssentials,
         _ => true,
@@ -76,7 +79,7 @@ public static class SetupGuide
         return next == SetupStep.Character && IsComplete(next, facts) ? SetupStep.Choices : next;
     }
 
-    public static SetupStep Before(SetupStep step) => step == SetupStep.Link ? step : step - 1;
+    public static SetupStep Before(SetupStep step) => step == SetupStep.Discord ? step : step - 1;
 
     // A step moves on by itself the moment what it waits for comes true, never because it already was.
     public static SetupStep Following(SetupStep step, SetupFacts was, SetupFacts now) =>
@@ -111,7 +114,7 @@ public static class SetupGuide
             return record;
         }
 
-        return facts.HasTheEssentials ? new SetupRecord(IsFinished: true) : record with { PutOffDuring = gameSession };
+        return facts.HasTheEssentials ? record with { IsFinished = true, PutOffDuring = null } : record with { PutOffDuring = gameSession };
     }
 
     // The quiet nudge shown elsewhere while setup is unfinished. Silent until Lantern has answered.

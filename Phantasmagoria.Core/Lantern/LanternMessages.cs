@@ -14,9 +14,38 @@ public sealed record LinkClaim(string? RefreshSecret, bool WaitsForTheLodestone)
 
 public sealed record AccountSummary(Guid Id, string Handle, string DisplayName, bool Verified = false);
 
-public sealed record TroupeMembership(Guid TroupeId, string Name, string Role)
+// A personal troupe is someone's own house: its owner and the people they have paired with. A moderator edits as an
+// editor does and looks after the group's people too.
+public sealed record TroupeMembership(Guid TroupeId, string Name, string Role, bool Personal = false)
 {
-    public bool MayRegisterVenues => Role is "owner" or "projectionist";
+    public bool MayRegisterVenues => Role is "owner" or "moderator" or "projectionist";
+
+    public bool IsOwnHouse => Personal && Role == "owner";
+}
+
+// Someone the account has asked to pair with. A handle nobody holds waits like any other, so the list never tells whether it exists.
+public sealed record Pair(string Handle, string? DisplayName, string State, long SinceSecondsAgo)
+{
+    public bool IsPaired => State == "paired";
+
+    public string Name => DisplayName ?? Handle;
+
+    // As Lantern reads a typed handle: spaces dropped, letters in capitals.
+    public static string Tidied(string typed) => string.Concat(typed.Where(letter => !char.IsWhiteSpace(letter))).ToUpperInvariant();
+
+    public static bool LooksLikeAHandle(string tidied) =>
+        tidied.Length == 10 && tidied.StartsWith("PHM-", StringComparison.Ordinal) && tidied[4..].All(char.IsAsciiLetterOrDigit);
+
+    // Worded as the website words it.
+    public static string Age(long seconds) => seconds switch
+    {
+        < 90 => "just now",
+        < 5400 => $"{Rounded(seconds / 60.0)} minutes ago",
+        < 129600 => $"{Rounded(seconds / 3600.0)} hours ago",
+        _ => $"{Rounded(seconds / 86400.0)} days ago",
+    };
+
+    private static long Rounded(double value) => (long)Math.Round(value, MidpointRounding.AwayFromZero);
 }
 
 // Whether the Discord server's adult role or an operator has confirmed the person is an adult. Nobody else is taken for one.
@@ -29,16 +58,23 @@ public sealed record Me(AccountSummary Account, IReadOnlyList<TroupeMembership> 
 
 public sealed record GroupPicture(string Digest, string Name, int Width, int Height, int Frames = 1);
 
-public sealed record PictureLibrary(IReadOnlyList<GroupPicture> Images);
+// Most is how many pictures the group may hold.
+public sealed record PictureLibrary(IReadOnlyList<GroupPicture> Images, int Most = 40);
 
 public sealed record RefusedPictures(IReadOnlyList<string> Digests);
 
 // A group's own model. Picture is the one Lantern took from the upload to paint it, if it carried one.
 public sealed record GroupModel(string Digest, string Name, int Triangles, int Frames = 1, string? Picture = null);
 
-public sealed record ModelLibrary(IReadOnlyList<GroupModel> Models);
+// Most is how many models the group may hold.
+public sealed record ModelLibrary(IReadOnlyList<GroupModel> Models, int Most = 20);
 
-// A picture or model the venue subscribes to in the workshop, with every version it has had; a model's Picture paints its current one.
+// A picture or model as Lantern kept it. Lantern rebuilds what is sent, so the digest is not the sent file's. A model's
+// Picture is the one it was painted with, which joins the group's pictures too.
+public sealed record UploadedAsset(string Digest, string? Picture = null);
+
+// A picture or model from the workshop, kept on a shelf or found behind a digest a scene places, with every version it has
+// had. A model's Picture paints its current one.
 public sealed record WorkshopItem(
     Guid Id,
     string Kind,
@@ -50,15 +86,18 @@ public sealed record WorkshopItem(
     int? Height = null,
     int Frames = 1,
     int? Triangles = null,
-    string? Picture = null)
+    string? Picture = null,
+    int? Columns = null)
 {
     public bool IsModel => Kind == "model";
 }
 
-public sealed record WorkshopSubscriptions(IReadOnlyList<WorkshopItem> Items);
+// Most is how many a shelf may hold.
+public sealed record WorkshopItems(IReadOnlyList<WorkshopItem> Items, int Most = 200);
 
-// A prefab or whole scene shared in the workshop, as the Studio lists it.
-public sealed record WorkshopLayout(
+// Anything shared in the workshop, as a search lists it: a picture or model has its size and the picture that paints it,
+// a prefab or scene what it holds.
+public sealed record WorkshopListing(
     Guid Id,
     string Kind,
     string Name,
@@ -66,14 +105,44 @@ public sealed record WorkshopLayout(
     string Creator,
     bool Mine,
     IReadOnlyList<string> Tags,
-    long Subscribers = 0,
+    long Saves = 0,
     int? Furnishings = null,
     int? Lights = null,
     int? Effects = null,
     int? Zones = null,
-    int? Cues = null);
+    int? Cues = null,
+    bool Adult = false,
+    string Current = "",
+    IReadOnlyList<string>? Versions = null,
+    int? Width = null,
+    int? Height = null,
+    int Frames = 1,
+    int? Columns = null,
+    int? Triangles = null,
+    string? Picture = null,
+    long UpdatedSecondsAgo = 0)
+{
+    public bool IsLayout => Kind is WorkshopKinds.Prefab or WorkshopKinds.Scene;
 
-public sealed record WorkshopLayoutShelf(IReadOnlyList<WorkshopLayout> Items, bool More, long Total);
+    // A model uploaded without a picture has nothing to preview.
+    public bool HasPicture => Kind == WorkshopKinds.Picture || (Kind == WorkshopKinds.Model && Picture is not null);
+}
+
+public sealed record WorkshopTag(string Tag, long Items);
+
+// One page of a search. When the words find nothing, the closest names and tags come back instead, and none of the counts.
+public sealed record WorkshopFound(
+    IReadOnlyList<WorkshopListing> Items,
+    bool More,
+    long Total,
+    bool AdultShown = false,
+    bool CloseMatches = false,
+    long Pictures = 0,
+    long Models = 0,
+    long Prefabs = 0,
+    long Scenes = 0,
+    IReadOnlyList<WorkshopTag>? Tags = null,
+    string Sort = WorkshopSorts.Popular);
 
 public sealed record WorkshopShared(Guid Id);
 

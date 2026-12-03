@@ -16,6 +16,29 @@ internal static class ReleaseNotes
     // Newest first, and only what someone using the plugin would notice.
     public static readonly Release[] All =
     [
+        new("1.0",
+        [
+            Important("The first public release."),
+            Highlight("Added open-world stages: a group can set down a Projection Anchor outside a house and build on it."),
+            Entry("Anchors are circles, squares or rectangles in three sizes, and each size holds as much as its room allows.", 1),
+            Entry("You are asked before seeing a public anchor's stage, in the Playbill.", 1),
+            Entry("A marker shows where an anchor stands while you are near it. You can hide markers in the Safety settings.", 1),
+            Entry("Anchors can also stand on housing streets, clear of the plots.", 1),
+            Entry("Personal anchors, private until you make them public.", 1),
+            Highlight("Added the workshop panel to the Studio, with search, sorting, tags and previews."),
+            Entry("Save what you find to your own shelf or your group's.", 1),
+            Highlight("Groups can now be paused, and what each group may show you is your own choice."),
+            Entry("Your choices follow you to every device.", 1),
+            Highlight("Snapshots now keep everything on a stage, the outliner's folders included, and work on Projection Anchors."),
+            Entry("Saved replaces Look in the scene menu: choose a saved stage to open it.", 1),
+            Entry("Pictures and models can now be uploaded from the plugin."),
+            Entry("Added pairing from chat with /phantasm pair, and a Pairs tab in Settings."),
+            Entry("You can now register your own house from the Lantern tab."),
+            Entry("Added nine new tutorials."),
+            Entry("Setup now starts with joining the Discord."),
+            Entry("Fixed large live edits not reaching guests, and edits lost when the connection dropped."),
+            Entry("Fixed the library and outliner closing when you placed something."),
+        ]),
         new("0.11",
         [
             Important("Removed the fixed limit of three flashes a second."),

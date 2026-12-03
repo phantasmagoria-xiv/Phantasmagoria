@@ -1,0 +1,116 @@
+{
+  "id": "phantasmagoria.publishing",
+  "title": "Venues and publishing",
+  "plugin": "Phantasmagoria",
+  "order": 11,
+  "description": "Join a group, register a house as a venue, publish the scene and edit live.",
+  "steps": [
+    {
+      "title": "Open Settings",
+      "body": "Type /phantasm settings in chat.",
+      "target": {
+        "kind": "window",
+        "window": "###phantasmagoria-settings"
+      },
+      "advance": {
+        "on": "windowOpens"
+      }
+    },
+    {
+      "title": "The Lantern tab",
+      "body": "Groups and venues are on the Lantern tab. Click it.",
+      "target": {
+        "kind": "tab",
+        "window": "###phantasmagoria-settings",
+        "bar": "pages",
+        "tab": "Lantern"
+      },
+      "advance": {
+        "on": "tabSelected"
+      }
+    },
+    {
+      "title": "Groups",
+      "body": "A group owns venues and decides who builds there. Paste an invite code and press Join group. Groups are made on the website.",
+      "target": {
+        "kind": "mark",
+        "mark": "Join group",
+        "window": "###phantasmagoria-settings",
+        "child": "page-Lantern"
+      },
+      "ifMissing": "Link this device and add this character first. Groups show after that."
+    },
+    {
+      "title": "Register a venue",
+      "body": "In a house or its yard, choose one of your groups, name the venue and press Register venue. If the house is yours, Register as my own house keeps it to you and your pairs.",
+      "target": {
+        "kind": "mark",
+        "mark": "Register venue",
+        "window": "###phantasmagoria-settings",
+        "child": "page-Lantern"
+      },
+      "ifMissing": "This shows in a house or yard that isn't a venue yet, when one of your groups may register venues."
+    },
+    {
+      "title": "Open the Studio",
+      "body": "Click Open the Studio.",
+      "target": {
+        "kind": "mark",
+        "mark": "Open the Studio",
+        "window": "###phantasmagoria-settings"
+      },
+      "advance": {
+        "on": "click"
+      }
+    },
+    {
+      "title": "Who sees it",
+      "body": "The pill beside the venue's name says who sees this stage: Local only, Live, or how many are watching. Click it for the sharing menu.",
+      "target": {
+        "kind": "window",
+        "window": "##phantasmagoria-where",
+        "or": {
+          "kind": "window",
+          "window": "###phantasmagoria-studio"
+        }
+      },
+      "ifMissing": "The Studio isn't open. Type /phantasm studio in chat. It opens when you're in a house or its yard."
+    },
+    {
+      "title": "Edit live",
+      "body": "Off, your changes stay yours until you publish. On, everyone here sees each change as you make it.",
+      "target": {
+        "kind": "mark",
+        "mark": "Edit live off: changes stay private until you publish. Click to go live.",
+        "or": {
+          "kind": "mark",
+          "mark": "Edit live on: everyone here sees each change. Click to work privately.",
+          "or": {
+            "kind": "mark",
+            "mark": "Scene, layout and close",
+            "note": "Edit live is in this menu."
+          }
+        }
+      },
+      "ifMissing": "The Studio isn't open. Type /phantasm studio in chat. It opens when you're in a house or its yard."
+    },
+    {
+      "title": "Publish",
+      "body": "Publish sends the stage as it is now to everyone in the venue. If someone else published since you started, the sharing menu asks first.",
+      "target": {
+        "kind": "mark",
+        "mark": "Publish",
+        "or": {
+          "kind": "mark",
+          "mark": "Scene, layout and close",
+          "note": "Publish is in this menu."
+        }
+      },
+      "ifMissing": "The Studio isn't open. Type /phantasm studio in chat. It opens when you're in a house or its yard."
+    },
+    {
+      "title": "Going back",
+      "body": "In the sharing menu, Revert to published throws your changes away, and Check again asks for a newer one."
+    }
+  ]
+}

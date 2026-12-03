@@ -1,0 +1,87 @@
+{
+  "id": "phantasmagoria.layout",
+  "title": "Arrange the Studio",
+  "plugin": "Phantasmagoria",
+  "order": 16,
+  "description": "The world-first and classic layouts, drawers, moving pieces, focus and the command box.",
+  "steps": [
+    {
+      "title": "Open the Studio",
+      "body": "Type /phantasm studio in chat, or press Open the Studio in Settings. The Studio works in a house or its yard.",
+      "target": {
+        "kind": "mark",
+        "mark": "Build"
+      },
+      "ifMissing": "The Studio isn't open. Type /phantasm studio in chat. It opens when you're in a house or its yard.",
+      "advance": {
+        "on": "found"
+      }
+    },
+    {
+      "title": "Two layouts",
+      "body": "World-first puts the Studio over the game, at the edges of the screen. The classic window keeps it in one window. Ctrl+L swaps between them.",
+      "target": {
+        "kind": "mark",
+        "mark": "Build"
+      },
+      "ifMissing": "The Studio isn't open. Type /phantasm studio in chat. It opens when you're in a house or its yard."
+    },
+    {
+      "title": "Drawers",
+      "body": "In world-first, the icons on the edges of the screen open panels as drawers. Esc closes them.",
+      "target": {
+        "kind": "mark",
+        "mark": "Outliner",
+        "or": {
+          "kind": "mark",
+          "mark": "Close the Outliner panel"
+        }
+      },
+      "ifMissing": "You're in the classic window, or in Perform. Press Ctrl+L to try world-first, click Build, then press Next."
+    },
+    {
+      "title": "Pin a drawer",
+      "body": "A pinned drawer stays open when Esc is pressed. Drag a drawer's edge to widen it, or open it as its own window.",
+      "target": {
+        "kind": "mark",
+        "mark": "Keep this drawer open when Esc is pressed",
+        "or": {
+          "kind": "mark",
+          "mark": "Pinned open. Click to let Esc close this drawer."
+        }
+      },
+      "ifMissing": "Open a drawer first."
+    },
+    {
+      "title": "Move things",
+      "body": "Drag any part of the Studio that isn't a button to another edge of the screen. Settings > Studio > Put everything back puts it all back.",
+      "target": {
+        "kind": "mark",
+        "mark": "Scene, layout and close"
+      },
+      "ifMissing": "You're in the classic window. Press Ctrl+L to try world-first."
+    },
+    {
+      "title": "Focus",
+      "body": "Focus hides the Studio's controls, leaving the scene, the cue keys and the command box. The ` key does the same and brings them back.",
+      "target": {
+        "kind": "mark",
+        "mark": "Focus: hide the controls (`)"
+      },
+      "ifMissing": "Focus is on the dock in world-first, outside Perform."
+    },
+    {
+      "title": "The command box",
+      "body": "Ctrl+K opens the command box. Type what you want: place something, fire a cue, select an item, change workspace or layout.",
+      "target": {
+        "kind": "mark",
+        "mark": "Command box"
+      },
+      "ifMissing": "The Studio isn't open. Type /phantasm studio in chat. It opens when you're in a house or its yard."
+    },
+    {
+      "title": "Per workspace",
+      "body": "Settings > Studio chooses a layout for each workspace, so Perform can use one and Build the other."
+    }
+  ]
+}

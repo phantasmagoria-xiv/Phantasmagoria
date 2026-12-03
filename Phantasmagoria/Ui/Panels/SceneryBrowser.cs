@@ -204,7 +204,7 @@ internal sealed class SceneryBrowser : IStudioPanel, IPlaceableSource
 
     private static string Describe(Vector3 size) => $"About {size.X:0.#} × {size.Z:0.#} yalms, {size.Y:0.#} tall";
 
-    private static string? WhyNoRoom(Scene scene) => SceneBudget.WhyNoRoomFor(scene, furnishings: 1);
+    private string? WhyNoRoom(Scene scene) => bench.Room.WhyNoRoomFor(scene, furnishings: 1);
 
     private void AddAround(Vector3 centre, float headingDegrees)
     {
@@ -225,7 +225,7 @@ internal sealed class SceneryBrowser : IStudioPanel, IPlaceableSource
         }
         else
         {
-            bench.Say(SceneBudget.NoRoomForFurnishings, isBad: true);
+            bench.Say(bench.Room.NoRoomForFurnishings, isBad: true);
         }
     }
 }

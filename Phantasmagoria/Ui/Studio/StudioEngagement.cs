@@ -18,7 +18,6 @@ internal sealed class StudioEngagement(StudioShells shells, Workbench bench, Com
     private int askedInFrame = -1;
     private bool escapeWasDown;
     private bool aButtonWasDown;
-    private bool theLeftButtonWasDown;
 
     public bool HearsChords => shells.IsEngaged && !TheGameIsBeingTypedInto();
 
@@ -56,15 +55,7 @@ internal sealed class StudioEngagement(StudioShells shells, Workbench bench, Com
         touch.Follow(touchesTheStudio || picker.PickedThisFrame || wheel.IsOpen, aButtonIsDown && !aButtonWasDown && !ImGui.GetIO().WantCaptureMouse, Environment.TickCount64);
         aButtonWasDown = aButtonIsDown;
 
-        // A click in the world, not one on a handle or one that places, closes the drawers not pinned open.
-        var theLeftButtonIsDown = SystemKeys.IsDown(SystemKeys.LeftMouseButton);
-        if (theLeftButtonIsDown && !theLeftButtonWasDown && !ImGui.GetIO().WantCaptureMouse && !gizmo.HasThePointer && !bench.Placement.IsArmed)
-        {
-            shells.LetGoOfDrawers();
-        }
-
-        theLeftButtonWasDown = theLeftButtonIsDown;
-
+        // Clicking in the world, to select, place or move, leaves the drawers as they are: Escape or their rails close them.
         var escapeIsDown = SystemKeys.IsDown(SystemKeys.Escape);
         if (escapeIsDown && !escapeWasDown && HearsBareKeys && !bench.IsFocused)
         {
