@@ -3,7 +3,7 @@
     "Author": "Kaliya",
     "Name": "Phantasmagoria",
     "InternalName": "Phantasmagoria",
-    "AssemblyVersion": "0.11.0.0",
+    "AssemblyVersion": "1.0.0.0",
     "Description": "It's like Moon, but your house gets the glow-up.",
     "Punchline": "It's like Moon, but your house gets the glow-up.",
     "ApplicableVersion": "any",
@@ -18,10 +18,10 @@
     "DalamudApiLevel": 15,
     "IsHide": false,
     "IsTestingExclusive": false,
-    "LastUpdate": 1793212231,
-    "Changelog": "Beta. What changed is in the plugin's release notes.",
-    "DownloadLinkInstall": "https://github.com/phantasmagoria-xiv/Phantasmagoria/releases/download/v0.11.0/Phantasmagoria.zip",
-    "DownloadLinkUpdate": "https://github.com/phantasmagoria-xiv/Phantasmagoria/releases/download/v0.11.0/Phantasmagoria.zip",
-    "DownloadLinkTesting": "https://github.com/phantasmagoria-xiv/Phantasmagoria/releases/download/v0.11.0/Phantasmagoria.zip"
+    "LastUpdate": 1796260800,
+    "Changelog": "First public release.",
+    "DownloadLinkInstall": "https://github.com/phantasmagoria-xiv/Phantasmagoria/releases/download/v1.0.0/Phantasmagoria.zip",
+    "DownloadLinkUpdate": "https://github.com/phantasmagoria-xiv/Phantasmagoria/releases/download/v1.0.0/Phantasmagoria.zip",
+    "DownloadLinkTesting": "https://github.com/phantasmagoria-xiv/Phantasmagoria/releases/download/v1.0.0/Phantasmagoria.zip"
   }
 ]
