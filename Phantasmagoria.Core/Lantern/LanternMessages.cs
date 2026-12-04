@@ -168,7 +168,7 @@ public enum VenueAccess
 
 public sealed record AttestedEstate(HouseAddress House, string Kind, string Outcome)
 {
-    public bool IsHeld => Outcome is "claimed" or "renewed" or "taken_over";
+    public bool IsHeld => Outcome is "claimed" or "renewed";
 }
 
 public enum TableauNews
