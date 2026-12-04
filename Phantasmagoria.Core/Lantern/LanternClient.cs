@@ -160,6 +160,26 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now, Htt
     public Task<Venue> RegisterVenueAsync(Guid troupeId, string name, HouseAddress house, VenueYard? yard, CancellationToken cancellation) =>
         SendAsync<Venue>(HttpMethod.Post, $"troupes/{troupeId}/venues", new { name, house, yard }, Speaking.AsTheCharacter, cancellation);
 
+    // A group's houses. Its Projection Anchors are listed with ListAnchorsAsync.
+    public Task<IReadOnlyList<ListedVenue>> ListVenuesAsync(Guid troupeId, CancellationToken cancellation) =>
+        SendAsync<IReadOnlyList<ListedVenue>>(HttpMethod.Get, $"troupes/{troupeId}/venues", null, Speaking.AsTheCharacter, cancellation);
+
+    public Task<VenueDetail> DescribeVenueAsync(Guid venueId, CancellationToken cancellation) =>
+        SendAsync<VenueDetail>(HttpMethod.Get, $"venues/{venueId}", null, Speaking.AsTheCharacter, cancellation);
+
+    // A house or an anchor alike.
+    public Task RenameVenueAsync(Guid venueId, string name, CancellationToken cancellation) =>
+        SendWithoutAnswerAsync(HttpMethod.Put, $"venues/{venueId}/name", cancellation, new { name });
+
+    // Making a house public is for whoever holds the claim on it, with a character verified on the Lodestone.
+    public Task<ListedVenue> SetVenueVisibilityAsync(Guid venueId, bool isPublic, CancellationToken cancellation) =>
+        SendAsync<ListedVenue>(HttpMethod.Put, $"venues/{venueId}/visibility", new { @public = isPublic }, Speaking.AsTheCharacter, cancellation);
+
+    public Task SetListingAsync(Guid venueId, bool listed, string text, CancellationToken cancellation) =>
+        SendWithoutAnswerAsync(HttpMethod.Put, $"venues/{venueId}/listing", cancellation, new { listed, text });
+
+    public Task RemoveVenueAsync(Guid venueId, CancellationToken cancellation) => RemoveAsync($"venues/{venueId}", cancellation);
+
     public Task<IReadOnlyList<VenueSighting>> LookUpAsync(string hash, CancellationToken cancellation) =>
         SendAsync<IReadOnlyList<VenueSighting>>(HttpMethod.Post, "venues/lookup", new { hash }, Speaking.AsTheCharacter, cancellation);
 
@@ -460,9 +480,9 @@ public sealed class LanternClient(HttpClient http, Func<DateTimeOffset> now, Htt
         return await response.Content.ReadAsByteArrayAsync(cancellation);
     }
 
-    private async Task SendWithoutAnswerAsync(HttpMethod method, string path, CancellationToken cancellation)
+    private async Task SendWithoutAnswerAsync(HttpMethod method, string path, CancellationToken cancellation, object? body = null)
     {
-        using var response = await SendWithACurrentTokenAsync(method, path, () => null, Speaking.AsTheCharacter, cancellation);
+        using var response = await SendWithACurrentTokenAsync(method, path, () => body is null ? null : JsonContent.Create(body, options: Wire), Speaking.AsTheCharacter, cancellation);
         if (response.StatusCode == HttpStatusCode.Unauthorized)
         {
             throw new NotLinkedException();
