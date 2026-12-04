@@ -111,6 +111,35 @@
     {
       "title": "Going back",
       "body": "In the sharing menu, Revert to published throws your changes away, and Check again asks for a newer one."
+    },
+    {
+      "title": "Your stages",
+      "body": "The Stages panel lists every house and anchor of yours and your groups'. Choose one to rename it, make it public or list it in the directory. Making a house public needs your claim on it and a character verified on the Lodestone.",
+      "target": {
+        "kind": "window",
+        "window": "##phantasmagoria-drawer-Stages",
+        "or": {
+          "kind": "window",
+          "window": "###phantasmagoria-studio",
+          "child": "contents-Stages",
+          "or": {
+            "kind": "window",
+            "window": "###phantasmagoria-panel-Stages",
+            "or": {
+              "kind": "mark",
+              "mark": "Stages",
+              "note": "The Stages panel is closed. Click this icon to open it.",
+              "or": {
+                "kind": "tab",
+                "window": "###phantasmagoria-studio",
+                "tab": "Stages",
+                "note": "The Stages panel is behind this tab. Click the tab to bring it forward."
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "The Stages panel isn't on screen. Click Build at the top of the Studio. In the world-first layout, then click the panel's icon on the left edge of the screen."
     }
   ]
 }

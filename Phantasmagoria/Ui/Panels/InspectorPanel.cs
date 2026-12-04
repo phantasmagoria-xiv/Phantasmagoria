@@ -19,6 +19,7 @@ internal sealed class InspectorPanel(
     EnvironmentEditor environment,
     YardLandEditor yardLand,
     AnchorEditor anchor,
+    StageSettings stageSettings,
     StateEditor states,
     ZoneEditor zones,
     LightEditor lights,
@@ -283,6 +284,12 @@ internal sealed class InspectorPanel(
             {
                 yardLand.Draw();
             }
+        }
+
+        // A house of one of the player's groups, or an anchor: its name, who sees it and its listing.
+        if (stageSettings.Here is not null && ImGui.CollapsingHeader("This stage", ImGuiTreeNodeFlags.DefaultOpen))
+        {
+            stageSettings.DrawHere();
         }
 
         if (bench.Site is not null && ImGui.CollapsingHeader("Projection Anchor", ImGuiTreeNodeFlags.DefaultOpen))

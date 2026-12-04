@@ -50,7 +50,7 @@ internal sealed class AnchorEditor(Workbench bench, ProjectionAnchors anchors, L
     // Where the panels would be, in the open world with no stage underfoot.
     public void DrawSetDown()
     {
-        Kit.MutedWrapped("A Projection Anchor makes a stage where you stand, in the open world or on a housing street. Build inside its outline.");
+        Kit.MutedWrapped("A stage where you stand, in the open world or on a housing street.");
         if (WhyNotAtAll() is { } whyNot)
         {
             Kit.Notice(FontAwesomeIcon.InfoCircle, whyNot, Palette.Muted);
@@ -146,7 +146,8 @@ internal sealed class AnchorEditor(Workbench bench, ProjectionAnchors anchors, L
         }
 
         var footprint = AnchorFootprint.Of(shape, size, shape == AnchorShape.Circle ? 0 : rotation)!.Value;
-        Kit.MutedWrapped($"{Describe(footprint)}. It holds {Holds(footprint.Size)}. The look fades in over its last {footprint.Fade:0} yalms.");
+        Kit.MutedWrapped(StagePhrases.Describe(footprint));
+        Kit.Tip(StagePhrases.Holds(footprint.Size));
         var whyNotHere = WhyNotHere(footprint, bench.PlayerPosition, null) ?? (chosen is { } slotsOf ? WhyNoSlot(slotsOf, size, showsToEveryone) : null) ?? (string.IsNullOrWhiteSpace(name) ? "Give it a name first." : null);
         if (Kit.IconTextButton(FontAwesomeIcon.Check, "Set it down here", null, whyNotHere ?? WhyBusy(), colour: Palette.Base, fill: Palette.Accent)
             && Ground(bench.PlayerPosition) is { } ground)
@@ -174,7 +175,7 @@ internal sealed class AnchorEditor(Workbench bench, ProjectionAnchors anchors, L
         DrawWhatLanternSaid();
     }
 
-    // In the Inspector, with the stage of an anchor open.
+    // In the Inspector, with the stage of an anchor open. Its name, who sees it, renewing and removing it are under This stage.
     public void DrawManage()
     {
         if (bench.Site is not { } site)
@@ -183,47 +184,18 @@ internal sealed class AnchorEditor(Workbench bench, ProjectionAnchors anchors, L
         }
 
         var view = anchors.Lantern.SightingOf(site.Id)?.Anchor;
-        Kit.MutedWrapped($"{Describe(site.Footprint)}, holding {Holds(site.Footprint.Size)}. The look fades in over its last {site.Footprint.Fade:0} yalms inside the outline.");
-        if (view is not null)
-        {
-            Kit.Muted(view.IsPublic ? $"Public{ReviewOf(view)}." : view.TroupeId == OwnGroup ? "Private: only you and your pairs see it." : $"Private: only {view.TroupeName} sees it.");
-            if (view.ExpiresAtMs is { } expires)
-            {
-                var left = DateTimeOffset.FromUnixTimeMilliseconds(expires) - DateTimeOffset.UtcNow;
-                Kit.Muted(view.Lapsed || left <= TimeSpan.Zero ? "It has lapsed. Renew it to show it again." : $"It lapses in {Math.Max(left.Days, 0)} days unless it's renewed.");
-            }
-        }
-
+        Kit.MutedWrapped(StagePhrases.Describe(site.Footprint));
+        Kit.Tip(StagePhrases.Holds(site.Footprint.Size));
         DrawOffTheStage(site);
         if (view is null || bench.Shared() is not { MayPublish: true })
         {
-            Kit.MutedWrapped("Only your group's owners and projectionists can move, resize or remove it.");
+            Kit.MutedWrapped("Only owners and projectionists can move or resize it.");
             return;
         }
 
         ImGui.Spacing();
         DrawReshape(site, view);
         DrawTurnAndMove(site, view);
-        if (Kit.Button(view.IsPublic ? "Make it private" : "Make it public", view.IsPublic ? (view.TroupeId == OwnGroup ? "Only you and your pairs see it." : "Only the group sees it.") : "Everyone with the plugin is asked whether to join it. It's looked at before it's listed.", WhyBusy()))
-        {
-            anchors.Lantern.ShowTo(view, view.IsPublic ? AnchorView.Troupe : AnchorView.Public);
-        }
-
-        if (view.ExpiresAtMs is not null)
-        {
-            ImGui.SameLine();
-            if (Kit.Button("Renew", "Keep it standing longer.", WhyBusy()))
-            {
-                anchors.Lantern.Renew(view);
-            }
-        }
-
-        ImGui.SameLine();
-        if (Confirm.Button("Remove the anchor", $"This takes {view.Name} out of the world for everyone, with its stage. Your copy of the scene stays on this computer.", "Remove it", whyNot: WhyBusy()))
-        {
-            anchors.Lantern.Remove(view);
-        }
-
         DrawWhatLanternSaid();
     }
 
@@ -470,24 +442,4 @@ internal sealed class AnchorEditor(Workbench bench, ProjectionAnchors anchors, L
             ? new AnchorGround((int)location.WorldId, (int)location.TerritoryType, (int)use, anchors.Instance, [anchor.X, anchor.Y, anchor.Z])
             : null;
     }
-
-    private static string Describe(AnchorFootprint footprint) => footprint.Shape switch
-    {
-        AnchorShape.Circle => $"{Capital(AnchorView.NameOf(footprint.Size))} circle, {footprint.Half.X * 2f:0} yalms",
-        _ => $"{Capital(AnchorView.NameOf(footprint.Size))} {AnchorView.NameOf(footprint.Shape)}, {footprint.Half.X * 2f:0.#} × {footprint.Half.Y * 2f:0.#} yalms",
-    };
-
-    private static string Holds(AnchorSize size)
-    {
-        var budget = AnchorBudget.For(size);
-        return $"Holds {budget.Furnishings} furnishings, {budget.Lights} lights, {budget.Effects} effects and {budget.Zones} zones.";
-    }
-
-    private static string ReviewOf(AnchorView view) => view.Review switch
-    {
-        "pending" => ", once it's been looked at",
-        "held" => $", but it's held back{(view.ReviewNote is { Length: > 0 } note ? $": {note}" : string.Empty)}",
-        "removed" => ", but it was taken down",
-        _ => string.Empty,
-    };
 }

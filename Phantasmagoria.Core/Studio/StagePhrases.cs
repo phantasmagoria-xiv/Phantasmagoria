@@ -132,6 +132,8 @@ public static class StagePhrases
         _ => $"{Capital(AnchorView.NameOf(footprint.Size))} {AnchorView.NameOf(footprint.Shape)}, {footprint.Half.X * 2f:0.#} × {footprint.Half.Y * 2f:0.#} yalms",
     };
 
+    private static string Capital(string word) => word.Length == 0 ? word : char.ToUpperInvariant(word[0]) + word[1..];
+
     public static string Holds(AnchorSize size)
     {
         var budget = AnchorBudget.For(size);

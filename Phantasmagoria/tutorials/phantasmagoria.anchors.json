@@ -72,7 +72,7 @@
     },
     {
       "title": "Change it later",
-      "body": "Standing on it with nothing selected, the Inspector's Projection Anchor section changes its shape and size, turns it, moves it to where you stand, makes it private or public, or removes it.",
+      "body": "Standing on it with nothing selected, the Inspector's This stage section renames it, makes it private or public, renews it or removes it. Its Projection Anchor section changes its shape and size, turns it, or moves it to where you stand.",
       "target": {
         "kind": "window",
         "window": "##phantasmagoria-drawer-Inspector",
@@ -98,6 +98,35 @@
         }
       },
       "ifMissing": "The Inspector panel isn't on screen. Click Build at the top of the Studio. In the world-first layout, then click the panel's icon on the right edge of the screen."
+    },
+    {
+      "title": "All your stages",
+      "body": "The Stages panel lists every anchor and house you can build on, yours first and then each group's. Choose one to see who sees it, when it lapses and how many anchors are left, or to change it from anywhere. Show on map flags where it stands.",
+      "target": {
+        "kind": "window",
+        "window": "##phantasmagoria-drawer-Stages",
+        "or": {
+          "kind": "window",
+          "window": "###phantasmagoria-studio",
+          "child": "contents-Stages",
+          "or": {
+            "kind": "window",
+            "window": "###phantasmagoria-panel-Stages",
+            "or": {
+              "kind": "mark",
+              "mark": "Stages",
+              "note": "The Stages panel is closed. Click this icon to open it.",
+              "or": {
+                "kind": "tab",
+                "window": "###phantasmagoria-studio",
+                "tab": "Stages",
+                "note": "The Stages panel is behind this tab. Click the tab to bring it forward."
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "The Stages panel isn't on screen. Click Build at the top of the Studio. In the world-first layout, then click the panel's icon on the left edge of the screen."
     },
     {
       "title": "Switching stage",
