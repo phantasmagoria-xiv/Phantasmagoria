@@ -24,7 +24,7 @@ public static class VouchingPhrases
     {
         "claimed" => "Yours: you can open a venue here to everyone",
         "renewed" => "Still yours: renewed",
-        "taken_over" => "Yours now: the last holder's claim passed to you",
+        "contested" => "Someone else holds the claim. An operator will look at it",
         "held_by_another" => "Someone else who shares this house holds the claim",
         "over_the_limit" => "Not added: your account has the most houses allowed",
         "blocked" => "Not added: an operator blocked this account from claiming this house",
