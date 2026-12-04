@@ -328,7 +328,7 @@ internal sealed class StudioSuite
         Shells = new StudioShells(bench, host, Studio, world, log);
 
         markers = new SelectionMarkers(bench, gameGui);
-        outlines = new AnchorOutline(bench, anchors, anchorEditor, gameGui);
+        outlines = new AnchorOutline(bench, anchors, anchorEditor, consent, gameGui);
         layoutPrompt = new LayoutPrompt(
             bench,
             () => cueDeck.Playing.Count > 0,
