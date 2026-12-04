@@ -138,6 +138,8 @@ internal sealed class ConsentGate(ConsentStore store)
 
     public void ShowAnchorMarkers(bool shown) => Remember(Book with { ShowsAnchorMarkers = shown });
 
+    public void ShowAnchorOutlines(bool shown) => Remember(Book with { ShowsAnchorOutlines = shown });
+
     public void ShowInServerInfoBar(bool shown) => Remember(Book with { InServerInfoBar = shown });
 
     public void Grant(SceneKind kind, bool allowed) => Remember(Book with { Grants = Book.Grants.With(kind, allowed) });

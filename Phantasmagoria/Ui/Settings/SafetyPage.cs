@@ -80,6 +80,8 @@ internal sealed class SafetyPage(LiveStateController liveState, PanicLatch panic
         }
 
         Kit.Tip("Off: public stages never ask or show. Your groups' stages still do.");
+        ImGui.Spacing();
+        Kit.Heading("Projection Anchors");
         var markers = consent.Book.ShowsAnchorMarkers;
         if (ImGui.Checkbox("Show Projection Anchor markers", ref markers))
         {
@@ -87,5 +89,12 @@ internal sealed class SafetyPage(LiveStateController liveState, PanicLatch panic
         }
 
         Kit.Tip("A silent lost soul over each nearby anchor. Needs Penumbra.");
+        var outlines = consent.Book.ShowsAnchorOutlines;
+        if (ImGui.Checkbox("Show Projection Anchor outlines", ref outlines))
+        {
+            consent.ShowAnchorOutlines(outlines);
+        }
+
+        Kit.Tip("Draws the edge of your anchor while the Studio is open.");
     }
 }
