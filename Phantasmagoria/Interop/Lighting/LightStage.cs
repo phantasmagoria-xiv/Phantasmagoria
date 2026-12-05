@@ -25,6 +25,8 @@ internal sealed unsafe class LightStage(
 
     private readonly Dictionary<Guid, LightPattern> patterns = [];
     private readonly Dictionary<Guid, LightShadows> shadows = [];
+    private readonly Dictionary<Guid, Guid> zoned = [];
+    private Func<Guid, float>? zonedPresence;
     private readonly HashSet<Guid> refused = [];
     private readonly HashSet<Guid> shown = [];
     private IReadOnlyList<SceneLight> realised = [];
@@ -33,6 +35,8 @@ internal sealed unsafe class LightStage(
     public LightDesk Desk { get; } = new();
 
     public ShowTime Show { get; set; } = new();
+
+    public SubStages SubStages { get; set; } = new();
 
     public Func<bool> FlashingGranted { get; set; } = () => false;
 
@@ -63,10 +67,15 @@ internal sealed unsafe class LightStage(
         shapes.Clear();
         patterns.Clear();
         shadows.Clear();
+        zoned.Clear();
         var casting = 0;
         foreach (var light in wanted)
         {
             shapes[light.Id] = light.Shape;
+            if (light.Zone is { } zone)
+            {
+                zoned[light.Id] = zone;
+            }
 
             // The budget holds however the scene arrived.
             shadows[light.Id] = light.Shadows != LightShadows.None && ++casting > SceneBudget.ShadowedLights ? LightShadows.None : light.Shadows;
@@ -86,7 +95,8 @@ internal sealed unsafe class LightStage(
         }
 
         Unpicture(gobos.Forgotten());
-        var frames = Desk.Frame(realised, Show.Tempo, Show.Seconds, Presence, elapsed, FlashingGranted(), FlashLimitChosen());
+        zonedPresence ??= id => zoned.TryGetValue(id, out var zone) ? SubStages.PresenceOf(zone) : 1f;
+        var frames = Desk.Frame(realised, Show.Tempo, Show.Seconds, Presence, elapsed, FlashingGranted(), FlashLimitChosen(), zoned.Count == 0 ? null : zonedPresence);
         shown.Clear();
         foreach (var frame in frames)
         {
@@ -131,6 +141,7 @@ internal sealed unsafe class LightStage(
         shapes.Clear();
         patterns.Clear();
         shadows.Clear();
+        zoned.Clear();
         refused.Clear();
         Desk.Blackout();
         if (placed.Count == 0)

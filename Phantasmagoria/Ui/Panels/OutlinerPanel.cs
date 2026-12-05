@@ -513,6 +513,17 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
                     after += Kit.IconWidth(FontAwesomeIcon.StickyNote) + style.ItemInnerSpacing.X * 2f;
                 }
 
+                // A zone's content says which zone it is in, fainter while that zone's content is not being shown here.
+                if (bench.ZoneOf(row.Id) is { } zone)
+                {
+                    var zoneInk = Palette.Faded(Palette.Accent, bench.SubStages.IsLetIn(zone) ? 0.9f : 0.45f);
+                    DrawIcon(canvas, FontAwesomeIcon.Bullseye, new Vector2(after, textTop), zoneInk);
+                    after += Kit.IconWidth(FontAwesomeIcon.Bullseye) + style.ItemInnerSpacing.X;
+                    var zoneName = bench.LabelOf(zone);
+                    canvas.AddText(new Vector2(after, textTop), Palette.Packed(zoneInk), zoneName);
+                    after += ImGui.CalcTextSize(zoneName).X + style.ItemInnerSpacing.X * 2f;
+                }
+
                 if (row.WorkedOutLabel is { } kind)
                 {
                     canvas.AddText(new Vector2(after, textTop), Palette.Packed(Palette.Faded(Palette.Muted, 0.8f)), kind);
@@ -793,6 +804,7 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
         }
 
         DrawMoveMenu(holding, besideTheRow);
+        DrawZoneMenu(count);
         DrawTagMenus(row, count);
 
         ImGui.Separator();
@@ -833,6 +845,32 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
         if (ImGui.MenuItem(row.IsGroup ? "Delete folder and all in it" : "Delete", Shortcuts.LabelOf(StudioCommand.DeleteSelection)))
         {
             Delete(row.IsGroup ? bench.Scene.Within(row.Group!).ToHashSet() : [.. Selection.All], row.IsGroup ? row.Group : null);
+        }
+    }
+
+    // Which zone the selected items are content of. Zones themselves belong to none.
+    private void DrawZoneMenu(int count)
+    {
+        var zones = bench.Scene.Zones;
+        var facts = bench.Facts;
+        using var menu = ImRaii.Menu("Shown in", count > 0 && facts.CanBeZoned && (!zones.IsEmpty || facts.AnyIsZoned));
+        if (!menu)
+        {
+            return;
+        }
+
+        var ids = Selection.All.ToHashSet();
+        if (ImGui.MenuItem(ZoneEditor.Everywhere, string.Empty, facts is { AnyIsZoned: false }))
+        {
+            bench.PutInZone(ids, null);
+        }
+
+        foreach (var zone in zones)
+        {
+            if (ImGui.MenuItem($"{bench.LabelOf(zone.Id)}##{zone.Id}", string.Empty, facts.SharedZone == zone.Id))
+            {
+                bench.PutInZone(ids, zone.Id);
+            }
         }
     }
 
@@ -1058,7 +1096,7 @@ internal sealed class OutlinerPanel(Workbench bench, FurnishingCatalogue catalog
     private void DeleteNow(HashSet<Guid> ids, string? folder)
     {
         var before = bench.Scene.ItemCount();
-        if (ids.Count > 0 && !bench.ApplyKeepingFolders(scene => scene.Without(ids)))
+        if (ids.Count > 0 && !bench.ApplyKeepingFolders(scene => scene.Without(ids).Rehomed()))
         {
             return;
         }

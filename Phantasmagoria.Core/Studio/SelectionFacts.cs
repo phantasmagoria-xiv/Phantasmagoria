@@ -9,6 +9,13 @@ public sealed record SelectionFacts(int Furnishings, int Lights, int Effects, st
 
     public int Zones { get; init; }
 
+    // The zone every chosen furnishing, light and effect belongs to, when they all belong to the same one.
+    public Guid? SharedZone { get; init; }
+
+    public bool AnyIsZoned { get; init; }
+
+    public bool CanBeZoned => Furnishings + Lights + Effects > 0;
+
     public int Count => Furnishings + Lights + Effects + Zones;
 
     public bool IsEmpty => Count == 0;
@@ -40,6 +47,11 @@ public sealed record SelectionFacts(int Furnishings, int Lights, int Effects, st
             .Concat(chosen.Zones.Select(item => item.Group))
             .Distinct()
             .ToArray();
+        var zones = chosen.Furnishings.Select(item => item.Zone)
+            .Concat(chosen.Lights.Select(item => item.Zone))
+            .Concat(chosen.Effects.Select(item => item.Zone))
+            .Distinct()
+            .ToArray();
         return new SelectionFacts(
             chosen.Furnishings.Count,
             chosen.Lights.Count,
@@ -48,6 +60,8 @@ public sealed record SelectionFacts(int Furnishings, int Lights, int Effects, st
             groups.Any(group => group is not null))
         {
             Zones = chosen.Zones.Count,
+            SharedZone = zones is [{ } onlyZone] ? onlyZone : null,
+            AnyIsZoned = zones.Any(zone => zone is not null),
         };
     }
 

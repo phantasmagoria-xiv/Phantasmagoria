@@ -133,6 +133,8 @@ internal sealed class StudioSuite
             FrameCamera = Interop.Cameras.GameCamera.Frame,
         };
         realiser.Editor.Locked = () => bench.Kept.Locked;
+        var noZones = new HashSet<Guid>();
+        realiser.ZonesShownAnyway = () => Shells?.IsOpen == true ? bench.ZonesSeenWhileEditing : noZones;
         cueDeck.SayWhyNot = whyNot => bench.Say(whyNot, isBad: true);
         clubKit.Say = bench.Say;
         var board = new EnvironmentBoard(bench, director, remote);

@@ -195,6 +195,7 @@ enum ZoneShape {
 
 // A part of the stage with an environment of its own. Each plugin weighs it by where its own player stands:
 // whole inside the shape, nothing beyond the falloff, and a smooth ramp between. A zone is never tilted.
+// The items that name it are its content, shown to each guest only while they stand inside it.
 message Zone {
   bytes id = 1;
   ZoneShape shape = 2;
@@ -225,6 +226,9 @@ message Entity {
   uint32 tag = 6;
   // A reminder among hosts. Guests are never shown it.
   optional string note = 7;
+  // The id of the zone whose content the item is: each guest's plugin shows it only while that guest stands in the zone.
+  // Empty is the main stage, shown to everyone wherever they stand.
+  bytes zone = 8;
   oneof kind {
     Furnishing furnishing = 10;
     Light light = 11;

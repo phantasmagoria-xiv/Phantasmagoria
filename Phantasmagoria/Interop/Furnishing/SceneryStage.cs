@@ -24,8 +24,11 @@ internal sealed unsafe class SceneryStage(SceneryCatalogue catalogue, Capability
     private bool waitingForTheCatalogue;
     private bool visible = true;
     private float presence = 1f;
+    private int zonesSeen;
 
     public ShowTime Show { get; set; } = new();
+
+    public SubStages SubStages { get; set; } = new();
 
     public int LiveCount => placed.Count;
 
@@ -34,7 +37,7 @@ internal sealed unsafe class SceneryStage(SceneryCatalogue catalogue, Capability
     // Scenery still on its way: waiting for the catalogue, or made and still loading its model.
     public int Loading =>
         (waitingForTheCatalogue ? wanted.Count(item => !placed.ContainsKey(item.Id) && !refused.Contains(item.Id)) : 0)
-        + (visible ? placed.Values.Count(model => !SceneryFunctions.IsLoaded((BgObject*)model.Address)) : 0);
+        + placed.Values.Count(model => IsShown(model.Item) && !SceneryFunctions.IsLoaded((BgObject*)model.Address));
 
     public nint AddressOf(Guid id) => placed.TryGetValue(id, out var model) ? model.Address : 0;
 
@@ -76,6 +79,7 @@ internal sealed unsafe class SceneryStage(SceneryCatalogue catalogue, Capability
             {
                 placed[id] = existing with { Item = item };
                 Place(placed[id]);
+                SceneryFunctions.SetVisible((BgObject*)existing.Address, IsShown(item));
                 Solidify(id);
             }
         }
@@ -100,6 +104,7 @@ internal sealed unsafe class SceneryStage(SceneryCatalogue catalogue, Capability
 
     public void Tend(TimeSpan elapsed)
     {
+        FollowTheZones();
         foreach (var model in placed.Values)
         {
             holograms.Tend(model.Item.Id, model.Item.Hologram, Show.Seconds, [model.Address]);
@@ -118,7 +123,7 @@ internal sealed unsafe class SceneryStage(SceneryCatalogue catalogue, Capability
         var moving = 0;
         foreach (var model in placed.Values)
         {
-            if (model.Item.Motion is { Moves: true } && moving++ < Motion.MostMovingFurnishings)
+            if (model.Item.Motion is { Moves: true } && IsShown(model.Item) && moving++ < Motion.MostMovingFurnishings)
             {
                 Place(model);
             }
@@ -135,10 +140,31 @@ internal sealed unsafe class SceneryStage(SceneryCatalogue catalogue, Capability
         visible = shouldBeVisible;
         foreach (var (id, model) in placed.ToArray())
         {
-            SceneryFunctions.SetVisible((BgObject*)model.Address, shouldBeVisible);
+            SceneryFunctions.SetVisible((BgObject*)model.Address, IsShown(model.Item));
             Solidify(id);
         }
     }
+
+    // A zone's scenery grows in as its content is let in and shrinks away as it is shut out, then stays hidden until let in again.
+    private void FollowTheZones()
+    {
+        if (zonesSeen == SubStages.Changes)
+        {
+            return;
+        }
+
+        zonesSeen = SubStages.Changes;
+        foreach (var (id, model) in placed.Where(pair => pair.Value.Item.Zone is not null).ToArray())
+        {
+            Place(model);
+            SceneryFunctions.SetVisible((BgObject*)model.Address, IsShown(model.Item));
+            Solidify(id);
+        }
+    }
+
+    private bool IsShown(SceneFurnishing item) => visible && SubStages.PresenceOf(item.Zone) > 0f;
+
+    private float PresenceOf(SceneFurnishing item) => presence * SubStages.PresenceOf(item.Zone);
 
     public void DestroyAll(string cause)
     {
@@ -161,14 +187,14 @@ internal sealed unsafe class SceneryStage(SceneryCatalogue catalogue, Capability
 
     private void Create(SceneFurnishing item)
     {
-        var model = SceneryFunctions.Create(item.Model.ScenePath!, Standing(item), presence);
+        var model = SceneryFunctions.Create(item.Model.ScenePath!, Standing(item), PresenceOf(item));
         if (model == null)
         {
             refused.Add(item.Id);
             return;
         }
 
-        if (!visible)
+        if (!IsShown(item))
         {
             SceneryFunctions.SetVisible(model, false);
         }
@@ -179,17 +205,17 @@ internal sealed unsafe class SceneryStage(SceneryCatalogue catalogue, Capability
 
     private void Place(Placed model)
     {
-        SceneryFunctions.Place((BgObject*)model.Address, Standing(model.Item), presence);
+        SceneryFunctions.Place((BgObject*)model.Address, Standing(model.Item), PresenceOf(model.Item));
         if (model.Solid is { } solid)
         {
-            SceneryCollider.Place(solid, Standing(model.Item), presence);
+            SceneryCollider.Place(solid, Standing(model.Item), PresenceOf(model.Item));
         }
     }
 
     private void Solidify(Guid id)
     {
         var model = placed[id];
-        var wanted = visible && model.Item.Collides;
+        var wanted = IsShown(model.Item) && model.Item.Collides;
         if (wanted == model.Solid is not null)
         {
             return;
@@ -204,7 +230,7 @@ internal sealed unsafe class SceneryStage(SceneryCatalogue catalogue, Capability
 
         var path = model.Item.Model.ScenePath!;
         var (min, max) = catalogue.BoundsOf(path) ?? (-Vector3.One / 2, Vector3.One / 2);
-        placed[id] = model with { Solid = SceneryCollider.Add(catalogue.CollisionOf(path), min, max, Standing(model.Item), presence) };
+        placed[id] = model with { Solid = SceneryCollider.Add(catalogue.CollisionOf(path), min, max, Standing(model.Item), PresenceOf(model.Item)) };
     }
 
     private Placement Standing(SceneFurnishing item) =>

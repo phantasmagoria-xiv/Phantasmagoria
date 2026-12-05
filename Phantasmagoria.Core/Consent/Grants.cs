@@ -102,9 +102,17 @@ public sealed record Grants(
             Lights = !Lights ? [] : Pictures ? scene.Lights : Unpictured(scene.Lights),
             Effects = Effects ? scene.Effects : [],
             Cues = this.CuesUnder(scene),
-            Zones = !Environment ? [] : TimeAndWeather ? scene.Zones : ZonesWithoutTimeOrWeather(scene.Zones),
+            Zones = !Environment ? Bare(scene.Zones) : TimeAndWeather ? scene.Zones : ZonesWithoutTimeOrWeather(scene.Zones),
         };
     }
+
+    // Without leave for the environment a zone still marks out where its own content is shown, so it stays as a shape that changes nothing.
+    private static readonly ConditionalWeakTable<ImmutableList<Zone>, ImmutableList<Zone>> Bared = [];
+
+    private static ImmutableList<Zone> Bare(ImmutableList<Zone> zones) =>
+        zones.Exists(zone => !zone.Look.IsEmpty)
+            ? Bared.GetValue(zones, held => held.ConvertAll(zone => zone with { Look = EnvironmentOverride.Nothing }))
+            : zones;
 
     // A zone is environment, and its hour and weather go by their own grant. The thinned list is kept for as long as
     // the scene's own, so asking again every frame hands back the very same one.

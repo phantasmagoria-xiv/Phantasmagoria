@@ -19,6 +19,7 @@ public sealed class LightDesk
     public FlashReport Limiter => limiter.Report;
 
     // The answer holds a frame for each light given, in order, then any light lately removed that is still fading out.
+    // A light of a zone is as present as that zone's content is, on top of the dressing's own presence.
     public IReadOnlyList<LightFrame> Frame(
         IReadOnlyList<SceneLight> lights,
         Tempo? tempo,
@@ -26,7 +27,8 @@ public sealed class LightDesk
         float presence,
         TimeSpan elapsed,
         bool flashingGranted,
-        FlashLimit limit)
+        FlashLimit limit,
+        Func<Guid, float>? presenceOf = null)
     {
         if (!ReferenceEquals(lights, choreography.Lights))
         {
@@ -35,10 +37,11 @@ public sealed class LightDesk
 
         IReadOnlyList<LightFrame> frames = choreography.At(tempo, seconds, flashingGranted);
         frames = Overlay?.Invoke(frames) ?? frames;
-        if (presence != 1f)
+        if (presence != 1f || presenceOf is not null)
         {
-            var present = float.IsFinite(presence) ? Math.Clamp(presence, 0f, 1f) : 0f;
-            frames = [.. frames.Select(frame => frame with { Look = frame.Look with { Intensity = frame.Look.Intensity * present } })];
+            static float Clamped(float share) => float.IsFinite(share) ? Math.Clamp(share, 0f, 1f) : 0f;
+            var present = Clamped(presence);
+            frames = [.. frames.Select(frame => frame with { Look = frame.Look with { Intensity = frame.Look.Intensity * present * Clamped(presenceOf?.Invoke(frame.Id) ?? 1f) } })];
         }
 
         return limiter.Admit(frames, elapsed, flashingGranted, limit);
