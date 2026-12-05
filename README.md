@@ -35,6 +35,6 @@ Needs the .NET 10 SDK and XIVLauncher, and [Usher](https://github.com/phantasmag
 
 This repository is the plugin only. The backend services are closed source: the server behind accounts, venues and live sharing, and its website, are not published and are run by me. The plugin's source is here to be read. It has no licence: all rights reserved.
 
-## The icon
+## AI Usage
 
 The plugin's icon was made with an AI image generator. If you are an artist in the FFXIV community and would like to make a human-made one, get in touch: I am willing to commission it.
