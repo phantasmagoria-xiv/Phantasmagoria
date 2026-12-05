@@ -276,7 +276,7 @@ internal sealed class AnchorEditor(Workbench bench, ProjectionAnchors anchors, L
         ImGui.SameLine();
         if (Kit.Button($"Remove {them}"))
         {
-            bench.Apply(scene => off.Aggregate(scene, (kept, id) => kept.Without(id)));
+            bench.Apply(scene => off.Aggregate(scene, (kept, id) => kept.Without(id)).Rehomed());
         }
     }
 

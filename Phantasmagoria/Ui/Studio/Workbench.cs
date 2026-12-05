@@ -54,6 +54,9 @@ internal sealed class Workbench(
     private static readonly object ZoneBrush = new();
 
     private readonly HashSet<Guid> soloed = [];
+    private readonly HashSet<Guid> zonesShown = [];
+    private readonly HashSet<Guid> zonesSeen = [];
+    private IReadOnlyDictionary<Guid, Guid> zoned = new Dictionary<Guid, Guid>();
     private Scene? outlinedScene;
     private bool outlinedForAGuest;
     private int outlinedEffectNames;
@@ -175,6 +178,8 @@ internal sealed class Workbench(
     public int SceneryLoading => realiser.SceneryLoading;
 
     public bool HasUnsavedChanges => realiser.HasUnsavedChanges;
+
+    public SubStages SubStages => realiser.SubStages;
 
     public Vector3? PlayerPosition => objects.LocalPlayer?.Position;
 
@@ -349,7 +354,7 @@ internal sealed class Workbench(
 
         var ids = selection.All.ToHashSet();
         var before = Scene.ItemCount();
-        if (Apply(scene => scene.Without(ids)) && before - Scene.ItemCount() is > 0 and var deleted)
+        if (Apply(scene => scene.Without(ids).Rehomed()) && before - Scene.ItemCount() is > 0 and var deleted)
         {
             Say(deleted == 1 ? "Deleted 1 item." : $"Deleted {deleted} items.");
         }
@@ -422,6 +427,67 @@ internal sealed class Workbench(
     }
 
     public void EndSolo() => SoloOrNot([.. soloed]);
+
+    // The zone an item belongs to, or nothing for an item on the main stage.
+    public Guid? ZoneOf(Guid id)
+    {
+        FollowTheScene();
+        return zoned.TryGetValue(id, out var zone) ? zone : null;
+    }
+
+    // The zones whose content is shown here wherever the player stands: those asked for, and any zone in a solo.
+    // Guests are never shown a zone's content this way, and it is forgotten when the plugin closes.
+    public IReadOnlySet<Guid> ZonesSeenWhileEditing
+    {
+        get
+        {
+            zonesSeen.Clear();
+            foreach (var zone in IsClosed ? [] : Scene.Zones)
+            {
+                if (zonesShown.Contains(zone.Id) || soloed.Contains(zone.Id))
+                {
+                    zonesSeen.Add(zone.Id);
+                }
+            }
+
+            return zonesSeen;
+        }
+    }
+
+    public bool IsShownWhileEditing(Guid zone) => zonesShown.Contains(zone);
+
+    public void ShowWhileEditing(Guid zone, bool shown)
+    {
+        if (shown)
+        {
+            zonesShown.Add(zone);
+        }
+        else
+        {
+            zonesShown.Remove(zone);
+        }
+    }
+
+    public bool IsTheSoloOf(Guid zone) => soloed.Contains(zone) && Scene.ContentOf(zone).All(soloed.Contains);
+
+    // A zone soloed with its content shows only that, wherever the player stands.
+    public void SoloZone(Guid zone) => SoloOrNot([zone, .. Scene.ContentOf(zone)]);
+
+    public void PutInZone(IReadOnlySet<Guid> ids, Guid? zone)
+    {
+        var scene = Scene;
+        var moving = scene.Only(ids).Ids().Where(id => scene.ZoneWith(id) is null && scene.ZoneHolding(id) != zone).ToHashSet();
+        if (moving.Count == 0)
+        {
+            return;
+        }
+
+        if (Apply(edited => edited.InZone(moving, zone)))
+        {
+            var items = Counted.Of(moving.Count, "item");
+            Say(zone is { } id ? $"{items} in {LabelOf(id)}." : $"{items} shown everywhere.");
+        }
+    }
 
     // Hiding or locking is also when what was kept about items long gone is dropped, so the file does not grow for ever.
     private StageOutline StillOnStage(StageOutline kept)
@@ -636,6 +702,8 @@ internal sealed class Workbench(
         (outlinedScene, outlinedForAGuest, outlinedEffectNames, outlinedFurnishingNames) = (scene, forAGuest, effectNames, furnishingNames);
         outline = Core.Studio.Outline.ItemsOf(scene, furnishings.NameOf, withWhatHostsWrote: !forAGuest, nameOfEffect: Effects is null ? null : Effects.NameOf);
         onStage = scene.Ids();
+        zoned = scene.ZonedItems();
+        zonesShown.IntersectWith(onStage);
         selection.Forget(id => !onStage.Contains(id));
         soloed.IntersectWith(onStage);
         sightFor = default;

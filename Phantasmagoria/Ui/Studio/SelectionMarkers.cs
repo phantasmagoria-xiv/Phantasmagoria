@@ -9,7 +9,8 @@ using Phantasmagoria.Ui.Widgets;
 namespace Phantasmagoria.Ui.Studio;
 
 // A ring and a name in the world where the selection stands, so it can be found in a full room.
-// A selected zone is also drawn: its shape, and fainter around it where its fade runs out.
+// A selected zone is also drawn: its shape, and fainter around it where its fade runs out. So is the zone that
+// selected content belongs to, and the content's name says which zone that is.
 internal sealed class SelectionMarkers(Workbench bench, IGameGui gameGui)
 {
     private const int StepsToACorner = 10;
@@ -32,6 +33,7 @@ internal sealed class SelectionMarkers(Workbench bench, IGameGui gameGui)
             markedFor = (bench.Scene, selection.Changes);
             marker = Find();
             zone = !selection.IsSeveral && selection.Selected is { } id ? bench.Scene.ZoneWith(id) : null;
+            zone ??= bench.Facts.SharedZone is { } holding ? bench.Scene.ZoneWith(holding) : null;
         }
 
         var canvas = ImGui.GetBackgroundDrawList();
@@ -59,7 +61,12 @@ internal sealed class SelectionMarkers(Workbench bench, IGameGui gameGui)
             return bench.Scene.CentreOf(selection.All) is { } centre ? (centre, $"{selection.All.Count} items") : null;
         }
 
-        return selection.Selected is { } id && bench.Scene.PlacementOf(id) is { } placement ? (placement.Position, bench.LabelOf(id)) : null;
+        if (selection.Selected is not { } id || bench.Scene.PlacementOf(id) is not { } placement)
+        {
+            return null;
+        }
+
+        return (placement.Position, bench.ZoneOf(id) is { } holding ? $"{bench.LabelOf(id)}, in {bench.LabelOf(holding)}" : bench.LabelOf(id));
     }
 
     private void Outline(ImDrawListPtr canvas, Zone outlined)

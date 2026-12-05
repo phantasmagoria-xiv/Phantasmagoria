@@ -97,10 +97,20 @@ internal sealed class InspectorPanel(
                 zones.DrawShape();
             }
 
+            if (ImGui.CollapsingHeader("Content", ImGuiTreeNodeFlags.DefaultOpen))
+            {
+                zones.DrawContent();
+            }
+
             if (ImGui.CollapsingHeader("Environment inside the zone", ImGuiTreeNodeFlags.DefaultOpen))
             {
                 zones.DrawEnvironment();
             }
+        }
+
+        if (facts.CanBeZoned && (!bench.Scene.Zones.IsEmpty || facts.AnyIsZoned) && ImGui.CollapsingHeader("Shown in", ImGuiTreeNodeFlags.DefaultOpen))
+        {
+            zones.DrawShownIn(facts);
         }
 
         if (states.HasStatesFor(facts) && ImGui.CollapsingHeader("State", ImGuiTreeNodeFlags.DefaultOpen))
