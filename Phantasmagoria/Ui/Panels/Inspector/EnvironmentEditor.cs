@@ -335,7 +335,6 @@ internal sealed class EnvironmentEditor(
         ImGui.SameLine();
         SwatchStrip(suggested is null ? [] : SwatchesOf(suggested.Look));
         ImGui.SameLine();
-        var where = native is not null ? "here" : type.Versions.Count == 1 ? type.Versions[0].Zone : $"{type.Versions.Count} places";
         using (ImRaii.Disabled(whyNot is not null))
         {
             if (ImGui.Selectable(type.Name, pick.Type == type))
@@ -344,12 +343,7 @@ internal sealed class EnvironmentEditor(
             }
         }
 
-        Kit.Tip(whyNot ?? (native is not null
-            ? "The game draws it here, effects and all."
-            : $"Borrowed. {suggested?.Why}"));
-        var tagWidth = ImGui.CalcTextSize(where).X;
-        ImGui.SameLine(ImGui.GetWindowContentRegionMax().X - tagWidth);
-        ImGui.TextColored(native is not null ? Palette.Good : Palette.Muted, where);
+        Kit.Tip(whyNot);
     }
 
     // Under the weather: whether it is the game's own or another zone's, and which zone's.
@@ -365,23 +359,23 @@ internal sealed class EnvironmentEditor(
         {
             using (ImRaii.Disabled(whyNoTime is not null))
             {
-                if (ImGui.RadioButton($"The game's own {type.Name}", pick.Native) && !pick.Native)
+                if (ImGui.RadioButton("Live", pick.Native) && !pick.Native)
                 {
                     UseTheGames(id, type.Name);
                 }
             }
 
-            Kit.Tip(whyNoTime ?? "The game draws it, effects and all, and it follows the hours.");
+            Kit.Tip(whyNoTime ?? "Follows the hours.");
             ImGui.SameLine();
             using (ImRaii.Disabled(whyNoLooks is not null || suggested is null))
             {
-                if (ImGui.RadioButton("Another zone's version", !pick.Native) && pick.Native && suggested is not null)
+                if (ImGui.RadioButton("Editable", !pick.Native) && pick.Native && suggested is not null)
                 {
                     Borrow(suggested.Look, whyNoTime);
                 }
             }
 
-            Kit.Tip(whyNoLooks ?? "Copies another zone's version into the layers, to change one by one.");
+            Kit.Tip(whyNoLooks ?? "Change each layer.");
         }
 
         if (pick.Native || pick.Version is not { } version)
@@ -390,7 +384,7 @@ internal sealed class EnvironmentEditor(
         }
 
         ImGui.AlignTextToFramePadding();
-        Kit.Muted("From");
+        Kit.Muted("Version");
         ImGui.SameLine();
         ImGui.SetNextItemWidth(-float.Epsilon);
         using (ImRaii.Disabled(whyNoLooks is not null))
@@ -425,13 +419,12 @@ internal sealed class EnvironmentEditor(
         }
 
         var also = version.AlsoIn.Count == 0 ? string.Empty : $" · {string.Join(" · ", version.AlsoIn.Take(3))}{(version.AlsoIn.Count > 3 ? " · …" : string.Empty)}";
-        if (ImGui.Selectable($"{version.Zone}{(suggested is null ? string.Empty : " (suggested)")}{also}", chosen) && !chosen)
+        if (ImGui.Selectable($"{version.Zone}{also}", chosen) && !chosen)
         {
             Borrow(version, whyNoTime);
         }
 
         var tip = version.AlsoIn.Count == 0 ? version.Region : $"{version.Region}. Also: {string.Join(", ", version.AlsoIn)}";
-        tip = suggested is null ? tip : $"{tip}\n\n{suggested.Why}";
         Kit.Tip(version.LeftBehind is { } left ? $"{tip}\n\n{left}" : tip);
     }
 
@@ -657,12 +650,12 @@ internal sealed class EnvironmentEditor(
                 var suggested = Suggest(type);
                 foreach (var version in WeatherTypes.VersionsOf(type, suggested))
                 {
-                    if (ImGui.MenuItem($"{version.Zone}##{version.File}", version == suggested?.Look ? "suggested" : string.Empty))
+                    if (ImGui.MenuItem($"{version.Zone}##{version.File}", string.Empty))
                     {
                         TakeLayer(layer, version);
                     }
 
-                    Kit.Tip(version == suggested?.Look ? $"{version.Region}\n\n{suggested.Why}" : version.Region);
+                    Kit.Tip(version.Region);
                 }
             }
         }
@@ -812,7 +805,7 @@ internal sealed class EnvironmentEditor(
         }
         else
         {
-            bench.Say($"No zone to borrow {type.Name} from.", isBad: true);
+            bench.Say($"{type.Name} isn't available.", isBad: true);
         }
     }
 

@@ -193,7 +193,7 @@ internal sealed class PlaybillWindow : ThemedWindow
         }
 
         ImGui.SameLine();
-        if (Kit.Button("Not now", "See this place as it normally looks. You'll be asked again next time."))
+        if (Kit.Button("Not now", "Asks again next time."))
         {
             consent.Leave();
         }
@@ -223,7 +223,7 @@ internal sealed class PlaybillWindow : ThemedWindow
         }
 
         ImGui.SameLine();
-        if (Kit.Button("Not now", "See this place as it normally looks. You'll be asked again next time."))
+        if (Kit.Button("Not now", "Asks again next time."))
         {
             consent.Leave();
         }

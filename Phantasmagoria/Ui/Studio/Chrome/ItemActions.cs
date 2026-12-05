@@ -30,7 +30,7 @@ internal sealed class ItemActions(Workbench bench)
             new(
                 allLocked ? "Unlock" : "Lock",
                 allLocked ? FontAwesomeIcon.Lock : FontAwesomeIcon.LockOpen,
-                allLocked ? "Unlock" : "Lock against moves, changes and deleting",
+                allLocked ? "Allow moving, changing and deleting" : "Guard against moving, changing and deleting",
                 () => bench.LockOrUnlock([.. bench.Selection.All]),
                 IsLit: allLocked),
             new(
