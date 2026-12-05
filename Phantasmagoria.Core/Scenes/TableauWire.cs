@@ -43,9 +43,9 @@ public static class TableauWire
             tableau.Environment = ToWire(scene.Environment);
         }
 
-        tableau.Entities.AddRange(scene.Furnishings.Select(ToWire));
-        tableau.Entities.AddRange(scene.Lights.Select(ToWire));
-        tableau.Entities.AddRange(scene.Effects.Select(ToWire).OfType<Wire.Entity>());
+        tableau.Entities.AddRange(scene.Furnishings.Select(item => Zoned(item.Zone, ToWire(item))));
+        tableau.Entities.AddRange(scene.Lights.Select(item => Zoned(item.Zone, ToWire(item))));
+        tableau.Entities.AddRange(scene.Effects.Select(item => ToWire(item) is { } effect ? Zoned(item.Zone, effect) : null).OfType<Wire.Entity>());
         tableau.Cues.AddRange(scene.Cues.Select(Cues.CueWire.ToWire));
         tableau.Zones.AddRange(scene.Zones.Select(ToWire));
         if (scene.Tempo is { } tempo)
@@ -297,6 +297,7 @@ public static class TableauWire
             Collides = furnishing.Collides && model.CanCollide,
             Hologram = furnishing.Hologram is { } hologram ? Hologram.Of(hologram.Opacity, hologram.Flickers) : null,
             Dye = furnishing.Dye <= FurnishingDye.Most ? FurnishingDye.Clean((int)furnishing.Dye, model) : FurnishingDye.None,
+            Zone = ZoneOf(entity),
         };
     }
 
@@ -391,6 +392,7 @@ public static class TableauWire
                 Wire.LightShadows.Everything => LightShadows.Everything,
                 _ => LightShadows.None,
             },
+            Zone = ZoneOf(entity),
         };
     }
 
@@ -470,6 +472,7 @@ public static class TableauWire
             Name = NameOf(entity),
             Tag = TagOf(entity),
             Note = NoteOf(entity),
+            Zone = ZoneOf(entity),
         };
     }
 
@@ -763,6 +766,19 @@ public static class TableauWire
 
         return entity;
     }
+
+    // An item on the main stage names no zone, so tableaux without zones keep the bytes they always had.
+    private static Wire.Entity Zoned(Guid? zone, Wire.Entity entity)
+    {
+        if (zone is { } id)
+        {
+            entity.Zone = ToWire(id);
+        }
+
+        return entity;
+    }
+
+    private static Guid? ZoneOf(Wire.Entity entity) => entity.Zone.Length == 16 ? GuidFrom(entity.Zone) : null;
 
     private static string? NameOf(Wire.Entity entity) => entity.HasName ? ItemName.Clean(entity.Name) : null;
 
