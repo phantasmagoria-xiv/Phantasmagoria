@@ -24,8 +24,11 @@ internal sealed unsafe class ModelStage(ModelAssets assets, MovingTextures movin
     private List<SceneFurnishing> wanted = [];
     private bool visible = true;
     private float presence = 1f;
+    private int zonesSeen;
 
     public ShowTime Show { get; set; } = new();
+
+    public SubStages SubStages { get; set; } = new();
 
     public Func<bool> FlashingGranted { get; set; } = () => false;
 
@@ -69,6 +72,7 @@ internal sealed unsafe class ModelStage(ModelAssets assets, MovingTextures movin
             {
                 placed[id] = existing with { Item = item };
                 Place(placed[id]);
+                ShowFrames(placed[id]);
                 Solidify(id);
             }
         }
@@ -76,6 +80,7 @@ internal sealed unsafe class ModelStage(ModelAssets assets, MovingTextures movin
 
     public void Tend(TimeSpan elapsed)
     {
+        FollowTheZones();
         foreach (var model in placed.Values)
         {
             holograms.Tend(model.Item.Id, model.Item.Hologram, Show.Seconds, model.Frames);
@@ -98,7 +103,7 @@ internal sealed unsafe class ModelStage(ModelAssets assets, MovingTextures movin
         var movingCount = 0;
         foreach (var model in placed.Values)
         {
-            if (visible && model.Item.Motion is { Moves: true } && movingCount++ < Motion.MostMovingFurnishings)
+            if (IsShown(model.Item) && model.Item.Motion is { Moves: true } && movingCount++ < Motion.MostMovingFurnishings)
             {
                 Place(model);
             }
@@ -128,6 +133,27 @@ internal sealed unsafe class ModelStage(ModelAssets assets, MovingTextures movin
             Solidify(id);
         }
     }
+
+    // A zone's models grow in as its content is let in and shrink away as it is shut out, then stay hidden until let in again.
+    private void FollowTheZones()
+    {
+        if (zonesSeen == SubStages.Changes)
+        {
+            return;
+        }
+
+        zonesSeen = SubStages.Changes;
+        foreach (var (id, model) in placed.Where(pair => pair.Value.Item.Zone is not null).ToArray())
+        {
+            Place(model);
+            ShowFrames(model);
+            Solidify(id);
+        }
+    }
+
+    private bool IsShown(SceneFurnishing item) => visible && SubStages.PresenceOf(item.Zone) > 0f;
+
+    private float PresenceOf(SceneFurnishing item) => presence * SubStages.PresenceOf(item.Zone);
 
     public void DestroyAll(string cause)
     {
@@ -166,7 +192,7 @@ internal sealed unsafe class ModelStage(ModelAssets assets, MovingTextures movin
         var frames = new nint[made.Frames.Length];
         for (var index = 0; index < frames.Length; index++)
         {
-            var created = SceneryFunctions.Create(made.Frames[index], Standing(item), presence);
+            var created = SceneryFunctions.Create(made.Frames[index], Standing(item), PresenceOf(item));
             if (created == null)
             {
                 foreach (var done in frames.Take(index))
@@ -190,7 +216,7 @@ internal sealed unsafe class ModelStage(ModelAssets assets, MovingTextures movin
     {
         for (var index = 0; index < model.Frames.Length; index++)
         {
-            SceneryFunctions.SetVisible((BgObject*)model.Frames[index], visible && index == model.Showing);
+            SceneryFunctions.SetVisible((BgObject*)model.Frames[index], IsShown(model.Item) && index == model.Showing);
         }
     }
 
@@ -198,19 +224,19 @@ internal sealed unsafe class ModelStage(ModelAssets assets, MovingTextures movin
     {
         foreach (var frame in model.Frames)
         {
-            SceneryFunctions.Place((BgObject*)frame, Standing(model.Item), presence);
+            SceneryFunctions.Place((BgObject*)frame, Standing(model.Item), PresenceOf(model.Item));
         }
 
         if (model.Solid is { } solid)
         {
-            SceneryCollider.Place(solid, Standing(model.Item), presence);
+            SceneryCollider.Place(solid, Standing(model.Item), PresenceOf(model.Item));
         }
     }
 
     private void Solidify(Guid id)
     {
         var model = placed[id];
-        var wanted = visible && model.Item.Collides;
+        var wanted = IsShown(model.Item) && model.Item.Collides;
         if (wanted == model.Solid is not null)
         {
             return;
@@ -224,7 +250,7 @@ internal sealed unsafe class ModelStage(ModelAssets assets, MovingTextures movin
         }
 
         var (min, max) = model.Made.Shape.Bounds();
-        placed[id] = model with { Solid = SceneryCollider.Add(null, min, max, Standing(model.Item), presence) };
+        placed[id] = model with { Solid = SceneryCollider.Add(null, min, max, Standing(model.Item), PresenceOf(model.Item)) };
     }
 
     private Placement Standing(SceneFurnishing item) =>
