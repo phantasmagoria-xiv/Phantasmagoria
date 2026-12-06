@@ -91,13 +91,13 @@ internal sealed class SettingsWindow : ThemedWindow
         var links = Kit.IconTextButtonWidth(FontAwesomeIcon.Scroll, notes) + Kit.IconTextButtonWidth(FontAwesomeIcon.Comments, discord) + Kit.IconTextButtonWidth(FontAwesomeIcon.MapSigns, tour) + ImGui.GetStyle().ItemSpacing.X * 2f;
         DrawLinks(ImGui.GetContentRegionAvail().X - width - links > ImGui.GetStyle().ItemSpacing.X * 2f);
         ImGui.SetCursorPosX(ImGui.GetCursorPosX() + MathF.Max(0f, ImGui.GetContentRegionAvail().X - width));
-        if (Kit.IconTextButton(FontAwesomeIcon.Redo, again, "Linking, your character and what venues may show. Also: /phantasm setup"))
+        if (Kit.IconTextButton(FontAwesomeIcon.Redo, again, "Linking, your character and what stages may show. Also: /phantasm setup"))
         {
             setup.IsOpen = true;
         }
 
         ImGui.SameLine();
-        if (Kit.IconTextButton(FontAwesomeIcon.PaintBrush, studio, "Change how a house or yard looks. Only you see it until you publish at a registered venue."))
+        if (Kit.IconTextButton(FontAwesomeIcon.PaintBrush, studio, "Change how a house or yard looks. Only you see it until you publish."))
         {
             openStudio();
         }

@@ -13,7 +13,7 @@ namespace Phantasmagoria.Ui.Widgets;
 internal sealed class HouseVouching(LanternLink link, IDataManager data)
 {
     public const string Explanation =
-        "Tells Lantern which houses this character owns at each login. Needed, with a Lodestone-verified character, to open a venue there to everyone. "
+        "Tells Lantern which houses this character owns at each login. Needed, with a Lodestone-verified character, to open a stage there to everyone. "
         + "A claim lapses after 45 days without a login.";
 
     private readonly Dictionary<int, string?> districts = [];

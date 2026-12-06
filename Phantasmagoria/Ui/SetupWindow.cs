@@ -266,7 +266,7 @@ internal sealed class SetupWindow : ThemedWindow
 
     private void DrawDiscord(SetupFacts facts)
     {
-        ImGui.TextWrapped("Venue hosts change how their house and yard look, for guests who opt in. \"/phantasm off\" hides it all at once.");
+        ImGui.TextWrapped("Hosts change how a house, yard or spot in the world looks, for guests who opt in. \"/phantasm off\" hides it all at once.");
         ImGui.Spacing();
         ImGui.TextWrapped("First, join the Discord server: only members can make an account.");
         ImGui.Spacing();
@@ -440,19 +440,19 @@ internal sealed class SetupWindow : ThemedWindow
 
     private void DrawTheChoices()
     {
-        ImGui.TextWrapped("Venues you join can only change what's ticked here. Change it later in the Playbill or Settings.");
+        ImGui.TextWrapped("Stages you join can only change what's ticked here. Change it later in the Playbill or Settings.");
         ImGui.Spacing();
         ConsentChoices.DrawGrants(consent, sideBySide: true);
         ImGui.Spacing();
-        Kit.Heading("Venues open to everyone");
-        Kit.MutedWrapped("Your groups' venues ask on each visit. For venues open to everyone:");
+        Kit.Heading("Stages open to everyone");
+        Kit.MutedWrapped("Your groups' stages ask on each visit. For stages open to everyone:");
         ConsentChoices.DrawPublicVenues(consent);
     }
 
     private void DrawTheSummary(SetupFacts facts)
     {
         ImGui.TextWrapped(facts.HasTheEssentials
-            ? "All set. At a venue, the Playbill asks if you want to join."
+            ? "All set. At a stage, the Playbill asks if you want to join."
             : "Not finished. What's missing:");
         ImGui.Spacing();
         DrawWhatIsSet(facts);
@@ -464,7 +464,7 @@ internal sealed class SetupWindow : ThemedWindow
         }
 
         ImGui.SameLine();
-        if (Kit.IconTextButton(FontAwesomeIcon.PaintBrush, "Open the Studio", "Change how a house or yard looks. Only you see it until you publish at a registered venue."))
+        if (Kit.IconTextButton(FontAwesomeIcon.PaintBrush, "Open the Studio", "Change how a house or yard looks. Only you see it until you publish."))
         {
             openStudio();
             IsOpen = false;
@@ -540,9 +540,9 @@ internal sealed class SetupWindow : ThemedWindow
         Row(true, $"{(withheld.Length == 0 ? "Every kind of change allowed." : $"Switched off: {string.Join(", ", withheld)}.")} {flashing}");
         Row(true, consent.Book.PublicVenues switch
         {
-            Joining.Always => "Venues open to everyone: always join.",
-            Joining.Never => "Venues open to everyone: never.",
-            _ => "Venues open to everyone: asked on first visit.",
+            Joining.Always => "Stages open to everyone: always join.",
+            Joining.Never => "Stages open to everyone: never.",
+            _ => "Stages open to everyone: asked on first visit.",
         });
         Row(HasPenumbra(), HasPenumbra() ? "Penumbra installed." : NeedsPenumbra);
         DrawTheLastProblem();
@@ -567,10 +567,10 @@ internal sealed class SetupWindow : ThemedWindow
 
     private void DrawHosting()
     {
-        Kit.Heading("If you host a venue (optional)");
+        Kit.Heading("If you host a stage (optional)");
         vouching.DrawToggle();
         Kit.MutedWrapped(HouseVouching.Explanation);
-        if (Kit.IconTextButton(FontAwesomeIcon.ExternalLinkAlt, "Open Groups on the website", "Make a group and invite members, then register the venue from inside the house (Settings, Lantern tab)."))
+        if (Kit.IconTextButton(FontAwesomeIcon.ExternalLinkAlt, "Open Groups on the website", "Make a group and invite members, then register the stage from inside the house (Settings, Lantern tab)."))
         {
             link.OpenLightbox(GroupsPage);
         }
