@@ -16,6 +16,16 @@ internal static class ReleaseNotes
     // Newest first, and only what someone using the plugin would notice.
     public static readonly Release[] All =
     [
+        new("1.0.1",
+        [
+            Highlight("Zones hold furnishings. Furnishings, lights and effects in a zone only show to whoever's inside it."),
+            Highlight("Stages panel. All your stages in one list. /phantasm stages"),
+            Entry("Public anchors list right away."),
+            Entry("Anchor stages only show inside their outline, and fade in."),
+            Entry("Anchor markers fade as you walk up, and can be hidden in Safety."),
+            Entry("House claims need a Lodestone-verified character. Contested claims go to an operator."),
+            Entry("\"Stage\" instead of \"venue\"."),
+        ]),
         new("1.0",
         [
             Important("The first public release."),
