@@ -23,8 +23,8 @@ internal sealed class SharingControls(Workbench bench, TableauSharing sharing, L
 
     public string? WhyNotShared => sharing.Stage switch
     {
-        null => "Not a venue of your groups. Register it in Settings, Lantern tab.",
-        { MayPublish: false } => "Only this venue's hosts can publish.",
+        null => "Not a stage of your groups. Register it in Settings, Lantern tab.",
+        { MayPublish: false } => "Only this stage's hosts can publish.",
         _ => null,
     };
 
@@ -46,7 +46,7 @@ internal sealed class SharingControls(Workbench bench, TableauSharing sharing, L
             : sharing.IsLive ? (Palette.Good, Palette.Faded(Palette.Good, 0.18f)) : (Palette.Caution, Palette.Faded(Palette.Caution, 0.18f));
         var tip = sharing.Stage is { } shared
             ? $"{SharingPhrases.LiveLine(sharing.IsLive, shared.MayPublish, sharing.Audience)}\n{SharingPhrases.InBrief(sharing.Standing, sharing.IsEditingLive, sharing.LatestOnLantern)}\nClick for more."
-            : "Not a venue of your groups: only you see it. Click for more.";
+            : "Not a stage of your groups: only you see it. Click for more.";
         if (Kit.Pill($"{(brief ? ShortPillText : PillText)}###live-pill", ink, fill, tip))
         {
             OpenMenu();
@@ -68,7 +68,7 @@ internal sealed class SharingControls(Workbench bench, TableauSharing sharing, L
     public void DrawPublish(bool withLabel)
     {
         var whyNot = WhyNotPublish;
-        if (Kit.IconTextOrIconButton(withLabel, FontAwesomeIcon.CloudUploadAlt, "Publish", PublishLabel ?? "Send this scene to the venue.", whyNot, colour: whyNot is null ? Palette.Accent : null))
+        if (Kit.IconTextOrIconButton(withLabel, FontAwesomeIcon.CloudUploadAlt, "Publish", PublishLabel ?? "Send this scene to the stage.", whyNot, colour: whyNot is null ? Palette.Accent : null))
         {
             Publish();
         }
@@ -107,7 +107,7 @@ internal sealed class SharingControls(Workbench bench, TableauSharing sharing, L
             if (sharing.Stage is not { } stage)
             {
                 Kit.Heading("Not shared");
-                ImGui.TextUnformatted("Not a venue of your groups: only you see what you build here.");
+                ImGui.TextUnformatted("Not a stage of your groups: only you see what you build here.");
                 if (ImGui.Button("Open Lantern settings"))
                 {
                     openSettings();

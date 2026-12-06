@@ -270,7 +270,7 @@ internal sealed class WorkshopPanel(
         var whyNot = WhyNotChangeTheGroupsShelf(here);
         if (theirs
             ? Kit.IconTextButton(FontAwesomeIcon.Check, groupLabel, $"On {group!.TroupeName}'s shelf. Click to take it off. Scenes using it keep it.", whyNot, Palette.Good)
-            : Kit.IconTextButton(FontAwesomeIcon.Plus, groupLabel, group is null ? "For every editor of the group whose venue you're in." : $"Offered in {where} to every editor of {group.TroupeName}.", whyNot))
+            : Kit.IconTextButton(FontAwesomeIcon.Plus, groupLabel, group is null ? "For every editor of the group whose stage you're in." : $"Offered in {where} to every editor of {group.TroupeName}.", whyNot))
         {
             if (group is not null)
             {
@@ -281,7 +281,7 @@ internal sealed class WorkshopPanel(
 
     // Only a group's owner and its projectionists change what is on its shelf.
     private string? WhyNotChangeTheGroupsShelf(SharedStage? here) =>
-        here is null || here.TroupeId == Guid.Empty ? "Stand in one of your group's venues."
+        here is null || here.TroupeId == Guid.Empty ? "Stand on one of your group's stages."
         : here.Access != VenueAccess.Member ? $"Only {here.TroupeName}'s owner and projectionists change its shelf."
         : lantern.Me?.Troupes.FirstOrDefault(troupe => troupe.TroupeId == here.TroupeId) is not { MayRegisterVenues: true } ? $"Only {here.TroupeName}'s owner and projectionists change its shelf."
         : changing ? "Sending…"
@@ -310,7 +310,7 @@ internal sealed class WorkshopPanel(
         if (GroupHere() is not { } group)
         {
             Kit.Heading("The group's shelf");
-            Kit.MutedWrapped("Stand in one of your group's venues to see it.");
+            Kit.MutedWrapped("Stand on one of your group's stages to see it.");
             return;
         }
 

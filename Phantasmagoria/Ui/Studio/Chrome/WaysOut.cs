@@ -26,7 +26,7 @@ internal sealed class WaysOut(CommandBox commandBox, RealWorldSwitch realWorld, 
     {
         commandBox.Draw(withLabel: room.Roomy, withinTheScreen: room.InAPiece);
         ImGui.SameLine();
-        if (Kit.IconTextOrIconButton(room.Roomy, FontAwesomeIcon.TicketAlt, "Playbill", "What's changed here, and what venues may show you."))
+        if (Kit.IconTextOrIconButton(room.Roomy, FontAwesomeIcon.TicketAlt, "Playbill", "What's changed here, and what stages may show you."))
         {
             openPlaybill();
         }
