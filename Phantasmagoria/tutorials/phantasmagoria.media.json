@@ -104,7 +104,7 @@
     },
     {
       "title": "Upload a picture",
-      "body": "On the Group's own tab, in one of your group's venues, open Upload a picture. PNG, JPEG, WebP or GIF up to 8 MB. Name it, tick that you may use it, and press Upload.",
+      "body": "On the Group's own tab, on one of your group's stages, open Upload a picture. PNG, JPEG, WebP or GIF up to 8 MB. Name it, tick that you may use it, and press Upload.",
       "target": {
         "kind": "mark",
         "mark": "Choose a file…",
@@ -131,7 +131,7 @@
           }
         }
       },
-      "ifMissing": "Uploading shows on the Group's own tab while you're in one of your group's venues."
+      "ifMissing": "Uploading shows on the Group's own tab while you're on one of your group's stages."
     },
     {
       "title": "Models",

@@ -22,7 +22,7 @@ public static class VouchingPhrases
 
     public static string Outcome(AttestedEstate estate) => estate.Outcome switch
     {
-        "claimed" => "Yours: you can open a venue here to everyone",
+        "claimed" => "Yours: you can open a stage here to everyone",
         "renewed" => "Still yours: renewed",
         "contested" => "Someone else holds the claim. An operator will look at it",
         "held_by_another" => "Someone else who shares this house holds the claim",

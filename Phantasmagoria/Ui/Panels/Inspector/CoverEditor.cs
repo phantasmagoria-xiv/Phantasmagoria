@@ -39,7 +39,7 @@ internal sealed class CoverEditor(Workbench bench, ITextureProvider textures, Pi
 
         if (troupeHere() is not { } troupe)
         {
-            Kit.MutedWrapped("Pictures belong to a group: choose them in its venues.");
+            Kit.MutedWrapped("Pictures belong to a group: choose them on one of its stages.");
             return;
         }
 

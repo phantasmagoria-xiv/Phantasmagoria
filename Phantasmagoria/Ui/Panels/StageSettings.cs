@@ -245,7 +245,7 @@ internal sealed class StageSettings(Workbench bench, StagesLink stages, AnchorLi
 
         var (label, question) = entry.IsAnchor
             ? ("Remove the anchor", $"Remove {entry.Name} and its stage for everyone? Your copy of the scene stays.")
-            : ("Remove the venue", $"Take {entry.Name} and what's published off Lantern? The house and your copy of the scene stay.");
+            : ("Remove the stage", $"Take {entry.Name} and what's published off Lantern? The house and your copy of the scene stay.");
         if (Confirm.Button(label, question, "Remove it", whyNot: WhyBusy()))
         {
             stages.Remove(entry);

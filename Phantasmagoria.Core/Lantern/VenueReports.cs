@@ -13,7 +13,7 @@ public static class VenueReports
         new("hateful", "Hateful content"),
         new("adult_content", "Adult content shown without warning"),
         new("flashing", "Dangerous flashing"),
-        new("impersonation", "Pretending to be another venue or person"),
+        new("impersonation", "Pretending to be another stage or person"),
         new("other", "Something else"),
     ];
 

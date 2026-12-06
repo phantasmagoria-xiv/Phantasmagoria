@@ -13,7 +13,7 @@
     },
     {
       "title": "The Lantern tab",
-      "body": "Lantern is the Phantasmagoria server. It sends a venue's scene to its guests. Click the Lantern tab.",
+      "body": "Lantern is the Phantasmagoria server. It sends a stage's scene to its guests. Click the Lantern tab.",
       "target": { "kind": "tab", "window": "###phantasmagoria-settings", "bar": "pages", "tab": "Lantern" },
       "advance": { "on": "tabSelected" }
     },
@@ -26,7 +26,7 @@
     },
     {
       "title": "The Safety tab",
-      "body": "This is where you choose what a venue may change for you. Click the Safety tab.",
+      "body": "This is where you choose what a stage may change for you. Click the Safety tab.",
       "target": { "kind": "tab", "window": "###phantasmagoria-settings", "bar": "pages", "tab": "Safety" },
       "advance": { "on": "tabSelected" }
     },
@@ -38,12 +38,12 @@
     },
     {
       "title": "Setup",
-      "body": "Run setup again walks you through linking this device, adding your character and choosing what venues may show you. /phantasm setup opens it too.",
+      "body": "Run setup again walks you through linking this device, adding your character and choosing what stages may show you. /phantasm setup opens it too.",
       "target": { "kind": "mark", "mark": "Run setup again", "window": "###phantasmagoria-settings" }
     },
     {
       "title": "The Studio",
-      "body": "The Studio is where hosts change how a house or yard looks. Anyone can try it in a house. Only you see what you build until the house is a registered venue and you publish. Click Open the Studio to finish, or press Done.",
+      "body": "The Studio is where hosts change how a house or yard looks. Anyone can try it in a house. Only you see what you build until you publish to one of your groups' stages. Click Open the Studio to finish, or press Done.",
       "target": { "kind": "mark", "mark": "Open the Studio", "window": "###phantasmagoria-settings" },
       "advance": { "on": "click" }
     }

@@ -47,8 +47,8 @@ internal sealed class PlaybillWindow : ThemedWindow
 
     public static string Introduce(Visit visit) =>
         visit.IsSite ? $"{visit.VenueName}, a Projection Anchor of {visit.TroupeName}"
-        : visit.VenueName == visit.TroupeName ? $"{visit.VenueName}, a Phantasmagoria venue"
-        : $"{visit.VenueName}, a venue of {visit.TroupeName}";
+        : visit.VenueName == visit.TroupeName ? $"{visit.VenueName}, a Phantasmagoria stage"
+        : $"{visit.VenueName}, a stage of {visit.TroupeName}";
 
     private static bool IsOpenToEveryone(Visit visit) => visit.Access == VenueAccess.Public;
 
@@ -62,7 +62,7 @@ internal sealed class PlaybillWindow : ThemedWindow
         switch (consent.Visit)
         {
             case null:
-                Kit.EmptyState(FontAwesomeIcon.Moon, "Nothing changed here", "At a group or public venue, this shows what it changes and lets you join or leave.");
+                Kit.EmptyState(FontAwesomeIcon.Moon, "Nothing changed here", "At a group or public stage, this shows what it changes and lets you join or leave.");
                 break;
             case { Attendance: Attendance.Asked } visit:
                 DrawTheQuestion(visit);
@@ -84,8 +84,8 @@ internal sealed class PlaybillWindow : ThemedWindow
             case { Attendance: Attendance.Paused } visit:
                 DrawHeading(visit, FontAwesomeIcon.Pause, Palette.Muted, "Paused");
                 ImGui.TextWrapped(IsOpenToEveryone(visit)
-                    ? $"This is {Introduce(visit)}. {visit.TroupeName} is paused: its venues stay hidden until you resume."
-                    : $"This is {Introduce(visit)}. {visit.TroupeName} is paused: its venues stay hidden until you resume. You stay in the group.");
+                    ? $"This is {Introduce(visit)}. {visit.TroupeName} is paused: its stages stay hidden until you resume."
+                    : $"This is {Introduce(visit)}. {visit.TroupeName} is paused: its stages stay hidden until you resume. You stay in the group.");
                 if (Kit.IconTextButton(FontAwesomeIcon.Play, $"Resume {visit.TroupeName}", "Applies on all your devices."))
                 {
                     consent.Pause(visit.TroupeId, false);
@@ -140,7 +140,7 @@ internal sealed class PlaybillWindow : ThemedWindow
 
     private void DrawTheQuestion(Visit visit)
     {
-        DrawHeading(visit, FontAwesomeIcon.QuestionCircle, Palette.Caution, visit.IsSite ? "Join this stage?" : "Join this venue?");
+        DrawHeading(visit, FontAwesomeIcon.QuestionCircle, Palette.Caution, "Join this stage?");
         if (visit is { IsSite: true, Access: VenueAccess.Public })
         {
             DrawThePublicSiteQuestion(visit);
@@ -199,7 +199,7 @@ internal sealed class PlaybillWindow : ThemedWindow
         }
 
         ImGui.SameLine();
-        if (Kit.Button("Never here", "Hides this venue and stops asking. Undo here.", colour: Palette.Bad))
+        if (Kit.Button("Never here", "Hides this stage and stops asking. Undo here.", colour: Palette.Bad))
         {
             consent.NeverJoin();
         }
@@ -278,7 +278,7 @@ internal sealed class PlaybillWindow : ThemedWindow
         }
 
         ImGui.SameLine();
-        if (Kit.IconTextButton(FontAwesomeIcon.Pause, $"Pause {visit.TroupeName}", "Hides this group's venues until you resume, on all your devices."))
+        if (Kit.IconTextButton(FontAwesomeIcon.Pause, $"Pause {visit.TroupeName}", "Hides this group's stages until you resume, on all your devices."))
         {
             consent.Pause(visit.TroupeId, true);
         }
@@ -337,7 +337,7 @@ internal sealed class PlaybillWindow : ThemedWindow
             else if (consent.ShowsOnlyBecauseTheyHost(kind))
             {
                 ImGui.TextColored(Palette.Good, "Shown: you host here");
-                Kit.Tip("Off for venues you visit, but you can edit this stage.");
+                Kit.Tip("Off for stages you visit, but you can edit this stage.");
             }
             else
             {
@@ -385,9 +385,9 @@ internal sealed class PlaybillWindow : ThemedWindow
 
     private void DrawGrants()
     {
-        Kit.Heading("What venues you join may change for you");
+        Kit.Heading("What stages you join may change for you");
         ConsentChoices.DrawGrants(consent);
-        Kit.MutedWrapped("Saved on this computer, for every venue. Set a group's own on the Lantern tab in Settings.");
+        Kit.MutedWrapped("Saved on this computer, for every stage. Set a group's own on the Lantern tab in Settings.");
     }
 
     private static string Describe(SceneKind kind, Scene scene) => kind switch

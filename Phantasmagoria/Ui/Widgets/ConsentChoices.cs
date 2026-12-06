@@ -17,9 +17,9 @@ internal static class ConsentChoices
 
     private static readonly (Joining Choice, string Label, string Meaning)[] AtPublicVenues =
     [
-        (Joining.Ask, "Ask once per venue (recommended)", "Asked once at each venue."),
-        (Joining.Always, "Always join", "Public venues show their scene without asking, within what you allow above."),
-        (Joining.Never, "Never", "Public venues show nothing. Your groups' venues still ask."),
+        (Joining.Ask, "Ask once per stage (recommended)", "Asked once at each stage."),
+        (Joining.Always, "Always join", "Public stages show their scene without asking, within what you allow above."),
+        (Joining.Never, "Never", "Public stages show nothing. Your groups' stages still ask."),
     ];
 
     public static string NameOf(SceneKind kind) => kind switch
@@ -92,7 +92,7 @@ internal static class ConsentChoices
             consent.GrantFrom(troupeId, custom ? consent.Book.Grants with { Adult = false } : null);
         }
 
-        Kit.Tip("On: only what you tick here, for this group's venues. Off: your usual choices.");
+        Kit.Tip("On: only what you tick here, for this group's stages. Off: your usual choices.");
         var grants = own ?? consent.Book.Grants;
         using var disabled = ImRaii.Disabled(own is null);
         foreach (var kind in Grants.Kinds)
