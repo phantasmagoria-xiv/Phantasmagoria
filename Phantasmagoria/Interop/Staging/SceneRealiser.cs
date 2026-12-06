@@ -180,10 +180,14 @@ internal sealed class SceneRealiser : IDisposable
         : 0;
 
     // A yard's dressing is realised only near its land. Rooms are always in sight.
-    private bool IsWithinSightOfTheStage =>
-        follower.Active is not { Location.Kind: StageKind.Yard }
-        || IsOnThePremises
-        || (liveState.YardAnchor is not null && liveState.YardWeight > 0f);
+    // A stage with an outline, a yard's land or an anchor's footprint, is seen only while its weight reaches the player.
+    // A house's rooms need no such check: no one outside them is in the same place.
+    private bool IsWithinSightOfTheStage => follower.Active switch
+    {
+        { Site: not null } => liveState.YardAnchor is not null && liveState.YardWeight > 0f,
+        { Location.Kind: StageKind.Yard } => IsOnThePremises || (liveState.YardAnchor is not null && liveState.YardWeight > 0f),
+        _ => true,
+    };
 
     public bool HasUnsavedChanges => !isOnLoan && opening is null && Editor.Revision != savedRevision;
 
@@ -380,6 +384,12 @@ internal sealed class SceneRealiser : IDisposable
         var wanted = HasObjects(shown) && IsWithinSightOfTheStage;
         if (wanted)
         {
+            // Markers may have held the fade up while nothing was shown. The stage still fades in from nothing.
+            if (!HasObjects(dressing))
+            {
+                objectPresence = 0f;
+            }
+
             dressing = shown;
         }
 
