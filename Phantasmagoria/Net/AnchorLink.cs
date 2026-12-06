@@ -113,7 +113,7 @@ internal sealed class AnchorLink(LanternLink link)
         Change("Changed.", (lantern, cancellation) => lantern.ReshapeAnchorAsync(anchor.Id, shape, size, cancellation));
 
     public void ShowTo(AnchorView anchor, string visibility) =>
-        Change(visibility == AnchorView.Public ? "Asked to make it public." : "Made private.", (lantern, cancellation) => lantern.ShowAnchorToAsync(anchor.Id, visibility, cancellation));
+        Change(visibility == AnchorView.Public ? "Made public." : "Made private.", (lantern, cancellation) => lantern.ShowAnchorToAsync(anchor.Id, visibility, cancellation));
 
     public void Renew(AnchorView anchor) =>
         Change("Renewed.", (lantern, cancellation) => lantern.RenewAnchorAsync(anchor.Id, cancellation));

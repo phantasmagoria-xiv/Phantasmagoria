@@ -149,9 +149,12 @@ internal sealed class PanelHost
 
     // One panel's fault is shown in its place and logged once. The rest of the studio keeps working.
     // Every panel is drawn through here, so a stage closed to the player is closed in all of them at once.
+    // The Stages panel is the way to another stage, so it is drawn with no stage and on a closed one too.
+    public static bool WorksAnywhere(IStudioPanel panel) => panel.Title == Workspaces.Stages;
+
     public void Draw(IStudioPanel panel)
     {
-        if (bench.ClosedStage is { } closed)
+        if (bench.ClosedStage is { } closed && !WorksAnywhere(panel))
         {
             Kit.EmptyState(FontAwesomeIcon.Lock, "Closed", StudioAccess.ClosedNotice(closed));
             return;
@@ -206,7 +209,7 @@ internal sealed class PanelWindow : ThemedWindow
 
     protected override void DrawContents()
     {
-        if (bench.Stage is null)
+        if (bench.Stage is null && !PanelHost.WorksAnywhere(panel))
         {
             Kit.EmptyState(FontAwesomeIcon.DoorOpen, "Not in a house", "Scenes are built in a house or its yard.");
             return;

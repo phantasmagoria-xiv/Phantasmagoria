@@ -32,6 +32,7 @@ internal sealed class StudioCommands(
         List<StudioAction> all = [.. Windows(), .. Stages()];
         if (bench.Stage is null || bench.IsClosed)
         {
+            all.AddRange(Panels().Where(action => action.Title == $"Show the {Workspaces.Stages} panel"));
             return all;
         }
 

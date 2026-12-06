@@ -83,6 +83,8 @@ internal sealed class StageSettings(Workbench bench, StagesLink stages, AnchorLi
             }
         }
 
+        // Said under the buttons that asked, not past the listing where it may be out of sight.
+        DrawWhatLanternSaid();
         if (SaysWhyBeneath(standing))
         {
             Kit.MutedWrapped(standing.Why!);
@@ -98,7 +100,6 @@ internal sealed class StageSettings(Workbench bench, StagesLink stages, AnchorLi
 
         ImGui.Spacing();
         DrawRenewAndRemove(entry);
-        DrawWhatLanternSaid();
     }
 
     // What's typed is kept until the stage or what Lantern says of it changes.

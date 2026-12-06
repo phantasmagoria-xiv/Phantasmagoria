@@ -130,18 +130,16 @@ internal sealed class WorldShell(Workbench bench, PanelHost host, Slots slots, C
     // The host asks for the panel in front, and its rail answers by opening its drawer.
     public void Show(string panel) => host.BringForward(panel);
 
-    // With no stage to work on, the notice in the dock's place says so once and no panel is shown to say it again.
+    // With no stage to work on, the notice in the dock's place says so once, and only the Stages panel is offered.
     private void DrawRails(Vector2 corner, Vector2 size, float margin)
     {
-        if (bench.Stage is null || bench.IsClosed)
-        {
-            return;
-        }
+        // With no stage to work on only the Stages panel is offered, as the way to one.
+        var anywhereOnly = bench.Stage is null || bench.IsClosed;
 
         // Drawers stay open while placing: the library and outliner are still wanted, and placing keeps clear of them.
         foreach (var rail in rails)
         {
-            rail.Draw(corner, size, margin);
+            rail.Draw(corner, size, margin, anywhereOnly);
         }
     }
 }
