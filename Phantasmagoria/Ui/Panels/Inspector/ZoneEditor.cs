@@ -139,7 +139,12 @@ internal sealed class ZoneEditor(Workbench bench, EnvironmentBoard board, Enviro
             bench.Apply(scene => scene.WithoutZone(id, takingItsContent: false));
         }
 
-        ImGui.SameLine();
+        // Beside the first if both fit, under it if not.
+        var next = Kit.ButtonWidth("Remove with content") + ImGui.GetStyle().ItemSpacing.X;
+        if (ImGui.GetItemRectMax().X + next <= ImGui.GetWindowPos().X + ImGui.GetWindowContentRegionMax().X)
+        {
+            ImGui.SameLine();
+        }
         if (Confirm.Button("Remove with content", $"Remove the zone and its {items}?", "Remove them", whyNot: whyNot))
         {
             bench.Apply(scene => scene.WithoutZone(id, takingItsContent: true));

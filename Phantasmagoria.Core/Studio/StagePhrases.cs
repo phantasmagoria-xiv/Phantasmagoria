@@ -86,11 +86,11 @@ public static class StagePhrases
         var days = (int)Math.Floor((at - now).TotalDays);
         var when = days switch
         {
-            0 => "today",
-            1 => "tomorrow",
-            _ => $"in {days} days",
+            0 => "Today",
+            1 => "Tomorrow",
+            _ => $"In {days} days",
         };
-        return $"Lapses {when} ({at.ToString("d MMMM", CultureInfo.InvariantCulture)})";
+        return $"{when} ({at.ToString("d MMMM", CultureInfo.InvariantCulture)})";
     }
 
     public static string? WhyNotName(string name)
