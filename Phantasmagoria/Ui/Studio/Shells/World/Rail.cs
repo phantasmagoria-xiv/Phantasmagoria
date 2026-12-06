@@ -41,9 +41,9 @@ internal sealed class Rail(RailSide side, Workbench bench, PanelHost host, Drawe
     // The rail stands at the middle of the tallest stretch of its side that is clear of the other pieces and of the
     // game's HUD, and its drawer fills that stretch: it ends above the chat log and not over it. A rail a host dragged
     // stays where it was put, and its drawer opens towards the middle of the screen, clear of the other pieces only.
-    public void Draw(Vector2 corner, Vector2 size, float margin)
+    public void Draw(Vector2 corner, Vector2 size, float margin, bool anywhereOnly = false)
     {
-        IStudioPanel[] panels = [.. columns.SelectMany(host.Docked).Where(panel => !Consoles.Holds(panel.Title))];
+        IStudioPanel[] panels = [.. columns.SelectMany(host.Docked).Where(panel => !Consoles.Holds(panel.Title) && (!anywhereOnly || PanelHost.WorksAnywhere(panel)))];
         foreach (var panel in panels)
         {
             if (host.IsWantedInFront(panel))
