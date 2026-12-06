@@ -86,7 +86,7 @@ internal sealed class StandingLine(Workbench bench, TableauSharing sharing, Live
                 FontAwesomeIcon.UserLock,
                 Palette.Muted,
                 "Only you see this",
-                "Not a venue of your groups. To share it, register it in Settings, Lantern tab.",
+                "Not a stage of your groups. To share it, register it in Settings, Lantern tab.",
                 brief);
             return;
         }

@@ -30,6 +30,8 @@ internal sealed class AnchorLink(LanternLink link)
 
     public string? Notice { get; private set; }
 
+    public bool NoticeIsBad { get; private set; }
+
     public bool IsBusy { get; private set; }
 
     public AnchorSighting? SightingOf(Guid anchorId) => Sites.FirstOrDefault(sighting => sighting.Anchor.Id == anchorId);
@@ -91,6 +93,9 @@ internal sealed class AnchorLink(LanternLink link)
 
     public void ListGroup(Guid troupeId) => link.Do(async (lantern, cancellation) => groups[troupeId] = await lantern.ListAnchorsAsync(troupeId, cancellation));
 
+    // A group's anchors as the Stages panel asked for them, kept here too.
+    public void Keep(Guid troupeId, GroupAnchors group) => groups[troupeId] = group;
+
     public void SetDown(Guid troupeId, string name, AnchorGround ground, AnchorFootprint footprint, string visibility) =>
         Change("Set down.", (lantern, cancellation) => lantern.SetDownAnchorAsync(troupeId, name, ground, footprint, visibility, cancellation));
 
@@ -108,19 +113,21 @@ internal sealed class AnchorLink(LanternLink link)
         Change("Changed.", (lantern, cancellation) => lantern.ReshapeAnchorAsync(anchor.Id, shape, size, cancellation));
 
     public void ShowTo(AnchorView anchor, string visibility) =>
-        Change(visibility == AnchorView.Public ? "Asked to make it public." : "Made private.", (lantern, cancellation) => lantern.ShowAnchorToAsync(anchor.Id, visibility, cancellation));
+        Change(visibility == AnchorView.Public ? "Made public." : "Made private.", (lantern, cancellation) => lantern.ShowAnchorToAsync(anchor.Id, visibility, cancellation));
 
     public void Renew(AnchorView anchor) =>
         Change("Renewed.", (lantern, cancellation) => lantern.RenewAnchorAsync(anchor.Id, cancellation));
 
     public void Remove(AnchorView anchor)
     {
-        (IsBusy, Notice) = (true, null);
+        (IsBusy, Notice, NoticeIsBad) = (true, null, false);
         link.Do(async (lantern, cancellation) =>
         {
+            var removed = false;
             try
             {
                 await lantern.RemoveAnchorAsync(anchor.Id, cancellation);
+                removed = true;
                 arrivals.Enqueue(() =>
                 {
                     foreach (var key in sitesByCell.Keys.ToList())
@@ -134,6 +141,11 @@ internal sealed class AnchorLink(LanternLink link)
                 });
                 groups[anchor.TroupeId] = await lantern.ListAnchorsAsync(anchor.TroupeId, cancellation);
             }
+            catch (Exception failure) when (!removed && failure is LanternException or HttpRequestException)
+            {
+                arrivals.Enqueue(() => (Notice, NoticeIsBad) = ($"Not removed: {failure.Message}", true));
+                throw;
+            }
             finally
             {
                 arrivals.Enqueue(() => IsBusy = false);
@@ -144,12 +156,14 @@ internal sealed class AnchorLink(LanternLink link)
     // What Lantern answers takes the anchor's place at once, so its outline follows before the squares are asked again.
     private void Change(string? done, Func<LanternClient, CancellationToken, Task<AnchorView>> asking, Action? after = null)
     {
-        (IsBusy, Notice) = (true, null);
+        (IsBusy, Notice, NoticeIsBad) = (true, null, false);
         link.Do(async (lantern, cancellation) =>
         {
+            var changed = false;
             try
             {
                 var answered = await asking(lantern, cancellation);
+                changed = true;
                 arrivals.Enqueue(() =>
                 {
                     Take(answered);
@@ -158,6 +172,12 @@ internal sealed class AnchorLink(LanternLink link)
                     after?.Invoke();
                 });
                 groups[answered.TroupeId] = await lantern.ListAnchorsAsync(answered.TroupeId, cancellation);
+            }
+            // Lantern's reason is said beside the anchor, as well as in Settings.
+            catch (Exception failure) when (!changed && failure is LanternException or HttpRequestException)
+            {
+                arrivals.Enqueue(() => (Notice, NoticeIsBad) = ($"Not changed: {failure.Message}", true));
+                throw;
             }
             finally
             {

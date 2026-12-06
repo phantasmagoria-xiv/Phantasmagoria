@@ -152,6 +152,37 @@ public sealed record VenueYard(float[] Anchor, float Radius);
 
 public sealed record Venue(Guid Id, Guid TroupeId, string Name, HouseAddress House, VenueYard? Yard);
 
+// A house as its group's list shows it. It is public only while a host holds the claim on it and no operator holds it
+// private. Claim is none, yours, a_hosts or someone_elses. The host holding it is named only to their own group.
+public sealed record ListedVenue(Guid Id, Guid TroupeId, string Name, HouseAddress House, VenueYard? Yard, bool Public, bool HeldPrivate, string Claim = ListedVenue.NoClaim, string? ClaimHolder = null)
+{
+    public const string NoClaim = "none";
+    public const string YourClaim = "yours";
+    public const string AHostsClaim = "a_hosts";
+}
+
+// What the public directory says of a venue. It shows there only while the venue is public too.
+public sealed record VenueListing(bool Listed = false, string Text = "", bool InTheDirectory = false);
+
+public sealed record VenueHost(string Handle, string DisplayName, string Role);
+
+// A venue described in full, house or anchor: an anchor keeps ward and plot at -1.
+public sealed record VenueDetail(
+    Guid Id,
+    Guid TroupeId,
+    string Name,
+    HouseAddress House,
+    VenueYard? Yard,
+    bool Public,
+    bool HeldPrivate,
+    string TroupeName,
+    bool Personal,
+    string YourRole,
+    VenueListing Listing,
+    string Claim = ListedVenue.NoClaim,
+    string? ClaimHolder = null,
+    IReadOnlyList<VenueHost>? Hosts = null);
+
 public sealed record VenueSighting(string Sighting, string TroupeName, Guid Id, Guid TroupeId, string Name, HouseAddress House, VenueYard? Yard, string? Access = null)
 {
     public bool IsInsideTheHouse => Sighting == "inside_the_house";
@@ -168,7 +199,7 @@ public enum VenueAccess
 
 public sealed record AttestedEstate(HouseAddress House, string Kind, string Outcome)
 {
-    public bool IsHeld => Outcome is "claimed" or "renewed" or "taken_over";
+    public bool IsHeld => Outcome is "claimed" or "renewed";
 }
 
 public enum TableauNews

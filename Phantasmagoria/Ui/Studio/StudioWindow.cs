@@ -113,6 +113,12 @@ internal sealed class StudioWindow : ThemedWindow
 
         if (notices.Draw())
         {
+            if (host.Panels.FirstOrDefault(PanelHost.WorksAnywhere) is { } stages && !host.IsFloating(stages))
+            {
+                ImGui.Separator();
+                host.Draw(stages);
+            }
+
             return;
         }
 

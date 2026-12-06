@@ -94,7 +94,7 @@ internal sealed class StageNotices(Workbench bench, Action openSettings, Action 
 
     private void DrawWaysOnward()
     {
-        if (Kit.IconTextButton(FontAwesomeIcon.TicketAlt, "Open the Playbill", "What this venue shows you."))
+        if (Kit.IconTextButton(FontAwesomeIcon.TicketAlt, "Open the Playbill", "What this stage shows you."))
         {
             openPlaybill();
         }

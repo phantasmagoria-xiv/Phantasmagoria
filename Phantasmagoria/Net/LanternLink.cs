@@ -77,6 +77,9 @@ internal sealed class LanternLink : IDisposable
 
     public IReadOnlyList<AttestedEstate> Vouched { get; private set; } = [];
 
+    // Why Lantern turned the house list down, such as a character not yet verified on the Lodestone.
+    public string? VouchRefused { get; private set; }
+
     // Null until Lantern has answered.
     public IReadOnlyList<Pair>? Pairs { get; private set; }
 
@@ -169,7 +172,19 @@ internal sealed class LanternLink : IDisposable
             return;
         }
 
-        Run(async () => Vouched = await client.AttestEstatesAsync(estates, disposal.Token));
+        Run(async () =>
+        {
+            try
+            {
+                Vouched = await client.AttestEstatesAsync(estates, disposal.Token);
+                VouchRefused = null;
+            }
+            catch (LanternException refused)
+            {
+                VouchRefused = refused.Message;
+                throw;
+            }
+        });
     }
 
     // Whether the workshop shows the account adult content, as the website's Privacy and security page sets it. Only an

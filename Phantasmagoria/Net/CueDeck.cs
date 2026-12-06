@@ -30,7 +30,7 @@ internal sealed class CueDeck(SceneRealiser realiser, TableauSharing sharing, En
 
     public string? WhyNotEdit =>
         realiser.Stage is null ? "You're not in a house, so there's no scene to add cues to."
-        : sharing.IsClosedHere ? "Only the venue's hosts can change its cues."
+        : sharing.IsClosedHere ? "Only the stage's hosts can change its cues."
         : null;
 
     public bool CanEdit => WhyNotEdit is null;
@@ -39,9 +39,9 @@ internal sealed class CueDeck(SceneRealiser realiser, TableauSharing sharing, En
     public Action<string> SayWhyNot { get; set; } = _ => { };
 
     public string? WhyNotFire =>
-        sharing.IsClosedHere ? "Only the venue's hosts can fire cues."
-        : sharing.Stage is not { } stage ? "This house isn't one of your groups' venues. You can only preview cues here."
-        : !stage.MayPublish ? "Only the venue's hosts can fire cues."
+        sharing.IsClosedHere ? "Only the stage's hosts can fire cues."
+        : sharing.Stage is not { } stage ? "This isn't one of your groups' stages. You can only preview cues here."
+        : !stage.MayPublish ? "Only the stage's hosts can fire cues."
         : !sharing.IsLive ? "The live connection to Lantern isn't open."
         : null;
 

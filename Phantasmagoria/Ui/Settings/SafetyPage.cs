@@ -57,19 +57,19 @@ internal sealed class SafetyPage(LiveStateController liveState, PanicLatch panic
         }
 
         ImGui.Spacing();
-        Kit.Heading("What venues you join may change for you");
+        Kit.Heading("What stages you join may change for you");
         ConsentChoices.DrawGrants(consent);
         ImGui.Spacing();
-        Kit.Heading("Venues open to everyone");
+        Kit.Heading("Stages open to everyone");
         ConsentChoices.DrawPublicVenues(consent);
         var inTheBar = consent.Book.InServerInfoBar;
-        if (ImGui.Checkbox("Name the venue in the server info bar", ref inTheBar))
+        if (ImGui.Checkbox("Name the stage in the server info bar", ref inTheBar))
         {
             consent.ShowInServerInfoBar(inTheBar);
         }
 
-        Kit.Tip("Shows \"Watching: venue\" by the clock; click it for the Playbill.");
-        Kit.MutedWrapped("Saved on this computer. For one venue, use the Playbill there.");
+        Kit.Tip("Shows \"Watching: stage\" by the clock. Click it for the Playbill.");
+        Kit.MutedWrapped("Saved on this computer. For one stage, use the Playbill there.");
 
         ImGui.Spacing();
         Kit.Heading("Open world");
@@ -80,6 +80,8 @@ internal sealed class SafetyPage(LiveStateController liveState, PanicLatch panic
         }
 
         Kit.Tip("Off: public stages never ask or show. Your groups' stages still do.");
+        ImGui.Spacing();
+        Kit.Heading("Projection Anchors");
         var markers = consent.Book.ShowsAnchorMarkers;
         if (ImGui.Checkbox("Show Projection Anchor markers", ref markers))
         {
@@ -87,5 +89,12 @@ internal sealed class SafetyPage(LiveStateController liveState, PanicLatch panic
         }
 
         Kit.Tip("A silent lost soul over each nearby anchor. Needs Penumbra.");
+        var outlines = consent.Book.ShowsAnchorOutlines;
+        if (ImGui.Checkbox("Show Projection Anchor outlines", ref outlines))
+        {
+            consent.ShowAnchorOutlines(outlines);
+        }
+
+        Kit.Tip("Draws the edge of your anchor while the Studio is open.");
     }
 }

@@ -1,9 +1,9 @@
 {
   "id": "phantasmagoria.publishing",
-  "title": "Venues and publishing",
+  "title": "Stages and publishing",
   "plugin": "Phantasmagoria",
   "order": 11,
-  "description": "Join a group, register a house as a venue, publish the scene and edit live.",
+  "description": "Join a group, register a house as a stage, publish the scene and edit live.",
   "steps": [
     {
       "title": "Open Settings",
@@ -18,7 +18,7 @@
     },
     {
       "title": "The Lantern tab",
-      "body": "Groups and venues are on the Lantern tab. Click it.",
+      "body": "Groups and stages are on the Lantern tab. Click it.",
       "target": {
         "kind": "tab",
         "window": "###phantasmagoria-settings",
@@ -31,7 +31,7 @@
     },
     {
       "title": "Groups",
-      "body": "A group owns venues and decides who builds there. Paste an invite code and press Join group. Groups are made on the website.",
+      "body": "A group owns stages and decides who builds there. Paste an invite code and press Join group. Groups are made on the website.",
       "target": {
         "kind": "mark",
         "mark": "Join group",
@@ -41,15 +41,15 @@
       "ifMissing": "Link this device and add this character first. Groups show after that."
     },
     {
-      "title": "Register a venue",
-      "body": "In a house or its yard, choose one of your groups, name the venue and press Register venue. If the house is yours, Register as my own house keeps it to you and your pairs.",
+      "title": "Register a stage",
+      "body": "In a house or its yard, choose one of your groups, name the stage and press Register stage. If the house is yours, Register as my own house keeps it to you and your pairs.",
       "target": {
         "kind": "mark",
-        "mark": "Register venue",
+        "mark": "Register stage",
         "window": "###phantasmagoria-settings",
         "child": "page-Lantern"
       },
-      "ifMissing": "This shows in a house or yard that isn't a venue yet, when one of your groups may register venues."
+      "ifMissing": "This shows in a house or yard that isn't a stage yet, when one of your groups may register stages."
     },
     {
       "title": "Open the Studio",
@@ -65,7 +65,7 @@
     },
     {
       "title": "Who sees it",
-      "body": "The pill beside the venue's name says who sees this stage: Local only, Live, or how many are watching. Click it for the sharing menu.",
+      "body": "The pill beside the stage's name says who sees this stage: Local only, Live, or how many are watching. Click it for the sharing menu.",
       "target": {
         "kind": "window",
         "window": "##phantasmagoria-where",
@@ -96,7 +96,7 @@
     },
     {
       "title": "Publish",
-      "body": "Publish sends the stage as it is now to everyone in the venue. If someone else published since you started, the sharing menu asks first.",
+      "body": "Publish sends the stage as it is now to everyone on the stage. If someone else published since you started, the sharing menu asks first.",
       "target": {
         "kind": "mark",
         "mark": "Publish",
@@ -111,6 +111,35 @@
     {
       "title": "Going back",
       "body": "In the sharing menu, Revert to published throws your changes away, and Check again asks for a newer one."
+    },
+    {
+      "title": "Your stages",
+      "body": "The Stages panel lists every house and anchor of yours and your groups'. Choose one to rename it, make it public or list it in the directory. Making a house public needs your claim on it and a character verified on the Lodestone.",
+      "target": {
+        "kind": "window",
+        "window": "##phantasmagoria-drawer-Stages",
+        "or": {
+          "kind": "window",
+          "window": "###phantasmagoria-studio",
+          "child": "contents-Stages",
+          "or": {
+            "kind": "window",
+            "window": "###phantasmagoria-panel-Stages",
+            "or": {
+              "kind": "mark",
+              "mark": "Stages",
+              "note": "The Stages panel is closed. Click this icon to open it.",
+              "or": {
+                "kind": "tab",
+                "window": "###phantasmagoria-studio",
+                "tab": "Stages",
+                "note": "The Stages panel is behind this tab. Click the tab to bring it forward."
+              }
+            }
+          }
+        }
+      },
+      "ifMissing": "The Stages panel isn't on screen. Click Build at the top of the Studio. In the world-first layout, then click the panel's icon on the left edge of the screen."
     }
   ]
 }

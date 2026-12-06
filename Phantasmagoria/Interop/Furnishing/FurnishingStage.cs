@@ -41,6 +41,8 @@ internal sealed unsafe class FurnishingStage(
 
         // Every item is made undyed.
         public int DyeShown { get; set; }
+
+        public bool Active { get; set; } = true;
     }
 
     private readonly Dictionary<Guid, Placed> placed = [];
@@ -54,8 +56,11 @@ internal sealed unsafe class FurnishingStage(
     private IReadOnlyList<SceneFurnishing>? realised;
     private bool visible = true;
     private float presence = 1f;
+    private int zonesSeen;
 
     public ShowTime Show { get; set; } = new();
+
+    public SubStages SubStages { get; set; } = new();
 
     public Func<bool> FlashingGranted { get; set; } = () => false;
 
@@ -129,11 +134,12 @@ internal sealed unsafe class FurnishingStage(
 
     public void Tend(TimeSpan elapsed)
     {
+        FollowTheZones();
         var loaded = 0;
         var moving = 0;
         foreach (var furnishing in placed.Values)
         {
-            if (visible && furnishing.Item.Motion is { Moves: true } && moving < Motion.MostMovingFurnishings)
+            if (IsShown(furnishing.Item) && furnishing.Item.Motion is { Moves: true } && moving < Motion.MostMovingFurnishings)
             {
                 moving++;
                 Place(furnishing);
@@ -146,7 +152,7 @@ internal sealed unsafe class FurnishingStage(
             }
 
             loaded++;
-            instance->Instances.SetCollidersActive(visible && furnishing.Item.Collides);
+            instance->Instances.SetCollidersActive(IsShown(furnishing.Item) && furnishing.Item.Collides);
             holograms.Tend(furnishing.Item.Id, furnishing.Item.Hologram, Show.Seconds, PartsOf(instance, furnishing.Worn));
             if (furnishing.DyeShown != furnishing.Item.Dye && PartsHaveLoaded(instance))
             {
@@ -194,7 +200,37 @@ internal sealed unsafe class FurnishingStage(
         visible = shouldBeVisible;
         foreach (var furnishing in placed.Values)
         {
-            ((SharedGroupLayoutInstance*)furnishing.Address)->SetActive(shouldBeVisible);
+            Activate(furnishing);
+        }
+    }
+
+    // A zone's furnishings grow in as its content is let in and shrink away as it is shut out, then stand inactive until let in again.
+    private void FollowTheZones()
+    {
+        if (zonesSeen == SubStages.Changes)
+        {
+            return;
+        }
+
+        zonesSeen = SubStages.Changes;
+        foreach (var furnishing in placed.Values.Where(furnishing => furnishing.Item.Zone is not null))
+        {
+            Place(furnishing);
+            Activate(furnishing);
+        }
+    }
+
+    private bool IsShown(SceneFurnishing item) => visible && SubStages.PresenceOf(item.Zone) > 0f;
+
+    private float PresenceOf(SceneFurnishing item) => presence * SubStages.PresenceOf(item.Zone);
+
+    private void Activate(Placed furnishing)
+    {
+        var wanted = IsShown(furnishing.Item);
+        if (furnishing.Active != wanted)
+        {
+            furnishing.Active = wanted;
+            ((SharedGroupLayoutInstance*)furnishing.Address)->SetActive(wanted);
         }
     }
 
@@ -256,7 +292,7 @@ internal sealed unsafe class FurnishingStage(
 
             var original = (BgObject*)part;
             SceneryFunctions.Place(copy, new Placement(original->Position, original->Rotation, original->Scale), 1f);
-            SceneryFunctions.SetVisible(copy, visible);
+            SceneryFunctions.SetVisible(copy, IsShown(furnishing.Item));
             SceneryFunctions.SetVisible(original, false);
             worn.Add((furnishing.Worn, ours.Materials));
         }
@@ -343,7 +379,7 @@ internal sealed unsafe class FurnishingStage(
         var instance = (SharedGroupLayoutInstance*)furnishing.Address;
         if (furnishing.WornModel is { } ours && covered.OriginalOf(ours) is { } model && SharedGroupFunctions.IsLoaded(instance) && PartOf(instance, model) is { } part)
         {
-            SceneryFunctions.SetVisible((BgObject*)part, visible);
+            SceneryFunctions.SetVisible((BgObject*)part, IsShown(furnishing.Item));
         }
 
         (furnishing.Worn, furnishing.WornModel) = (0, null);
@@ -374,7 +410,7 @@ internal sealed unsafe class FurnishingStage(
             return;
         }
 
-        var instance = functions.Create(item.Model.SharedGroupPath, ToLayoutTransform(Standing(item), presence));
+        var instance = functions.Create(item.Model.SharedGroupPath, ToLayoutTransform(Standing(item), PresenceOf(item)));
         if (instance == null)
         {
             refused.Add(item.Id);
@@ -382,12 +418,9 @@ internal sealed unsafe class FurnishingStage(
             return;
         }
 
-        if (!visible)
-        {
-            instance->SetActive(false);
-        }
-
-        placed[item.Id] = new Placed((nint)instance, item);
+        var made = new Placed((nint)instance, item);
+        Activate(made);
+        placed[item.Id] = made;
         TotalSpawned++;
     }
 
@@ -395,13 +428,14 @@ internal sealed unsafe class FurnishingStage(
     {
         var moved = existing with { Item = item };
         Place(moved);
+        Activate(moved);
         placed[item.Id] = moved;
     }
 
     private void Place(Placed furnishing)
     {
         var instance = (SharedGroupLayoutInstance*)furnishing.Address;
-        var transform = ToLayoutTransform(Standing(furnishing.Item), presence);
+        var transform = ToLayoutTransform(Standing(furnishing.Item), PresenceOf(furnishing.Item));
         instance->SetTransformImpl(&transform);
         instance->Instances.ApplyTransforms();
     }

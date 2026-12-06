@@ -35,6 +35,10 @@ public sealed record SceneFurnishing(Guid Id, FurnishingModel Model, Placement P
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int Dye { get; init; }
 
+    // The zone whose content it is, shown only to someone standing in that zone. Without one it is on the main stage and always shown.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? Zone { get; init; }
+
     // Set only while a cue holds the furnishing in one of its states. Never stored or sent.
     [JsonIgnore]
     public HeldState? State { get; init; }
@@ -73,6 +77,10 @@ public sealed record SceneLight(
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public LightShadows Shadows { get; init; }
+
+    // The zone whose content it is, shown only to someone standing in that zone. Without one it is on the main stage and always shown.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? Zone { get; init; }
 
     [JsonIgnore]
     public Gobo? Pattern => GoboCatalogue.Takes(Shape) ? GoboCatalogue.Find(Gobo) : null;
@@ -117,6 +125,10 @@ public sealed record SceneEffect(Guid Id, string Path, Vector3 Position, string?
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Note { get; init; }
+
+    // The zone whose content it is, shown only to someone standing in that zone. Without one it is on the main stage and always shown.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? Zone { get; init; }
 }
 
 public sealed record Scene

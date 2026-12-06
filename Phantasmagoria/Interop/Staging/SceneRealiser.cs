@@ -49,6 +49,7 @@ internal sealed class SceneRealiser : IDisposable
     private readonly Trickle<SceneFurnishing> furnishingsComing = new();
     private readonly Trickle<SceneLight> lightsComing = new();
     private readonly Trickle<SceneEffect> effectsComing = new();
+    private (IReadOnlyList<SceneEffect> Given, int Switches, IReadOnlyList<SceneEffect> Shown) zonedEffects = ([], -1, []);
     private readonly Joined<SceneFurnishing> furnishingsAndMarkers = new();
     private readonly Joined<SceneLight> lightsAndMarkers = new();
     private readonly Joined<SceneEffect> effectsAndMarkers = new();
@@ -81,6 +82,7 @@ internal sealed class SceneRealiser : IDisposable
         this.lights = lights;
         this.effects = effects;
         Editor = editor;
+        furnishings.SubStages = scenery.SubStages = posters.SubStages = models.SubStages = lights.SubStages = SubStages;
         Editor.StageAdmits = (before, after) => Site is not { } site || site.Admits(before, after);
 
         framework.Update += OnFrameworkUpdate;
@@ -98,6 +100,12 @@ internal sealed class SceneRealiser : IDisposable
     public Func<(IPerformedLook? Look, long AtMs)> Performed { get; set; } = () => (null, 0);
 
     public ShowingLimiter Limiter { get; } = new();
+
+    // Which zones' own content this player is shown, by where they stand.
+    public SubStages SubStages { get; } = new();
+
+    // The zones whose content the editor asked to see wherever they stand.
+    public Func<IReadOnlySet<Guid>> ZonesShownAnyway { get; set; } = () => new HashSet<Guid>();
 
     public Func<bool> FlashingGranted { get; set; } = () => false;
 
@@ -172,10 +180,14 @@ internal sealed class SceneRealiser : IDisposable
         : 0;
 
     // A yard's dressing is realised only near its land. Rooms are always in sight.
-    private bool IsWithinSightOfTheStage =>
-        follower.Active is not { Location.Kind: StageKind.Yard }
-        || IsOnThePremises
-        || (liveState.YardAnchor is not null && liveState.YardWeight > 0f);
+    // A stage with an outline, a yard's land or an anchor's footprint, is seen only while its weight reaches the player.
+    // A house's rooms need no such check: no one outside them is in the same place.
+    private bool IsWithinSightOfTheStage => follower.Active switch
+    {
+        { Site: not null } => liveState.YardAnchor is not null && liveState.YardWeight > 0f,
+        { Location.Kind: StageKind.Yard } => IsOnThePremises || (liveState.YardAnchor is not null && liveState.YardWeight > 0f),
+        _ => true,
+    };
 
     public bool HasUnsavedChanges => !isOnLoan && opening is null && Editor.Revision != savedRevision;
 
@@ -333,6 +345,7 @@ internal sealed class SceneRealiser : IDisposable
 
         var markers = Markers();
         Timed("Fading the scene in and out", () => FadeTheDressing(Shown, markers));
+        Timed("Following the zones stood in", () => SubStages.StandAt(dressing.Zones, objects.LocalPlayer?.Position, framework.UpdateDelta, ZonesShownAnyway()));
         furnishings.Show.Tempo = lights.Show.Tempo = effects.Show.Tempo = dressing.Tempo;
         var perFrame = ObjectsPerFrame();
         var arrived = furnishingsComing.Next(dressing.Furnishings, perFrame);
@@ -342,8 +355,20 @@ internal sealed class SceneRealiser : IDisposable
         Timed("Placing posters and signs", () => posters.Reconcile(placed));
         Timed("Placing models", () => models.Reconcile(placed));
         Timed("Placing lights", () => lights.Reconcile(lightsAndMarkers.Of(lightsComing.Next(dressing.Lights, perFrame), markers.Lights)));
-        var admitted = effectGuard.Admit(effectsComing.Next(dressing.Effects, perFrame), framework.UpdateDelta, FlashingGranted(), FlashLimitChosen());
+        var admitted = InZonesLetIn(effectGuard.Admit(effectsComing.Next(dressing.Effects, perFrame), framework.UpdateDelta, FlashingGranted(), FlashLimitChosen()));
         Timed("Placing effects", () => effects.Reconcile(effectsAndMarkers.Of(admitted, markers.Effects)));
+    }
+
+    // An effect cannot fade, so a zone's effects start as its content is let in and stop as it is shut out.
+    private IReadOnlyList<SceneEffect> InZonesLetIn(IReadOnlyList<SceneEffect> admitted)
+    {
+        if (!ReferenceEquals(admitted, zonedEffects.Given) || zonedEffects.Switches != SubStages.Switches)
+        {
+            IReadOnlyList<SceneEffect> shown = admitted.Any(effect => effect.Zone is not null) ? [.. admitted.Where(effect => SubStages.IsLetIn(effect.Zone))] : admitted;
+            zonedEffects = (admitted, SubStages.Switches, shown);
+        }
+
+        return zonedEffects.Shown;
     }
 
     private static void Timed(string name, Action work)
@@ -359,6 +384,12 @@ internal sealed class SceneRealiser : IDisposable
         var wanted = HasObjects(shown) && IsWithinSightOfTheStage;
         if (wanted)
         {
+            // Markers may have held the fade up while nothing was shown. The stage still fades in from nothing.
+            if (!HasObjects(dressing))
+            {
+                objectPresence = 0f;
+            }
+
             dressing = shown;
         }
 

@@ -56,7 +56,7 @@ internal sealed class LanternPage(LanternLink link, TableauSharing sharing, Live
     private void DrawUnlinked()
     {
         Kit.Heading("Link this device");
-        ImGui.TextWrapped("Lantern sends a venue's scene to its guests. Linking opens the website: sign in with Discord and press Link. No password in the game.");
+        ImGui.TextWrapped("Lantern sends a stage's scene to its guests. Linking opens the website: sign in with Discord and press Link. No password in the game.");
         Kit.MutedWrapped(link.IsPlayingACharacter
             ? "Your current character is added too."
             : "Log in to a character first. It's added as you link.");
@@ -182,7 +182,7 @@ internal sealed class LanternPage(LanternLink link, TableauSharing sharing, Live
 
     private void DrawRefreshAndUnlink()
     {
-        if (Kit.IconTextButton(FontAwesomeIcon.Sync, "Refresh", "Reloads account, groups and venues from Lantern."))
+        if (Kit.IconTextButton(FontAwesomeIcon.Sync, "Refresh", "Reloads account, groups and stages from Lantern."))
         {
             link.Refresh();
         }
@@ -229,7 +229,7 @@ internal sealed class LanternPage(LanternLink link, TableauSharing sharing, Live
                 }
             }
 
-            Kit.MutedWrapped("Pausing hides a group's venues without leaving it. Pauses and grants follow your account.");
+            Kit.MutedWrapped("Pausing hides a group's stages without leaving it. Pauses and grants follow your account.");
         }
 
         ImGui.SetNextItemWidth(Kit.Scaled(200f));
@@ -258,7 +258,7 @@ internal sealed class LanternPage(LanternLink link, TableauSharing sharing, Live
             return;
         }
 
-        if (Kit.IconButton(FontAwesomeIcon.Pause, $"Pause {troupe.Name}: hides its venues"))
+        if (Kit.IconButton(FontAwesomeIcon.Pause, $"Pause {troupe.Name}: hides its stages"))
         {
             consent.Pause(troupe.TroupeId, true);
         }
@@ -283,14 +283,14 @@ internal sealed class LanternPage(LanternLink link, TableauSharing sharing, Live
     {
         if (link.Here.Count == 0)
         {
-            Kit.Muted("No venue of your groups here.");
+            Kit.Muted("No stage of your groups here.");
             return;
         }
 
         foreach (var sighting in link.Here)
         {
             var where = sighting.IsInsideTheHouse ? "You're inside" : $"In this ward, plot {sighting.House.Plot + 1}:";
-            ImGui.TextWrapped($"{where} {sighting.Name}, a venue of {sighting.TroupeName}.");
+            ImGui.TextWrapped($"{where} {sighting.Name}, a stage of {sighting.TroupeName}.");
         }
     }
 
@@ -337,7 +337,7 @@ internal sealed class LanternPage(LanternLink link, TableauSharing sharing, Live
         }
 
         ImGui.Spacing();
-        Kit.Heading("Register this house as a venue");
+        Kit.Heading("Register this house as a stage");
         Kit.MutedWrapped(hosting.Length > 0
             ? $"Ward {location.Ward + 1}, plot {location.Plot + 1}. Visiting members are asked to see your changes."
             : $"Ward {location.Ward + 1}, plot {location.Plot + 1}. As your own house, visiting pairs are asked to see your changes.");
@@ -352,12 +352,12 @@ internal sealed class LanternPage(LanternLink link, TableauSharing sharing, Live
                     ImGui.Combo("##troupe", ref troupeIndex, hosting.Select(SharingPhrases.GroupName).ToArray(), hosting.Length);
                 }
 
-                PropertyGrid.Row("Venue name");
-                ImGui.InputTextWithHint("##venue-name", "venue name", ref venueName, 64);
+                PropertyGrid.Row("Stage name");
+                ImGui.InputTextWithHint("##venue-name", "stage name", ref venueName, 64);
             }
         }
 
-        if (hosting.Length > 0 && Kit.Button("Register venue", whyNot: venueName.Trim().Length > 0 ? null : "Name the venue."))
+        if (hosting.Length > 0 && Kit.Button("Register stage", whyNot: venueName.Trim().Length > 0 ? null : "Name the stage."))
         {
             link.RegisterVenue(hosting[troupeIndex].TroupeId, venueName, house, YardOfTheOpenStage());
         }

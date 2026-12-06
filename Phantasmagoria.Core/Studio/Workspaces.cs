@@ -69,6 +69,7 @@ public sealed record WorkspaceArrangement(
 public static class Workspaces
 {
     public const string Outliner = "Outliner";
+    public const string Stages = "Stages";
     public const string Inspector = "Inspector";
     public const string Library = "Library";
     public const string Furnishings = "Furnishings";
@@ -83,8 +84,8 @@ public static class Workspaces
         new(
             Workspace.Build,
             "Build",
-            "Place and arrange things: the library, the outliner and the inspector.",
-            [Outliner],
+            "Place and arrange things: the library, the outliner, your stages and the inspector.",
+            [Outliner, Stages],
             [Library],
             [],
             [Inspector],

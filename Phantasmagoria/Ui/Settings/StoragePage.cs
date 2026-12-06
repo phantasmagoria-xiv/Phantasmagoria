@@ -20,12 +20,12 @@ internal sealed class StoragePage(CacheFolder cache, VenueCache venues, TableauS
         Kit.Heading("Loading");
         var choices = cache.Choices;
         var preload = choices.PreloadTheWard;
-        if (ImGui.Checkbox("Preload ward venues", ref preload))
+        if (ImGui.Checkbox("Preload ward stages", ref preload))
         {
             cache.Change(choices with { PreloadTheWard = preload });
         }
 
-        Kit.Tip("Venues open faster when you walk in.");
+        Kit.Tip("Stages open faster when you walk in.");
         var perFrame = choices.ObjectsPerFrame;
         ImGui.SetNextItemWidth(Kit.Scaled(220f));
         if (ImGui.SliderInt("Objects placed per frame", ref perFrame, LoadingChoices.FewestObjectsPerFrame, LoadingChoices.MostObjectsPerFrame))
@@ -41,7 +41,7 @@ internal sealed class StoragePage(CacheFolder cache, VenueCache venues, TableauS
             cache.Change(choices with { MostMegabytes = megabytes });
         }
 
-        Kit.Tip("Oldest unused downloads are removed at load. Venue scenes are always kept.");
+        Kit.Tip("Oldest unused downloads are removed at load. Stage scenes are always kept.");
         DrawUse();
 
         ImGui.Spacing();
@@ -50,8 +50,8 @@ internal sealed class StoragePage(CacheFolder cache, VenueCache venues, TableauS
 
         ImGui.Spacing();
         Kit.Heading("Here");
-        Kit.MutedWrapped($"Last venue scene: {sharing.LastArrival}.");
-        Kit.MutedWrapped($"Venue scenes in memory: {venues.Held} ({venues.Preloaded} read ahead). {(realiser.IsArriving ? "Still placing." : "All placed.")}");
+        Kit.MutedWrapped($"Last stage scene: {sharing.LastArrival}.");
+        Kit.MutedWrapped($"Stage scenes in memory: {venues.Held} ({venues.Preloaded} read ahead). {(realiser.IsArriving ? "Still placing." : "All placed.")}");
 
     }
 
@@ -66,7 +66,7 @@ internal sealed class StoragePage(CacheFolder cache, VenueCache venues, TableauS
         }
 
         ImGui.SameLine();
-        if (Confirm.Button("Empty the cache", "Remove every downloaded picture, model and venue scene? They download again when needed.", "Empty it"))
+        if (Confirm.Button("Empty the cache", "Remove every downloaded picture, model and stage scene? They download again when needed.", "Empty it"))
         {
             venues.Clear();
             cache.Empty();

@@ -73,7 +73,7 @@
     },
     {
       "title": "Keep it",
-      "body": "Save to my shelf keeps a picture or model for you. Save to the group's shelf keeps it for everyone who builds in your group's venues. Place saves it to your shelf and picks it up.",
+      "body": "Save to my shelf keeps a picture or model for you. Save to the group's shelf keeps it for everyone who builds on your group's stages. Place saves it to your shelf and picks it up.",
       "target": {
         "kind": "mark",
         "mark": "Save to my shelf",

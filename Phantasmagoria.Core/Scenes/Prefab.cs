@@ -26,7 +26,7 @@ public sealed record Prefab(
             return null;
         }
 
-        var arrangement = items.Moved(ids, -footing).Grouped(ids, null);
+        var arrangement = items.Moved(ids, -footing).Grouped(ids, null).InZone(ids, null);
         return new Prefab(label, arrangement.Furnishings, arrangement.Lights, arrangement.Effects);
     }
 

@@ -13,8 +13,8 @@ namespace Phantasmagoria.Ui.Widgets;
 internal sealed class HouseVouching(LanternLink link, IDataManager data)
 {
     public const string Explanation =
-        "When on, the service tells Lantern which houses this character owns each time you log in: personal, free company and shared. "
-        + "You need this to open a venue at one of them to everyone. Your claim to a house ends after 45 days without a login. Guests don't need this.";
+        "Tells Lantern which houses this character owns at each login. Needed, with a Lodestone-verified character, to open a stage there to everyone. "
+        + "A claim lapses after 45 days without a login.";
 
     private readonly Dictionary<int, string?> districts = [];
 
@@ -31,6 +31,12 @@ internal sealed class HouseVouching(LanternLink link, IDataManager data)
     {
         if (!link.Settings.VouchForHouses)
         {
+            return;
+        }
+
+        if (link.VouchRefused is { } refused)
+        {
+            Kit.MutedWrapped($"Lantern didn't take the house list: {refused}");
             return;
         }
 

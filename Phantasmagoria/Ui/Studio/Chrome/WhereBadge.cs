@@ -8,8 +8,8 @@ using Phantasmagoria.Ui.Widgets;
 
 namespace Phantasmagoria.Ui.Studio.Chrome;
 
-// Where you are and who is watching: the stage being worked on and the place, the sharing pill, and from a yard's street,
-// the way to let go of the yard or take it up again.
+// Where you are and who is watching: the stage being worked on and the place, the sharing pill, and the way to every
+// stage of the player's. From a yard's street it lets go of the yard or takes it up again too.
 internal sealed class WhereBadge(Workbench bench, TableauSharing sharing, SharingControls sharingControls)
 {
     private const string StageMenu = "stage";
@@ -33,8 +33,8 @@ internal sealed class WhereBadge(Workbench bench, TableauSharing sharing, Sharin
         }
     }
 
-    // The switch beside the name, when there is one, and the gap before it.
-    public float SwitchWidth => Offers ? Kit.IconButtonWidth + ImGui.GetStyle().ItemSpacing.X : 0f;
+    // The switch beside the name, and the gap before it.
+    public float SwitchWidth => Kit.IconButtonWidth + ImGui.GetStyle().ItemSpacing.X;
 
     private bool Offers => bench.HoldsTheYardFromTheStreet || bench.YardLetGo is not null;
 
@@ -59,17 +59,21 @@ internal sealed class WhereBadge(Workbench bench, TableauSharing sharing, Sharin
         sharingControls.DrawPill(briefPill);
     }
 
-    // Only offered where there is a choice: on a yard's street, the yard or nothing.
+    // With no choice to make here, the switch opens the Stages panel. On a yard's street it opens a menu of the choices.
     private void DrawSwitch()
     {
+        ImGui.SameLine();
         if (!Offers)
         {
+            if (Kit.IconButton(FontAwesomeIcon.MapMarkedAlt, "All your stages", bare: true))
+            {
+                bench.ShowPanel(Workspaces.Stages);
+            }
+
             return;
         }
 
         var holding = bench.HoldsTheYardFromTheStreet;
-
-        ImGui.SameLine();
         if (Kit.IconButton(FontAwesomeIcon.ExchangeAlt, "Which stage you're working on", bare: true))
         {
             ImGui.OpenPopup(StageMenu);
@@ -106,6 +110,12 @@ internal sealed class WhereBadge(Workbench bench, TableauSharing sharing, Sharin
             {
                 bench.TakeUpTheYard();
             }
+        }
+
+        ImGui.Separator();
+        if (ImGui.MenuItem("All your stages"))
+        {
+            bench.ShowPanel(Workspaces.Stages);
         }
     }
 }

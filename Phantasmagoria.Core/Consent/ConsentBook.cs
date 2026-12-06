@@ -86,6 +86,9 @@ public sealed record ConsentBook(Grants Grants, ImmutableDictionary<Guid, Joinin
     // Whether a marker stands at the middle of each Projection Anchor nearby.
     public bool ShowsAnchorMarkers { get; init; } = true;
 
+    // Whether the Studio draws the outline of the anchor underfoot.
+    public bool ShowsAnchorOutlines { get; init; } = true;
+
     public Joining JoiningOf(SharedStage stage) => stage.Access == VenueAccess.Public
         ? stage.IsSite ? JoiningOfAPublicSite(stage)
             : Venues.TryGetValue(stage.VenueId, out var chosen) ? chosen

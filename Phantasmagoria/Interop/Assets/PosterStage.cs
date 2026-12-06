@@ -29,8 +29,11 @@ internal sealed unsafe class PosterStage(PosterAssets assets, SignPanels signs, 
     private List<SceneFurnishing> wanted = [];
     private bool visible = true;
     private float presence = 1f;
+    private int zonesSeen;
 
     public ShowTime Show { get; set; } = new();
+
+    public SubStages SubStages { get; set; } = new();
 
     public Func<bool> FlashingGranted { get; set; } = () => false;
 
@@ -72,6 +75,7 @@ internal sealed unsafe class PosterStage(PosterAssets assets, SignPanels signs, 
             {
                 placed[id] = existing with { Item = item };
                 Place(placed[id]);
+                Reveal(placed[id]);
             }
         }
     }
@@ -79,6 +83,7 @@ internal sealed unsafe class PosterStage(PosterAssets assets, SignPanels signs, 
     // Each frame: the posters still to make are made once their files are served.
     public void Tend(TimeSpan elapsed)
     {
+        FollowTheZones();
         foreach (var poster in placed.Values)
         {
             holograms.Tend(poster.Item.Id, poster.Item.Hologram, Show.Seconds, [poster.Address, poster.Lit]);
@@ -106,9 +111,9 @@ internal sealed unsafe class PosterStage(PosterAssets assets, SignPanels signs, 
 
         var movingCount = 0;
         var viewer = visible && placed.Values.Any(Turns) ? GameCamera.Position() : null;
-        foreach (var poster in placed.Values)
+        foreach (var poster in placed.Values.Where(poster => IsShown(poster.Item)))
         {
-            if ((visible && poster.Item.Motion is { Moves: true } && movingCount++ < Motion.MostMovingFurnishings) || (viewer is not null && Turns(poster)))
+            if ((poster.Item.Motion is { Moves: true } && movingCount++ < Motion.MostMovingFurnishings) || (viewer is not null && Turns(poster)))
             {
                 Place(poster, viewer);
             }
@@ -127,11 +132,36 @@ internal sealed unsafe class PosterStage(PosterAssets assets, SignPanels signs, 
         visible = shouldBeVisible;
         foreach (var poster in placed.Values)
         {
-            SceneryFunctions.SetVisible((BgObject*)poster.Address, shouldBeVisible);
-            if (poster.Lit != 0)
-            {
-                SceneryFunctions.SetVisible((BgObject*)poster.Lit, shouldBeVisible);
-            }
+            Reveal(poster);
+        }
+    }
+
+    // A zone's posters and signs grow in as its content is let in and shrink away as it is shut out, then stay hidden until let in again.
+    private void FollowTheZones()
+    {
+        if (zonesSeen == SubStages.Changes)
+        {
+            return;
+        }
+
+        zonesSeen = SubStages.Changes;
+        foreach (var poster in placed.Values.Where(poster => poster.Item.Zone is not null))
+        {
+            Place(poster);
+            Reveal(poster);
+        }
+    }
+
+    private bool IsShown(SceneFurnishing item) => visible && SubStages.PresenceOf(item.Zone) > 0f;
+
+    private float PresenceOf(SceneFurnishing item) => presence * SubStages.PresenceOf(item.Zone);
+
+    private void Reveal(Placed poster)
+    {
+        SceneryFunctions.SetVisible((BgObject*)poster.Address, IsShown(poster.Item));
+        if (poster.Lit != 0)
+        {
+            SceneryFunctions.SetVisible((BgObject*)poster.Lit, IsShown(poster.Item));
         }
     }
 
@@ -174,14 +204,14 @@ internal sealed unsafe class PosterStage(PosterAssets assets, SignPanels signs, 
 
     private void Create(SceneFurnishing item, string model, string? litModel, PosterAssets.Template shape)
     {
-        var created = SceneryFunctions.Create(model, Standing(item, shape), presence);
+        var created = SceneryFunctions.Create(model, Standing(item, shape), PresenceOf(item));
         if (created == null)
         {
             return;
         }
 
-        var lit = litModel is null ? null : SceneryFunctions.Create(litModel, Standing(item, shape, inFront: true), presence);
-        foreach (var made in new[] { (nint)created, (nint)lit }.Where(made => made != 0 && !visible))
+        var lit = litModel is null ? null : SceneryFunctions.Create(litModel, Standing(item, shape, inFront: true), PresenceOf(item));
+        foreach (var made in new[] { (nint)created, (nint)lit }.Where(made => made != 0 && !IsShown(item)))
         {
             SceneryFunctions.SetVisible((BgObject*)made, false);
         }
@@ -195,10 +225,10 @@ internal sealed unsafe class PosterStage(PosterAssets assets, SignPanels signs, 
     {
         if (assets.Shape is { } shape)
         {
-            SceneryFunctions.Place((BgObject*)poster.Address, Standing(poster.Item, shape, viewer), presence);
+            SceneryFunctions.Place((BgObject*)poster.Address, Standing(poster.Item, shape, viewer), PresenceOf(poster.Item));
             if (poster.Lit != 0)
             {
-                SceneryFunctions.Place((BgObject*)poster.Lit, Standing(poster.Item, shape, viewer, inFront: true), presence);
+                SceneryFunctions.Place((BgObject*)poster.Lit, Standing(poster.Item, shape, viewer, inFront: true), PresenceOf(poster.Item));
             }
         }
     }
@@ -217,7 +247,7 @@ internal sealed unsafe class PosterStage(PosterAssets assets, SignPanels signs, 
         var stretch = new Vector3(size.X / shape.Size.X, size.Y / shape.Size.Y, 1f);
         var foot = new Vector3(shape.Centre.X, shape.Centre.Y - (shape.Size.Y / 2f), shape.Centre.Z) * stretch;
         var forward = inFront ? Vector3.Transform(Vector3.UnitZ * LitInFront, at.Rotation) : Vector3.Zero;
-        return new Placement(at.Position + forward - Vector3.Transform(foot * MathF.Max(presence, 0.01f), at.Rotation), at.Rotation, stretch);
+        return new Placement(at.Position + forward - Vector3.Transform(foot * MathF.Max(PresenceOf(item), 0.01f), at.Rotation), at.Rotation, stretch);
     }
 
     // How far the panel must turn beyond pointing its front along the way to the viewer.

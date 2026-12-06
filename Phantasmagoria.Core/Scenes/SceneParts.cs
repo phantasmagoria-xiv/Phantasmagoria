@@ -39,11 +39,12 @@ public static class SceneParts
     public static Scene WithFreshIds(this Scene scene, Func<Guid> newId)
     {
         var renumbered = scene.Ids().ToDictionary(id => id, _ => newId());
+        Guid? Zoned(Guid? zone) => zone is { } id && renumbered.TryGetValue(id, out var now) ? now : zone;
         return scene with
         {
-            Furnishings = scene.Furnishings.ConvertAll(item => item with { Id = renumbered[item.Id] }),
-            Lights = scene.Lights.ConvertAll(item => item with { Id = renumbered[item.Id] }),
-            Effects = scene.Effects.ConvertAll(item => item with { Id = renumbered[item.Id] }),
+            Furnishings = scene.Furnishings.ConvertAll(item => item with { Id = renumbered[item.Id], Zone = Zoned(item.Zone) }),
+            Lights = scene.Lights.ConvertAll(item => item with { Id = renumbered[item.Id], Zone = Zoned(item.Zone) }),
+            Effects = scene.Effects.ConvertAll(item => item with { Id = renumbered[item.Id], Zone = Zoned(item.Zone) }),
             Zones = scene.Zones.ConvertAll(item => item with { Id = renumbered[item.Id] }),
             Cues = scene.Cues.Following(renumbered, newId),
         };
@@ -51,6 +52,7 @@ public static class SceneParts
 
     // The arrivals' items are added. Their groups are renamed where a group here already has the name, so groups never merge by accident.
     // Folders arrive whole: the outermost one the arrivals fill is renamed, and what is inside it keeps its names.
+    // An arrival in a zone that came with neither them nor the scene goes to the main stage.
     public static Scene Joined(this Scene scene, Scene arrivals)
     {
         var taken = scene.Folders().ToHashSet(StringComparer.Ordinal);
@@ -70,13 +72,13 @@ public static class SceneParts
 
         string? Named(string? group) => group is null ? null : renamed.GetValueOrDefault(group);
 
-        return scene with
+        return (scene with
         {
             Furnishings = scene.Furnishings.AddRange(arrivals.Furnishings.Select(item => item with { Group = Named(item.Group) })),
             Lights = scene.Lights.AddRange(arrivals.Lights.Select(item => item with { Group = Named(item.Group) })),
             Effects = scene.Effects.AddRange(arrivals.Effects.Select(item => item with { Group = Named(item.Group) })),
             Zones = scene.Zones.AddRange(arrivals.Zones.Select(item => item with { Group = Named(item.Group) })),
             Cues = scene.Cues.AddRange(arrivals.Cues.WithGroupsMoved(group => renamed.GetValueOrDefault(group, group)).Where(cue => scene.CueWith(cue.Id) is null)),
-        };
+        }).Rehomed();
     }
 }

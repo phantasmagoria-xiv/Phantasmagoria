@@ -1,17 +1,22 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
+using Dalamud.Interface.Utility.Raii;
 using Phantasmagoria.Core.Environment;
 using Phantasmagoria.Core.Scenes;
+using Phantasmagoria.Core.Studio;
 using Phantasmagoria.Ui.Studio;
 using Phantasmagoria.Ui.Theme;
 using Phantasmagoria.Ui.Widgets;
 
 namespace Phantasmagoria.Ui.Panels.Inspector;
 
-// The selected zone: its shape, how far it reaches and fades, where it lies among the others, and the environment inside it.
+// The selected zone: its shape, how far it reaches and fades, where it lies among the others, the environment inside it
+// and the content it shows only to those standing in it.
 internal sealed class ZoneEditor(Workbench bench, EnvironmentBoard board, EnvironmentEditor environment)
 {
+    public const string Everywhere = "Everywhere";
+
     private const float DegreesPerRadian = 180f / MathF.PI;
 
     private static readonly string[] ShapeNames = Enum.GetNames<ZoneShape>();
@@ -70,6 +75,132 @@ internal sealed class ZoneEditor(Workbench bench, EnvironmentBoard board, Enviro
 
         board.Zone = zone.Id;
         environment.Draw();
+    }
+
+    // What the zone shows only to those standing in it, seeing it from anywhere, and taking the zone away.
+    public void DrawContent()
+    {
+        if (Selected is not { } zone)
+        {
+            return;
+        }
+
+        var id = zone.Id;
+        var content = bench.Scene.ContentOf(id);
+        Kit.MutedWrapped(content.Count == 0 ? "Nothing in it yet." : $"{Counted.Of(content.Count, "item")}, shown only inside.");
+        var shownHere = bench.IsShownWhileEditing(id);
+        if (ImGui.Checkbox("Show while editing", ref shownHere))
+        {
+            bench.ShowWhileEditing(id, shownHere);
+        }
+
+        Kit.Tip("Only for you.");
+        ImGui.SameLine();
+        var soloed = bench.IsTheSoloOf(id);
+        if (Kit.IconTextButton(FontAwesomeIcon.Bullseye, soloed ? "End solo" : "Solo", fill: soloed ? Palette.Faded(Palette.Accent, 0.35f) : null))
+        {
+            bench.SoloZone(id);
+        }
+
+        DrawWhereContentIs(id);
+        if (content.Count > 0)
+        {
+            if (Kit.Button("Select content"))
+            {
+                bench.Selection.Select(content);
+            }
+
+            using var list = ImRaii.Child("##zone-content", new Vector2(0f, Math.Min(content.Count, 8) * ImGui.GetTextLineHeightWithSpacing() + ImGui.GetStyle().FramePadding.Y * 2f), true);
+            foreach (var item in content)
+            {
+                using var itemId = ImRaii.PushId(item.ToString());
+                if (ImGui.Selectable(bench.LabelOf(item)))
+                {
+                    bench.Selection.Selected = item;
+                }
+            }
+        }
+
+        ImGui.Spacing();
+        var whyNot = bench.WhyNoEditing();
+        if (content.Count == 0)
+        {
+            if (Kit.Button("Remove zone", whyNot: whyNot))
+            {
+                bench.Apply(scene => scene.WithoutZone(id, takingItsContent: false));
+            }
+
+            return;
+        }
+
+        var items = Counted.Of(content.Count, "item");
+        if (Confirm.Button("Remove, keep content", $"Remove the zone? Its {items} show everywhere.", "Remove it", whyNot: whyNot))
+        {
+            bench.Apply(scene => scene.WithoutZone(id, takingItsContent: false));
+        }
+
+        // Beside the first if both fit, under it if not.
+        var next = Kit.ButtonWidth("Remove with content") + ImGui.GetStyle().ItemSpacing.X;
+        if (ImGui.GetItemRectMax().X + next <= ImGui.GetWindowPos().X + ImGui.GetWindowContentRegionMax().X)
+        {
+            ImGui.SameLine();
+        }
+        if (Confirm.Button("Remove with content", $"Remove the zone and its {items}?", "Remove them", whyNot: whyNot))
+        {
+            bench.Apply(scene => scene.WithoutZone(id, takingItsContent: true));
+        }
+    }
+
+    // For selected furnishings, lights and effects: everywhere, or only inside a zone whose content they are.
+    public void DrawShownIn(SelectionFacts facts)
+    {
+        var current = facts.SharedZone is { } shared ? bench.LabelOf(shared) : facts.AnyIsZoned ? "Mixed" : Everywhere;
+        using (var grid = new PropertyGrid("shown-in"))
+        {
+            if (grid.Shown)
+            {
+                PropertyGrid.Row("Zone", "Its content shows only inside it.");
+                using var combo = ImRaii.Combo("##shown-in", current);
+                if (combo)
+                {
+                    var ids = bench.Selection.All.ToHashSet();
+                    if (ImGui.Selectable(Everywhere, facts is { AnyIsZoned: false }))
+                    {
+                        bench.PutInZone(ids, null);
+                    }
+
+                    foreach (var each in bench.Scene.Zones)
+                    {
+                        if (ImGui.Selectable($"{bench.LabelOf(each.Id)}##{each.Id}", facts.SharedZone == each.Id))
+                        {
+                            bench.PutInZone(ids, each.Id);
+                        }
+                    }
+                }
+            }
+        }
+
+        if (facts.SharedZone is { } zone)
+        {
+            DrawWhereContentIs(zone);
+            if (Kit.Button("Select the zone"))
+            {
+                bench.Selection.Selected = zone;
+            }
+        }
+    }
+
+    private void DrawWhereContentIs(Guid zone)
+    {
+        var stages = bench.SubStages;
+        var (icon, words, colour) = stages.IsStoodIn(zone)
+            ? (FontAwesomeIcon.Eye, "Showing: you're inside.", Palette.Good)
+            : stages.IsLetIn(zone)
+                ? (FontAwesomeIcon.Eye, "Showing while editing.", Palette.Accent)
+                : bench.Scene.ZoneWith(zone) is { Strength: <= 0f }
+                    ? (FontAwesomeIcon.EyeSlash, "Off until a cue turns it on.", Palette.Muted)
+                    : (FontAwesomeIcon.EyeSlash, "Hidden: you're outside.", Palette.Muted);
+        Kit.Notice(icon, words, colour);
     }
 
     private void DrawSize(Zone zone, bool onTheCard = false, bool withStrength = true)
@@ -166,7 +297,7 @@ internal sealed class ZoneEditor(Workbench bench, EnvironmentBoard board, Enviro
 
         if (bench.Kept.Hidden.Contains(zone.Id))
         {
-            Kit.Notice(FontAwesomeIcon.EyeSlash, "Hidden for you; guests still see it.", Palette.Muted);
+            Kit.Notice(FontAwesomeIcon.EyeSlash, "Hidden for you, content too. Guests still see it.", Palette.Muted);
         }
     }
 }

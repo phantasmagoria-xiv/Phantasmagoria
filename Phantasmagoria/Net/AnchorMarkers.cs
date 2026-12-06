@@ -9,16 +9,18 @@ namespace Phantasmagoria.Net;
 // the marker's guise could not be silenced, so no marker is shown at all.
 internal sealed class AnchorMarkers(ProjectionAnchors anchors, ConsentGate consent, PenumbraLink penumbra)
 {
-    private SiteAnchor[] marked = [];
+    private (SiteAnchor Site, float Strength)[] marked = [];
 
-    // The same scene for as long as the same anchors are marked, so the stages have nothing to do meanwhile.
+    // The same scene for as long as the same anchors are marked at the same strength, so the stages have nothing to do meanwhile.
     public Scene Shown { get; private set; } = Scene.Empty;
 
     // Cheap to call every frame, on the framework thread, after the anchors have been followed.
     public void Follow()
     {
-        SiteAnchor[] now = anchors.Feet is { } feet && anchors.Standing.Count > 0 && consent.Book.ShowsAnchorMarkers && penumbra.IsAvailable
-            ? [.. anchors.Standing.Where(site => AnchorMarker.IsShown(site, feet, markersAreOn: true, site.Id == anchors.BeingWorkedOn()))]
+        (SiteAnchor Site, float Strength)[] now = anchors.Feet is { } feet && anchors.Standing.Count > 0 && consent.Book.ShowsAnchorMarkers && penumbra.IsAvailable
+            ? [.. anchors.Standing
+                .Where(site => AnchorMarker.IsShown(site, feet, markersAreOn: true, site.Id == anchors.BeingWorkedOn()))
+                .Select(site => (site, AnchorMarker.StrengthAt(site, feet)))]
             : [];
         if (now.SequenceEqual(marked))
         {
@@ -26,7 +28,7 @@ internal sealed class AnchorMarkers(ProjectionAnchors anchors, ConsentGate conse
         }
 
         marked = now;
-        var markers = now.Select(AnchorMarkerPrefab.For).ToArray();
+        var markers = now.Select(mark => AnchorMarkerPrefab.For(mark.Site, mark.Strength)).ToArray();
         Shown = markers.Length == 0 ? Scene.Empty : Scene.Empty with
         {
             Furnishings = [.. markers.SelectMany(marker => marker.Furnishings)],

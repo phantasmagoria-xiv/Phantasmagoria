@@ -33,7 +33,7 @@ internal sealed class VenueReport(LanternLink link)
         using var id = ImRaii.PushId("report");
         if (!isWriting)
         {
-            if (Kit.IconTextButton(FontAwesomeIcon.Flag, "Report this venue", "Shows something it shouldn't.", isSending ? "Sending…" : null))
+            if (Kit.IconTextButton(FontAwesomeIcon.Flag, "Report this stage", "Shows something it shouldn't.", isSending ? "Sending…" : null))
             {
                 (isWriting, answer) = (true, null);
             }

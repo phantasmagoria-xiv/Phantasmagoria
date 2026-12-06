@@ -8,10 +8,10 @@ using Phantasmagoria.Ui.Theme;
 
 namespace Phantasmagoria.Ui.Studio;
 
-// Projection Anchors drawn on the ground while the Studio is open in the open world: the outline of the stage being worked
-// on and, fainter, the line inside it where its look has fully faded in; any other anchor known nearby, fainter still; and
-// the outline of an anchor being set down or resized.
-internal sealed class AnchorOutline(Workbench bench, ProjectionAnchors anchors, AnchorEditor editor, IGameGui gameGui)
+// Projection Anchors drawn on the ground while the Studio is open in the open world: the outline of the anchor underfoot
+// and, fainter, the line inside it where its look has fully faded in, unless the player turned outlines off. And the
+// outline of an anchor being set down or resized, with every other anchor known nearby, fainter, to keep clear of.
+internal sealed class AnchorOutline(Workbench bench, ProjectionAnchors anchors, AnchorEditor editor, ConsentGate consent, IGameGui gameGui)
 {
     private const int StepsToASide = 12;
     private const float FadeOpacity = 0.45f;
@@ -26,12 +26,16 @@ internal sealed class AnchorOutline(Workbench bench, ProjectionAnchors anchors, 
 
         var canvas = ImGui.GetBackgroundDrawList();
         var site = bench.Site;
-        foreach (var other in anchors.Tracker.Nearby.Where(nearby => nearby.Id != site?.Id))
+        var placing = editor.Draft is not null || editor.Reshaped is not null;
+        if (placing)
         {
-            Loop(canvas, other.Footprint.OutlinePoints(other.Position), Palette.Packed(Palette.Faded(Palette.Muted, OthersOpacity)));
+            foreach (var other in anchors.Tracker.Nearby.Where(nearby => nearby.Id != site?.Id))
+            {
+                Loop(canvas, other.Footprint.OutlinePoints(other.Position), Palette.Packed(Palette.Faded(Palette.Muted, OthersOpacity)));
+            }
         }
 
-        if (site is not null)
+        if (site is not null && bench.PlayerPosition is { } feet && (placing || (consent.Book.ShowsAnchorOutlines && site.IsEnteredAt(feet))))
         {
             Loop(canvas, site.Footprint.OutlinePoints(site.Position), Palette.Packed(Palette.Accent));
             if (Inset(site.Footprint, site.Position) is { } inner)

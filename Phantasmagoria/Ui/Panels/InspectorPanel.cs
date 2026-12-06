@@ -19,6 +19,7 @@ internal sealed class InspectorPanel(
     EnvironmentEditor environment,
     YardLandEditor yardLand,
     AnchorEditor anchor,
+    StageSettings stageSettings,
     StateEditor states,
     ZoneEditor zones,
     LightEditor lights,
@@ -96,10 +97,20 @@ internal sealed class InspectorPanel(
                 zones.DrawShape();
             }
 
+            if (ImGui.CollapsingHeader("Content", ImGuiTreeNodeFlags.DefaultOpen))
+            {
+                zones.DrawContent();
+            }
+
             if (ImGui.CollapsingHeader("Environment inside the zone", ImGuiTreeNodeFlags.DefaultOpen))
             {
                 zones.DrawEnvironment();
             }
+        }
+
+        if (facts.CanBeZoned && (!bench.Scene.Zones.IsEmpty || facts.AnyIsZoned) && ImGui.CollapsingHeader("Shown in", ImGuiTreeNodeFlags.DefaultOpen))
+        {
+            zones.DrawShownIn(facts);
         }
 
         if (states.HasStatesFor(facts) && ImGui.CollapsingHeader("State", ImGuiTreeNodeFlags.DefaultOpen))
@@ -283,6 +294,12 @@ internal sealed class InspectorPanel(
             {
                 yardLand.Draw();
             }
+        }
+
+        // A house of one of the player's groups, or an anchor: its name, who sees it and its listing.
+        if (stageSettings.Here is not null && ImGui.CollapsingHeader("This stage", ImGuiTreeNodeFlags.DefaultOpen))
+        {
+            stageSettings.DrawHere();
         }
 
         if (bench.Site is not null && ImGui.CollapsingHeader("Projection Anchor", ImGuiTreeNodeFlags.DefaultOpen))

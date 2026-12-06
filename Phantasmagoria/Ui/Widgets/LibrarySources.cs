@@ -49,7 +49,7 @@ internal sealed class LibrarySources(string id, string plural)
     {
         if (chosen != LibrarySource.MyShelf && troupe is null)
         {
-            Kit.EmptyState(FontAwesomeIcon.MapMarkerAlt, "Stand in one of your group's venues", $"The group's {plural} show here at its venues. My shelf works anywhere.");
+            Kit.EmptyState(FontAwesomeIcon.MapMarkerAlt, "Stand on one of your group's stages", $"The group's {plural} show here on its stages. My shelf works anywhere.");
             return true;
         }
 

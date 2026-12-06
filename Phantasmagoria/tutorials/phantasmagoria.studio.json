@@ -131,7 +131,7 @@
     },
     {
       "title": "Publish",
-      "body": "Only you see what you build, until you publish. Publish sends the scene to everyone in the venue. It works once the house is a venue of one of your groups.",
+      "body": "Only you see what you build, until you publish. Publish sends the scene to everyone on the stage. It works once the house is a stage of one of your groups.",
       "target": {
         "kind": "mark",
         "mark": "Publish",

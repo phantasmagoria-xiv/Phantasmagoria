@@ -66,7 +66,7 @@ internal sealed class YardLandEditor(Workbench bench, LiveStateController liveSt
         ImGui.SameLine();
         if (Kit.Button($"Remove {them}", "From the scene."))
         {
-            bench.Apply(scene => off.Aggregate(scene, (kept, id) => kept.Without(id)));
+            bench.Apply(scene => off.Aggregate(scene, (kept, id) => kept.Without(id)).Rehomed());
         }
     }
 }

@@ -133,6 +133,8 @@ internal sealed class StudioSuite
             FrameCamera = Interop.Cameras.GameCamera.Frame,
         };
         realiser.Editor.Locked = () => bench.Kept.Locked;
+        var noZones = new HashSet<Guid>();
+        realiser.ZonesShownAnyway = () => Shells?.IsOpen == true ? bench.ZonesSeenWhileEditing : noZones;
         cueDeck.SayWhyNot = whyNot => bench.Say(whyNot, isBad: true);
         clubKit.Say = bench.Say;
         var board = new EnvironmentBoard(bench, director, remote);
@@ -152,6 +154,9 @@ internal sealed class StudioSuite
         };
         PanelHost? host = null;
         var anchorEditor = new AnchorEditor(bench, anchors, lantern, liveState);
+        var stages = new StagesLink(lantern, anchors.Lantern);
+        var places = new StagePlaces(data, gameGui, () => liveState.Location.WorldId);
+        var stageSettings = new StageSettings(bench, stages, anchors.Lantern, places);
         anchors.BeingWorkedOn = () => anchorEditor.WorkingOn;
 
         // What can be placed goes on the library's shelves, each in its group: a new asset panel is one more line there.
@@ -225,6 +230,7 @@ internal sealed class StudioSuite
         IStudioPanel[] panels =
         [
             new OutlinerPanel(bench, furnishingCatalogue, icons),
+            new StagesPanel(stages, stageSettings, places),
             new InspectorPanel(
                 bench,
                 cardEditors.Transform,
@@ -233,6 +239,7 @@ internal sealed class StudioSuite
                 new EnvironmentEditor(bench, board, skies, weathers, timeAndWeather, borrowed, weatherIcons, looks),
                 new YardLandEditor(bench, liveState),
                 anchorEditor,
+                stageSettings,
                 cardEditors.States,
                 cardEditors.Zones,
                 cardEditors.Lights,
@@ -328,7 +335,7 @@ internal sealed class StudioSuite
         Shells = new StudioShells(bench, host, Studio, world, log);
 
         markers = new SelectionMarkers(bench, gameGui);
-        outlines = new AnchorOutline(bench, anchors, anchorEditor, gameGui);
+        outlines = new AnchorOutline(bench, anchors, anchorEditor, consent, gameGui);
         layoutPrompt = new LayoutPrompt(
             bench,
             () => cueDeck.Playing.Count > 0,
@@ -385,6 +392,24 @@ internal sealed class StudioSuite
                 Settings.Toggle();
                 break;
         }
+    }
+
+    // Asked for from chat: the Studio opens on the Stages panel. Without a link there is nothing to list.
+    public string? ShowStages()
+    {
+        if (lantern.State != LinkState.Linked)
+        {
+            return "Link this device first: /phantasm setup";
+        }
+
+        if (lantern.Me is null)
+        {
+            return "Lantern hasn't answered yet. Try again shortly.";
+        }
+
+        Shells.IsOpen = true;
+        bench.ShowPanel(Workspaces.Stages);
+        return null;
     }
 
     // Asked for by name from chat, with the Studio open or closed.

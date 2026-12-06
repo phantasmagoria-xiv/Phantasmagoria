@@ -34,7 +34,7 @@ public static class SceneZones
         return from < 0 || to == from ? scene : scene with { Zones = scene.Zones.RemoveAt(from).Insert(to, scene.Zones[from]) };
     }
 
-    // As read from a file: what cannot be a zone is left out, and no two share an id.
+    // As read from a file: what cannot be a zone is left out, and no two share an id. Content of a zone that is not there goes to the main stage.
     public static Scene WithZonesMadeSound(this Scene scene)
     {
         var sound = (scene.Zones ?? [])
@@ -42,7 +42,81 @@ public static class SceneZones
             .OfType<Zone>()
             .DistinctBy(zone => zone.Id)
             .ToImmutableList();
-        return scene.Zones is not null && sound.SequenceEqual(scene.Zones) ? scene : scene with { Zones = sound };
+        return (scene.Zones is not null && sound.SequenceEqual(scene.Zones) ? scene : scene with { Zones = sound }).Rehomed();
+    }
+
+    // The zone an item belongs to, or nothing for an item on the main stage.
+    public static Guid? ZoneHolding(this Scene scene, Guid id) =>
+        scene.Furnishings.Find(item => item.Id == id)?.Zone
+        ?? scene.Lights.Find(item => item.Id == id)?.Zone
+        ?? scene.Effects.Find(item => item.Id == id)?.Zone;
+
+    // Every item that belongs to some zone, with the zone it belongs to.
+    public static IReadOnlyDictionary<Guid, Guid> ZonedItems(this Scene scene)
+    {
+        var zoned = new Dictionary<Guid, Guid>();
+        foreach (var (id, zone) in scene.Furnishings.Select(item => (item.Id, item.Zone))
+            .Concat(scene.Lights.Select(item => (item.Id, item.Zone)))
+            .Concat(scene.Effects.Select(item => (item.Id, item.Zone))))
+        {
+            if (zone is { } held)
+            {
+                zoned[id] = held;
+            }
+        }
+
+        return zoned;
+    }
+
+    // What a zone shows, in the scene's own order: its furnishings, then its lights, then its effects.
+    public static IReadOnlyList<Guid> ContentOf(this Scene scene, Guid zone) =>
+    [
+        .. scene.Furnishings.Where(item => item.Zone == zone).Select(item => item.Id),
+        .. scene.Lights.Where(item => item.Zone == zone).Select(item => item.Id),
+        .. scene.Effects.Where(item => item.Zone == zone).Select(item => item.Id),
+    ];
+
+    // Puts the items in the zone, or on the main stage when there is none. Zones belong to no zone,
+    // and a zone the scene does not hold takes nothing.
+    public static Scene InZone(this Scene scene, IReadOnlySet<Guid> ids, Guid? zone)
+    {
+        if (zone is { } id && scene.ZoneWith(id) is null)
+        {
+            return scene;
+        }
+
+        return scene with
+        {
+            Furnishings = scene.Furnishings.ConvertAll(item => ids.Contains(item.Id) && item.Zone != zone ? item with { Zone = zone } : item),
+            Lights = scene.Lights.ConvertAll(item => ids.Contains(item.Id) && item.Zone != zone ? item with { Zone = zone } : item),
+            Effects = scene.Effects.ConvertAll(item => ids.Contains(item.Id) && item.Zone != zone ? item with { Zone = zone } : item),
+        };
+    }
+
+    // A zone taken away either takes its content with it or leaves it on the main stage.
+    public static Scene WithoutZone(this Scene scene, Guid id, bool takingItsContent)
+    {
+        var content = scene.ContentOf(id).ToHashSet();
+        var left = takingItsContent ? scene.Without(content) : scene.InZone(content, null);
+        return left with { Zones = left.Zones.RemoveAll(zone => zone.Id == id) };
+    }
+
+    // Content of a zone the scene no longer holds goes to the main stage. The scene is handed back as it was when there is none.
+    public static Scene Rehomed(this Scene scene)
+    {
+        var zones = scene.Zones.Select(zone => zone.Id).ToHashSet();
+        bool IsStray(Guid? zone) => zone is { } id && !zones.Contains(id);
+        if (!scene.Furnishings.Exists(item => IsStray(item.Zone)) && !scene.Lights.Exists(item => IsStray(item.Zone)) && !scene.Effects.Exists(item => IsStray(item.Zone)))
+        {
+            return scene;
+        }
+
+        return scene with
+        {
+            Furnishings = scene.Furnishings.ConvertAll(item => IsStray(item.Zone) ? item with { Zone = null } : item),
+            Lights = scene.Lights.ConvertAll(item => IsStray(item.Zone) ? item with { Zone = null } : item),
+            Effects = scene.Effects.ConvertAll(item => IsStray(item.Zone) ? item with { Zone = null } : item),
+        };
     }
 
     // A zone on the handle: where it is, how it is turned, and its extent as the scale.

@@ -3,7 +3,7 @@
   "title": "The environment",
   "plugin": "Phantasmagoria",
   "order": 6,
-  "description": "Weather, time of day and the sky for the whole scene, looks you can keep, and zones with an environment of their own.",
+  "description": "Weather, time of day and the sky for the whole scene, looks you can keep, and zones with their own look and furnishings.",
   "steps": [
     {
       "title": "Open the Studio",
@@ -152,7 +152,7 @@
     },
     {
       "title": "Zones",
-      "body": "A zone is a part of the stage with an environment of its own. In the Library, click Zones under Atmosphere. Add at my feet makes one where you stand, and Place in the world lets you click where it goes.",
+      "body": "A zone is a part of the stage with its own look and furnishings. In the Library, click Zones under Atmosphere. Add at my feet makes one where you stand, and Place in the world lets you click where it goes.",
       "target": {
         "kind": "window",
         "window": "##phantasmagoria-drawer-Library",
@@ -175,7 +175,7 @@
     },
     {
       "title": "Inside a zone",
-      "body": "Select a zone and the Inspector shows Zone and Environment inside the zone. The Scale handle sizes it in the world.",
+      "body": "Select a zone and the Inspector shows Zone, Content and Environment inside the zone. The Scale handle sizes it in the world. To put an item in a zone, select it and pick the zone under Shown in.",
       "target": {
         "kind": "window",
         "window": "##phantasmagoria-drawer-Inspector",
